@@ -1,0 +1,299 @@
+// Patterns quoted by SKILL.md. Every definition here passes `blood check`, `blood lint` and `blood test`.
+namespace bc
+
+const MAX_PAGE_BYTES: u64 = 1_048_576
+const MAX_PAGES: u64 = 10_000
+
+/// One source file to render.
+pub struct Page {
+    pub path: str
+    pub body: str
+}
+
+@derive(Copy)
+pub struct TooManyPages { pub limit: u64 }
+
+pub struct DuplicateSlug { pub slug: str }
+
+// --- services and failures
+
+pub service Report default Report.Stderr {
+    fn warn(msg: str)
+}
+
+pub layer Report.Stderr: Report needs { std.sys.Stdio } {
+    fn warn(msg: str) { std.sys.Stdio.eprintln(msg) }
+}
+
+/// Test double: warnings go to stdout, where `Stdio.Capture` can read them.
+pub layer Report.Stdout: Report needs { std.sys.Stdio } {
+    fn warn(msg: str) {
+        std.sys.Stdio.write_out("warn: $msg\n") catch { std.sys.IoError { .. } => std.sys.Stdio.eprintln(msg) }
+    }
+}
+
+/// Reads at most `MAX_PAGE_BYTES`; a larger file fails instead of being loaded.
+pub fn load_page(path: str) -> Page needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let bytes = std.sys.Fs.read_regular_bounded(path, MAX_PAGE_BYTES)?
+    Page { path: path.clone(), body: bytes.to_str()? }
+}
+
+pub fn output_dir() -> str needs { std.sys.Env } {
+    std.sys.Env.var("OUT_DIR") ?? "site"
+}
+
+/// A missing or unreadable title file is reported, then replaced by a default.
+pub fn site_title(path: str) -> str needs { std.sys.Fs, Report } {
+    try { load_page(path)?.body.trim() } catch {
+        std.sys.IoError { .. } => {
+            Report.warn("no title file at $path")
+            "Docs"
+        }
+        std.Malformed { .. } => {
+            Report.warn("title file is not UTF-8: $path")
+            "Docs"
+        }
+    }
+}
+
+// --- ownership
+
+/// Read borrow (default): returns a view into `page`, no copy.
+pub fn first_line(s: str) -> view str {
+    let end = s.find("\n") ?? s.len()
+    s[..end]
+}
+
+/// `mut`: caller writes `push_escaped(mut out, text)`. Appends into one reused buffer.
+pub fn push_escaped(mut out: std.bytes.Bytes, text: str) {
+    let bytes: [u8] = text
+    for c in bytes {
+        if c == '&' {
+            out.push_str("&amp;")
+        } else if c == '<' {
+            out.push_str("&lt;")
+        } else if c == '>' {
+            out.push_str("&gt;")
+        } else if c == '"' {
+            out.push_str("&quot;")
+        } else if c == '\'' {
+            out.push_str("&#39;")
+        } else {
+            out.push_byte(c)
+        }
+    }
+}
+
+/// `move`: takes the pages and hands their strings on without cloning.
+pub fn into_paths(move pages: Vec<Page>) -> Vec<str> {
+    let out: Vec<str> = []
+    for page in move pages {
+        let Page { path, .. } = move page
+        out.push(move path)
+    }
+    out
+}
+
+pub fn render(pages: Vec<Page>) -> str fails { TooManyPages, std.Malformed } {
+    if pages.len() > MAX_PAGES { fail TooManyPages { limit: MAX_PAGES } }
+    let out = std.bytes.Bytes.new()
+    for page in pages {
+        out.push_str("<h1>")
+        push_escaped(mut out, first_line(page.body))
+        out.push_str("</h1>\n")
+    }
+    out.to_str()?
+}
+
+// --- resources
+
+/// `errdefer` removes a half-written file; `defer` closes on every exit. Register each after its resource exists.
+pub fn write_parts(path: str, parts: Vec<str>) needs { std.sys.Fs, Report } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, std.sys.OpenHow.Truncate)?
+    defer std.sys.Fs.close_quiet(move fd)
+    errdefer discard_partial(path)
+    for part in parts {
+        std.sys.Fs.write_all(fd, part)?
+    }
+}
+
+priv fn discard_partial(path: str) needs { std.sys.Fs, Report } {
+    std.sys.Fs.remove(path) catch { std.sys.IoError { .. } => Report.warn("partial file left: $path") }
+}
+
+/// A token that must be consumed exactly once.
+pub linear struct Draft { path: str }
+
+pub fn Draft.open(path: str) -> Draft { Draft { path: path.clone() } }
+
+pub fn Draft.publish(move d: Draft) -> str {
+    let Draft { path } = move d
+    path
+}
+
+// --- untrusted keys
+
+/// Heading text is attacker-controlled: use a keyed hash, and bound the count.
+pub fn unique_slugs(titles: Vec<str>) -> u64
+    needs { std.sys.Random } fails { std.sys.IoError, DuplicateSlug, TooManyPages } {
+    if titles.len() > MAX_PAGES { fail TooManyPages { limit: MAX_PAGES } }
+    let seen = std.SecureMap.new<str, ()>()?
+    for title in titles {
+        if seen.contains(title) { fail DuplicateSlug { slug: title.clone() } }
+        seen.insert(title.clone(), ())
+    }
+    seen.len()
+}
+
+// --- budgets and benchmark
+
+/// Traps if escaping into a pre-sized buffer ever allocates.
+@budget(max_heap_allocs: 0)
+priv fn escape_within_budget(mut out: std.bytes.Bytes, text: str) { push_escaped(mut out, text) }
+
+pub fn bench_push_escaped(mut b: std.perf.Bencher) -> u64 {
+    let out = std.bytes.Bytes.with_capacity(64)
+    let n: u64 = 0
+    while b.step() {
+        out.clear()
+        push_escaped(mut out, "<a href=\"x\">a & b</a>")
+        n = n.wrapping_add(out.len())
+    }
+    n
+}
+
+// --- tests
+
+test "bounded load and env default, all in memory" {
+    provide { std.sys.MemFs, std.sys.Env.Test } {
+        std.sys.Fs.write("/a.md", b"# A\ntext")?
+        assert load_page("/a.md")?.body == "# A\ntext"
+        assert output_dir() == "site"
+        std.sys.Env.Test.set("OUT_DIR", "public")
+        assert output_dir() == "public"
+    }
+}
+
+test "oversized input is refused, not loaded" {
+    provide { std.sys.MemFs } {
+        let big = std.bytes.Bytes.new()
+        for _ in 0..MAX_PAGE_BYTES + 1 { big.push_byte('x') }
+        std.sys.Fs.write("/big.md", big.view_of().to_vec())?
+        let refused = try {
+            load_page("/big.md")?
+            false
+        } catch {
+            std.sys.IoError { .. } => true
+            _ => ?
+        }
+        assert refused
+    }
+}
+
+test "warnings are observable" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, Report.Stdout } {
+        assert site_title("/missing") == "Docs"
+        assert std.sys.Stdio.Capture.stdout_text()? == "warn: no title file at /missing\n"
+    }
+}
+
+test "real disk through TempDir" {
+    provide { std.sys.Host, Report.Stderr } {
+        let tmp = std.r#test.TempDir.with_prefix("bc")?
+        defer std.r#test.TempDir.close_quiet(move tmp)
+        let path = tmp.join("out.html")?
+        write_parts(path, ["<p>", "hi", "</p>"])?
+        assert load_page(path)?.body == "<p>hi</p>"
+    }
+}
+
+test "views, mut and move" {
+    let pages: Vec<Page> = [Page { path: "a.md", body: "<T> & co\nrest" }]
+    assert first_line(pages[0].body) == "<T> & co"
+    assert render(pages)? == "<h1>&lt;T&gt; &amp; co</h1>\n"
+    let paths = into_paths(move pages)
+    assert paths.len() == 1 && paths[0] == "a.md"
+}
+
+test "linear value is consumed once" {
+    let d = Draft.open("a.md")
+    assert d.publish() == "a.md"
+}
+
+test "duplicate slugs are reported" {
+    provide { std.sys.Random.Fixed } {
+        assert unique_slugs(["a", "b"])? == 2
+        let dup = try {
+            unique_slugs(["a", "a"])?
+            ""
+        } catch {
+            DuplicateSlug { slug } => slug
+            _ => ?
+        }
+        assert dup == "a"
+    }
+}
+
+// --- traps
+
+test "trap: dollar interpolates, $$ is a literal dollar" {
+    let name = "x"
+    let n: u64 = 1
+    assert "$name" == "x"
+    assert "$$name" == r"$name"
+    assert "${n + 1}x" == "2x"
+}
+
+test "trap: str slices must land on UTF-8 boundaries" {
+    let s = "héllo"
+    assert s.len() == 6
+    assert !s.is_char_boundary(2)
+    let cut = s.floor_char_boundary(2)
+    let head: view str = s[..cut]
+    assert head == "h"
+    let chars: u64 = 0
+    for _ in s.chars() { chars += 1 }
+    assert chars == 5
+}
+
+test "trap: get clones, get_view borrows, both handle out of range" {
+    let v: Vec<str> = ["a"]
+    assert v.get_view(0) is .Some(x) && x == "a"
+    assert v.get_view(9) is .None
+    assert (v.get(9) ?? "none") == "none"
+}
+
+test "trap: closure headers need parentheses, find fails NotFound" {
+    let xs: Vec<u64> = [1, 2, 3]
+    if xs.any({ x => x > 2 }) {
+        assert ("abc".find("z") ?? 99) == 99
+    } else {
+        assert false
+    }
+}
+
+test "trap: only a name follows a bare dollar" {
+    let s = "ab"
+    assert "$s.len()" == "ab.len()"
+    assert "${s.len()}" == "2"
+}
+
+test "trap: unsigned subtraction on empty input traps, guard first" {
+    let s = ""
+    let last = if s.is_empty() { 0 } else { s.len() - 1 }
+    assert last == 0
+}
+
+test "trap: lines drops CR, views avoid a copy per line" {
+    assert std.text.lines("a\r\nb\n").len() == 2
+    assert std.text.lines("a\r\n")[0] == "a"
+    let doc = "k: v\nx"
+    let views = std.text.lines_views(doc)
+    assert views.len() == 2 && views[0] == "k: v"
+}
+
+test "escaping does not allocate" {
+    let out = std.bytes.Bytes.with_capacity(64)
+    escape_within_budget(mut out, "<b>")
+    assert out.len() == 9
+}
