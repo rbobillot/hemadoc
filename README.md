@@ -24,7 +24,7 @@ blood build hemadoc.app.main -o dist/hemadoc
 dist/hemadoc build --root ../my-project --out site
 ```
 
-There is nothing to configure. READMEs and `docs/` become pages, folders become the sidebar.
+There is nothing to [configure](docs/configuration.md). READMEs and `docs/` become pages, folders become the sidebar.
 
 ## How it works
 
@@ -63,7 +63,7 @@ The build fails when the mapping no longer holds.
 | Source links pinned to a commit or tag | Done |
 | Hostile Markdown, HTML and paths kept out | Done |
 | First theme: search, light and dark, phone layout, four palettes | Done |
-| GitHub Action, Docker image, Pages recipe | Planned |
+| [GitHub Action, Dockerfile and Pages recipe](docs/deploy.md) | Done, not released |
 | Second theme, themes in JavaScript | Planned |
 | API reference, versioned docs | Planned |
 

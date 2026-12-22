@@ -123,5 +123,11 @@ ln -s "$work/mine" "$work/site/away"
 "$hemadoc" build --root "$repo" --out "$work/again" >/dev/null 2>&1
 diff -r "$work/site" "$work/again" >"$work/log" || die "two builds differ"; ok
 
+# Strict builds fail on a warning, by flag or by the variable the action sets.
+printf '\n[gone](missing.md)\n' >>"$repo/README.md"
+fails "2 warnings with --strict" build --root "$repo" --out "$work/no" --strict
+HEMADOC_STRICT=true fails "2 warnings with --strict" build --root "$repo" --out "$work/no"
+HEMADOC_STRICT=false "$hemadoc" build --root "$repo" --out "$work/loose" --revision "" >/dev/null 2>&1 || die "a loose build must pass"; ok
+
 fails "not in a readable git repository" build --root "$work/mine" --out "$work/no"
 echo "ok: test-cli ($passed checks)"

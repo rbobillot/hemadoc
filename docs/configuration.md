@@ -1,0 +1,61 @@
+# Configure
+
+hemadoc needs no configuration. To change something, add `hemadoc.toml` at the root of the repository. Every key is optional, and an unknown key is an error.
+
+```toml
+title = "Pump"
+description = "Moves water without noise."
+repository = "owner/pump"          # found by itself in most cases
+include = ["docs/**", "README.md"] # only these files
+exclude = ["docs/drafts/**"]       # never these
+
+[theme]
+palette = "violet"                 # green, violet, ember or crimson
+```
+
+In patterns, `*` stays inside a folder and `**` spans folders.
+
+## Sidebar
+
+By default the folders make the sidebar. To write it yourself:
+
+```toml
+[[navigation]]
+title = "Guides"
+pages = ["docs/install.md", "docs/use.md"]
+```
+
+## Landing page cards
+
+```toml
+[[feature]]
+title = "Quiet"
+text = "Less than 20 dB at full speed."
+page = "docs/noise.md"
+```
+
+## Source links
+
+A snippet of three or more lines links to its source when exactly one tracked file holds the same lines. For a snippet you shortened, name the full code:
+
+```toml
+[[example]]
+page = "README.md"          # where the snippet is
+contains = "pump.start()"   # in the snippet, and in the linked lines
+file = "src/main.rs"
+from = "fn main() {"        # on exactly one line of the file
+to = "} // main"            # the same, for the last line
+```
+
+The build fails when one of these no longer holds.
+
+## Page titles
+
+A page takes its title from its first heading. Front matter can replace the title and description:
+
+```yaml
+---
+title: Install
+description: Three ways to install Pump.
+---
+```
