@@ -1,0 +1,197 @@
+#!/usr/bin/env node
+// Use a built site like a reader would, in Chromium. Usage: scripts/test-site.mjs BINARY
+// Set CHROMIUM to use another binary than `chromium`.
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { extname, join, resolve } from 'node:path'
+import { launch } from './browser.mjs'
+
+const binary = resolve(process.argv[2])
+const work = mkdtempSync(join(tmpdir(), 'hemadoc-site-'))
+let checks = 0
+const failures = []
+const check = (what, ok, detail = '') => { checks++; if (!ok) failures.push(`${what}${detail ? `: ${detail}` : ''}`) }
+
+// ---- A repository with the shapes that break layouts, and a hostile page
+const code = 'pub fn start(rate: u32) -> Pump {\n    let pump = Pump::new(rate);\n    pump.prime();\n    pump\n}\n'
+const long = 'a_very_long_identifier_that_never_ends_'.repeat(6)
+const files = {
+  'README.md': `# Pump\n\nMoves water without noise.\n\n\`\`\`rust\n${code}\`\`\`\n\nRead the [guide](docs/guide.md#the-valve).\n\n## Features\n\n| | |\n|---|---|\n| Quiet | Yes |\n`,
+  'src/pump.rs': `// Pump\n${code}`,
+  'docs/guide.md': `# Guide\n\nHow to run the pump.\n\n## The valve\n\nTurn the <kbd>valve</kbd> slowly. ${long}\n\n### Pressure\n\n> [!WARNING]\n> Do not exceed the zanzibar limit.\n\n\`\`\`sh\n# ${long}\necho "${long}" && ls -la /tmp | grep 42\n\`\`\`\n\n## Table\n\n| ${'Column | '.repeat(9)}\n|${'---|'.repeat(9)}\n| ${'\`some_code_value\` | '.repeat(9)}\n\n- [x] done\n- [ ] open\n`,
+  'docs/hostile.md': `# Hostile <img src=x onerror=hacked=1>\n\n<script>window.hacked = 1</script>\n<img src=x onerror="window.hacked = 1">\n<svg onload="window.hacked = 1"></svg>\n<a href="javascript:window.hacked=1" id="hd:search">x</a> [y](javascript:window.hacked=1)\n</article></main></div><style>body{display:none}</style>\n\n## "></a><script>window.hacked=1</script>\n\n\`\`\`"><script>window.hacked=1</script>\n</code></pre><script>window.hacked = 1</script>\n\`\`\`\n\nEnd of the hostile page.\n`,
+  'docs/deep/er/page.md': '# A deep page\n\nBack to the [guide](../../guide.md).\n\n## One\n\nText.\n\n## Two\n\nText.\n',
+}
+const repo = join(work, 'repo')
+for (const [path, text] of Object.entries(files)) { mkdirSync(join(repo, path, '..'), { recursive: true }); writeFileSync(join(repo, path), text) }
+const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } })
+git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'x')
+mkdirSync(join(work, 'www'))
+const build = palette => {
+  const site = join(work, 'www', palette)
+  writeFileSync(join(repo, 'hemadoc.toml'), `[theme]\npalette = "${palette}"\n`)
+  execFileSync(binary, ['build', '--root', repo, '--out', site, '--repository', 'owner/pump'], { stdio: 'pipe' })
+  return site
+}
+const palettes = ['green', 'violet', 'ember', 'crimson']
+const [site] = palettes.map(build)
+const pages = readdirSync(site, { recursive: true }).filter(p => p.endsWith('.html')).sort()
+
+// ---- Every link leads somewhere
+const html = Object.fromEntries(pages.map(p => [p, readFileSync(join(site, p), 'utf8')]))
+for (const page of pages) {
+  const ids = [...html[page].matchAll(/ id="([^"]*)"/g)].map(m => m[1])
+  check(`${page}: ids are unique`, new Set(ids).size === ids.length)
+  check(`${page}: one h1`, html[page].match(/<h1[ >]/g)?.length === 1)
+  for (const [, raw] of html[page].matchAll(/ (?:href|src)="([^"]*)"/g)) {
+    const url = raw.replaceAll('&amp;', '&')
+    if (/^https:/.test(url)) continue
+    const [path, hash] = url.split('#')
+    const target = path ? join(page, '..', decodeURIComponent(path)) : page
+    const there = existsSync(join(site, target))
+    check(`${page}: ${url} exists`, there && (!hash || (html[target] ?? '').includes(` id="${decodeURIComponent(hash)}"`)))
+  }
+}
+
+// ---- Served below a sub-path, like a GitHub project page
+const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml' }
+const server = createServer((request, response) => {
+  const path = join(work, 'www', decodeURIComponent(new URL(request.url, 'http://x').pathname))
+  const file = existsSync(path) && statSync(path).isDirectory() ? join(path, 'index.html') : path
+  if (!existsSync(file)) { response.writeHead(404); return response.end() }
+  response.writeHead(200, { 'content-type': types[extname(file)] ?? 'text/plain' })
+  response.end(readFileSync(file))
+})
+await new Promise(done => server.listen(0, '127.0.0.1', done))
+const host = `http://127.0.0.1:${server.address().port}/`, base = `${host}green/`
+const browser = await launch()
+
+// The parts share nothing but the server and the browser, so they run at the same time.
+const parts = []
+const part = run => parts.push(run().catch(error => { failures.push(error.stack) }))
+
+const wait = (tab, condition) => tab.evaluate(`for (let i = 0; i < 60; i++) { if (${condition}) return true; await new Promise(d => setTimeout(d, 50)) } return false`)
+
+for (const width of [320, 390, 768, 1024, 1440]) part(async () => {
+  const tab = await browser.tab({ width, height: 800, phone: width < 700 })
+  for (const page of pages) {
+    await tab.open(base + page)
+    const wide = await tab.evaluate(`return document.scrollingElement.scrollWidth > ${width} ? [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > ${width} + 1).slice(0, 3).map(e => e.outerHTML.slice(0, 80)).join(' | ') || 'page' : ''`)
+    check(`${page} at ${width}px: no sideways scrolling`, !wide, wide)
+    check(`${page}: hostile script did not run`, await tab.evaluate('return typeof window.hacked') === 'undefined')
+  }
+  check(`no browser errors at ${width}px`, tab.problems.length === 0, [...new Set(tab.problems)].join(' / '))
+  await tab.close()
+})
+
+part(async () => {
+  const tab = await browser.tab({ width: 1280, height: 800 })
+  await tab.open(base + 'docs/hostile.html')
+  check('hostile page: the frame survives', await tab.evaluate(`return document.body.innerText.includes('End of the hostile page.') && !!document.querySelector('main .pager') && document.querySelector('#hd\\\\:search').tagName === 'DIALOG'`))
+
+  await tab.open(base + 'index.html')
+  check('landing: the linked snippet is in the hero', await tab.evaluate(`return /^https:\\/\\/github\\.com\\/owner\\/pump\\/blob\\/[0-9a-f]{40}\\/src\\/pump\\.rs#L2-L6$/.test(document.querySelector('.hero .code a')?.href)`))
+
+  // Search with the keyboard only.
+  await tab.key('/', 'Slash', 191, '/')
+  await wait(tab, 'window.hemadocSearch')
+  await tab.type('zanzibar')
+  check('search: finds body text', await wait(tab, `document.querySelector('.search li')?.innerText.includes('Guide')`))
+  await tab.type(' nowhere')
+  check('search: says when nothing matches', await wait(tab, `document.querySelector('.search [role=status]').textContent.startsWith('No page')`))
+  await tab.evaluate(`const i = document.querySelector('.search input'); i.value = ''; i.focus()`)
+  await tab.type('valve')
+  await wait(tab, `document.querySelector('.search li a[data-active]')`)
+  await tab.key('Enter', 'Enter', 13, '\r')
+  check('search: Enter opens the result at its heading', await wait(tab, `location.href.endsWith('docs/guide.html#the-valve')`), await tab.evaluate('return location.href'))
+  await tab.evaluate(`document.getElementById('hd:find').click()`)
+  await wait(tab, `document.querySelector('dialog').open`)
+  await tab.key('Escape', 'Escape', 27)
+  check('search: Escape closes it', await wait(tab, `!document.querySelector('dialog').open`))
+
+  // Code blocks.
+  await tab.send('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] }).catch(() => {})
+  await tab.open(base + 'index.html')
+  await tab.evaluate(`window.copied = null; navigator.clipboard.writeText = async text => { window.copied = text }; document.querySelector('.article [data-do=copy]').click()`)
+  check('copy: the exact source', (await tab.evaluate('return window.copied'))?.trimEnd() === code.trimEnd())
+  await tab.open(base + 'docs/guide.html')
+  check('wrap: long lines fold', await tab.evaluate(`const pre = document.querySelector('.code pre'), before = pre.scrollWidth > pre.clientWidth; document.querySelector('[data-do=wrap]').click(); return before && pre.scrollWidth <= pre.clientWidth`))
+
+  // Mode is kept from page to page.
+  await tab.evaluate(`document.getElementById('hd:mode').click()`)
+  await tab.open(base + 'docs/deep/er/page.html')
+  check('mode: remembered', await tab.evaluate(`return document.documentElement.dataset.mode`) === 'dark')
+  await tab.evaluate('scrollTo(0, 9999)')
+  check('outline: marks a section', await wait(tab, `document.querySelector('.outline [aria-current]')`))
+  check('names: every control has one', await tab.evaluate(`return [...document.querySelectorAll('a, button, input')].filter(e => !e.closest('[aria-hidden]') && !e.matches('[aria-hidden]') && !(e.innerText || e.textContent).trim() && !e.getAttribute('aria-label')).length`) === 0)
+  await tab.close()
+})
+
+part(async () => {
+  const tab = await browser.tab({ width: 390, height: 800, phone: true })
+  await tab.open(base + 'docs/guide.html')
+  const shown = `document.getElementById('hd:nav').checkVisibility()`
+  check('phone: the menu starts closed', !(await tab.evaluate(`return ${shown}`)))
+  await tab.evaluate(`document.querySelector('.menu').click()`)
+  check('phone: the menu opens', await wait(tab, shown))
+  check('phone: targets are 44 px high', await tab.evaluate(`return [...document.querySelectorAll('.sidebar a, .sidebar summary, .bar button')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).length`) === 0)
+  await tab.close()
+})
+
+part(async () => {
+  const tab = await browser.tab({ width: 1280 })
+  await tab.send('Emulation.setScriptExecutionDisabled', { value: true })
+  await tab.open(base + 'docs/guide.html', { settle: false })
+  await tab.send('Emulation.setScriptExecutionDisabled', { value: false })
+  check('no JavaScript: no dead buttons', await tab.evaluate(`return [...document.querySelectorAll('main button, .tools button')].filter(e => e.checkVisibility()).length`) === 0)
+  check('no JavaScript: navigation works', await tab.evaluate(`return document.querySelector('.sidebar a').checkVisibility()`))
+  await tab.close()
+})
+
+part(async () => {
+  const tab = await browser.tab()
+  await tab.open('file://' + join(site, 'docs/guide.html'))
+  await tab.evaluate(`document.getElementById('hd:find').click()`)
+  check('from the disk: search loads', await wait(tab, 'window.hemadocSearch'))
+  check('from the disk: styles load', await tab.evaluate(`return getComputedStyle(document.querySelector('.bar')).position`) === 'sticky')
+  await tab.close()
+})
+
+// ---- Contrast of all visible text, WCAG AA, in each palette and mode
+const contrast = `
+  const canvas = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })
+  const rgba = color => { canvas.clearRect(0, 0, 1, 1); canvas.fillStyle = color; canvas.fillRect(0, 0, 1, 1); const d = canvas.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255] }
+  const over = (top, under) => top.slice(0, 3).map((c, i) => c * top[3] + under[i] * (1 - top[3]))
+  const light = c => { const [r, g, b] = c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b }
+  const bad = new Set(), walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  for (let node; node = walk.nextNode();) {
+    const e = node.parentElement
+    if (!node.data.trim() || !e.checkVisibility({ opacityProperty: true }) || e.closest('svg, .skip, [aria-hidden]')) continue
+    const layers = []
+    for (let p = e; p; p = p.parentElement) layers.push(rgba(getComputedStyle(p).backgroundColor))
+    const back = layers.reverse().reduce((under, top) => over(top, under), [255, 255, 255])
+    const a = light(over(rgba(getComputedStyle(e).color), back)), b = light(back)
+    const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05), size = parseFloat(getComputedStyle(e).fontSize)
+    if (ratio < (size >= 24 ? 3 : 4.5)) bad.add((e.className || e.tagName) + ' ' + ratio.toFixed(2))
+  }
+  return [...bad].join(', ')`
+for (const palette of palettes) {
+  for (const mode of ['light', 'dark']) part(async () => {
+    const tab = await browser.tab({ width: 1440, mode })
+    for (const page of ['index.html', 'docs/guide.html']) {
+      await tab.open(host + palette + '/' + page)
+      const low = await tab.evaluate(contrast)
+      check(`contrast: ${palette} ${mode} ${page}`, !low, low)
+    }
+    await tab.close()
+  })
+}
+
+await Promise.all(parts)
+await browser.close()
+server.close()
+for (const failure of failures) console.error(`FAIL ${failure}`)
+if (failures.length) { console.error(`test-site: ${failures.length} of ${checks} checks failed, in ${work}`); process.exit(1) }
+console.log(`ok: test-site (${checks} checks)`)

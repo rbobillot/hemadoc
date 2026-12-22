@@ -1,30 +1,5 @@
-/// Escaping, heading slugs and path arithmetic. Everything here is pure and total.
+/// Heading slugs and path arithmetic. Everything here is pure and total.
 namespace hemadoc.core
-
-/// Append `text` escaped for both HTML text and double-quoted attributes. NUL has no HTML form.
-pub fn escape_into(mut out: std.bytes.Bytes, text: [u8]) {
-    let from: u64 = 0
-    for i in 0..text.len {
-        let entity: str = match text[i] {
-            '&' => "&amp;"
-            '<' => "&lt;"
-            '>' => "&gt;"
-            '"' => "&quot;"
-            '\0' => "\u{FFFD}"
-            _ => continue
-        }
-        out.push_bytes(text[from..i])
-        out.push_str(entity)
-        from = i + 1
-    }
-    out.push_bytes(text[from..text.len])
-}
-
-pub fn escape(text: str) -> str {
-    let out = std.bytes.Bytes.with_capacity(text.len() + 16)
-    escape_into(mut out, text)
-    out.to_str() ?? ""
-}
 
 /// Text assembled from valid UTF-8 pieces; anything else is replaced, never trapped on.
 priv fn text_of(bytes: [u8]) -> str { std.text.from_utf8_lossy(bytes) }
@@ -108,40 +83,6 @@ pub fn is_safe_path(path: str) -> bool {
         if part.is_empty() || part == "." || part == ".." { return false }
     }
     true
-}
-
-/// The relative URL from one output file to another, already percent-encoded.
-pub fn relative_url(from: str, to: str) -> str {
-    let source = from.split("/")
-    let target = to.split("/")
-    let shared: u64 = 0
-    while shared + 1 < source.len() && shared + 1 < target.len() && source[shared] == target[shared] { shared += 1 }
-    let out: str = ""
-    for _i in shared + 1..source.len() { out.push("../") }
-    for i in shared..target.len() {
-        if i > shared { out.push("/") }
-        out.push(encode_url_path(target[i]))
-    }
-    out
-}
-
-const HEX: [u8; 16] = b"0123456789ABCDEF"
-
-/// Percent-encode everything but unreserved characters and `/`.
-pub fn encode_url_path(path: str) -> str {
-    let out = std.bytes.Bytes.with_capacity(path.len())
-    let bytes: [u8] = path
-    for i in 0..bytes.len {
-        let c = bytes[i]
-        let plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
-            || c == '-' || c == '_' || c == '.' || c == '~' || c == '/'
-        if plain { out.push_byte(c) } else {
-            out.push_byte('%')
-            out.push_byte(HEX[(c >> 4).to_u64()])
-            out.push_byte(HEX[(c & 15).to_u64()])
-        }
-    }
-    text_of(out)
 }
 
 priv fn hex_value(c: u8) -> Option<u8> {

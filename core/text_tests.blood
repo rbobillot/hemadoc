@@ -1,10 +1,5 @@
 namespace hemadoc.core
 
-test "escaping covers text and attributes" {
-    assert escape("a<b>&\"\0é") == "a&lt;b&gt;&amp;&quot;\u{FFFD}é"
-    assert escape("") == ""
-}
-
 test "slugs match GitHub" {
     assert slug("Quick start") == "quick-start"
     assert slug("What's `new` in v1.2?") == "whats-new-in-v12"
@@ -26,16 +21,8 @@ test "unsafe output paths are refused" {
     for path in ["a", "a/b.md", "é/x y.md", ".hidden/x"] { assert is_safe_path(path) }
 }
 
-test "relative URLs stay relative at every depth" {
-    assert relative_url("index.html", "docs/a.html") == "docs/a.html"
-    assert relative_url("docs/a.html", "index.html") == "../index.html"
-    assert relative_url("docs/a.html", "docs/b.html") == "b.html"
-    assert relative_url("docs/x/a.html", "docs/y/b c.html") == "../y/b%20c.html"
-    assert relative_url("a/a/x.html", "a/b.html") == "../b.html"
-}
-
 test "percent coding round trips and tolerates junk" {
-    assert decode_url_path(encode_url_path("é x/%y")) == "é x/%y"
+    assert decode_url_path(hemadoc.content.encode_url_path("é x/%y")) == "é x/%y"
     assert decode_url_path("a%2") == "a%2"
     assert decode_url_path("a%zz") == "a%zz"
     assert decode_url_path("%41") == "A"

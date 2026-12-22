@@ -13,7 +13,7 @@ priv fn bare(html: str) -> str {
 test "highlighting never changes the code" {
     let code = "val x = \"a<b\" // é & more\n/* open\n'q' 12.5 \"\"\"t\nu\"\"\" key: v\n\t\\\"\n"
     for language in ["scala", "java", "go", "yaml", "toml", "css", "html", "lua", "haskell", "rust", "ts", "sh", "json", "python", "sql", "c", "diff", "blood", "", "nope", "SCALA"] {
-        assert bare(highlight(language, code)) == escape(code)
+        assert bare(highlight(language, code)) == hemadoc.content.escape(code)
     }
 }
 

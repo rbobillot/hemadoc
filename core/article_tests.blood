@@ -143,3 +143,15 @@ test "deeply nested input stays bounded and balanced" {
     quotes.push("x")
     assert article(quotes).html.contains("<p>x</p>")
 }
+
+test "a description introduces the page" {
+    // A centred README header counts; a paragraph of a later section does not.
+    assert article("<div align=\"center\">\n\n![x](x.png)\n\nA list of things.\n\n</div>\n").description == "A list of things."
+    assert article("# T\n\n## Install\n\nRun it.\n").description == ""
+    assert article("# T\n\n> Quoted.\n\n- item\n").description == ""
+}
+
+test "a description does not end by announcing a block" {
+    assert article("# T\n\nIt is fast. Try this:\n\n```\nx\n```\n").description == "It is fast."
+    assert article("# T\n\nYou need Git:\n").description == "You need Git."
+}
