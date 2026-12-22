@@ -20,8 +20,11 @@ together() {
   done
 }
 
+# Alone first: it records the sources. On a cold store, commands started together would supersede
+# each other and fail (wiki/blood-issues.md).
+together "check: blood check"
+[ $failed = 0 ] || { echo "gate: red (logs in $logs)"; exit 1; }
 together \
-  "check: blood check" \
   "lint: blood lint" \
   "test: blood test" \
   "build: blood build hemadoc.app.main -o dist/hemadoc"
