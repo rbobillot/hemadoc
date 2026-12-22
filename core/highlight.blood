@@ -1,0 +1,172 @@
+/// Code to escaped HTML with `<span class="tok-..">` runs. `pkg/syntax` lexes ten languages; the
+/// table below covers other common ones with strings, comments, numbers and keywords. An unknown
+/// language is escaped and nothing else.
+namespace hemadoc.core
+
+/// Longer snippets are escaped without colour, which keeps the output proportional to the input.
+const MAX_HIGHLIGHT: u64 = 200_000
+
+/// A language described by its tokens. `keywords` is space separated with a space at both ends.
+priv struct Grammar {
+    priv keywords: str
+    priv line_comment: str = "//"
+    priv block_open: str = "/*"
+    priv block_close: str = "*/"
+    priv quotes: str = "\"'`"
+    /// Whether `"""` opens a string that spans lines.
+    priv triple: bool = false
+    /// Colour the word before this separator at the start of a line, as in YAML and TOML.
+    priv key_separator: str = ""
+}
+
+priv fn grammar_of(language: str) -> Option<Grammar> {
+    match language {
+        "scala" | "sbt" | "sc" => .Some(Grammar { triple: true, quotes: "\"", keywords: " abstract case catch class def derives do else end enum export extends extension false final finally for given if implicit import inline lazy match new null object opaque open override package private protected return sealed super then this throw trait transparent true try type using val var while with yield " })
+        "java" | "kotlin" | "kt" | "kts" | "groovy" | "gradle" => .Some(Grammar { triple: true, keywords: " abstract as assert boolean break byte case catch char class companion const continue data default do double else enum extends false final finally float for fun if implements import in int interface internal is lateinit long new null object open override package private protected public record return sealed short static super suspend switch synchronized this throw throws true try val var void volatile when while " })
+        "go" | "golang" => .Some(Grammar { keywords: " any bool break byte case chan const continue default defer else error fallthrough false for func go goto if import int interface make map nil package range return rune select string struct switch true type uint var " })
+        "swift" => .Some(Grammar { triple: true, quotes: "\"", keywords: " actor any as associatedtype async await break case catch class continue default defer do else enum extension false fileprivate for func guard if import in init inout internal is let nil open override private protocol public return self some static struct super switch throw throws true try typealias var where while " })
+        "cs" | "csharp" | "c#" | "dart" => .Some(Grammar { triple: true, keywords: " abstract as async await base bool break case catch class const continue decimal default do double else enum false final finally float for foreach get if in int interface internal is late namespace new null object out override private protected public readonly record ref required return sealed set static string struct switch this throw true try using var virtual void while yield " })
+        "ruby" | "rb" => .Some(Grammar { line_comment: "#", block_open: "", keywords: " alias and begin break case class def do else elsif end ensure false for if in module next nil not or raise require rescue return self super then true unless until when while yield " })
+        "php" => .Some(Grammar { keywords: " abstract array as break case catch class const continue declare default do echo else elseif enum extends false final finally fn for foreach function if implements interface match namespace new null private protected public readonly return static string switch this throw trait true try use var void while yield " })
+        "elixir" | "ex" | "exs" => .Some(Grammar { line_comment: "#", block_open: "", triple: true, keywords: " after alias and case catch cond def defmacro defmodule defp defstruct do else end false fn for if import in nil not or quote raise require rescue true try unless use when with " })
+        "haskell" | "hs" => .Some(Grammar { line_comment: "--", block_open: "{-", block_close: "-}", quotes: "\"", keywords: " case class data deriving do else family forall if import in infixl infixr instance let module newtype of qualified then type where " })
+        "lua" => .Some(Grammar { line_comment: "--", block_open: "--[[", block_close: "]]", keywords: " and break do else elseif end false for function goto if in local nil not or repeat return then true until while " })
+        "zig" => .Some(Grammar { block_open: "", keywords: " align and break catch comptime const continue defer else enum errdefer error export extern false fn for if inline null or orelse pub return struct switch test true try undefined union unreachable usize var void while " })
+        "yaml" | "yml" => .Some(Grammar { line_comment: "#", block_open: "", quotes: "\"'", key_separator: ":", keywords: " true false null yes no on off " })
+        "toml" | "ini" | "cfg" | "properties" | "dotenv" | "env" | "hocon" | "conf" => .Some(Grammar { line_comment: "#", block_open: "", quotes: "\"'", key_separator: "=", triple: true, keywords: " true false null include " })
+        "dockerfile" | "docker" => .Some(Grammar { line_comment: "#", block_open: "", quotes: "\"'", keywords: " ADD ARG AS CMD COPY ENTRYPOINT ENV EXPOSE FROM HEALTHCHECK LABEL ONBUILD RUN SHELL STOPSIGNAL USER VOLUME WORKDIR " })
+        "makefile" | "make" | "nix" | "terraform" | "tf" | "hcl" | "r" | "julia" | "perl" | "graphql" => .Some(Grammar { line_comment: "#", block_open: "", quotes: "\"'", keywords: " else end false for function if in include input interface let my nil null output provider query resource rec return sub true type use using variable while with " })
+        "css" | "scss" | "less" => .Some(Grammar { line_comment: "", quotes: "\"'", key_separator: ":", keywords: " important " })
+        "html" | "xml" | "svg" | "vue" | "svelte" => .Some(Grammar { line_comment: "", block_open: "<!--", block_close: "-->", quotes: "\"", keywords: " " })
+        _ => .None
+    }
+}
+
+priv fn tone_class(tone: syntax.Tone) -> str {
+    match tone {
+        .Plain | .Space => ""
+        .Keyword => "keyword"
+        .StringLit => "string"
+        .Comment => "comment"
+        .Number => "number"
+        .Type => "type"
+        .Function => "function"
+        .Property => "property"
+        .Parameter | .Variable => "variable"
+        .Constant => "constant"
+        .Operator => "operator"
+        .Punctuation => "punctuation"
+        .Addition => "addition"
+        .Deletion => "deletion"
+        .Info => "info"
+    }
+}
+
+priv fn push_run(mut out: std.bytes.Bytes, text: [u8], class: str) {
+    if text.len == 0 { return }
+    if class.is_empty() {
+        escape_into(mut out, text)
+        return
+    }
+    out.push_str("<span class=\"tok-$class\">")
+    escape_into(mut out, text)
+    out.push_str("</span>")
+}
+
+/// `code` as escaped HTML. Stripping the tags always gives back the escaped code.
+pub fn highlight(language: str, code: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(code.len() * 2)
+    let name = lower(language, 0, language.len())
+    if code.len() > MAX_HIGHLIGHT { return escape(code) }
+    if !(syntax.lang_from_name(name) is .Plain) {
+        let lexer = syntax.start(name)
+        let spans: Vec<syntax.Span> = []
+        let first = true
+        for line in code.split("\n") {
+            if !first { out.push_byte('\n') }
+            first = false
+            let bytes: [u8] = line
+            syntax.lex_line(mut lexer, line, mut spans)
+            for span in spans { push_run(mut out, bytes[span.start..span.end], tone_class(span.tone)) }
+        }
+        return text_of(out)
+    }
+    if grammar_of(name) is .Some(grammar) {
+        generic_into(mut out, grammar, code)
+        return text_of(out)
+    }
+    escape(code)
+}
+
+@inline
+priv fn is_letter(c: u8) -> bool { (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c >= 0x80 }
+
+@inline
+priv fn is_digit(c: u8) -> bool { c >= '0' && c <= '9' }
+
+priv fn has_at(text: [u8], at: u64, word: str) -> bool {
+    let w: [u8] = word
+    w.len > 0 && at + w.len <= text.len && std.bytes.eq(text[at..at + w.len], w)
+}
+
+/// The end of the string opened at `at`: its closing quote, or the line's end when unclosed.
+priv fn string_end(text: [u8], at: u64, triple: bool) -> u64 {
+    let quote = text[at]
+    if triple && has_at(text, at, "\"\"\"") {
+        let close = std.bytes.find(text, at + 3, text.len, b"\"\"\"")
+        return if close == text.len { close } else { close + 3 }
+    }
+    let i = at + 1
+    while i < text.len && text[i] != '\n' {
+        if text[i] == '\\' && i + 1 < text.len && text[i + 1] != '\n' { i += 2; continue }
+        if text[i] == quote { return i + 1 }
+        i += 1
+    }
+    i
+}
+
+/// Whether the word ending at `end` is the key of a `key: value` or `key = value` line.
+priv fn is_key(text: [u8], end: u64, separator: str) -> bool {
+    let i = end
+    while i < text.len && (text[i] == ' ' || text[i] == '\t') { i += 1 }
+    has_at(text, i, separator)
+}
+
+priv fn generic_into(mut out: std.bytes.Bytes, grammar: Grammar, code: str) {
+    let text: [u8] = code
+    let keywords: str = grammar.keywords.clone()
+    let i: u64 = 0
+    let line_start = true
+    while i < text.len {
+        let c = text[i]
+        let from = i
+        let class: str = ""
+        if has_at(text, i, grammar.block_open) {
+            let after = i + grammar.block_open.len()
+            let close = std.bytes.find(text, after, text.len, grammar.block_close)
+            i = if close == text.len { close } else { close + grammar.block_close.len() }
+            class = "comment"
+        } else if has_at(text, i, grammar.line_comment) && (grammar.line_comment != "#" || i == 0 || text[i - 1] <= ' ') {
+            i = std.bytes.find_byte(text, i, text.len, '\n')
+            class = "comment"
+        } else if std.bytes.find_byte_opt(grammar.quotes, c).is_some() {
+            i = string_end(text, i, grammar.triple)
+            class = "string"
+        } else if is_digit(c) {
+            while i < text.len && (is_digit(text[i]) || is_letter(text[i]) || text[i] == '.') { i += 1 }
+            class = "number"
+        } else if is_letter(c) {
+            let keyed = !grammar.key_separator.is_empty() && line_start
+            while i < text.len && (is_letter(text[i]) || is_digit(text[i]) || (keyed && (text[i] == '-' || text[i] == '.'))) { i += 1 }
+            if keyed && is_key(text, i, grammar.key_separator) { class = "property" }
+            else if keywords.contains(" ${text_of(text[from..i])} ") { class = "keyword" }
+            else if c >= 'A' && c <= 'Z' { class = "type" }
+            else if i < text.len && text[i] == '(' { class = "function" }
+        } else {
+            i += 1
+        }
+        push_run(mut out, text[from..i], class)
+        if c == '\n' { line_start = true }
+        else if c != ' ' && c != '\t' && c != '-' { line_start = false }
+    }
+}

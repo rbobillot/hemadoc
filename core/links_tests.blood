@@ -1,0 +1,68 @@
+namespace hemadoc.core
+
+priv fn test_key() -> std.crypto.SipKey { std.crypto.SipKey.from_bytes(b"0123456789abcdef") }
+
+priv fn sample_links(url: str) -> Links {
+    let files: Vec<str> = ["README.md", "docs/a.md", "docs/b c.md", "docs/img/x.png", "src/main.rs", "lib/README.md"]
+    let links = Links.new(test_key(), files, hemadoc.content.Repository { url: url.clone(), revision: "abc123" })
+    links.pages.insert("README.md", "index.html")
+    links.pages.insert("docs/a.md", "docs/a.html")
+    links.pages.insert("docs/b c.md", "docs/b c.html")
+    links.pages.insert("lib/README.md", "lib/index.html")
+    links
+}
+
+priv fn from_a(raw: str, how: Use) -> Target {
+    sample_links("https://github.com/o/r").resolve("docs/a.md", "docs/a.html", raw, how)
+}
+
+priv fn code_of(target: Target) -> str {
+    match target { .Refused { code, .. } => code.clone(), _ => "ok" }
+}
+
+test "links to Markdown become links to pages" {
+    assert from_a("b%20c.md#top", .Link) == Target.Href("b%20c.html#top")
+    assert from_a("../README.md", .Link) == Target.Href("../index.html")
+    assert from_a("/docs/a.md", .Link) == Target.Href("a.html")
+    assert from_a("../lib", .Link) == Target.Href("../lib/index.html")
+    assert from_a("#here", .Link) == Target.Href("#here")
+}
+
+test "other repository files link to the pinned revision" {
+    assert from_a("../src/main.rs#L3", .Link) == Target.Href("https://github.com/o/r/blob/abc123/src/main.rs#L3")
+    assert from_a("../src", .Link) == Target.Href("https://github.com/o/r/tree/abc123/src")
+}
+
+test "without a repository a file link is reported, not invented" {
+    let links = sample_links("")
+    assert code_of(links.resolve("docs/a.md", "docs/a.html", "../src/main.rs", .Link)) == "link-missing"
+}
+
+test "images are published from tracked files only" {
+    assert from_a("img/x.png", .Image) == Target.Asset { source: "docs/img/x.png", href: "img/x.png" }
+    assert code_of(from_a("img/none.png", .Image)) == "link-missing"
+    assert code_of(from_a("../src/main.rs", .Image)) == "link-unsafe"
+    assert from_a("https://x.io/a.png", .Image) == Target.Href("https://x.io/a.png")
+}
+
+test "missing and escaping targets are refused" {
+    assert code_of(from_a("nope.md", .Link)) == "link-missing"
+    assert code_of(from_a("../../../etc/passwd", .Link)) == "link-missing"
+    assert code_of(from_a("%2e%2e/%2e%2e/etc/passwd", .Link)) == "link-missing"
+}
+
+test "script-carrying URLs are refused in every spelling" {
+    for raw in ["javascript:alert(1)", " JaVaScRiPt:alert(1)", "java\nscript:alert(1)", "java\tscript:x", "data:text/html,x", "vbscript:x", "//evil.example", "\\\\evil", "file:///etc/passwd", "\u{1}javascript:x"] {
+        assert code_of(from_a(raw, .Link)) == "link-unsafe"
+        assert code_of(from_a(raw, .Image)) == "link-unsafe"
+    }
+}
+
+test "only inert SVG is published" {
+    assert is_safe_svg("<svg><path d=\"M0 0\"/><desc>description of one=two</desc></svg>") == false
+    assert is_safe_svg("<svg><title>A description</title><path d=\"M0 0\"/></svg>")
+    for bad in ["<svg><script>x</script></svg>", "<svg onload=alert(1)>", "<svg/onload = 'x'>", "<svg><x:script/></svg>", "<svg><a href='javascript:x'/></svg>", "<svg><a href='&#106;avascript:x'/></svg>", "<svg><foreignObject/></svg>", "<!DOCTYPE svg [<!ENTITY a 'b'>]><svg/>"] {
+        assert !is_safe_svg(bad)
+    }
+    assert !is_safe_svg(b"\xff\xfe<\x00s\x00")
+}

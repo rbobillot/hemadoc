@@ -1,0 +1,54 @@
+/// Writes the site. A build starts from an empty directory, so no stale page survives, and only a
+/// directory hemadoc made itself is ever emptied.
+namespace hemadoc.app
+
+/// Present in every directory hemadoc created.
+pub const MARKER: str = ".hemadoc"
+
+@derive(Eq, Show)
+pub struct OutputError { pub message: str }
+
+pub struct Output {
+    pub root: str
+    priv written: Map<str, ()>
+}
+
+priv fn io_error(path: str, kind: std.sys.IoKind) -> OutputError { OutputError { message: "`$path`: ${reason_of(kind)}" } }
+
+/// Prepare `root`: create it, or empty it when hemadoc made it. Anything else there is refused.
+pub fn open_output(root: str) -> Output needs { std.sys.Fs } fails { OutputError } {
+    try {
+        if std.sys.Fs.exists(root)? {
+            // `stat` doesn't follow links: replacing the target of a link would surprise.
+            if !(std.sys.Fs.stat(root)?.kind is .Dir) { fail OutputError { message: "`$root` exists and is not a directory" } }
+            let entries = std.sys.Fs.list(root)?
+            let ours = false
+            for entry in entries { if entry.name == MARKER { ours = true } }
+            if !ours && !entries.is_empty() {
+                fail OutputError { message: "`$root` is not empty and was not made by hemadoc; choose another --out or empty it yourself" }
+            }
+            for entry in entries { if entry.name == ".git" { fail OutputError { message: "`$root` holds a git repository; choose another --out" } } }
+            for entry in entries { std.sys.Fs.remove_tree("$root/${entry.name}")? }
+        }
+        std.sys.Fs.make_dir_all(root)?
+        std.sys.write_text("$root/$MARKER", "Made by hemadoc. The next build replaces this directory.\n")?
+    } catch {
+        std.sys.IoError { kind, .. } => fail io_error(root, kind)
+        OutputError { message } => fail OutputError { message }
+    }
+    Output { root: root.clone(), written: Map.new() }
+}
+
+/// Write one file below the root. Unsafe and repeated paths are refused.
+pub fn Output.write(mut out: Output, path: str, bytes: [u8]) needs { std.sys.Fs } fails { OutputError } {
+    if !hemadoc.core.is_safe_path(path) || path == MARKER { fail OutputError { message: "refusing to write `$path`" } }
+    if out.written.contains(path) { fail OutputError { message: "two files would be written to `$path`" } }
+    out.written.insert(path.clone(), ())
+    let target = "${out.root}/$path"
+    try {
+        std.sys.Fs.make_dir_all(std.path.parent(target) ?? out.root.clone())?
+        std.sys.Fs.write(target, bytes.to_vec())?
+    } catch { std.sys.IoError { kind, .. } => fail io_error(target, kind) }
+}
+
+pub fn Output.count(out: Output) -> u64 { out.written.len() }

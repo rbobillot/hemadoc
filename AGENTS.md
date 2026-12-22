@@ -1,0 +1,18 @@
+# hemadoc
+
+A repository goes in, a static documentation site comes out. The core is written in Blood.
+
+- How to set up, test and send a change: [CONTRIBUTING.md](CONTRIBUTING.md).
+- Why things are the way they are, what is in progress, what is next: [wiki/index.md](wiki/index.md). Resuming work? Start with [wiki/status.md](wiki/status.md).
+
+## Rules
+
+1. `scripts/gate` is the definition of healthy. Run it before every commit. Never skip it, weaken a test or bypass a guard to get past it.
+2. Read the `blood-coding` skill before touching a `.blood` file. Blood is young: run `blood guide TOPIC` rather than guess.
+3. Repository contents are untrusted: Markdown, configuration, paths, file contents. They must not escape the output directory, follow a symbolic link, or put script in a page. A new input gets a hostile test.
+4. Themes depend on `content` only. Never import `core` from a theme.
+5. A snippet gets a source link only with proof. No proof: no link, and the report says why.
+6. Write the simplest code that works. The README and docs describe only what is built.
+7. Code wins over the wiki. Fix the page you find wrong.
+
+Skills are in `.agents/skills/`, agent roles in `.agents/agents/`.

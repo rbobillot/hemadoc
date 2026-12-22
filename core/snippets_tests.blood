@@ -1,0 +1,55 @@
+namespace hemadoc.core
+
+priv fn places_of(code: str, files: Vec<(str, str)>) -> Vec<Place> {
+    let m = Matcher.new(test_key())
+    let ticket = m.want(code)
+    for file in files { m.scan(file.0, file.1) }
+    m.places(ticket).to_owned()
+}
+
+test "one exact copy gives its lines" {
+    assert places_of("a\n b\nc", [("x", "z\na\n b\nc\nz")]) == [Place { path: "x", start: 2, end: 4 }]
+}
+
+test "a common indentation is allowed, a changed one isn't" {
+    assert places_of("a\n  b\n\nc", [("x", "    a\n      b\n   \n    c")]).len() == 1
+    assert places_of("a\n  b\nc", [("x", "  a\n  b\n  c")]).is_empty()
+    assert places_of("a\nb\nc", [("x", "\ta\n  b\n\tc")]).is_empty()
+}
+
+test "line endings and outer blank lines don't matter" {
+    assert places_of("\n\na\nb\nc\n\n", [("x", "a\r\nb\r\nc\r\n")]) == [Place { path: "x", start: 1, end: 3 }]
+}
+
+test "every copy is counted, in one file or several" {
+    assert places_of("a\nb\nc", [("x", "a\nb\nc\na\nb\nc"), ("y", "a\nb\nc")]).len() == 3
+}
+
+test "a near copy is no copy" {
+    assert places_of("a\nb\nc", [("x", "a\nb\nc d"), ("y", "a\nb")]).is_empty()
+}
+
+test "blocks under three lines aren't matched" {
+    assert !is_matchable("a\n\n\nb") && is_matchable("a\n\nb\nc")
+}
+
+priv fn example_of(contains: str, from: str, to: str) -> Example {
+    Example { page: "README.md", contains: contains.clone(), file: "x.rs", from: from.clone(), to: to.clone() }
+}
+
+priv fn mapping_error(example: Example, text: str) -> str {
+    try { let _ = example_place(example, text)?; "" } catch { ConfigError { message } => message }
+}
+
+test "a mapping that holds gives its lines" {
+    assert example_place(example_of("run", "fn main", "// end"), "x\nfn main() {\n run()\n} // end\n")? == Place { path: "x.rs", start: 2, end: 4 }
+    assert example_place(example_of("main", "fn main", ""), "fn main() {}\n")?.end == 1
+}
+
+test "a mapping that no longer holds says why" {
+    let text = "fn main() {\n run()\n}\nfn main2() {}\n"
+    assert mapping_error(example_of("run", "fn main", "run"), text).contains("on 2 lines")
+    assert mapping_error(example_of("run", "fn gone", "run"), text).contains("on 0 lines")
+    assert mapping_error(example_of("run", "main2", "run"), text).contains("before")
+    assert mapping_error(example_of("walk", "fn main()", "run"), text).contains("no longer contain")
+}

@@ -1,0 +1,7 @@
+# Blood's package store and build cache
+/.blood/
+# Generated sites
+/_site/
+/dist/
+# Worker checkouts
+/.claude/worktrees/

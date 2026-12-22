@@ -1,0 +1,186 @@
+namespace hemadoc.app
+
+pub const VERSION: str = "0.1.0"
+
+/// Turn a repository's READMEs, docs and code into a static documentation site.
+@derive(cli.Command)
+@cli.Command(name: "hemadoc", version: "0.1.0")
+pub enum Cli {
+    /// Build the site.
+    Build {
+        @cli.Command(value_name: "DIR", help: "A directory inside the git repository", default: ".")
+        root: str
+        @cli.Command(value_name: "DIR", help: "Where to write the site", default: "_site")
+        out: str
+        @cli.Command(value_name: "FILE", help: "Configuration, relative to the repository root", default: "hemadoc.toml")
+        config: str
+        @cli.Command(value_name: "OWNER/NAME", help: "GitHub repository; default: config, GITHUB_REPOSITORY, then origin")
+        repository: Option<str>
+        @cli.Command(value_name: "TAG|COMMIT", help: "Revision links are pinned to; default: the checked-out commit")
+        revision: Option<str>
+        @cli.Command(help: "Fail when the report has a warning")
+        strict: bool
+    }
+    /// Print content.json without rendering a site.
+    Content {
+        @cli.Command(value_name: "DIR", help: "A directory inside the git repository", default: ".")
+        root: str
+        @cli.Command(value_name: "FILE", help: "Configuration, relative to the repository root", default: "hemadoc.toml")
+        config: str
+        @cli.Command(value_name: "OWNER/NAME", help: "GitHub repository; default: config, GITHUB_REPOSITORY, then origin")
+        repository: Option<str>
+        @cli.Command(value_name: "TAG|COMMIT", help: "Revision links are pinned to; default: the checked-out commit")
+        revision: Option<str>
+    }
+}
+
+/// A failure a person can act on.
+@derive(Eq, Show)
+pub struct Failure { pub message: str }
+
+pub struct Request {
+    pub root: str
+    pub config: str
+    pub repository: Option<str>
+    pub revision: Option<str>
+}
+
+priv struct Loaded {
+    priv checkout: Checkout
+    priv site: hemadoc.content.Site
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random } {
+    try {
+        match cli.parse<Cli>(std.os.args())? {
+            .Build { root, out, config, repository, revision, strict } => {
+                build(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() }, out, strict)?
+            }
+            .Content { root, config, repository, revision } => {
+                let loaded = load(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() })?
+                std.sys.Stdio.write_out(hemadoc.content.encode(loaded.site))?
+            }
+        }
+        0
+    } catch {
+        Failure { message } => {
+            std.sys.Stdio.eprintln("hemadoc: $message")
+            1
+        }
+        std.sys.IoError { .. } => 1
+        u => cli.report(u)
+    }
+}
+
+/// Read the repository and its configuration, and assemble the content.
+pub fn load(request: Request) -> Loaded needs { std.sys.Env, std.sys.Fs, std.sys.Random } fails { Failure } {
+    try {
+        let checkout = open_checkout(request.root)?
+        let config = read_config(checkout, request.config)?
+        let name: str = request.repository.clone() ?? ""
+        if name.is_empty() { name = config.repository.clone() }
+        if name.is_empty() { name = std.sys.Env.var("GITHUB_REPOSITORY") ?? "" }
+        if name.is_empty() { name = origin_repository(checkout) }
+        if !name.is_empty() && !hemadoc.core.is_repository_name(name) { fail Failure { message: "`$name` is not an owner/name repository" } }
+        let revision = pin(mut checkout, request.revision.clone() ?? "")?
+        let repository = hemadoc.content.Repository { url: if name.is_empty() { "" } else { "https://github.com/$name" }, revision }
+        let key = std.crypto.SipKey.random()?
+        let site = provide { hemadoc.core.Source.Git(checkout) } {
+            hemadoc.core.build_site(config, repository, "hemadoc $VERSION", key)?
+        }
+        Loaded { checkout, site }
+    } catch {
+        CheckoutError { message } => fail Failure { message }
+        hemadoc.core.ConfigError { message } => fail Failure { message: "${request.config}: $message" }
+        hemadoc.core.SourceError { path, reason } => fail Failure { message: "`$path`: $reason" }
+        std.os.Errno { .. } => fail Failure { message: "the system has no random numbers" }
+        Failure { message } => fail Failure { message }
+    }
+}
+
+/// The configuration file, or defaults when the default file is absent.
+priv fn read_config(checkout: Checkout, path: str) -> hemadoc.core.Config needs { std.sys.Fs } fails { hemadoc.core.ConfigError } {
+    let present = try { std.sys.Fs.exists("${checkout.root}/$path")? } catch { std.sys.IoError { .. } => false }
+    if !present {
+        if path == "hemadoc.toml" { return hemadoc.core.Config {} }
+        fail hemadoc.core.ConfigError { message: "not found" }
+    }
+    let bytes = try { read_tracked(checkout.root, path, 1_000_000)? } catch {
+        hemadoc.core.SourceError { reason, .. } => fail hemadoc.core.ConfigError { message: reason }
+    }
+    let text = try { std.bytes.to_str(bytes)? } catch {
+        std.Malformed { .. } => fail hemadoc.core.ConfigError { message: "not UTF-8 text" }
+    }
+    hemadoc.core.parse_config(text)?
+}
+
+/// Choose the revision for links and remember its commit. A tag is kept by name, so a release
+/// site shows `v1.2.0` in its URLs.
+priv fn pin(mut checkout: Checkout, asked: str) -> str needs { std.sys.Env, std.sys.Fs } fails { Failure, CheckoutError } {
+    if !asked.is_empty() {
+        let .Some(commit) = resolve_pin(checkout, asked)? else {
+            fail Failure { message: "--revision `$asked` is not a tag or full commit hash in this repository; a branch would move under the links" }
+        }
+        checkout.commit = commit
+        return asked.clone()
+    }
+    let .Some(head) = head_commit(checkout)? else { return "" }
+    checkout.commit = head.clone()
+    if (std.sys.Env.var("GITHUB_REF_TYPE") ?? "") == "tag" {
+        let tag = std.sys.Env.var("GITHUB_REF_NAME") ?? ""
+        if resolve_pin(checkout, tag)? is .Some(commit) { if commit == head { return tag } }
+    }
+    head
+}
+
+priv fn build(request: Request, out: str, strict: bool) needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random } fails { Failure, std.sys.IoError } {
+    let loaded = load(request)?
+    let warnings = report(loaded.site)
+    if strict && warnings > 0 { fail Failure { message: "$warnings warnings with --strict; nothing was written" } }
+    let count = try { write_site(loaded, out)? } catch {
+        OutputError { message } => fail Failure { message }
+        hemadoc.core.SourceError { path, reason } => fail Failure { message: "`$path`: $reason" }
+    }
+    let linked: u64 = 0
+    let total: u64 = 0
+    for page in loaded.site.pages {
+        for snippet in page.snippets {
+            total += 1
+            if snippet.source.is_some() { linked += 1 }
+        }
+    }
+    std.sys.Stdio.write_out("Built ${loaded.site.pages.len()} pages ($count files) in $out. $linked of $total snippets link to source. $warnings warnings.\n")?
+}
+
+/// Print the checks to stderr and count the warnings.
+priv fn report(site: hemadoc.content.Site) -> u64 needs { std.sys.Stdio } {
+    let warnings: u64 = 0
+    for check in site.checks {
+        let label = if check.severity is .Warning { "warning" } else { "info" }
+        if check.severity is .Warning { warnings += 1 }
+        let place = if check.page.is_empty() { "" } else { " ${check.page}:" }
+        std.sys.Stdio.eprintln("$label[${check.code}]$place ${printable(check.message)}")
+    }
+    warnings
+}
+
+/// Repository text must not send control sequences to a terminal or commands to a CI log.
+priv fn printable(text: str) -> str {
+    let out: str = ""
+    for c in text.chars() { if c < 0x20 || (c >= 0x7F && c < 0xA0) { out.push(" ") } else { std.text.push_char(mut out, c) } }
+    out
+}
+
+priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails { OutputError, hemadoc.core.SourceError } {
+    let out = open_output(root)?
+    out.write("content.json", hemadoc.content.encode(loaded.site))?
+    for asset in loaded.site.assets {
+        out.write(asset.path, read_tracked(loaded.checkout.root, asset.source, hemadoc.core.MAX_IMAGE)?)?
+    }
+    if loaded.site.theme.preset != "none" {
+        let theme = hemadoc.theme.Theme.new(loaded.site)
+        for i in 0..loaded.site.pages.len() { out.write(loaded.site.pages[i].path, theme.page(loaded.site, i))? }
+        for file in theme.files(loaded.site) { out.write(file.path, file.text)? }
+    }
+    out.count()
+}

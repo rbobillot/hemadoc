@@ -1,0 +1,145 @@
+namespace hemadoc.core
+
+priv fn article(markdown: str) -> Article {
+    render_article(markdown, "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), test_key())
+}
+
+priv fn html(markdown: str) -> str { article(markdown).html.trim().clone() }
+
+test "the first heading is the title and the first paragraph the description" {
+    let a = article("# Hello *you*\n\n[![ci](https://x.io/b.svg)](https://x.io)\n\nIt `works` well.\n\n## Next\n")
+    assert a.title == "Hello you"
+    assert a.description == "It works well."
+    assert !a.html.contains("<h1")
+    assert a.headings.len() == 2 && a.headings[1].id == "next" && a.headings[1].level == 2
+}
+
+test "front matter names the page and never shows" {
+    let a = article("---\ntitle: \"Set up\"\ndescription: Do it\ntags: [x]\n---\n# Other\n\nBody\n\n```sh\nls\n```\n")
+    assert a.title == "Set up" && a.description == "Do it"
+    assert !a.html.contains("tags")
+    assert a.fences[0].line == 10
+    assert html("---\nnot front matter\n").contains("not front matter")
+}
+
+test "repeated headings get GitHub's numbered anchors" {
+    let a = article("## A\n## A\n## A-1\n## A\n## !\n")
+    let ids = std.text.join([h.id.clone() for h in a.headings], " ")
+    assert ids == "a a-1 a-1-1 a-2 section"
+}
+
+test "code blocks become snippets with exact text" {
+    let a = article("- x\n\n  ```rust,ignore\n  let a = \"<b>\"\n\n    b\n  ```\n")
+    assert a.fences.len() == 1
+    assert a.fences[0] == Fence { language: "rust", code: "let a = \"<b>\"\n\n  b", line: 3 }
+    assert a.html.contains("<hd-snippet data-id=\"s1\"><pre><code>let a = &quot;&lt;b&gt;&quot;")
+    assert !a.text.contains("let a")
+}
+
+test "blocks render" {
+    assert html("- a\n- b\n") == "<ul><li>a</li><li>b</li></ul>"
+    assert html("3. a\n\n   b\n") == "<ol start=\"3\"><li><p>a</p><p>b</p></li></ol>"
+    assert html("- [x] a\n") == "<ul><li class=\"task\"><input type=\"checkbox\" disabled checked> a</li></ul>"
+    assert html("> > a\n") == "<blockquote><blockquote><p>a</p></blockquote></blockquote>"
+    assert html("a  \nb\n***\n") == "<p>a<br>\nb</p><hr>"
+}
+
+test "tables keep alignment and escape their cells" {
+    let out = html("|a|b|\n|-|-:|\n|`x\\|y`|<b>1</b>|\n|2|\n")
+    assert out.contains("<th>a</th><th class=\"right\">b</th>")
+    assert out.contains("<td><code>x|y</code></td><td class=\"right\"><b>1</b></td>")
+    assert out.ends_with("</tbody></table></div>")
+}
+
+test "GitHub alerts are marked" {
+    assert html("> [!WARNING]\n> Hot *stuff*\n") == "<blockquote class=\"alert alert-warning\"><p class=\"alert-title\">Warning</p>\n<p>Hot <em>stuff</em></p></blockquote>"
+    assert html("> [!NOTE] inline\n").contains("[!NOTE] inline")
+}
+
+test "links and images resolve, and broken ones keep their text" {
+    let a = article("[b](b%20c.md) ![pic *x*](img/x.png \"T\") [gone](no.md) <me@x.io>")
+    assert a.html.contains("<a href=\"b%20c.html\">b</a>")
+    assert a.html.contains("<img src=\"img/x.png\" alt=\"pic x\" loading=\"lazy\" title=\"T\">")
+    assert a.html.contains(" gone ")
+    assert a.html.contains("<a href=\"mailto:me@x.io\">me@x.io</a>")
+    assert a.images.len() == 1 && a.images[0] == "docs/img/x.png"
+    assert a.problems.len() == 1 && a.problems[0].code == "link-missing"
+}
+
+test "README HTML keeps its layout" {
+    let a = article("<h1 align=\"center\">\n  <img src=\"img/x.png\" width=\"100\" onerror=x> My <b>Tool</b>\n</h1>\n\n<details open><summary>More</summary>\n\n**md** inside\n\n</details>\n")
+    assert a.title == "My Tool"
+    assert a.html.contains("<div class=\"hd-h1\" align=\"center\">")
+    assert a.html.contains("<img src=\"img/x.png\" loading=\"lazy\" width=\"100\">")
+    assert a.html.contains("<details open><summary>More</summary>")
+    assert a.html.contains("<strong>md</strong> inside")
+    assert a.html.contains("</details>")
+}
+
+test "raw HTML can't break out of its container" {
+    assert html("- a <b>x\n- </li></ul></div>b").replace("\n", "") == "<ul><li>a <b>x</b></li><li>b</li></ul>"
+    assert html("</article></main><p>x").replace("\n", "") == "<p>x</p>"
+    assert html("<div><div>\n") == "<div><div>\n</div></div>"
+}
+
+/// Whether `markup` holds a tag or attribute that could run script.
+priv fn is_inert(markup: str) -> bool {
+    let low = std.text.ascii_lower_str(markup)
+    for word in ["<script", "<style", "<iframe", "<object", "<embed", "<svg", "<math", "<form", "<base", "<meta", "<link", " onerror", " onload", " onclick", " style=", "href=\"javascript", "href=\"data", "src=\"data", "src=\"javascript", "href=\"vbscript"] {
+        if low.contains(word) { return false }
+    }
+    true
+}
+
+test "script injection fails in every form" {
+    let hostile: Vec<str> = [
+        "<script>alert(1)</script>", "<SCRIPT\n>alert(1)</SCRIPT >", "a <script>alert(1)</script> b"
+        "<img src=x onerror=alert(1)>", "<img src=\"img/x.png\" OnError=\"alert(1)\">", "<img/src=\"img/x.png\"/onerror=alert(1)>"
+        "<svg onload=alert(1)><a href=x></a></svg>", "<math><mi xlink:href=\"data:x,<script>\">", "<iframe srcdoc=\"<script>x</script>\"></iframe>"
+        "[x](javascript:alert(1))", "[x](JaVaScript&#58;alert(1))", "[x](<java\tscript:alert(1)>)", "![x](data:image/svg+xml,x)"
+        "<a href=\"javascript:alert(1)\">x</a>", "<a href=\"&#106;avascript:alert(1)\">x</a>", "<a href='java&Tab;script:alert(1)'>x</a>"
+        "<a href=\"javascript&colon;alert(1)\">x</a>", "<a href=\"&#x6A;avascript:alert(1)\">x</a>", "<a href=java&NewLine;script:alert(1)>x</a>"
+        "<a style=\"background:url(x)\" class=\"hd-search\" id=\"hd:search\">x</a>", "<base href=\"//evil\">", "<meta http-equiv=refresh content=0>"
+        "<form action=x><button>go</button></form>", "<link rel=stylesheet href=x>", "<style>*{}</style>", "<!--><script>alert(1)</script>-->"
+        "<details ontoggle=alert(1) open>", "<source srcset=\"javascript:x 1x\">", "```\"><script>\nx\n```", "`</code><script>`"
+        "[x]: javascript:alert(1)\n\n[x]", "<https://x.io/\"onclick=alert(1)>", "[a](https://x.io \"\\\" onclick=alert(1) \\\"\")"
+        "<img alt=\"\"onerror=\"x\" src=\"img/x.png\">", "<scr<script>ipt>alert(1)</script>", "<textarea></textarea><script>x</script>"
+    ]
+    for markdown in hostile {
+        let out = article(markdown).html
+        // Text that merely spells an attribute is escaped; look only at markup.
+        assert is_inert(tags_only(out))
+        assert !out.contains("hd:search")
+    }
+}
+
+/// Every tag of `markup`, with quoted text values emptied so only names and URLs remain.
+priv fn tags_only(markup: str) -> str {
+    let out: str = ""
+    for piece in markup.split("<") {
+        let end = std.text.find(piece, ">") ?? 0
+        let tag: str = piece[0..end].clone()
+        for safe in [" title=\"", " alt=\""] {
+            let at = std.text.find(tag, safe) ?? tag.len()
+            if at < tag.len() {
+                let value = at + safe.len()
+                let close = std.text.find_from(tag, "\"", value) ?? tag.len()
+                tag = "${tag[0..value]}${tag[close..tag.len()]}"
+            }
+        }
+        out.push("<$tag>")
+    }
+    out
+}
+
+test "deeply nested input stays bounded and balanced" {
+    let deep: str = ""
+    for _i in 0..5000 { deep.push("<div>") }
+    let a = article(deep)
+    assert a.html.split("<div>").len() == 65
+    assert a.html.split("</div>").len() == 65
+    let quotes: str = ""
+    for _i in 0..2000 { quotes.push("> ") }
+    quotes.push("x")
+    assert article(quotes).html.contains("<p>x</p>")
+}

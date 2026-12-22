@@ -1,0 +1,9 @@
+namespace hemadoc.theme
+
+pub struct File { pub path: str, pub text: str }
+pub struct Theme { pub preset: str }
+pub fn Theme.new(site: hemadoc.content.Site) -> Theme { Theme { preset: site.theme.preset.clone() } }
+pub fn Theme.page(_theme: Theme, site: hemadoc.content.Site, i: u64) -> str {
+    "<!doctype html><meta charset=\"utf-8\"><title>${site.pages[i].id}</title>${site.pages[i].html}"
+}
+pub fn Theme.files(_theme: Theme, _site: hemadoc.content.Site) -> Vec<File> { [] }

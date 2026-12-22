@@ -1,0 +1,258 @@
+/// The allow-list for HTML written inside Markdown. READMEs use it for centred logos, badges,
+/// `<details>` and `<kbd>`. Unknown tags vanish and their text stays; scripts, styles and
+/// embedded documents vanish with their content; no `style`, `class` or `on..` attribute passes.
+namespace hemadoc.core
+
+const ALLOWED_TAGS: str = " a abbr b blockquote br center code dd del details div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p picture pre q s samp small source span strong sub summary sup table tbody td tfoot th thead tr u ul var wbr "
+const VOID_TAGS: str = " br hr img source wbr "
+/// Elements whose content is dropped too, up to their end tag.
+const DROPPED_TAGS: str = " script style iframe object embed template noscript svg math textarea select title xmp noembed noframes plaintext "
+
+priv struct Attribute { priv name: str, priv value: str }
+
+priv fn listed(names: str, name: str) -> bool { !name.is_empty() && names.contains(" $name ") }
+
+/// Copy raw HTML to the page through the allow-list.
+priv fn raw_html(mut w: Writer, links: Links, html: [u8]) {
+    let i: u64 = 0
+    while i < html.len {
+        let open = std.bytes.find_byte(html, i, html.len, '<')
+        raw_text(mut w, html[i..open])
+        if open == html.len { return }
+        if has_at(html, open, "<!--") {
+            let close = std.bytes.find(html, open + 4, html.len, b"-->")
+            i = if close == html.len { close } else { close + 3 }
+            continue
+        }
+        let closing = open + 1 < html.len && html[open + 1] == '/'
+        let name_at = if closing { open + 2 } else { open + 1 }
+        let name_end = name_at
+        while name_end < html.len && (is_letter(html[name_end]) || is_digit(html[name_end]) || html[name_end] == '-') { name_end += 1 }
+        if name_end == name_at {
+            // `<!DOCTYPE`, `<?xml` and a bare `<`.
+            let markup = name_at < html.len && (html[name_at] == '!' || html[name_at] == '?')
+            if markup { i = after_byte(html, open, '>') } else { w.out.push_str("&lt;"); i = open + 1 }
+            continue
+        }
+        let written = text_of(html[name_at..name_end])
+        let name = lower(written, 0, written.len())
+        let attributes: Vec<Attribute> = []
+        i = read_attributes(html, name_end, mut attributes)
+        if closing { if name == "a" { close_link(mut w) }; close_raw_tag(mut w, name); continue }
+        if listed(DROPPED_TAGS, name) { i = skip_element(html, i, name); continue }
+        if listed(ALLOWED_TAGS, name) { open_raw_tag(mut w, links, name, attributes) }
+    }
+}
+
+priv fn after_byte(text: [u8], from: u64, c: u8) -> u64 {
+    let at = std.bytes.find_byte(text, from, text.len, c)
+    if at == text.len { at } else { at + 1 }
+}
+
+/// The position after `</name ..>`, or the end of this piece of HTML.
+priv fn skip_element(html: [u8], from: u64, name: str) -> u64 {
+    let i = from
+    while i < html.len {
+        let at = std.bytes.find(html, i, html.len, b"</")
+        if at == html.len { return at }
+        let end = at + 2 + name.len()
+        if end <= html.len && std.bytes.eq_ignore_ascii_case(html, at + 2, end, name) { return after_byte(html, end, '>') }
+        i = at + 2
+    }
+    html.len
+}
+
+/// Read attributes up to the tag's `>` and return the position after it. Values are decoded.
+priv fn read_attributes(html: [u8], from: u64, mut out: Vec<Attribute>) -> u64 {
+    let i = from
+    while i < html.len && html[i] != '>' {
+        if html[i] <= ' ' || html[i] == '/' { i += 1; continue }
+        let start = i
+        while i < html.len && html[i] > ' ' && html[i] != '=' && html[i] != '>' && html[i] != '/' { i += 1 }
+        if i == start { i += 1; continue }
+        let raw = text_of(html[start..i])
+        let name = lower(raw, 0, raw.len())
+        while i < html.len && html[i] <= ' ' { i += 1 }
+        if i >= html.len || html[i] != '=' { out.push(Attribute { name, value: "" }); continue }
+        i += 1
+        while i < html.len && html[i] <= ' ' { i += 1 }
+        if i >= html.len { break }
+        let from_value = i
+        let to_value = i
+        if html[i] == '"' || html[i] == '\'' {
+            from_value = i + 1
+            to_value = std.bytes.find_byte(html, from_value, html.len, html[i])
+            i = if to_value == html.len { to_value } else { to_value + 1 }
+        } else {
+            while i < html.len && html[i] > ' ' && html[i] != '>' { i += 1 }
+            to_value = i
+        }
+        out.push(Attribute { name, value: decode_entities(text_of(html[from_value..to_value])) })
+    }
+    if i < html.len { i + 1 } else { i }
+}
+
+/// Undo the character references that matter for judging a URL. Anything unknown stays as
+/// written and is escaped on output, so it can't turn into markup.
+priv fn decode_entities(value: str) -> str {
+    if !value.contains("&") { return value.clone() }
+    let bytes: [u8] = value
+    let out: str = ""
+    let i: u64 = 0
+    while i < bytes.len {
+        let next = std.bytes.find_byte(bytes, i, bytes.len, '&')
+        out.push(text_of(bytes[i..next]))
+        if next == bytes.len { break }
+        i = next + 1
+        let end = i
+        while end < bytes.len && end < i + 12 && (is_letter(bytes[end]) || is_digit(bytes[end]) || bytes[end] == '#') && bytes[end] < 0x80 { end += 1 }
+        let name = text_of(bytes[i..end])
+        let scalar = entity_scalar(name)
+        if scalar == 0 { out.push("&"); continue }
+        std.text.push_char(mut out, std.text.Char.check(scalar) ?? std.text.Char(0xFFFD))
+        i = if end < bytes.len && bytes[end] == ';' { end + 1 } else { end }
+    }
+    out
+}
+
+/// The scalar a reference names, or 0. Control characters stay controls: URL checks refuse them.
+priv fn entity_scalar(name: str) -> u32 {
+    let numeric: Option<u64> = if name.starts_with("#x") || name.starts_with("#X") {
+        (try std.num.parse_u64_radix(name[2..name.len()], 16)).ok()
+    } else if name.starts_with("#") {
+        (try std.num.parse_u64(name[1..name.len()])).ok()
+    } else { .None }
+    if numeric is .Some(n) {
+        let valid = n > 0 && n <= 0x10FFFF && !(n >= 0xD800 && n <= 0xDFFF)
+        return if valid { n.to_u32() } else { 0xFFFD }
+    }
+    match name {
+        "amp" => '&', "lt" => '<', "gt" => '>', "quot" => '"', "apos" => '\''
+        "colon" => ':', "Tab" => '\t', "NewLine" => '\n', "sol" => '/', "bsol" => '\\', "nbsp" => 0xA0
+        _ => 0
+    }
+}
+
+/// Text between raw tags. Well-formed character references pass; everything else is escaped.
+priv fn raw_text(mut w: Writer, text: [u8]) {
+    let from: u64 = 0
+    let i: u64 = 0
+    while i < text.len {
+        if text[i] == '&' {
+            let end = i + 1
+            while end < text.len && end < i + 32 && (is_letter(text[end]) || is_digit(text[end]) || text[end] == '#') { end += 1 }
+            if end < text.len && text[end] == ';' && end > i + 1 {
+                escape_into(mut w.out, text[from..i])
+                w.out.push_bytes(text[i..end + 1])
+                from = end + 1
+                i = from
+                continue
+            }
+        }
+        i += 1
+    }
+    escape_into(mut w.out, text[from..text.len])
+    w.text.push_bytes(text)
+}
+
+priv fn is_length(value: str) -> bool {
+    let bytes: [u8] = value
+    if bytes.len == 0 || bytes.len > 8 { return false }
+    for i in 0..bytes.len {
+        let unit = (i + 1 == bytes.len && bytes[i] == '%') || (i > 0 && (bytes[i] == 'p' || bytes[i] == 'x'))
+        if !is_digit(bytes[i]) && !unit { return false }
+    }
+    true
+}
+
+/// An author's anchor. Theme elements use `hd:` ids, which this can't spell.
+priv fn is_anchor(value: str) -> bool {
+    let bytes: [u8] = value
+    if bytes.len == 0 || bytes.len > 200 { return false }
+    for i in 0..bytes.len {
+        if !(is_letter(bytes[i]) || is_digit(bytes[i]) || bytes[i] == '-' || bytes[i] == '.') { return false }
+    }
+    true
+}
+
+/// A `srcset` whose every candidate resolves, or `None`.
+priv fn source_set(mut w: Writer, links: Links, value: str) -> Option<str> {
+    let out: str = ""
+    for candidate in value.split(",") {
+        let words = std.text.split_whitespace(candidate)
+        if words.is_empty() || words.len() > 2 { return .None }
+        let .Some(url) = image_url(mut w, links, words[0]) else { return .None }
+        if !out.is_empty() { out.push(", ") }
+        out.push(url)
+        if words.len() == 2 {
+            if !is_anchor(words[1]) { return .None }
+            out.push(" ${words[1]}")
+        }
+    }
+    .Some(out)
+}
+
+priv fn push_attribute(mut w: Writer, name: str, value: str) {
+    w.out.push_str(" $name=\"${escape(value)}\"")
+}
+
+priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Attribute>) {
+    let void = listed(VOID_TAGS, name)
+    if !void && w.raw_depth >= MAX_RAW_DEPTH { return }
+    // Resolve first: an image without a usable source shows its description instead.
+    let source: str = ""
+    if name == "img" || name == "source" {
+        for a in attributes {
+            if name == "img" && a.name == "src" { source = image_url(mut w, links, a.value) ?? "" }
+            if name == "source" && a.name == "srcset" { source = source_set(mut w, links, a.value) ?? "" }
+        }
+        if source.is_empty() {
+            if name == "img" { for a in attributes { if a.name == "alt" { w.out.push_str(escape(a.value)) } } }
+            return
+        }
+    }
+    // The page already has an `h1`: a raw one keeps its look, not its rank.
+    let is_title = name == "h1"
+    let tag: str = if is_title { "div" } else if name == "center" { "div" } else { name.clone() }
+    w.out.push_byte('<')
+    w.out.push_str(tag)
+    if is_title { w.out.push_str(" class=\"hd-h1\"") }
+    if name == "center" { w.out.push_str(" align=\"center\"") }
+    if name == "img" { push_attribute(mut w, "src", source); w.out.push_str(" loading=\"lazy\"") }
+    if name == "source" { push_attribute(mut w, "srcset", source) }
+    let seen: str = " "
+    for a in attributes {
+        if listed(seen, a.name) { continue }
+        seen.push("${a.name} ")
+        match a.name {
+            "href" => if name == "a" { if link_url(mut w, links, a.value, .Link) is .Some(url) { push_attribute(mut w, "href", url) } }
+            "alt" => if name == "img" { push_attribute(mut w, "alt", a.value) }
+            "title" => push_attribute(mut w, "title", a.value)
+            "id" | "name" => if is_anchor(a.value) && !listed(seen, "anchor") {
+                push_attribute(mut w, "id", a.value)
+                seen.push("anchor ")
+            }
+            "align" => if a.value == "center" || a.value == "left" || a.value == "right" { push_attribute(mut w, "align", a.value) }
+            "width" | "height" | "colspan" | "rowspan" => if is_length(a.value) { push_attribute(mut w, a.name, a.value) }
+            "media" => if name == "source" { push_attribute(mut w, "media", a.value) }
+            "open" => if name == "details" { w.out.push_str(" open") }
+            _ => ()
+        }
+    }
+    w.out.push_byte('>')
+    if void { return }
+    w.open.push(Open { tag, raw: true })
+    w.raw_depth += 1
+    if is_title && w.title.is_empty() && w.title_from.is_none() { w.title_from = .Some(w.text.len()) }
+}
+
+priv fn close_raw_tag(mut w: Writer, name: str) {
+    if name == "h1" && w.title_from is .Some(from) {
+        w.title = squeeze(text_of(w.text.view_of()[from..w.text.len()]))
+        w.title_from = .None
+    }
+    if listed(ALLOWED_TAGS, name) && !listed(VOID_TAGS, name) {
+        close_raw(mut w, if name == "h1" || name == "center" { "div" } else { name })
+    }
+    w.text.push_byte(' ')
+}

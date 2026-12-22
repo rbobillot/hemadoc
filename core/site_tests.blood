@@ -1,0 +1,122 @@
+namespace hemadoc.core
+
+priv fn github() -> hemadoc.content.Repository {
+    hemadoc.content.Repository { url: "https://github.com/o/r", revision: "abc123" }
+}
+
+/// Build a site from files in memory.
+priv fn site_of(files: Vec<(str, str)>, config: str, edited: Vec<str>) -> hemadoc.content.Site fails { SourceError, ConfigError } {
+    let tree: Map<str, str> = Map.new()
+    for file in files { tree.insert(file.0.clone(), file.1.clone()) }
+    provide { Source.Memory(tree, edited) } { build_site(parse_config(config)?, github(), "test", test_key())? }
+}
+
+priv fn error_of(files: Vec<(str, str)>, config: str) -> str {
+    try { let _ = site_of(files, config, [])?; "" } catch {
+        ConfigError { message } => message
+        SourceError { path, reason } => "$path: $reason"
+    }
+}
+
+priv fn nav_text(site: hemadoc.content.Site) -> str {
+    std.text.join(["${g.title}[${std.text.join([i.page.clone() for i in g.items], ",")}]" for g in site.navigation], " ")
+}
+
+priv const CODE: str = "fn a() {\n  one()\n  two()\n}\n"
+priv const QUOTE: str = "# T\n\nHi.\n\n```rust\nfn a() {\n  one()\n  two()\n}\n```\n"
+
+test "a bare repository becomes a site" {
+    let site = site_of([
+        ("README.md", "# Tool\n\nDoes things.\n\n## Quick start\n"), ("docs/use.md", "# Use it\n\nLike so."), ("docs/deep/README.md", "# Deep"), ("docs/deep/x.md", "# X")
+        ("lib/README.md", "no heading"), ("CONTRIBUTING.md", "# Help"), ("src/main.rs", "x"), ("notes.md", "no"), (".github/README.md", "no"), ("node_modules/p/README.md", "no")
+    ], "", [])?
+    assert site.title == "Tool" && site.description == "Does things."
+    assert nav_text(site) == "Guides[docs/use] Deep[docs/deep/index,docs/deep/x] Packages[lib/index] Project[CONTRIBUTING]"
+    assert site.navigation[1].items[0].title == "Overview"
+    assert site.home.page == "index"
+    assert site.home.start == .Some(hemadoc.content.Link { label: "Quick start", href: "#quick-start" })
+    assert site.home.cards.len() == 2 && site.home.cards[0].href == "docs/use.html"
+    assert site.pages.len() == 6
+    let .Some(lib) = site.page("lib/index") else { fail ConfigError { message: "no lib" } }
+    assert lib.title == "lib" && lib.source_url == "https://github.com/o/r/blob/abc123/lib/README.md"
+    assert hemadoc.content.encode(site).starts_with("{\"schema\":1,")
+}
+
+test "a verbatim snippet links to its lines at the pinned revision" {
+    let site = site_of([("README.md", QUOTE), ("src/a.rs", "// x\n${CODE}")], "", [])?
+    let .Some(source) = site.pages[0].snippets[0].source else { fail ConfigError { message: site.pages[0].snippets[0].reason.clone() } }
+    assert source.kind is .Exact
+    assert source.url == "https://github.com/o/r/blob/abc123/src/a.rs#L2-L5"
+    assert site.checks.is_empty()
+}
+
+priv fn reason_for(files: Vec<(str, str)>, edited: Vec<str>) -> str fails { SourceError, ConfigError } {
+    let site = site_of(files, "", edited)?
+    let snippet = site.pages[0].snippets[0].clone()
+    assert_unlinked(snippet, site.checks)
+    snippet.reason
+}
+
+priv fn assert_unlinked(snippet: hemadoc.content.Snippet, checks: Vec<hemadoc.content.Check>) {
+    assert snippet.source.is_none()
+    assert checks.len() == 1 && checks[0].code == "snippet-unlinked" && checks[0].message.starts_with("README.md:5: ")
+}
+
+test "no proof, no link, and the report says why" {
+    assert reason_for([("README.md", QUOTE), ("a.rs", "fn b() {}")], [])?.contains("no tracked file")
+    assert reason_for([("README.md", QUOTE), ("a.rs", CODE), ("b.rs", CODE)], [])? == "several places hold these lines: a.rs:1, b.rs:1"
+    assert reason_for([("README.md", QUOTE), ("a.rs", CODE)], ["a.rs"])?.contains("differs from revision")
+    assert reason_for([("README.md", "# T\n\nHi.\n\n```\na\nb\n```\n"), ("a", "a\nb\n")], [])?.contains("shorter than")
+}
+
+test "other Markdown is never a source" {
+    assert reason_for([("README.md", QUOTE), ("notes.md", QUOTE)], [])?.contains("no tracked file")
+}
+
+priv const MAPPING: str = "[[example]]\npage = \"README.md\"\ncontains = \"one()\"\nfile = \"a.rs\"\nfrom = \"fn long\"\nto = \"// end\"\n"
+priv const SHORT: str = "# T\n\n```rust\none()\n```\n"
+
+test "a reviewed mapping links a shortened snippet" {
+    let site = site_of([("README.md", SHORT), ("a.rs", "fn long() {\n  zero()\n  one()\n} // end\n")], MAPPING, [])?
+    let .Some(source) = site.pages[0].snippets[0].source else { fail ConfigError { message: "no link" } }
+    assert source.kind is .Example && source.start == 1 && source.end == 4
+}
+
+test "a stale mapping fails the build" {
+    assert error_of([("README.md", SHORT), ("a.rs", "fn long() {\n  uno()\n} // end\n")], MAPPING).contains("no longer contain")
+    assert error_of([("README.md", SHORT), ("a.rs", "gone")], MAPPING).contains("on 0 lines")
+    assert error_of([("README.md", SHORT)], MAPPING).contains("not a tracked file")
+    assert error_of([("README.md", "# T\n"), ("a.rs", "x")], MAPPING).contains("0 snippets hold that text")
+    assert error_of([("x/README.md", SHORT), ("a.rs", "x")], MAPPING).contains("not part of the site")
+}
+
+test "navigation can be written by hand" {
+    let files: Vec<(str, str)> = [("README.md", "# T"), ("docs/a.md", "# A"), ("docs/b.md", "# B")]
+    let site = site_of(files, "[[navigation]]\ntitle = \"Learn\"\npages = [\"docs/b.md\"]\n", [])?
+    assert nav_text(site) == "Learn[docs/b]"
+    assert site.checks.len() == 1 && site.checks[0].code == "page-unlisted"
+    assert error_of(files, "[[navigation]]\ntitle = \"L\"\npages = [\"docs/zz.md\"]\n").contains("`docs/zz.md` is not a page")
+}
+
+test "images are listed once, and unsafe SVG never" {
+    let site = site_of([("README.md", "# T\n\n![a](a.svg) ![b](b.svg) ![b](./b.svg)"), ("a.svg", "<svg onload=x>"), ("b.svg", "<svg/>")], "", [])?
+    assert site.assets.len() == 1 && site.assets[0].source == "b.svg"
+    assert site.checks.len() == 1 && site.checks[0].code == "image-unsafe"
+}
+
+test "two files can't share an output page" {
+    let site = site_of([("docs/README.md", "# R"), ("docs/index.md", "# I")], "", [])?
+    assert site.pages.len() == 1 && site.pages[0].title == "R" && site.checks[0].code == "page-skipped"
+}
+
+test "an empty repository says what to do" {
+    assert error_of([("a.rs", "x")], "").contains("add a README.md")
+}
+
+test "a file too large to search is reported" {
+    let big: str = ""
+    for _ in 0..100_001 { big.push("0123456789") }
+    let site = site_of([("README.md", QUOTE), ("a.rs", CODE), ("data.txt", big)], "", [])?
+    assert site.pages[0].snippets[0].source.is_some()
+    assert site.checks.len() == 1 && site.checks[0].code == "file-unsearched"
+}
