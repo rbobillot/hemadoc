@@ -35,6 +35,7 @@ together \
 together \
   "cli: scripts/test-cli dist/hemadoc" \
   "site: scripts/test-site.mjs dist/hemadoc" \
+  "themes: scripts/test-themes.mjs dist/hemadoc" \
   "self: dist/hemadoc build --strict --out dist/site"
 [ $failed = 0 ] || { echo "gate: red (logs in $logs)"; exit 1; }
 echo "gate: green"

@@ -1,0 +1,40 @@
+#!/usr/bin/env node
+// A complete theme in one file: content.json in, HTML out. Usage: node build.mjs SITE_DIR
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, posix } from 'node:path'
+
+const dir = process.argv[2] ?? '_site'
+const site = JSON.parse(readFileSync(join(dir, 'content.json'), 'utf8'))
+if (site.schema !== 1) throw new Error(`This theme reads schema 1, not ${site.schema}`)
+
+const escape = text => text.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+const url = (from, to) => posix.relative(posix.dirname(from), to).split('/').map(encodeURIComponent).join('/')
+const pages = new Map(site.pages.map(page => [page.id, page]))
+
+// `page.html` is already safe. Everything else is plain text and must be escaped.
+const snippet = ({ language, html, source }) => `<figure>
+  <figcaption>${escape(language)}${source ? ` <a href="${escape(source.url)}">${escape(source.path)}:${source.start}</a>` : ''}</figcaption>
+  <pre><code>${html}</code></pre></figure>`
+
+const article = page => page.html.replace(/<hd-snippet data-id="(s\d+)">.*?<\/hd-snippet>/gs,
+  (whole, id) => { const found = page.snippets.find(s => s.id === id); return found ? snippet(found) : whole })
+
+const menu = from => site.navigation.map(group => `<h2>${escape(group.title)}</h2><ul>${group.items
+  .map(item => `<li><a href="${url(from.path, pages.get(item.page).path)}">${escape(item.title)}</a></li>`).join('')}</ul>`).join('')
+
+for (const page of site.pages) {
+  const file = join(dir, page.path)
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, `<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escape(page.title)}</title><link rel="stylesheet" href="${url(page.path, 'theme.css')}">
+<nav>${menu(page)}</nav>
+<main><h1>${escape(page.title)}</h1>${article(page)}</main></html>
+`)
+}
+writeFileSync(join(dir, 'theme.css'), `body { display: grid; grid-template-columns: 14rem minmax(0, 44rem); gap: 3rem; margin: 2rem; font: 1rem/1.6 system-ui }
+nav h2 { font-size: .9rem } nav ul { padding: 0; list-style: none } pre { overflow: auto; padding: 1rem; background: #f4f4f4 }
+.tok-keyword { color: #6b2fa8 } .tok-string { color: #1b6b42 } .tok-comment { color: #5b6468 }
+@media (max-width: 50rem) { body { display: block } }
+`)
+console.log(`Drew ${site.pages.length} pages in ${dir}`)

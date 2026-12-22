@@ -29,14 +29,14 @@ for (const [path, text] of Object.entries(files)) { mkdirSync(join(repo, path, '
 const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } })
 git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'x')
 mkdirSync(join(work, 'www'))
-const build = palette => {
-  const site = join(work, 'www', palette)
-  writeFileSync(join(repo, 'hemadoc.toml'), `[theme]\npalette = "${palette}"\n`)
+const build = look => {
+  const [preset, palette] = look.split('-'), site = join(work, 'www', look)
+  writeFileSync(join(repo, 'hemadoc.toml'), `[theme]\npreset = "${preset}"\npalette = "${palette}"\n`)
   execFileSync(binary, ['build', '--root', repo, '--out', site, '--repository', 'owner/pump'], { stdio: 'pipe' })
   return site
 }
-const palettes = ['green', 'violet', 'ember', 'crimson']
-const [site] = palettes.map(build)
+const looks = ['grove', 'paper'].flatMap(preset => ['green', 'violet', 'ember', 'crimson'].map(palette => `${preset}-${palette}`))
+const [site] = looks.map(build)
 const pages = readdirSync(site, { recursive: true }).filter(p => p.endsWith('.html')).sort()
 
 // ---- Every link leads somewhere
@@ -65,7 +65,7 @@ const server = createServer((request, response) => {
   response.end(readFileSync(file))
 })
 await new Promise(done => server.listen(0, '127.0.0.1', done))
-const host = `http://127.0.0.1:${server.address().port}/`, base = `${host}green/`
+const host = `http://127.0.0.1:${server.address().port}/`, base = `${host}grove-green/`
 const browser = await launch()
 
 // The parts share nothing but the server and the browser, so they run at the same time.
@@ -74,12 +74,12 @@ const part = run => parts.push(run().catch(error => { failures.push(error.stack)
 
 const wait = (tab, condition) => tab.evaluate(`for (let i = 0; i < 60; i++) { if (${condition}) return true; await new Promise(d => setTimeout(d, 50)) } return false`)
 
-for (const width of [320, 390, 768, 1024, 1440]) part(async () => {
+for (const look of ['grove-green', 'paper-green']) for (const width of [320, 390, 768, 1024, 1440]) part(async () => {
   const tab = await browser.tab({ width, height: 800, phone: width < 700 })
   for (const page of pages) {
-    await tab.open(base + page)
+    await tab.open(`${host}${look}/${page}`)
     const wide = await tab.evaluate(`return document.scrollingElement.scrollWidth > ${width} ? [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > ${width} + 1).slice(0, 3).map(e => e.outerHTML.slice(0, 80)).join(' | ') || 'page' : ''`)
-    check(`${page} at ${width}px: no sideways scrolling`, !wide, wide)
+    check(`${look} ${page} at ${width}px: no sideways scrolling`, !wide, wide)
     check(`${page}: hostile script did not run`, await tab.evaluate('return typeof window.hacked') === 'undefined')
   }
   check(`no browser errors at ${width}px`, tab.problems.length === 0, [...new Set(tab.problems)].join(' / '))
@@ -177,13 +177,13 @@ const contrast = `
     if (ratio < (size >= 24 ? 3 : 4.5)) bad.add((e.className || e.tagName) + ' ' + ratio.toFixed(2))
   }
   return [...bad].join(', ')`
-for (const palette of palettes) {
+for (const look of looks) {
   for (const mode of ['light', 'dark']) part(async () => {
     const tab = await browser.tab({ width: 1440, mode })
     for (const page of ['index.html', 'docs/guide.html']) {
-      await tab.open(host + palette + '/' + page)
+      await tab.open(host + look + '/' + page)
       const low = await tab.evaluate(contrast)
-      check(`contrast: ${palette} ${mode} ${page}`, !low, low)
+      check(`contrast: ${look} ${mode} ${page}`, !low, low)
     }
     await tab.close()
   })

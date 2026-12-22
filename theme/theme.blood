@@ -5,7 +5,10 @@ namespace hemadoc.theme
 pub struct File { pub path: str, pub text: str }
 
 pub struct Theme {
+    priv preset: str
     priv palette: str
+    /// Whether the landing page is a hero and cards above the README, or the README alone.
+    priv hero: bool
     /// Whether every sidebar section starts open.
     priv open_all: bool
 }
@@ -13,6 +16,7 @@ pub struct Theme {
 @derive(Eq, Show)
 pub struct ThemeError { pub message: str }
 
+const PRESETS: Vec<str> = ["grove", "paper"]
 const PALETTES: Vec<str> = ["green", "violet", "ember", "crimson"]
 const ASSETS: str = "hemadoc-assets"
 /// More pages than this and only the current sidebar section starts open.
@@ -20,14 +24,22 @@ const SMALL_SITE: u64 = 30
 
 /// Read the theme settings. An unknown preset, option or value is refused by name.
 pub fn Theme.new(site: hemadoc.content.Site) -> Theme fails { ThemeError } {
-    if site.theme.preset != "grove" {
-        fail ThemeError { message: "unknown theme preset `${site.theme.preset}`; use `grove`, or `none` to write content.json for your own theme" }
+    if !PRESETS.contains(site.theme.preset) {
+        fail ThemeError { message: "unknown theme preset `${site.theme.preset}`; use `grove` or `paper`, or `none` to write content.json for your own theme" }
     }
-    let theme = Theme { palette: "green", open_all: site.pages.len() <= SMALL_SITE }
+    let theme = Theme { preset: site.theme.preset.clone(), palette: "green", hero: true, open_all: site.pages.len() <= SMALL_SITE }
     for option in site.theme.options {
-        if option.key != "palette" { fail ThemeError { message: "unknown theme option `${option.key}`; the option is `palette`" } }
-        if !PALETTES.contains(option.value) { fail ThemeError { message: "unknown palette `${option.value}`; use green, violet, ember or crimson" } }
-        theme.palette = option.value.clone()
+        match option.key {
+            "palette" => {
+                if !PALETTES.contains(option.value) { fail ThemeError { message: "unknown palette `${option.value}`; use green, violet, ember or crimson" } }
+                theme.palette = option.value.clone()
+            }
+            "landing" => {
+                if option.value != "hero" && option.value != "readme" { fail ThemeError { message: "unknown landing `${option.value}`; use hero or readme" } }
+                theme.hero = option.value == "hero"
+            }
+            _ => fail ThemeError { message: "unknown theme option `${option.key}`; the options are `palette` and `landing`" }
+        }
     }
     theme
 }
@@ -36,7 +48,7 @@ pub fn Theme.new(site: hemadoc.content.Site) -> Theme fails { ThemeError } {
 /// document takes that place.
 pub fn Theme.files(theme: Theme, site: hemadoc.content.Site) -> Vec<File> {
     let files: Vec<File> = [
-        File { path: "$ASSETS/site.css", text: SITE_CSS.clone() }
+        File { path: "$ASSETS/site.css", text: if theme.preset == "paper" { "$SITE_CSS\n$PAPER_CSS" } else { SITE_CSS.clone() } }
         File { path: "$ASSETS/mode.js", text: MODE_JS.clone() }
         File { path: "$ASSETS/site.js", text: SITE_JS.clone() }
         File { path: "$ASSETS/icon.svg", text: icon(theme, site) }
@@ -49,7 +61,7 @@ pub fn Theme.files(theme: Theme, site: hemadoc.content.Site) -> Vec<File> {
 }
 
 pub fn Theme.page(theme: Theme, site: hemadoc.content.Site, i: u64) -> str {
-    if site.pages[i].path == "index.html" { landing(theme, site, .Some(i)) } else { document(theme, site, i) }
+    if site.pages[i].path == "index.html" && theme.hero { landing(theme, site, .Some(i)) } else { document(theme, site, i) }
 }
 
 priv fn esc(text: str) -> str { hemadoc.content.escape(text) }
