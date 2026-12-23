@@ -25,14 +25,12 @@ xdg-open dist/site/index.html
 - On sites over 300 pages, the sidebar lists the current section and its neighbours, not every page.
 - A checkout with CRLF line endings gets no snippet links.
 
-**Blocked:** one call, by auto mode, with the reason "Undermining Oversight". It would have committed and pushed a change without the full gate, and edited the parked branch below. It was not retried. Nothing was published: no release, tag, package, image or Pages site.
-
-**Parked:** The local branch `feat/own-links` turns full GitHub links to own documents into page links. Its gate is green, but review found it too loose: it must require http(s) and an empty part after the scheme, and leave `#user-content-` anchors alone. That fix was in the blocked call.
+**Blocked:** one call, by auto mode, with the reason "Undermining Oversight". It would have committed and pushed a change without the full gate, and edited the links to own documents. It was not retried. The maintainer approved that work later, and it was done with the gate. Nothing was published: no release, tag, package, image or Pages site.
 
 **Next:**
 
 1. Run the action in a test repository, then decide on a first release.
-2. Decide on the parked branch, then fix and merge it.
+2. Preview a site locally (#16) and check docs against code (#18).
 3. Compress or split the search index of large sites.
 
 The rest is in the [backlog](backlog.md).

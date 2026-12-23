@@ -1,8 +1,8 @@
 /// One Markdown file to one article. `pkg/md` parses; this file decides what reaches the page.
 ///
 /// Markdown is untrusted: text is escaped, raw HTML passes an allow-list of tags and attributes,
-/// and every URL goes through `Links.resolve`. One stack tracks open elements, so raw HTML can
-/// neither close an element Markdown opened nor leave one open past its container.
+/// and every URL goes through `Links.resolve`. One stack tracks open elements, so tags are
+/// always balanced and raw HTML can't leave its container. A raw `</a>` does end a Markdown link.
 namespace hemadoc.core
 
 /// Why something in the source didn't make it to the page.
