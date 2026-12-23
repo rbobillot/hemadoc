@@ -10,3 +10,5 @@
 - `Fs.write` creates files with mode 0600. GitHub Pages refuses those, so output files are created explicitly.
 - A list of forbidden words did not keep script out of an SVG: a namespace prefix and two odd encodings got past it. Refuse what makes the trick possible (foreign namespaces, other encodings), not each spelling of it.
 - `/tmp` can be a RAM disk with a quota. Copies of the repository for experiments go under `.claude/worktrees/tmp`, which git ignores.
+- A fix made in a hurry is new code. Escaping footnotes by scanning for fences broke code blocks in four ways; asking the parser where the code is broke none.
+- Run a page check on the page with the most features. The accessible-name check ran on a plain page and missed unnamed task checkboxes.

@@ -100,6 +100,9 @@ priv fn is_readme(name: str) -> bool {
     known == "readme.md" || known == "readme.markdown"
 }
 
+/// `README.md` comes before `README.markdown`, and both before other files.
+priv fn index_rank(name: str) -> u64 { if !is_readme(name) { 2 } else if extension_of(name) == "md" { 0 } else { 1 } }
+
 priv fn is_index(name: str) -> bool { is_readme(name) || std.text.ascii_lower_str(name) == "index.md" }
 
 /// Directories that hold copied, generated or test Markdown rather than documentation.
@@ -130,9 +133,9 @@ priv fn choose_pages(files: Vec<str>, config: Config, mut checks: Vec<hemadoc.co
     let out: Vec<Chosen> = []
     let taken: std.OrderedMap<str, ()> = std.OrderedMap.new()
     // READMEs first: when a directory also has an `index.md`, the README is its index.
-    for readmes in [true, false] {
+    for wanted_rank in 0..3 {
         for path in files {
-            if !is_markdown(path) || is_readme(base_of(path)) != readmes { continue }
+            if !is_markdown(path) || index_rank(base_of(path)) != wanted_rank { continue }
             let wanted = if config.include.is_empty() { is_default_page(path) } else { matches_any(config.include, path) }
             if !wanted || matches_any(config.exclude, path) { continue }
             if !is_safe_path(path) {
@@ -163,8 +166,10 @@ priv fn output_path(source: str) -> str {
 priv fn block_unsafe_images(mut links: Links, files: Vec<str>) needs { Source } {
     for path in files {
         if extension_of(path) != "svg" { continue }
-        let safe = try { is_safe_svg(Source.read(path, MAX_CODE)?) } catch { SourceError { .. } => false }
-        if !safe { links.blocked.insert(path.clone(), ()) }
+        let why: str = try { if is_safe_svg(Source.read(path, MAX_CODE)?) { "" } else { "could run script when opened" } } catch {
+            SourceError { reason, .. } => "can't be checked: $reason"
+        }
+        if !why.is_empty() { links.blocked.insert(path.clone(), why) }
     }
 }
 
@@ -218,7 +223,12 @@ priv fn link_snippets(
                 }
             }
             if std.bytes.find_byte_opt(bytes, 0).is_some() { continue }
-            let text = try { std.bytes.to_str(bytes)? } catch { std.Malformed { .. } => continue }
+            let text = try { std.bytes.to_str(bytes)? } catch {
+                std.Malformed { .. } => {
+                    checks.push(hemadoc.content.Check { severity: .Info, code: "file-unsearched", page: "", message: "`$path` was not searched for snippets: not UTF-8 text" })
+                    continue
+                }
+            }
             matcher.scan(path, text)
         }
     }

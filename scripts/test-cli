@@ -80,6 +80,14 @@ has "$work/staged.json" 'staged.rs` is not in revision'
 lacks "$work/staged.json" "blob/$first/src/staged.rs"
 git -C "$repo" rm -q --cached src/staged.rs && unlink "$repo/src/staged.rs" && git -C "$repo" checkout -q -- README.md
 
+# A text file in another encoding could hold a second copy, so the report names it; a binary one is no text.
+printf 'fn \351() {}\n' >"$repo/src/latin.rs" && printf 'a\0\351' >"$repo/src/data.bin"
+git -C "$repo" add src/latin.rs src/data.bin
+"$hemadoc" content --root "$repo" >"$work/latin.json" 2>/dev/null
+has "$work/latin.json" 'src/latin.rs` was not searched for snippets: not UTF-8 text'
+lacks "$work/latin.json" "data.bin"
+git -C "$repo" rm -qf src/latin.rs src/data.bin
+
 # An uncommitted edit moves the lines away from the commit, so there is no link.
 printf '// new\n%s\n' "$(cat "$repo/src/one.rs")" >"$repo/src/one.rs"
 "$hemadoc" content --root "$repo" >"$work/dirty.json" 2>"$work/log"
@@ -141,6 +149,19 @@ save clash
 fails "both a file and a folder" build --root "$repo" --out "$work/site"
 [ -f "$work/site/index.html" ] || die "a collision destroyed the old site"; ok
 git -C "$repo" rm -q -r docs/x.html docs/x.md && save unclash
+truncate -s 20000001 "$repo/big.png" && printf '# Big\n\n![b](../big.png)\n' >"$repo/docs/big.md" && save big
+fails "larger than" build --root "$repo" --out "$work/site"
+[ -f "$work/site/index.html" ] || die "an oversized image destroyed the old site"; ok
+git -C "$repo" rm -q big.png docs/big.md && save small
+
+# A tree that names itself many times over is not walked in full.
+git init -q "$work/bomb" && printf '# B\n' >"$work/bomb/README.md" && git -C "$work/bomb" add README.md
+leaf=$(git -C "$work/bomb" hash-object -w README.md) && kind=blob mode=100644
+for _ in 1 2 3 4 5 6 7 8 9; do
+  leaf=$(for n in 0 1 2 3 4 5 6 7 8 9; do printf '%s %s %s\td%s\n' "$mode" "$kind" "$leaf" "$n"; done | git -C "$work/bomb" mktree) && kind=tree mode=040000
+done
+bomb=$(git -C "$work/bomb" -c user.name=t -c user.email=t@example.com commit-tree "$leaf" -m bomb)
+timeout 10 "$hemadoc" content --root "$work/bomb" --repository o/r --revision "$bomb" >/dev/null 2>&1 || die "a repeating tree stalls the build"; ok
 printf 'title = "a"\nrepository = "x\\n::error::y"\n' >"$repo/hemadoc.toml"
 fails "hemadoc: " build --root "$repo" --out "$work/no"
 ! grep -q "^::error" "$work/log" || die "the configuration wrote a CI command"; ok

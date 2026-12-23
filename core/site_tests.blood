@@ -160,3 +160,17 @@ test "start leads to the page that holds the section" {
     let site = site_of([("docs/a.md", "# A\n\n## Installation\n")], "", [])?
     assert site.home.start == .Some(hemadoc.content.Link { label: "Installation", href: "docs/a.html#installation" })
 }
+
+test "README.md wins over README.markdown" {
+    let site = site_of([("README.markdown", "# Other"), ("README.md", "# Main")], "", [])?
+    assert site.title == "Main" && site.pages.len() == 1
+}
+
+test "a refused SVG says why" {
+    let big = std.bytes.Bytes.new()
+    big.push_str("<svg>")
+    for _n in 0..110_000 { big.push_str("<g></g><g/>") }
+    big.push_str("</svg>")
+    let site = site_of([("README.md", "# T\n\nHi.\n\n![a](a.svg) ![b](b.svg)"), ("a.svg", text_of(big)), ("b.svg", "<svg onload=x>")], "", [])?
+    assert site.checks[0].message.contains("larger than") && site.checks[1].message.contains("could run script")
+}

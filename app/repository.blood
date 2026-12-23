@@ -68,6 +68,12 @@ pub fn head_commit(checkout: Checkout) -> Option<str> needs { std.sys.Fs } fails
 /// would open nothing.
 pub fn Checkout.pin(mut checkout: Checkout, commit: str) needs { std.sys.Fs } fails { CheckoutError } {
     let there: Map<str, ()> = Map.new()
+    // Only folders of tracked files are opened: a small repository can name a huge tree.
+    let wanted: Map<str, ()> = Map.new()
+    for file in checkout.files {
+        let bytes: [u8] = file
+        for i in 0..bytes.len { if bytes[i] == '/' { wanted.insert(file[0..i + 1].clone(), ()) } }
+    }
     try {
         let store = git.object.Store.open(checkout.repo)?
         let root = git.rev.rev_parse(checkout.repo, mut store, "$commit^{tree}")?
@@ -78,7 +84,8 @@ pub fn Checkout.pin(mut checkout: Checkout, commit: str) needs { std.sys.Fs } fa
             next += 1
             for entry in store.read_tree(id)?.entries {
                 let path = "$prefix${entry.name}"
-                if entry.is_dir() { folders.push(("$path/", entry.oid)) } else { there.insert(path, ()) }
+                if !entry.is_dir() { there.insert(path, ()) }
+                else if wanted.contains("$path/") { folders.push(("$path/", entry.oid)) }
             }
         }
     } catch {
@@ -115,16 +122,26 @@ pub fn origin_repository(checkout: Checkout) -> str needs { std.sys.Fs } {
     ""
 }
 
-/// `owner/name` from any of the URL forms git accepts for github.com, or empty.
+/// `owner/name` from any of the URL forms git accepts for github.com, or empty. The user part is
+/// dropped unseen: it can hold a token.
 pub fn github_name(url: str) -> str {
-    for prefix in ["https://github.com/", "http://github.com/", "git@github.com:", "ssh://git@github.com/", "git://github.com/"] {
-        if !url.starts_with(prefix) { continue }
-        let name: str = url[prefix.len()..url.len()].clone()
-        if name.ends_with("/") { name = name[0..name.len() - 1].clone() }
-        if name.ends_with(".git") { name = name[0..name.len() - 4].clone() }
-        return if hemadoc.core.is_repository_name(name) { name } else { "" }
-    }
-    ""
+    let scheme = (try std.text.find(url, "://")).ok()
+    let rest: str = if scheme is .Some(at) { url[at + 3..url.len()].clone() } else { url.clone() }
+    let slash = std.text.find(rest, "/") ?? rest.len()
+    // `git@github.com:owner/name` has a colon where a URL has its first slash.
+    let end = if scheme is .Some(_) { slash } else { std.text.find(rest, ":") ?? rest.len() }
+    if end >= rest.len() || end > slash { return "" }
+    let host = std.text.ascii_lower_str(rest[0..end].clone())
+    if (try std.text.rfind(host, "@")).ok() is .Some(at) { host = host[at + 1..host.len()].clone() }
+    let port: str = if scheme is .Some(at) {
+        match std.text.ascii_lower_str(url[0..at].clone()) { "https" => ":443", "http" => ":80", "ssh" => ":22", "git" => ":9418", _ => return "" }
+    } else { "" }
+    if !port.is_empty() && host.ends_with(port) { host = host[0..host.len() - port.len()].clone() }
+    if host != "github.com" && host != "www.github.com" { return "" }
+    let name: str = rest[end + 1..rest.len()].clone()
+    if name.ends_with("/") { name = name[0..name.len() - 1].clone() }
+    if name.ends_with(".git") { name = name[0..name.len() - 4].clone() }
+    if hemadoc.core.is_repository_name(name) { name } else { "" }
 }
 
 pub fn reason_of(kind: std.sys.IoKind) -> str {
@@ -163,6 +180,14 @@ pub layer hemadoc.core.Source.Git(checkout: view Checkout): hemadoc.core.Source 
 
 /// Read a repository file, refusing it when any part of its path is a symbolic link.
 pub fn read_tracked(root: str, path: str, limit: u64) -> Vec<u8> needs { std.sys.Fs } fails { hemadoc.core.SourceError } {
+    let at = check_tracked(root, path, limit)?
+    try { std.sys.Fs.read(at)? } catch {
+        std.sys.IoError { kind, .. } => fail hemadoc.core.SourceError { path: path.clone(), reason: reason_of(kind) }
+    }
+}
+
+/// The place of a repository file on disk, once it is known to be safe to read.
+pub fn check_tracked(root: str, path: str, limit: u64) -> str needs { std.sys.Fs } fails { hemadoc.core.SourceError } {
     if !hemadoc.core.is_safe_path(path) { fail hemadoc.core.SourceError { path: path.clone(), reason: "unsafe path" } }
     try {
         let at: str = root.clone()
@@ -175,7 +200,7 @@ pub fn read_tracked(root: str, path: str, limit: u64) -> Vec<u8> needs { std.sys
             if !expected { fail hemadoc.core.SourceError { path: path.clone(), reason: "not a regular file inside the repository" } }
             if last && stat.len > limit { fail hemadoc.core.SourceError { path: path.clone(), reason: "larger than $limit bytes" } }
         }
-        std.sys.Fs.read(at)?
+        at
     } catch {
         std.sys.IoError { kind, .. } => fail hemadoc.core.SourceError { path: path.clone(), reason: reason_of(kind) }
         hemadoc.core.SourceError { reason, .. } => fail hemadoc.core.SourceError { path: path.clone(), reason }

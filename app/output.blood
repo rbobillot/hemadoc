@@ -50,9 +50,12 @@ pub fn open_output(root: str) -> Output needs { std.sys.Fs } fails { OutputError
 /// Check every path of a site together, before the old one is emptied.
 pub fn check_paths(paths: Vec<str>) fails { OutputError } {
     let files: Map<str, ()> = Map.new()
+    files.insert(MARKER.clone(), ())
     for path in paths {
         if !hemadoc.core.is_safe_path(path) || path == MARKER { fail OutputError { message: "refusing to write `$path`" } }
         if files.contains(path) { fail OutputError { message: "two files would be written to `$path`" } }
+        // The longest name common file systems accept.
+        for part in path.split("/") { if part.len() > 255 { fail OutputError { message: "`$path` has a name that is too long" } } }
         files.insert(path.clone(), ())
     }
     for path in paths {

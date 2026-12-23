@@ -9,8 +9,8 @@ pub struct Links {
     pub pages: std.SecureMap<str, str>
     pub files: std.SecureMap<str, ()>
     pub directories: std.SecureMap<str, ()>
-    /// Tracked images that must not be published, such as an SVG with a script.
-    pub blocked: std.SecureMap<str, ()>
+    /// Tracked images that must not be published, such as an SVG with a script, and why.
+    pub blocked: std.SecureMap<str, str>
     /// Files and directories a pinned link can open.
     pub committed: std.SecureMap<str, ()>
     pub repository: hemadoc.content.Repository
@@ -99,7 +99,7 @@ pub fn Links.resolve(links: Links, source: str, page: str, raw: str, how: Use) -
     if how is .Image {
         if !links.files.contains_str(path) { return .Refused { code: "link-missing", reason: "`$path` is not a tracked file" } }
         if !is_image(path) || !is_safe_path(path) { return .Refused { code: "link-unsafe", reason: "`$path` is not a supported image" } }
-        if links.blocked.contains_str(path) { return .Refused { code: "image-unsafe", reason: "`$path` could run script when opened" } }
+        if links.blocked.get_cloned_str(path) is .Some(why) { return .Refused { code: "image-unsafe", reason: "`$path` $why" } }
         let href = hemadoc.content.relative_url(page, path)
         return .Asset { source: path, href }
     }
@@ -134,6 +134,17 @@ priv fn declares_utf8(text: str) -> bool {
     !declaration.contains("encoding") || declaration.contains("encoding=\"utf-8\"")
 }
 
+/// Whether `text` has no DOCTYPE, or only the standard one that drawing tools write. It names a W3C
+/// document, which browsers don't load, and declares nothing of its own.
+priv fn has_plain_doctype(text: str) -> bool {
+    let .Some(at) = (try std.text.find(text, "<!doctype")).ok() else { return true }
+    let end = std.text.find_from(text, ">", at) ?? text.len()
+    let words = std.text.split_whitespace(text[at..end])
+    let line = std.text.join(words, " ")
+    let standard = line.starts_with("<!doctype svg public \"-//w3c//dtd svg ") && line.contains("\" \"http://www.w3.org/graphics/svg/") && line.ends_with(".dtd\"")
+    standard && !line.contains("[") && (try std.text.find_from(text, "<!doctype", at + 1)).ok().is_none()
+}
+
 /// Whether an SVG file is inert when opened on its own. An `<img>` never runs its scripts, but a
 /// visitor can open the file directly on the site's origin. Doubtful files are refused.
 pub fn is_safe_svg(bytes: [u8]) -> bool {
@@ -143,7 +154,8 @@ pub fn is_safe_svg(bytes: [u8]) -> bool {
     let text = std.text.ascii_lower_str(raw)
     if !declares_utf8(text) { return false }
     // Without the XHTML namespace no prefix can make an HTML element.
-    for word in ["1999/xhtml", "javascript", "&#", "<!entity", "<!doctype", "foreignobject", "<?xml-stylesheet", "<iframe", "<embed", "<object", "data:text", "data:application"] {
+    if !has_plain_doctype(text) { return false }
+    for word in ["1999/xhtml", "javascript", "&#", "<!entity", "foreignobject", "<?xml-stylesheet", "<iframe", "<embed", "<object", "data:text", "data:application"] {
         if text.contains(word) { return false }
     }
     let at: u64 = 0

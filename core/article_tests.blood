@@ -39,7 +39,7 @@ test "code blocks become snippets with exact text" {
 test "blocks render" {
     assert html("- a\n- b\n") == "<ul><li>a</li><li>b</li></ul>"
     assert html("3. a\n\n   b\n") == "<ol start=\"3\"><li><p>a</p><p>b</p></li></ol>"
-    assert html("- [x] a\n") == "<ul><li class=\"task\"><input type=\"checkbox\" disabled checked> a</li></ul>"
+    assert html("- [x] a\n") == "<ul><li class=\"task\"><input type=\"checkbox\" disabled checked aria-label=\"done\"> a</li></ul>"
     assert html("> > a\n") == "<blockquote><blockquote><p>a</p></blockquote></blockquote>"
     assert html("a  \nb\n***\n") == "<p>a<br>\nb</p><hr>"
 }
@@ -175,4 +175,39 @@ test "footnotes keep their text" {
     let out = html("# T\n\nA claim[^1].\n\n[^1]: Proof\n[^b]: More words\n\n```\n[^1]: code\n```\n")
     assert out.contains("claim[^1].") && out.contains("[^1]: Proof") && out.contains("[^b]: More words")
     assert !out.contains("\\[^1]")
+}
+
+test "footnote escapes stay out of code" {
+    let quoted = html("# T\n\n> [^6]: Word\n\n```a``` inline\n[^late]: kept\n")
+    assert quoted.contains("[^6]: Word") && quoted.contains("[^late]: kept")
+    for code in ["\t[^t]: x\n\tb\n", "````\n```\n[^a]: x\n````\n", "<pre>\n[^p]: x\n</pre>\n", "- a\n\n  ```\n  [^l]: x\n  ```\n"] {
+        let out = html("# T\n\nUse:\n\n$code")
+        assert out.contains("]: x") && !out.contains("\\")
+    }
+}
+
+test "only one heading becomes the title, and no words are lost" {
+    let centred = article("<div align=\"center\">\n\n# Pump\n\n</div>\n\n## Install\n\n# Usage\n")
+    assert centred.title == "Pump" && centred.html.contains("Usage") && !centred.html.contains(">Pump")
+    let logo = article("<h1 align=\"center\">Logo Name</h1>\n\n# Introduction\n")
+    assert logo.title == "Logo Name" && logo.html.contains("Introduction")
+    let front = article("---\ntitle: Guide\n---\n<h1>Big</h1>\n\n# Start here\n")
+    assert front.title == "Guide" && front.html.contains("Start here")
+    let picture = article("<h1><img src=\"https://x.io/a.png\"></h1>\n\n# Tool\n")
+    assert picture.title == "Tool"
+}
+
+test "an alert marker may have trailing spaces" {
+    assert html("> [!NOTE]  \n> Text\n").contains("alert alert-note")
+}
+
+test "hostile repetition takes linear time" {
+    let headings = std.bytes.Bytes.new()
+    for _n in 0..100_000 { headings.push_str("# a\n\n![](x)\n\n") }
+    assert article(text_of(headings)).headings.len() == 100_000
+    let attributes = std.bytes.Bytes.new()
+    attributes.push_str("<p")
+    for n in 0..100_000 { attributes.push_str(" a$n") }
+    attributes.push_str(">x</p>\n")
+    assert article(text_of(attributes)).html.contains("x")
 }

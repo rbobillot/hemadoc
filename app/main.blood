@@ -190,6 +190,7 @@ priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails 
     if theme.is_some() { for page in loaded.site.pages { paths.push(page.path.clone()) } }
     for file in files { paths.push(file.path.clone()) }
     check_paths(paths)?
+    for asset in loaded.site.assets { let _ = check_tracked(loaded.checkout.root, asset.source, hemadoc.core.MAX_IMAGE)? }
     let out = open_output(root)?
     out.write("content.json", hemadoc.content.encode(loaded.site))?
     for asset in loaded.site.assets {

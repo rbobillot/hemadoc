@@ -9,6 +9,15 @@ test "origin URLs name a GitHub repository" {
     assert hemadoc.app.github_name("ssh://git@github.com/owner/name") == "owner/name"
 }
 
+test "a user, a default port and www do not change the origin" {
+    for url in ["https://user@github.com/o/n", "https://user:secret@github.com/o/n.git", "https://github.com:443/o/n", "ssh://git@github.com:22/o/n", "https://www.github.com/o/n", "org-1@github.com:o/n.git", "github.com:o/n", "HTTPS://GitHub.com/o/n"] {
+        assert hemadoc.app.github_name(url) == "o/n"
+    }
+    for url in ["https://github.com@evil.example/o/n", "https://github.com:8443/o/n", "https://evil.example/github.com/o/n", "evil.example:github.com/o"] {
+        assert hemadoc.app.github_name(url) == ""
+    }
+}
+
 test "other origins give no repository" {
     for url in ["", "/srv/git/name.git", "https://gitlab.com/owner/name", "https://github.com.evil.example/owner/name", "https://github.com/owner", "https://github.com/a/b/c", "https://github.com/a/b\"onclick=x"] {
         assert hemadoc.app.github_name(url) == ""
@@ -90,4 +99,8 @@ test "colliding output paths are found before anything is written" {
     assert plan_error(["a.html", "a.html"]).contains("two files")
     assert plan_error(["docs/a.html/b.html", "docs/a.html"]).contains("both a file and a folder")
     assert plan_error(["../a.html"]).contains("refusing to write")
+    assert plan_error([".hemadoc/a.png"]).contains("both a file and a folder")
+    let long: str = ""
+    for _n in 0..252 { long.push("x") }
+    assert plan_error(["docs/$long.html"]).contains("too long")
 }

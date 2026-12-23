@@ -65,6 +65,11 @@ test "only inert SVG is published" {
         assert !is_safe_svg(bad)
     }
     assert !is_safe_svg(b"\xff\xfe<\x00s\x00")
+    // Graphviz and Inkscape write this line. Anything else about a DOCTYPE stays refused.
+    assert is_safe_svg("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\"\n \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n<svg/>")
+    assert !is_safe_svg("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"x\" [<!ATTLIST svg a CDATA \"b\">]><svg/>")
+    assert !is_safe_svg("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"https://evil.example/a.dtd\"><svg/>")
+    assert !is_safe_svg("<!DOCTYPE html><svg/>")
     // HTML elements under any prefix need the XHTML namespace.
     assert !is_safe_svg("<svg xmlns:h=\"http://www.w3.org/1999/xhtml\"><h:iframe srcdoc=\"x\"/></svg>")
     // Encodings in which other bytes spell a tag: UTF-16 without a mark, and ISO-2022-JP.

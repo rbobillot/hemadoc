@@ -55,7 +55,7 @@ The build fails when one of these no longer holds.
 
 ## Page titles
 
-A page takes its title from its first heading. Front matter can replace the title and description:
+A page takes its title from its first top-level heading (`#`). Front matter can replace the title and description:
 
 ```yaml
 ---
