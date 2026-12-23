@@ -529,6 +529,8 @@ ${text}${text.endsWith('\n') ? '' : '\n'}----- END PAGE ${mark} -----
   dialog.addEventListener('keydown', event => {
     if (event.key === 'ArrowDown') { event.preventDefault(); move(1) }
     if (event.key === 'ArrowUp') { event.preventDefault(); move(-1) }
+    // Safari keeps Escape in a search field. With text in it, the first press still only clears it.
+    if (event.key === 'Escape' && !input.value) { event.preventDefault(); dialog.close() }
   })
   addEventListener('keydown', event => {
     const typing = event.target.closest?.('input, textarea, select, [contenteditable]')

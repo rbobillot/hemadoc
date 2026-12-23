@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Use a built site like a reader would, in Chromium or Firefox. Usage: scripts/test-site.mjs BINARY
-// Set CHROMIUM to use another binary than `chromium`; HEMADOC_BROWSER=firefox to run in Firefox (FIREFOX: binary).
+// Use a built site like a reader would, in Chromium, Firefox or Safari. Usage: scripts/test-site.mjs BINARY
+// Set CHROMIUM to use another binary than `chromium`; HEMADOC_BROWSER=firefox to run in Firefox (FIREFOX: binary), safari in Safari.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -81,7 +81,16 @@ const browser = await launch()
 
 // The parts share nothing but the server and the browser, so they run at the same time.
 const parts = []
-const part = run => parts.push(run().catch(error => { failures.push(error.stack) }))
+let turn = Promise.resolve()
+const part = run => {
+  const go = () => run().catch(error => { failures.push(error.stack) })
+  parts.push(browser.serial ? turn = turn.then(go) : go())
+}
+// What this browser cannot do is counted and said, never passed.
+let skipped = 0
+const clean = (what, tab) => browser.lacks?.errors ? void skipped++ : check(what, tab.problems.length === 0, [...new Set(tab.problems)].join(' / '))
+
+const narrow = width => width < (browser.minWidth ?? 0) && ++skipped > 0
 
 // Asked from here, not by a loop in the page: a page that is left takes its loop with it.
 const wait = async (tab, condition) => {
@@ -92,7 +101,7 @@ const wait = async (tab, condition) => {
   return false
 }
 
-for (const look of ['grove-green', 'paper-green']) for (const width of [320, 390, 768, 1024, 1440]) part(async () => {
+for (const look of ['grove-green', 'paper-green']) for (const width of [320, 390, 768, 1024, 1440]) if (!narrow(width)) part(async () => {
   const tab = await browser.tab({ width, height: 800, phone: width < 700 })
   for (const page of pages) {
     await tab.open(`${host}${look}/${page}`)
@@ -100,7 +109,7 @@ for (const look of ['grove-green', 'paper-green']) for (const width of [320, 390
     check(`${look} ${page} at ${width}px: no sideways scrolling`, !wide, wide)
     check(`${page}: hostile script did not run`, await tab.evaluate('return typeof window.hacked') === 'undefined')
   }
-  check(`no browser errors at ${width}px`, tab.problems.length === 0, [...new Set(tab.problems)].join(' / '))
+  clean(`no browser errors at ${width}px`, tab)
   await tab.close()
 })
 
@@ -220,7 +229,7 @@ part(async () => {
   await tab.open(base + 'docs/guide.html')
   await tab.evaluate('scrollTo(0, 99999)')
   check('outline: marks a section', await wait(tab, `document.querySelector('.outline [aria-current]')`))
-  check('no browser errors while using the page', tab.problems.length === 0, tab.problems.join(' / '))
+  clean('no browser errors while using the page', tab)
   check('names: every control has one', await tab.evaluate(`return [...document.querySelectorAll('a, button, input')].filter(e => !e.closest('[aria-hidden]') && !e.matches('[aria-hidden]') && !(e.innerText || e.textContent).trim() && !e.getAttribute('aria-label')).length`) === 0)
   await tab.close()
 })
@@ -248,7 +257,8 @@ part(async () => {
   check('phone: the menu opens at the current page', await wait(tab, `(() => { const here = document.querySelector('.sidebar [aria-current]').getBoundingClientRect(); return here.height > 0 && document.querySelector('.sidebar').scrollTop > 0 && here.top >= 0 && here.bottom <= innerHeight })()`))
   await tab.close()
 })
-part(async () => {
+if (browser.lacks?.scripts) skipped += 2
+else part(async () => {
   const tab = await browser.tab({ width: 1280, scripts: false })
   await tab.send('Emulation.setScriptExecutionDisabled', { value: true })
   await tab.open(base + 'docs/guide.html', { settle: false })
@@ -266,7 +276,7 @@ part(async () => {
   check('from the disk: styles load', await tab.evaluate(`return getComputedStyle(document.querySelector('.bar')).position`) === 'sticky')
   await tab.evaluate(`document.querySelector('[id="hd:search"]').close(); document.querySelector('[id="hd:agent"]').click()`)
   check('from the disk: says it cannot read the Markdown, and links to it', await wait(tab, `document.querySelector('.handover a')?.href.endsWith('/docs/guide.md') && document.querySelector('.handover p').textContent.includes('could not be read')`))
-  check('from the disk: no browser errors', tab.problems.length === 0, tab.problems.join(' / '))
+  clean('from the disk: no browser errors', tab)
   await tab.close()
 })
 
@@ -302,7 +312,7 @@ for (const look of looks) {
 
 // ---- A logo and a stylesheet of the repository
 for (const look of branded) {
-  for (const width of [1440, 390, 320]) part(async () => {
+  for (const width of [1440, 390, 320]) if (!narrow(width)) part(async () => {
     const tab = await browser.tab({ width, mode: 'light', phone: width < 500 })
     await tab.open(host + look + '/docs/guide.html')
     const seen = await tab.evaluate(`const logo = document.querySelector('.brand img'), box = logo.getBoundingClientRect()
@@ -321,4 +331,4 @@ server.close()
 for (const failure of failures) console.error(`FAIL ${failure}`)
 if (failures.length) { console.error(`test-site: ${failures.length} of ${checks} checks failed, in ${work}`); process.exit(1) }
 rmSync(work, { recursive: true, force: true })
-console.log(`ok: test-site (${checks} checks)`)
+console.log(`ok: test-site (${checks} checks${skipped ? `, ${skipped} skipped: this browser cannot run them` : ''})`)

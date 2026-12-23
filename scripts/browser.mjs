@@ -1,7 +1,8 @@
 // The smallest driver for a headless Chromium or Firefox: launch, open a page, evaluate, press keys.
-// HEMADOC_BROWSER=firefox picks Firefox.
+// HEMADOC_BROWSER=firefox picks Firefox, and safari picks Safari (macOS).
 import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -50,7 +51,7 @@ const drop = profile => rmSync(profile, { recursive: true, force: true, maxRetri
 
 const middle = selector => `const box = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]`
 
-export const launch = () => process.env.HEMADOC_BROWSER === 'firefox' ? firefox() : chromium()
+export const launch = () => ({ firefox, safari }[process.env.HEMADOC_BROWSER] ?? chromium)()
 
 async function chromium() {
   const profile = mkdtempSync(join(tmpdir(), 'hemadoc-chromium-'))
@@ -176,5 +177,81 @@ async function firefox() {
         drop(profile)
       }
     },
+  }
+}
+
+// Safari speaks classic WebDriver, through safaridriver. "Allow remote automation" has to be on in its
+// Developer settings. It runs one session with one window, so tabs are used in turn (`serial`). It can't
+// disable scripts and doesn't report console errors: checks that need those are skipped (`lacks`).
+async function safari() {
+  const port = await new Promise(done => { const probe = createServer().listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => done(port)) }) })
+  const driver = spawn(process.env.SAFARIDRIVER ?? '/usr/bin/safaridriver', ['-p', String(port)], { stdio: 'ignore' })
+  process.on('exit', () => driver.kill())
+  const call = async (method, path, body) => {
+    const response = await fetch(`http://localhost:${port}${path}`, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(30_000) })
+    const { value } = await response.json()
+    if (value?.error) throw new Error(`${method} ${path}: ${value.message}`)
+    return value
+  }
+  for (let i = 0; ; i++) {
+    if (await call('GET', '/status').catch(() => null)) break
+    if (i === 100) throw new Error('safaridriver did not start')
+    await new Promise(done => setTimeout(done, 100))
+  }
+  const { sessionId } = await call('POST', '/session', { capabilities: {} })
+  const session = (method, path, body) => call(method, `/session/${sessionId}${path}`, body)
+  const run = (script, args = []) => session('POST', '/execute/sync', { script, args })
+  const keys = { Enter: '\uE007', Escape: '\uE00C', ArrowUp: '\uE013', ArrowDown: '\uE015' }
+  const press = values => session('POST', '/actions', { actions: [{ type: 'key', id: 'keyboard', actions: values.flatMap(value => [{ type: 'keyDown', value }, { type: 'keyUp', value }]) }] })
+  // The size asked for is the page's, and the window has a toolbar around it.
+  const resize = async (width, height) => {
+    const rect = await session('POST', '/window/rect', { x: 0, y: 0, width, height })
+    const [inner, tall] = await run('return [innerWidth, innerHeight]')
+    await session('POST', '/window/rect', { x: 0, y: 0, width: width + rect.width - inner, height: height + rect.height - tall })
+    const [got] = await run('return [innerWidth]')
+    if (got !== width) throw new Error(`Safari gave a page ${got} px wide for ${width}`)
+  }
+  return {
+    serial: true,
+    lacks: { scripts: true, errors: true },
+    // Its window does not get narrower.
+    minWidth: 336,
+    async tab({ width = 1280, height = 800, mode = 'light' } = {}) {
+      await resize(width, height)
+      let fresh = true
+      const evaluate = async code => {
+        const script = `const done = arguments[arguments.length - 1]; (async () => { ${code} })().then(value => done({ value }), error => done({ thrown: String(error) }))`
+        const result = await session('POST', '/execute/async', { script, args: [] })
+        if (result.thrown) throw new Error(result.thrown)
+        return result.value
+      }
+      return {
+        evaluate,
+        problems: [],
+        async send(method, params) {
+          if (method === 'Emulation.setDeviceMetricsOverride') return resize(params.width, params.height)
+          throw new Error(`no Safari equivalent: ${method}`)
+        },
+        async open(url, { settle = true } = {}) {
+          await session('POST', '/url', { url: 'about:blank' })
+          await session('POST', '/url', { url })
+          // The light or dark that was asked for is what a reader would have saved.
+          if (fresh) {
+            fresh = false
+            await run('localStorage.clear(); localStorage.setItem("hemadoc-mode", arguments[0])', [mode])
+            await session('POST', '/refresh', {})
+          }
+          if (settle) await evaluate('await new Promise(done => setTimeout(done, 60))')
+        },
+        key: key => press([keys[key] ?? key]),
+        type: text => press([...text]),
+        async click(selector) {
+          const [x, y] = (await evaluate(middle(selector))).map(Math.round)
+          await session('POST', '/actions', { actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [{ type: 'pointerMove', x, y, origin: 'viewport' }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }] })
+        },
+        close: () => run('localStorage.clear()'),
+      }
+    },
+    async close() { await call('DELETE', `/session/${sessionId}`); driver.kill() },
   }
 }

@@ -23,8 +23,8 @@ dist/hemadoc serve --root ../some-repository                  # http://127.0.0.1
 **Not verified:**
 
 - That `code-changed` is useful: in a trial on eight public repositories it spoke twice, and neither page needed a change.
-- Safari, touch screens and older Firefox.
-- The button for an agent in Firefox, and on a published site.
+- Safari on a phone, touch screens, and older Firefox and Safari. Safari 27.3 on a Mac passes what it can run.
+- The button for an agent on a published site.
 
 **Decisions to check:**
 
