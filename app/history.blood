@@ -1,0 +1,123 @@
+/// The `history` of the `Source` service: which code changed after the page that uses it. It reads
+/// git objects along the first parents of the pinned commit, so a merged branch counts as one change.
+namespace hemadoc.app
+
+/// How far back one run looks, and how many bytes of tree entries it goes through: an old tree can
+/// be far larger than any file of today. Both limits keep `check` quick.
+const MAX_COMMITS: u64 = 2_000
+const MAX_TREE_BYTES: u64 = 100_000_000
+
+/// The blobs of the wanted files in one commit, and the folders read last: most commits change few
+/// of them, so most are not read twice.
+priv struct Versions {
+    priv folders: std.OrderedMap<str, ()>
+    priv files: std.OrderedMap<str, ()>
+    priv read: std.OrderedMap<str, (git.Oid, Vec<git.object.TreeEntry>)>
+    /// Size of the entries of every tree read so far.
+    priv bytes: u64
+}
+
+priv fn Versions.new() -> Versions {
+    Versions { folders: std.OrderedMap.new(), files: std.OrderedMap.new(), read: std.OrderedMap.new(), bytes: 0 }
+}
+
+priv fn Versions.want(mut wanted: Versions, path: str) {
+    wanted.files.insert(path.clone(), ())
+    let bytes: [u8] = path
+    for i in 0..bytes.len { if bytes[i] == '/' { wanted.folders.insert(path[0..i].clone(), ()) } }
+}
+
+/// What the wanted files are in the tree `root`. A file that is not there has no entry.
+priv fn Versions.of(mut wanted: Versions, mut store: git.object.Store, root: git.Oid) -> std.OrderedMap<str, git.Oid> needs { std.sys.Fs } fails { git.Error, std.sys.IoError } {
+    let out: std.OrderedMap<str, git.Oid> = std.OrderedMap.new()
+    let folders: Vec<(str, git.Oid)> = [("", root)]
+    let next: u64 = 0
+    while next < folders.len() {
+        let (folder, id) = folders[next].clone()
+        next += 1
+        let known = if wanted.read.get_view(folder) is .Some(last) { last.0 == id } else { false }
+        if !known {
+            let entries: Vec<git.object.TreeEntry> = []
+            for entry in store.read_tree(id)?.entries {
+                // What an entry takes in the object: a mode, its name and a hash.
+                wanted.bytes += entry.name.len() + 28
+                let path: str = if folder.is_empty() { entry.name.clone() } else { "$folder/${entry.name}" }
+                let kept = if entry.is_dir() { wanted.folders.contains(path) } else { wanted.files.contains(path) }
+                if kept { entries.push(git.object.TreeEntry { mode: entry.mode, name: path, oid: entry.oid }) }
+            }
+            wanted.read.insert(folder.clone(), (id, entries))
+        }
+        let .Some(last) = wanted.read.get_view(folder) else { continue }
+        for entry in last.1 {
+            if entry.is_dir() { folders.push((entry.name.clone(), entry.oid)) }
+            else { out.insert(entry.name.clone(), entry.oid) }
+        }
+    }
+    out
+}
+
+/// Walk back from the pinned commit until the last change of every page is found. A file that
+/// differs from what it was then changed after the page did. A page whose last change is out of
+/// reach gets no answer, only a count of them.
+pub fn history_of(checkout: Checkout, uses: Vec<hemadoc.core.CodeUse>) -> hemadoc.core.History needs { std.sys.Fs } {
+    let out = hemadoc.core.History { outdated: [], unchecked: [] }
+    if checkout.commit.is_empty() { return out }
+    let pending: Vec<u64> = [i for i in 0..uses.len()]
+    let why: str = ""
+    try {
+        let store = git.object.Store.open(checkout.repo)?
+        let id = git.rev.rev_parse(checkout.repo, mut store, "${checkout.commit}^{commit}")?
+        let commit = store.read_commit(id)?
+        let wanted = Versions.new()
+        for used in uses {
+            wanted.want(used.page)
+            for path in used.code { wanted.want(path) }
+        }
+        let now = wanted.of(mut store, commit.tree)?
+        let newer = wanted.of(mut store, commit.tree)?
+        // A page that is being written is not old, whatever its history says.
+        let settled: Vec<u64> = []
+        for i in pending { if unchanged(checkout.root, uses[i].page, now) { settled.push(i) } }
+        pending = settled
+        let walked: u64 = 0
+        while !pending.is_empty() {
+            if store.is_shallow(id) { why = "the clone is shallow"; break }
+            if walked == MAX_COMMITS || wanted.bytes > MAX_TREE_BYTES { why = "the history is longer than one run reads"; break }
+            let parent: Option<git.Oid> = if commit.parents.is_empty() { .None } else { .Some(commit.parents[0]) }
+            let older: std.OrderedMap<str, git.Oid> = std.OrderedMap.new()
+            if parent is .Some(before) {
+                commit = store.read_commit(before)?
+                older = wanted.of(mut store, commit.tree)?
+            }
+            let still: Vec<u64> = []
+            for i in pending {
+                let page: str = uses[i].page.clone()
+                if older.get_cloned(page) == newer.get_cloned(page) { still.push(i); continue }
+                for path in uses[i].code {
+                    // A file that was not there yet is not one the page can have fallen behind.
+                    let .Some(then) = newer.get_cloned(path) else { continue }
+                    if now.get_cloned(path) != .Some(then) { out.outdated.push((page.clone(), path.clone())) }
+                }
+            }
+            pending = still
+            if parent is .Some(before) { id = before }
+            newer = older
+            walked += 1
+        }
+    } catch {
+        git.Error.ObjectNotFound => why = "git objects are missing, as in a partial clone"
+        std.sys.IoError { kind, .. } => why = "the git history can't be read: ${reason_of(kind)}"
+        // Whatever is left is a git error, named here and counted below.
+        other => why = "a git object is damaged or in an unsupported format ($other)"
+    }
+    if !why.is_empty() { out.unchecked.push("not every page was compared with the history of its code: $why; pages left out: ${pending.len()}") }
+    out
+}
+
+/// Whether the file on disk is the one the pinned commit holds.
+priv fn unchanged(root: str, path: str, committed: std.OrderedMap<str, git.Oid>) -> bool needs { std.sys.Fs } {
+    let .Some(id) = committed.get_cloned(path) else { return false }
+    try { git.Oid.hash_object(id.format(), .Blob, read_tracked(root, path, hemadoc.core.MAX_MARKDOWN)?) == id } catch {
+        hemadoc.core.SourceError { .. } => false
+    }
+}

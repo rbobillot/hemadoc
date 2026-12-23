@@ -21,6 +21,8 @@ It reads the repository the way a build does, and reports what the files can pro
 | `path-missing` | info, check only | Inline code names a path that is not tracked. It can be a mistake, or a generated file, a symbolic link, a submodule or an example |
 | `page-unlinked` | info, check only | No other page links to this one |
 | `title-repeated` | info, check only | Another page has the same title |
+| `code-changed` | info, check only | Code that the page links to, or maps a snippet to, [changed after the page did](#pages-older-than-their-code) |
+| `history-unchecked` | info, check only | Some pages could not be compared with the history of their code, and why |
 
 A mapping in `hemadoc.toml` that no longer holds is an error, here and in a build.
 
@@ -32,6 +34,17 @@ Some file systems, the default one of macOS among them, take `Guide.md` and `gui
 - Two images or other files whose paths differ only in case stop the build, which names both. The old site stays. Rename one.
 
 Accented letters written in two Unicode forms are not compared yet.
+
+## Pages older than their code
+
+`code-changed` names files that differ from what they were at the last commit that changed the page. It says that a person may want to look, not that the page is wrong.
+
+- The files are those the page reaches with a relative link, and those of its `[[example]]` mappings. Both need a known GitHub repository. A snippet linked by its exact lines does not count: those lines are still in the file.
+- Other documents, images and licenses do not count, and neither does a full `https://github.com/...` address or a link to a folder.
+- History is read along the first parent: a merged branch is one change, made at the merge.
+- A page that differs from the commit is being written, so nothing is said about it.
+
+`history-unchecked` counts the pages that got no answer, and says why: the clone is shallow or partial, a git object is damaged or can't be read, or the page's last change is out of reach. One run goes back 2,000 commits at most, and stops earlier after 100 MB of folder listings. In GitHub Actions, give `actions/checkout` the history with `fetch-depth: 0`.
 
 ## Folders outside the site
 

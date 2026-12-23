@@ -242,3 +242,40 @@ test "pages that differ only in case are one output, on every platform" {
     let messages = std.text.join([c.message.clone() for c in site.checks if c.code == "page-skipped"], "|")
     assert messages == "`docs/guide.md` is skipped: `docs/Guide.md` already becomes `docs/Guide.html`, and some file systems ignore case"
 }
+
+/// A repository where `later` files changed after every page.
+priv layer Source.Dated(files: view Map<str, str>, later: view Vec<str>): Source {
+    fn files() -> Vec<str> {
+        let out: Vec<str> = files.keys()
+        out.sort()
+        out
+    }
+    fn missing() -> Vec<str> { [] }
+    fn read(path: str, _limit: u64) -> Vec<u8> fails { SourceError } {
+        let .Some(text) = files.get_view(path) else { fail SourceError { path: path.clone(), reason: "no such file" } }
+        std.bytes.of_str(text)
+    }
+    fn is_pinned(_path: str, _bytes: [u8]) -> bool fails { SourceError } { true }
+    fn history(uses: Vec<CodeUse>) -> History fails { SourceError } {
+        let out = History { outdated: [], unchecked: [] }
+        for used in uses {
+            for path in used.code { if later.contains(path) { out.outdated.push((used.page.clone(), path.clone())) } }
+        }
+        out
+    }
+}
+
+test "check names the code that changed after a page linked it or mapped a snippet to it, in one line" {
+    let tree: Map<str, str> = Map.new()
+    for file in [("README.md", QUOTE), ("docs/a.md", "# A\n\n[b](../src/b.rs) [b](../src/b.rs#L1) [c](../src/c.rs) [p](../art/p.png) [l](../LICENSE) [g](b.md) [d](../src)\n"), ("docs/b.md", "# B\n\n```\nshortened\n```\n"), ("src/a.rs", CODE), ("src/b.rs", "x"), ("src/c.rs", "x"), ("src/long.rs", "fn long() {} // shortened\n"), ("art/p.png", "x"), ("LICENSE", "x")] {
+        tree.insert(file.0.clone(), file.1.clone())
+    }
+    // `README.md` quotes `src/a.rs` word for word, so the quote itself proves that it is up to date.
+    let later: Vec<str> = ["src/a.rs", "src/b.rs", "src/long.rs", "art/p.png", "LICENSE", "docs/b.md"]
+    let config = "description = \"d\"\n[[example]]\npage = \"docs/b.md\"\ncontains = \"shortened\"\nfile = \"src/long.rs\"\nfrom = \"fn long\"\nto = \"fn long\"\n"
+    let site = provide { Source.Dated(tree, later) } { build_site(parse_config(config)?, github(), "test", test_key(), true)? }
+    let found = ["${c.page} ${c.message}" for c in site.checks if c.code == "code-changed"]
+    assert std.text.join(found, "|") == "docs/a `src/b.rs` changed after this page did|docs/b `src/long.rs` changed after this page did"
+    let built = provide { Source.Dated(tree, later) } { build_site(parse_config(config)?, github(), "test", test_key(), false)? }
+    assert !built.checks.any({ c => c.code == "code-changed" })
+}
