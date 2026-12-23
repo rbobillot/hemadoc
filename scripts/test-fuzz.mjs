@@ -2,7 +2,7 @@
 // Random mixtures of the Markdown and HTML that interact badly. Every page must build, close each
 // tag it opens, and hold no script. Usage: scripts/test-fuzz.mjs BINARY [SEED]
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -45,4 +45,5 @@ for (let build = 0; build < BUILDS; build++) {
 }
 for (const failure of failures.slice(0, 5)) console.error(`FAIL ${failure}`)
 if (failures.length) { console.error(`test-fuzz: ${failures.length} failures with seed ${seed}`); process.exit(1) }
+rmSync(work, { recursive: true, force: true })
 console.log(`ok: test-fuzz (${BUILDS * PAGES} pages, seed ${seed})`)

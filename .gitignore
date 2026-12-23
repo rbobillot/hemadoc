@@ -3,5 +3,7 @@
 # Generated sites
 /_site/
 /dist/
+# Copies for experiments: they go away with the worktree
+/.tmp/
 # Worker checkouts
 /.claude/worktrees/

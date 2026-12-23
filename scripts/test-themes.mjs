@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The contract is documented, and the JavaScript theme works. Usage: scripts/test-themes.mjs BINARY
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
@@ -54,4 +54,5 @@ assert.match(long.html, /<a rel="prev" href="p1069.html">.*<a rel="next" href="p
 const wide = sidebarOf(Array.from({ length: 400 }, (_, i) => `docs/s${1000 + i}/a`), 'docs/s1070/a')
 assert.equal(count(wide.bar, /<svg/g) - 1, 102)
 assert.match(wide.bar, /S1000<.*<p class="more">19 more<\/p>.*<p class="more">279 more<\/p>/)
+rmSync(work, { recursive: true, force: true })
 console.log('ok: test-themes')

@@ -15,5 +15,6 @@ A repository goes in, a static documentation site comes out. The core is written
 5. A snippet gets a source link only with proof. No proof: no link, and the report says why.
 6. Write the simplest code that works. The README and docs describe only what is built.
 7. Code wins over the wiki. Fix the page you find wrong.
+8. After a merge, remove its worktree and branch: see the `review` skill.
 
 Skills are in `.agents/skills/`, agent roles in `.agents/agents/`.
