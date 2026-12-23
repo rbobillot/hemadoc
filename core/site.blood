@@ -3,7 +3,7 @@
 namespace hemadoc.core
 
 const MAX_PAGES: u64 = 5_000
-const MAX_MARKDOWN: u64 = 4_000_000
+pub const MAX_MARKDOWN: u64 = 4_000_000
 /// Larger files are data or bundles, not code someone quotes.
 const MAX_CODE: u64 = 1_000_000
 pub const MAX_IMAGE: u64 = 20_000_000
@@ -86,6 +86,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     if thorough {
         check_paths_in_text(chosen, articles, links, key, mut checks)
         check_reach(chosen, articles, pages, home.page, key, mut checks)
+        check_history(chosen, articles, pages, links, key, mut checks)?
     }
     let site = hemadoc.content.Site {
         schema: hemadoc.content.SCHEMA, generator: generator.clone(), title, description
@@ -300,6 +301,49 @@ priv fn check_reach(chosen: Vec<Chosen>, articles: Vec<Article>, pages: Vec<hema
             titles.insert(page.title.clone(), page.source.clone())
         }
     }
+}
+
+/// Code is what a page can fall behind: not another document, an image or a license.
+priv fn is_code(path: str) -> bool {
+    let name = std.text.ascii_lower_str(base_of(path))
+    !is_markdown(path) && !is_image(path) && !name.starts_with("license") && !name.starts_with("copying")
+}
+
+/// Say which code changed after a page that links to it or maps a snippet to it, in one line per
+/// page. A snippet linked by its exact lines is left out: those lines are still in the file.
+priv fn check_history(chosen: Vec<Chosen>, articles: Vec<Article>, pages: Vec<hemadoc.content.Page>, links: Links, key: std.crypto.SipKey, mut checks: Vec<hemadoc.content.Check>) needs { Source } fails { SourceError } {
+    let uses: Vec<CodeUse> = []
+    let ids: std.SecureMap<str, str> = std.SecureMap.with_key(key)
+    for i in 0..chosen.len() {
+        let code: Vec<str> = []
+        let seen: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+        let used: Vec<str> = [file.text.clone() for file in articles[i].files]
+        for snippet in pages[i].snippets { if snippet.source is .Some(source) { if source.kind is .Example { used.push(source.path.clone()) } } }
+        for path in used {
+            if seen.contains_str(path) || !links.files.contains_str(path) || !is_code(path) { continue }
+            seen.insert(path.clone(), ())
+            code.push(path.clone())
+        }
+        if code.is_empty() { continue }
+        ids.insert(chosen[i].source.clone(), pages[i].id.clone())
+        uses.push(CodeUse { page: chosen[i].source.clone(), code })
+    }
+    if uses.is_empty() { return }
+    let history = Source.history(uses)?
+    let at: u64 = 0
+    while at < history.outdated.len() {
+        let page: str = history.outdated[at].0.clone()
+        let names: Vec<str> = []
+        while at < history.outdated.len() && history.outdated[at].0 == page {
+            names.push("`${shorten(history.outdated[at].1, 120)}`")
+            at += 1
+        }
+        let shown: u64 = if names.len() > 3 { 3 } else { names.len() }
+        let listed = std.text.join([names[n].clone() for n in 0..shown], ", ")
+        let more: str = if names.len() > shown { " and ${names.len() - shown} more" } else { "" }
+        checks.push(hemadoc.content.Check { severity: .Info, code: "code-changed", page: ids.get_cloned_str(page) ?? "", message: "$listed$more changed after this page did" })
+    }
+    for why in history.unchecked { checks.push(hemadoc.content.Check { severity: .Info, code: "history-unchecked", page: "", message: why.clone() }) }
 }
 
 // ---- Snippets -------------------------------------------------------------------------------------

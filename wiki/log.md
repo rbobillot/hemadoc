@@ -74,3 +74,7 @@ The release workflow publishes `ghcr.io/rbobillot/hemadoc` for x86-64 and arm64,
 ## [2026-12-23] build | Copy a page for an agent
 
 The first step of [issue 23](https://github.com/rbobillot/hemadoc/issues/23): a button that copies the published Markdown of a page between marker lines, and a link to `llms.txt` on every page. No model and nothing sent.
+
+## [2026-12-23] build | Pages older than their code
+
+`hemadoc check` says which linked or mapped code changed after a page (#18). The first version also counted snippets linked by their exact lines: in the trial, the three hints this caused were all on pages whose quotes were still true, so they no longer count.

@@ -207,7 +207,7 @@ Other hosts and every input of the action: [deploy](https://github.com/rbobillot
 
 ## 5. Keep it right
 
-After a change to code that the docs quote, run `hemadoc check`. A snippet that lost its link shows as `snippet-unlinked`: update it. A mapping in `[[example]]` that no longer holds stops the check and the build.
+After a change to code that the docs quote, run `hemadoc check`. A snippet that lost its link shows as `snippet-unlinked`: update it. A mapping in `[[example]]` that no longer holds stops the check and the build. `code-changed` lists the pages whose linked or mapped code changed after them: read the change, and edit the page only if it is now wrong. In CI this needs `fetch-depth: 0` on `actions/checkout`, or the report only says `history-unchecked`.
 
 ## 6. Find the right page
 

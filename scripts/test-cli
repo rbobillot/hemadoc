@@ -258,6 +258,69 @@ fails "2 warnings with --strict" build --root "$repo" --out "$work/no" --strict
 HEMADOC_STRICT=true fails "2 warnings with --strict" build --root "$repo" --out "$work/no"
 HEMADOC_STRICT=false "$hemadoc" build --root "$repo" --out "$work/loose" --revision "" >/dev/null 2>&1 || die "a loose build must pass"; ok
 
+# A page that is older than the code it links to or quotes: a hint, and only with proof.
+repo=$work/age
+git init -q -b main "$repo" && git -C "$repo" remote add origin https://github.com/owner/name.git
+mkdir "$repo/src" "$repo/docs"
+printf 'a();\nb();\nc();\n' >"$repo/src/quoted.rs" && printf 'x1\n' >"$repo/src/linked.rs" && printf 'y1\n' >"$repo/src/back.rs"
+printf '# Age\n\n```rust\na();\nb();\nc();\n```\n\n[guide](docs/guide.md)\n' >"$repo/README.md"
+printf '# Guide\n\n[linked](../src/linked.rs) [back](../src/back.rs)\n' >"$repo/docs/guide.md"
+save one
+age() { "$hemadoc" check --root "$repo" --strict >"$work/log" 2>&1 || die "$(cat "$work/log")"; }
+age && lacks "$work/log" code-changed
+printf 'x2\n' >"$repo/src/linked.rs" && printf 'y2\n' >"$repo/src/back.rs" && printf '// more\n' >>"$repo/src/quoted.rs" && save two
+# Changed and changed back is not a change.
+printf 'y1\n' >"$repo/src/back.rs" && save three
+age
+has "$work/log" 'info[code-changed] docs/guide: `src/linked.rs` changed after this page did'
+# A word-for-word quote that still matches needs no look.
+lacks "$work/log" 'quoted.rs'
+lacks "$work/log" 'back.rs'
+lacks "$work/log" history-unchecked
+# A clone without the history proves nothing, and says so.
+git clone -q --depth 1 "file://$repo" "$work/shallow" && git -C "$work/shallow" remote set-url origin https://github.com/owner/name.git
+"$hemadoc" check --root "$work/shallow" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+lacks "$work/log" code-changed
+has "$work/log" 'info[history-unchecked] not every page was compared with the history of its code: the clone is shallow; pages left out: 1'
+# A snippet mapped to code that is not what the page shows can fall behind it.
+printf '[[example]]\npage = "README.md"\ncontains = "b();"\nfile = "src/quoted.rs"\nfrom = "a();"\nto = "c();"\n' >"$repo/hemadoc.toml"
+age && has "$work/log" 'info[code-changed] index: `src/quoted.rs` changed after this page did'
+unlink "$repo/hemadoc.toml"
+# Nor does a clone without the old trees.
+git -C "$repo" config uploadpack.allowFilter true
+git clone -q --filter=tree:0 "file://$repo" "$work/treeless" && git -C "$work/treeless" remote set-url origin https://github.com/owner/name.git
+"$hemadoc" check --root "$work/treeless" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+lacks "$work/log" code-changed && has "$work/log" 'git objects are missing, as in a partial clone'
+# A page that is being written, or committed again, is not old.
+printf '\nMore.\n' >>"$repo/docs/guide.md"
+age && lacks "$work/log" 'code-changed] docs/guide'
+save five
+age && lacks "$work/log" 'code-changed] docs/guide'
+# A change merged from a branch counts from the merge.
+git -C "$repo" checkout -q -b side && printf 'x4\n' >"$repo/src/linked.rs" && save six && git -C "$repo" checkout -q main
+git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false merge -q --no-ff side -m merge
+age && has "$work/log" 'info[code-changed] docs/guide: `src/linked.rs` changed after this page did'
+# Only first parents are walked: the page came in with the merge, after the code had changed on main.
+git -C "$repo" checkout -q -b later && printf '\nLater.\n' >>"$repo/docs/guide.md" && save seven && git -C "$repo" checkout -q main
+printf 'x5\n' >"$repo/src/linked.rs" && save eight
+git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false merge -q --no-ff later -m merge-later
+age && lacks "$work/log" 'code-changed] docs/guide'
+# Old trees can be far larger than the files of today: one run reads only so much of them.
+repo=$work/wide
+git init -q -b main "$repo" && git -C "$repo" remote add origin https://github.com/owner/name.git
+printf '# W\n\n[a](a.rs)\n' >"$repo/README.md" && printf 'a1\n' >"$repo/a.rs" && git -C "$repo" add -A
+page=$(git -C "$repo" rev-parse :README.md) && code=$(git -C "$repo" rev-parse :a.rs)
+name=$(printf '%0200d' 0) && parent=
+for n in $(seq 30); do
+  tree=$({ printf '100644 blob %s\tREADME.md\n100644 blob %s\ta.rs\n' "$page" "$code"
+    awk -v code="$code" -v name="$name" -v n="$n" 'BEGIN { for (i = 0; i < 20000; i++) printf "100644 blob %s\t%s-%d-%d\n", code, name, i, i ? 0 : n }'
+  } | git -C "$repo" mktree)
+  parent=$(git -C "$repo" -c user.name=t -c user.email=t@example.com commit-tree "$tree" ${parent:+-p $parent} -m "$n")
+done
+git -C "$repo" update-ref refs/heads/main "$parent" && printf 'a2\n' >"$repo/a.rs" && save now
+"$hemadoc" check --root "$repo" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+lacks "$work/log" code-changed && has "$work/log" 'the history is longer than one run reads'
+
 fails "not in a readable git repository" build --root "$work/mine" --out "$work/no"
 cd / && rm -r -- "$work" </dev/null
 echo "ok: test-cli ($passed checks)"
