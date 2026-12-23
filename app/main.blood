@@ -21,6 +21,19 @@ pub enum Cli {
         @cli.Command(help: "Fail when the report has a warning")
         strict: bool
     }
+    /// Preview the site on this machine and reload it on every change.
+    Serve {
+        @cli.Command(value_name: "DIR", help: "A directory inside the git repository", default: ".")
+        root: str
+        @cli.Command(value_name: "FILE", help: "Configuration, relative to the repository root", default: "hemadoc.toml")
+        config: str
+        @cli.Command(value_name: "OWNER/NAME", help: "GitHub repository; default: config, GITHUB_REPOSITORY, then origin")
+        repository: Option<str>
+        @cli.Command(value_name: "TAG|COMMIT", help: "Revision links are pinned to; default: the checked-out commit")
+        revision: Option<str>
+        @cli.Command(value_name: "PORT", help: "Port on 127.0.0.1; 0 picks a free one", default: "4000")
+        port: u16
+    }
     /// Check the docs against the repository and write nothing.
     Check {
         @cli.Command(value_name: "DIR", help: "A directory inside the git repository", default: ".")
@@ -66,11 +79,19 @@ priv struct Loaded {
     priv site: hemadoc.content.Site
 }
 
-pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random } {
+/// The sockets and the clock are for `serve` alone: no other command declares them.
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Clock } {
     try {
         match cli.parse<Cli>(std.os.args())? {
             .Build { root, out, config, repository, revision, strict } => {
                 build(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() }, out, strict)?
+            }
+            .Serve { root, config, repository, revision, port } => {
+                let request = Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() }
+                try { serve(request, port)? } catch {
+                    std.sys.IoError { kind, .. } => fail Failure { message: "the preview stopped: ${kind.message()}" }
+                    _ => ?
+                }
             }
             .Check { root, config, repository, revision, format, strict } => {
                 check(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() }, format, strict)?
@@ -162,15 +183,19 @@ priv fn build(request: Request, out: str, strict: bool) needs { std.sys.Env, std
         hemadoc.theme.ThemeError { message } => fail Failure { message }
         hemadoc.core.SourceError { path, reason } => fail Failure { message: "`$path`: $reason" }
     }
+    std.sys.Stdio.write_out("Built ${loaded.site.pages.len()} pages ($count files) in $out. ${tally(loaded.site, warnings)}\n")?
+}
+
+priv fn tally(site: hemadoc.content.Site, warnings: u64) -> str {
     let linked: u64 = 0
     let total: u64 = 0
-    for page in loaded.site.pages {
+    for page in site.pages {
         for snippet in page.snippets {
             total += 1
             if snippet.source.is_some() { linked += 1 }
         }
     }
-    std.sys.Stdio.write_out("Built ${loaded.site.pages.len()} pages ($count files) in $out. $linked of $total snippets link to source. $warnings warnings.\n")?
+    "$linked of $total snippets link to source. $warnings warnings."
 }
 
 /// The GitHub Action can't leave a flag out, so it sets a variable instead.
@@ -258,10 +283,15 @@ priv fn plain_json(json: str) -> str {
     out
 }
 
-priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails { OutputError, hemadoc.core.SourceError, hemadoc.theme.ThemeError } {
-    // A wrong theme setting must fail before the old site is emptied.
+/// What the theme draws besides the pages. No theme: only the content and the copied files.
+priv struct Plan {
+    priv theme: Option<hemadoc.theme.Theme>
+    priv files: Vec<hemadoc.theme.File>
+}
+
+/// Everything that can be wrong with a site, found before an old one is touched.
+priv fn plan_site(loaded: Loaded) -> Plan needs { std.sys.Fs } fails { OutputError, hemadoc.core.SourceError, hemadoc.theme.ThemeError } {
     let theme: Option<hemadoc.theme.Theme> = if loaded.site.theme.preset == "none" { .None } else { .Some(hemadoc.theme.Theme.new(loaded.site)?) }
-    // So must two files that need the same place.
     let files: Vec<hemadoc.theme.File> = if theme is .Some(chosen) { chosen.files(loaded.site) } else { [] }
     let paths: Vec<str> = ["content.json"]
     for asset in loaded.site.assets { paths.push(asset.path.clone()) }
@@ -269,6 +299,21 @@ priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails 
     for file in files { paths.push(file.path.clone()) }
     check_paths(paths)?
     for asset in loaded.site.assets { let _ = check_tracked(loaded.checkout.root, asset.source, hemadoc.core.MAX_IMAGE)? }
+    Plan { theme, files }
+}
+
+/// Hand over the files of the site one at a time, because images can be large.
+priv fn each_file<E>(loaded: Loaded, plan: Plan, each: |str, [u8]| -> () fails E) needs { std.sys.Fs } fails { hemadoc.core.SourceError, E } {
+    each("content.json", hemadoc.content.encode(loaded.site))?
+    for asset in loaded.site.assets { each(asset.path, read_tracked(loaded.checkout.root, asset.source, hemadoc.core.MAX_IMAGE)?)? }
+    if plan.theme is .Some(chosen) {
+        for i in 0..loaded.site.pages.len() { each(loaded.site.pages[i].path, chosen.page(loaded.site, i))? }
+    }
+    for file in plan.files { each(file.path, file.text)? }
+}
+
+priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails { OutputError, hemadoc.core.SourceError, hemadoc.theme.ThemeError } {
+    let plan = plan_site(loaded)?
     let sources: Vec<str> = [asset.source.clone() for asset in loaded.site.assets]
     sources.push(loaded.config.clone())
     for page in loaded.site.pages {
@@ -277,13 +322,6 @@ priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails 
     }
     check_sources(loaded.checkout.root, loaded.checkout.repo.common_dir, sources, root)?
     let out = open_output(root)?
-    out.write("content.json", hemadoc.content.encode(loaded.site))?
-    for asset in loaded.site.assets {
-        out.write(asset.path, read_tracked(loaded.checkout.root, asset.source, hemadoc.core.MAX_IMAGE)?)?
-    }
-    if theme is .Some(chosen) {
-        for i in 0..loaded.site.pages.len() { out.write(loaded.site.pages[i].path, chosen.page(loaded.site, i))? }
-    }
-    for file in files { out.write(file.path, file.text)? }
+    each_file<OutputError>(loaded, plan, { path, bytes => out.write(path, bytes)? })?
     out.count()
 }

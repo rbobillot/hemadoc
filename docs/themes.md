@@ -1,5 +1,7 @@
 # Themes
 
+To see each change as you make it, run [`hemadoc serve`](preview.md).
+
 Choose a preset in `hemadoc.toml`:
 
 ```toml

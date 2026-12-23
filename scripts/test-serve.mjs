@@ -1,0 +1,228 @@
+#!/usr/bin/env node
+// Run `hemadoc serve` like someone editing their docs. Usage: scripts/test-serve.mjs BINARY
+import { execFileSync, spawn } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { connect } from 'node:net'
+import { networkInterfaces, tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { launch } from './browser.mjs'
+
+const binary = resolve(process.argv[2])
+const work = mkdtempSync(join(tmpdir(), 'hemadoc-serve-'))
+let checks = 0
+const failures = []
+const check = (what, ok, detail = '') => { checks++; if (!ok) failures.push(`${what}${detail ? `: ${detail}` : ''}`) }
+// `exit` handlers stop the preview and Chromium, whatever ends this script.
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(1))
+setTimeout(() => { console.error(`test-serve: not done in 60 s\n${failures.join('\n')}`); process.exit(1) }, 60_000).unref()
+
+const repo = join(work, 'repo'), scratch = join(work, 'tmp')
+const write = (path, text) => { mkdirSync(join(repo, path, '..'), { recursive: true }); writeFileSync(join(repo, path), text) }
+const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } })
+const code = 'fn one() {\n    a();\n    b();\n    c();\n}\n'
+const config = '[theme]\nlogo = "art/a & b.svg"\n'
+mkdirSync(scratch)
+write('README.md', `# Demo\n\nFirst text. ![image](art/pixel.png)\n\n\`\`\`rust\n${code}\`\`\`\n\n[guide](docs/guide.md)\n`)
+write('docs/guide.md', '# Guide\n\nHow to.\n')
+write('src/one.rs', `// old\n${code}`)
+write('src/other.rs', '// not quoted\n')
+write('art/a & b.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>')
+write('art/pixel.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'))
+write('hemadoc.toml', config)
+writeFileSync(join(work, 'secret.md'), 'TOP-SECRET')
+symlinkSync(join(work, 'secret.md'), join(repo, 'docs/leak.md'))
+symlinkSync(work, join(repo, 'outside'))
+git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'old'); git('tag', 'v1')
+write('src/one.rs', code)
+git('commit', '-qam', 'x')
+
+const env = { ...process.env, TMPDIR: scratch }
+for (const name of ['GITHUB_REPOSITORY', 'GITHUB_REF_TYPE', 'GITHUB_REF_NAME']) delete env[name]
+const options = ['serve', '--root', repo, '--repository', 'owner/name']
+const preview = spawn(binary, [...options, '--port', '0'], { stdio: ['ignore', 'pipe', 'pipe'], env })
+process.on('exit', () => preview.kill('SIGKILL'))
+const gone = new Promise(done => preview.once('exit', (exit, signal) => done({ exit, signal })))
+let out = '', log = ''
+preview.stdout.on('data', data => { out += data })
+preview.stderr.on('data', data => { log += data })
+
+const until = async (what, condition) => {
+  for (let i = 0; i < 100; i++) { const value = await condition(); if (value) return value; await new Promise(done => setTimeout(done, 50)) }
+  throw new Error(`waited 5 s for: ${what}\n${out}${log}`)
+}
+const count = (text, part) => text.split(part).length - 1
+
+try {
+  const [, address, port] = await until('the address', () => out.match(/(http:\/\/127\.0\.0\.1:(\d+)\/)/))
+  // Raw bytes: `fetch` would clean the path and the Host first.
+  const send = (text, to = '127.0.0.1') => new Promise((done, fail) => {
+    const chunks = [], socket = connect(Number(port), to, () => socket.write(text))
+    socket.setTimeout(5000, () => socket.destroy(new Error(`no answer: ${text}`)))
+    socket.on('data', data => chunks.push(data)); socket.on('error', fail)
+    socket.on('end', () => {
+      socket.end()
+      const all = Buffer.concat(chunks), cut = all.indexOf('\r\n\r\n')
+      done({ status: Number(all.toString('latin1', 9, 12)), head: all.toString('latin1', 0, cut).toLowerCase(), body: all.subarray(cut + 4) })
+    })
+  })
+  const ask = (path, { method = 'GET', host = `127.0.0.1:${port}`, more = '' } = {}) => send(`${method} ${path} HTTP/1.1\r\n${host === null ? '' : `Host: ${host}\r\n`}Connection: close\r\n${more}\r\n`)
+
+  // ---- The preview is the normal build, plus one script element in each page
+  const site = join(work, 'site')
+  execFileSync(binary, ['build', '--root', repo, '--repository', 'owner/name', '--out', site], { stdio: 'pipe', env })
+  const types = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json; charset=utf-8', svg: 'image/svg+xml', png: 'image/png' }
+  const built = readdirSync(site, { recursive: true }).filter(path => statSync(join(site, path)).isFile() && path !== '.hemadoc')
+  check('build: made pages', built.includes('index.html') && built.includes('art/a & b.svg'))
+  for (const path of built) {
+    const { status, head, body } = await ask('/' + encodeURI(path)), want = readFileSync(join(site, path))
+    const extra = /<script src="\/hemadoc-assets\/preview\.js" data-site="\d+"><\/script>/g
+    check(`${path}: served`, status === 200, status)
+    check(`${path}: type`, head.includes(`content-type: ${types[path.split('.').pop()] ?? 'application/octet-stream'}\r\n`), head)
+    check(`${path}: guarded`, ['cache-control: no-store', 'cross-origin-resource-policy: same-origin', 'x-content-type-options: nosniff'].every(line => head.includes(line)), head)
+    if (path.endsWith('.html')) {
+      check(`${path}: one reload script`, body.toString().match(extra)?.length === 1)
+      check(`${path}: otherwise the normal page`, body.toString().replace(extra, '') === want.toString())
+    } else check(`${path}: the normal file`, body.equals(want))
+    check(`${path}: a normal build has no preview script`, !want.includes('preview.js'))
+  }
+  check('build: writes no preview script', !built.some(path => path.includes('preview')))
+
+  // ---- Requests
+  const home = await ask('/')
+  check('/ is the index', home.status === 200 && home.body.equals((await ask('/index.html?x=1')).body))
+  const only = await ask('/', { method: 'HEAD' })
+  check('HEAD: the same head and no body', only.status === 200 && only.body.length === 0 && only.head.includes(`content-length: ${home.body.length}`), only.head)
+  check('an unknown path is 404', (await ask('/nope.html')).status === 404)
+  for (const method of ['POST', 'PUT', 'DELETE', 'OPTIONS']) {
+    const { status, head } = await ask('/', { method, more: 'Content-Length: 0\r\n' })
+    check(`${method} is 405`, status === 405 && head.includes('allow: get, head'), `${status}`)
+  }
+  check('localhost is served', (await ask('/', { host: `localhost:${port}` })).status === 200)
+  for (const host of ['127.0.0.1', 'localhost:1', `[::1]:${port}`, `evil.example:${port}`, `localhost.evil.example:${port}`, `127.0.0.1:${port}.evil.example`, '', null]) {
+    const { status, body } = await ask('/', { host })
+    check(`Host ${host} is refused`, status >= 400 && !body.includes('First text'), status)
+  }
+  const twice = await send(`GET / HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nHost: evil.example\r\nConnection: close\r\n\r\n`)
+  check('two Hosts are refused', twice.status === 400, twice.status)
+  const absolute = await ask(`http://evil.example:${port}/`)
+  check('another name in the request line is refused', absolute.status >= 400, absolute.status)
+  for (const path of ['/../secret.md', '/docs/../../secret.md', '/%2e%2e/secret.md', '/..%2fsecret.md', '/docs/..%5c..%5csecret.md', '/outside/secret.md', '/docs/leak.md', '/docs/leak.html', '//etc/passwd', '/%2fetc/passwd', '/README.md', '/src/one.rs', '/.git/config', '/.hemadoc', '/index.html%00', '/index.html/', '/%', '/%ff', `/${'a'.repeat(4000)}`]) {
+    const { status, body } = await ask(path)
+    check(`${path.slice(0, 40)} leads nowhere`, (status === 404 || status === 400) && !body.includes('TOP-SECRET'), status)
+  }
+  check('garbage is refused', (await send('\x00\x01\r\n\r\n')).status === 400)
+  // Linux answers on all of 127.x, so a server on every address would answer here too.
+  const elsewhere = process.platform === 'linux' ? '127.0.0.2' : Object.values(networkInterfaces()).flat().find(a => a.family === 'IPv4' && !a.internal)?.address
+  if (elsewhere) check('only 127.0.0.1 is served', await send('GET / HTTP/1.1\r\n\r\n', elsewhere).then(() => false, () => true))
+  else console.log('skipped: only 127.0.0.1 is served (this machine has no other IPv4 address)')
+  const second = await new Promise(done => { const child = spawn(binary, [...options, '--revision', 'v1', '--port', port], { stdio: 'pipe', env }); let text = ''; child.stderr.on('data', data => { text += data }); child.on('exit', exit => done({ exit, text })); process.on('exit', () => child.kill('SIGKILL')) })
+  check('a taken port is an error that says so', second.exit === 1 && second.text.includes(`127.0.0.1:${port}`), second.text)
+  // It built the site first. Nothing is uncommitted here: the code differs from the old tag.
+  const note = 'Snippets have no source link when'
+  check('the note is true for an old revision', second.text.includes(note) && second.text.includes('for example after an edit') && !second.text.includes('get it back'), second.text)
+
+  // ---- Edit with the page open
+  const browser = await launch()
+  const tab = await browser.tab()
+  const shows = text => until(`the page to show ${text}`, () => tab.evaluate(`return document.readyState === 'complete' && document.body.innerText.includes(${JSON.stringify(text)})`).catch(() => false))
+  await tab.open(address)
+  await tab.evaluate('window.same = true')
+  await until('the page to ask again', () => tab.evaluate(`return performance.getEntriesByType('resource').filter(e => e.name.includes('preview.js')).length > 2`))
+  check('the page asks with one script element at a time', await tab.evaluate(`return document.querySelectorAll('script[data-site]').length < 2`))
+
+  const edit = (path, change) => write(path, change(readFileSync(join(repo, path), 'utf8')))
+  const builds = () => count(out, 'Built ')
+  let seen = builds()
+  write('src/other.rs', '// still not quoted\n')
+  await until('a build after an edit of code', () => builds() > seen)
+  await new Promise(done => setTimeout(done, 1200))
+  check('a rebuild that changes nothing does not reload the page', await tab.evaluate('return window.same'))
+
+  edit('README.md', text => text.replace('First text.', 'Second text.'))
+  await shows('Second text.')
+  check('an edit reloads the page', !await tab.evaluate('return window.same'))
+
+  // ---- A broken configuration keeps the last good site
+  write('hemadoc.toml', 'titel = "x"\n')
+  await until('the error', () => log.includes('titel'))
+  check('a failed build says that the old site stays', log.includes('Still serving the last good site.'))
+  check('a failed build keeps the old site', (await ask('/')).body.includes('Second text.'))
+  write('hemadoc.toml', `title = "Fixed"\n${config}`)
+  await shows('Fixed')
+
+  // ---- Uncommitted code has no source link, and the preview says so once
+  const source = `return !!document.querySelector('.code a[href*="/src/one.rs#L"]')`
+  check('committed code has its source link', await tab.evaluate(source))
+  check('no note about uncommitted changes yet', !log.includes(note))
+  edit('src/one.rs', text => `// moved\n${text}`)
+  await until('the link to go', async () => !await tab.evaluate(source).catch(() => true))
+  edit('README.md', text => text.replace('Second text.', 'Third text.'))
+  await shows('Third text.')
+  check('the note comes once', count(log, note) === 1, count(log, note))
+  check('the report comes with each build', count(log, 'differs from revision') >= 2)
+  write('docs/new.md', '# Brand new\n')
+  await new Promise(done => setTimeout(done, 700))
+  check('an untracked file is not in the preview', (await ask('/docs/new.html')).status === 404)
+  git('add', 'docs/new.md')
+  await until('a page added to the index', async () => (await ask('/docs/new.html')).status === 200)
+  git('commit', '-qam', 'y')
+  await until('the link to return with the commit', () => tab.evaluate(source).catch(() => false))
+  // This moves HEAD and leaves the index as it is.
+  git('commit', '-q', '--amend', '-m', 'z')
+  const head = git('rev-parse', 'HEAD').toString().trim()
+  await until('links to the amended commit', () => tab.evaluate(`return document.querySelector('.code a[href*="/src/one.rs#L"]').href.includes('${head}')`).catch(() => false))
+  edit('docs/new.md', text => text.replace('Brand', 'Still'))
+  await until('an edit of a page added after the start', async () => (await ask('/docs/new.html')).body.includes('Still new'))
+  check('the page policy allowed all of it', tab.problems.length === 0, tab.problems.join(' / '))
+
+  // ---- A page that goes away and comes back, and connections that never finish a request
+  const back = await browser.tab()
+  const reads = text => until(`the page to show ${text}`, () => back.evaluate(`return document.readyState === 'complete' && document.body.innerText.includes(${JSON.stringify(text)})`).catch(() => false))
+  await back.open(`${address}docs/new.html`)
+  git('rm', '-q', '--cached', 'docs/new.md')
+  await reads('Not found')
+  await back.evaluate('window.same = true')
+  const lost = await ask('/gone.html?gone')
+  check('a 404 is a guarded page that repeats nothing', lost.status === 404 && lost.head.includes('content-type: text/html') && lost.head.includes('cross-origin-resource-policy: same-origin') && !lost.body.includes('gone'), lost.head)
+  // In rounds: a connection that is just closing keeps its place for a moment, and the next round takes it.
+  const open = []
+  for (let round = 0; round < 3; round++) {
+    open.push(...await Promise.all(Array.from({ length: 64 }, () => new Promise(done => { const socket = connect(Number(port), '127.0.0.1', () => { socket.write('GET / HTTP/1.1\r\n'); done(socket) }); socket.on('error', () => done(socket)) }))))
+    await new Promise(done => setTimeout(done, 50))
+  }
+  const answers = () => ask('/').then(({ status }) => status === 200, () => false)
+  check('that many open connections do block', !await answers())
+  await until('an answer after half-open connections', answers)
+  for (const socket of open) socket.destroy()
+  check('Not found does not reload in a loop', await back.evaluate('return window.same'))
+  git('add', 'docs/new.md')
+  await reads('Still new')
+
+  // ---- Another website open in the same browser
+  const other = createServer((_, response) => { response.setHeader('content-type', 'text/html'); response.end('<!doctype html><title>other</title>') })
+  await new Promise(done => other.listen(0, '127.0.0.1', done))
+  const stranger = await browser.tab()
+  await stranger.open(`http://127.0.0.1:${other.address().port}/`)
+  const load = `const s = document.createElement('script'); return new Promise(done => { s.onload = () => done('loaded'); s.onerror = () => done('blocked'); s.src = `
+  // The same machine is the same site but another origin, which is the harder case.
+  check('another website cannot load the search index', await stranger.evaluate(`${load}'${address}hemadoc-assets/search.js'; document.head.append(s) })`) === 'blocked')
+  other.close(); other.closeAllConnections()
+
+  // ---- Stop it
+  const started = Date.now()
+  preview.kill('SIGINT')
+  const { exit, signal } = await Promise.race([gone, new Promise(done => setTimeout(done, 3000, { exit: 'still running' }))])
+  check('Ctrl+C stops it at once', Date.now() - started < 1000 && (exit === 0 || signal === 'SIGINT'), `${exit} ${signal}`)
+  check('the port is free again', await send('GET / HTTP/1.1\r\n\r\n').then(() => false, () => true))
+  await browser.close()
+  check('nothing is left in the temporary folder', readdirSync(scratch).length === 0, readdirSync(scratch).join(' '))
+  git('commit', '-qm', 'done')
+  const left = git('status', '--porcelain', '--ignored').toString()
+  check('nothing was written to the repository', left === '', left)
+  check('no traps', !/blood (trap|failure)/.test(log + out), log)
+} catch (error) { failures.push(error.stack) }
+
+if (failures.length) { console.error(`test-serve: ${failures.length} of ${checks} checks failed in ${work}\n${failures.join('\n')}`); process.exit(1) }
+console.log(`ok: test-serve (${checks} checks)`)
+process.exit(0)
