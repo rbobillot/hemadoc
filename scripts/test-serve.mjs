@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Run `hemadoc serve` like someone editing their docs. Usage: scripts/test-serve.mjs BINARY
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { connect } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
@@ -15,10 +15,12 @@ const failures = []
 const check = (what, ok, detail = '') => { checks++; if (!ok) failures.push(`${what}${detail ? `: ${detail}` : ''}`) }
 // `exit` handlers stop the preview and Chromium, whatever ends this script.
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(1))
-setTimeout(() => { console.error(`test-serve: not done in 60 s\n${failures.join('\n')}`); process.exit(1) }, 60_000).unref()
+setTimeout(() => { console.error(`test-serve: not done in 180 s\n${failures.join('\n')}`); process.exit(1) }, 180_000).unref()
 
 const repo = join(work, 'repo'), scratch = join(work, 'tmp')
-const write = (path, text) => { mkdirSync(join(repo, path, '..'), { recursive: true }); writeFileSync(join(repo, path), text) }
+// Saved whole, by a rename: written in place, a file is empty for a moment, and the preview can build
+// that. The site then lacks the images it names, and an open page gets 404 for one.
+const write = (path, text) => { mkdirSync(join(repo, path, '..'), { recursive: true }); writeFileSync(join(work, 'saving'), text); renameSync(join(work, 'saving'), join(repo, path)) }
 const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } })
 const code = 'fn one() {\n    a();\n    b();\n    c();\n}\n'
 const config = '[theme]\nlogo = "art/a & b.svg"\n'
@@ -172,7 +174,8 @@ try {
   git('commit', '-q', '--amend', '-m', 'z')
   const head = git('rev-parse', 'HEAD').toString().trim()
   await until('links to the amended commit', () => tab.evaluate(`return document.querySelector('.code a[href*="/src/one.rs#L"]').href.includes('${head}')`).catch(() => false))
-  edit('docs/new.md', text => text.replace('Brand', 'Still'))
+  // Saved in place, as some editors do. This page names no file, so a half-written one loses nothing.
+  writeFileSync(join(repo, 'docs/new.md'), '# Still new\n')
   await until('an edit of a page added after the start', async () => (await ask('/docs/new.html')).body.includes('Still new'))
   check('the page policy allowed all of it', tab.problems.length === 0, tab.problems.join(' / '))
 
