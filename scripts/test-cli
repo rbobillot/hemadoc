@@ -138,6 +138,18 @@ has "$work/branded/docs/guide.html" '<img src="../art/a%20%26%20b.svg" alt="">'
 has "$work/branded/docs/guide.html" '<link rel="icon" href="../art/a%20%26%20b.svg">'
 has "$work/branded/index.html" '<link rel="stylesheet" href="hemadoc-assets/site.css"><link rel="stylesheet" href="art/my.css">'
 cmp -s "$repo/art/my.css" "$work/branded/art/my.css" || die "the stylesheet was not copied"; ok
+# The upload action of the Pages recipe leaves out every dot name (GNU tar, `--exclude=.[^/]*`). The images have to survive it.
+mkdir "$repo/.github" && cp "$repo/art/a & b.svg" "$repo/.github/logo.svg" && cp "$repo/art/my.css" "$repo/.github/my.css"
+printf '# Dots\n\n![l](../.github/logo.svg)\n' >"$repo/docs/dots.md"
+printf '[theme]\nlogo = ".github/logo.svg"\ncss = ".github/my.css"\n' >"$repo/hemadoc.toml"
+save dots
+"$hemadoc" build --root "$repo" --out "$work/dots" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+cp -R "$work/dots" "$work/pages" && find "$work/pages" -mindepth 1 -name '.*' -prune -exec rm -r {} +
+[ ! -e "$work/pages/.hemadoc" ] || die "the test does not leave out dot names"; ok
+has "$work/pages/docs/dots.html" '<img src="../dot-github/logo.svg" alt="l"'
+has "$work/pages/docs/dots.html" '<link rel="stylesheet" href="../dot-github/my.css">'
+cmp -s "$repo/.github/logo.svg" "$work/pages/dot-github/logo.svg" && cmp -s "$repo/.github/my.css" "$work/pages/dot-github/my.css" || die "a file of .github is missing on Pages"; ok
+git -C "$repo" rm -q -r .github docs/dots.md && commit no-dots
 printf '[theme]\ncss = "art/leak.css"\n' >"$repo/hemadoc.toml"
 fails "not a tracked file" build --root "$repo" --out "$work/no"
 printf '[theme]\npreset = "none"\n' >"$repo/hemadoc.toml"

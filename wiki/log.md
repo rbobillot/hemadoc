@@ -98,3 +98,7 @@ A release attaches one archive and its SHA-256 for Linux x86-64, Linux arm64 and
 ## [2026-12-23] fix | The Linux binary ran only with glibc 2.36
 
 0.3.0 shipped saying 2.34, checked by reading version names. RELR relocations add `GLIBC_ABI_DT_RELR`, which has no number. The image now builds with `BLOOD_NO_RELR=1`, and `scripts/package` runs the binary on a glibc 2.34 system.
+
+## [2026-12-23] fix | Images of dot folders on GitHub Pages
+
+An image, logo or stylesheet below a dot name is published under `dot-` (#46), because the upload action of the Pages recipe leaves dot names out. The test removes what that action leaves out.

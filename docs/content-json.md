@@ -15,7 +15,7 @@ Only `html` fields hold HTML, already sanitised. Escape every other text.
 | `home` | `page`: id of the page to show on the landing page. `start`: a link with `label` and `href`, or null. `cards`: each with `title`, `text` and `href` |
 | `navigation` | Sidebar groups: `title` and `items`, each with `title` and `page` |
 | `pages` | See below |
-| `assets` | Images and the custom stylesheet, copied to the site: `source` in the repository, `path` in the site |
+| `assets` | Images and the custom stylesheet, copied to the site: `source` in the repository, `path` in the site. They differ when a name starts with a dot: `.github/logo.png` becomes `dot-github/logo.png` |
 | `checks` | The build report: `severity` (`info` or `warning`), `code`, `page`, `message` |
 | `theme` | `preset` and `options` from the configuration, as `key` and `value`. The options `logo` and `css` are paths in the site |
 

@@ -72,6 +72,7 @@ Tests: `core/snippets_tests.blood`, and `no proof, no link, and the report says 
 - Without `include`, `is_default_page` chooses: READMEs outside vendored, generated and test folders, everything under `docs/` or `doc/`, and a few root files. Hidden folders and `node_modules` never count. `include` replaces that choice, and `exclude` applies to both.
 - READMEs are chosen first, so they win an output path over `index.md` ([decision 5](../decisions/0005-output-paths.md)).
 - An asset is published only if a page uses it as an image or `logo` or `css` names it.
+- `asset_path` in `core/text.blood` names the copy: a leading dot becomes `dot-`, because hosts leave dot names out. `Links.resolve`, `assets` and the `logo` and `css` options must all go through it. A file that already has the new name stops the build in `check_paths`. The Markdown copies keep the author's text, so a relative image link to a dot folder in them leads nowhere on the site.
 - `page_id` cuts five bytes, because every page path ends in `.html`.
 
 Tests: `core/site_tests.blood`.

@@ -47,7 +47,7 @@ A key under `[theme]` needs no change in the core: `parse_config` passes every o
 
 1. In `theme/theme.blood`, add a field to `Theme` and a case to the `match` in `Theme.new`. Refuse a wrong value there by name. Add the option to the message for unknown options.
 2. Use the field where the page is drawn, for example in `head` for a `data-` attribute that `theme/assets/site.css` reads. After editing that file, run `scripts/embed.mjs` and build again, or the binary keeps the old one.
-3. If the option **names a file**, the core must publish it: extend `add_theme_files` in `core/site.blood` ([decision 9](decisions/0009-theme-files.md)), and `docs/content-json.md`.
+3. If the option **names a file**, the core must publish it: extend `add_theme_files` and `placed` in `core/site.blood` ([decision 9](decisions/0009-theme-files.md)), and `docs/content-json.md`.
 4. Add a row to the table in [docs/themes.md](../docs/themes.md).
 5. Test a wrong value in `scripts/test-cli`, next to `unknown palette`, and the effect in `scripts/test-site.mjs`. `theme/` has no unit tests.
 

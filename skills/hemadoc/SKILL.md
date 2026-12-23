@@ -206,7 +206,7 @@ jobs:
 
 Before the Pages workflow reaches the default branch, the user must choose **GitHub Actions** as the source under **Settings**, **Pages**, or its first run fails. Ask them; do not do it for them.
 
-The Pages upload leaves out every folder whose name starts with a dot, `.github` included. If `_site` has one that holds images, they are missing from the published site: tell the user, and propose to move them, for example to `docs/assets/`.
+The Pages upload leaves out every folder whose name starts with a dot. Images are safe: hemadoc publishes one in `.github/` under `dot-github/`. Pages are not: do not `include` Markdown from such a folder.
 
 Other hosts and every input of the action: [deploy](https://github.com/rbobillot/hemadoc/blob/main/docs/deploy.md).
 

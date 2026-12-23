@@ -104,6 +104,13 @@ pub fn is_safe_path(path: str) -> bool {
     true
 }
 
+/// Where the site holds a copied repository file. Hosts leave out names that start with a dot:
+/// the upload action of GitHub Pages always drops `.github`.
+pub fn asset_path(source: str) -> str {
+    let parts: Vec<str> = [if part.starts_with(".") { "dot-${part[1..part.len()]}" } else { part.clone() } for part in source.split("/")]
+    std.text.join(parts, "/")
+}
+
 priv fn hex_value(c: u8) -> Option<u8> {
     if c >= '0' && c <= '9' { .Some(c - '0') }
     else if c >= 'a' && c <= 'f' { .Some(c - 'a' + 10) }
