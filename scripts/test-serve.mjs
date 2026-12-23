@@ -185,14 +185,12 @@ try {
   await back.evaluate('window.same = true')
   const lost = await ask('/gone.html?gone')
   check('a 404 is a guarded page that repeats nothing', lost.status === 404 && lost.head.includes('content-type: text/html') && lost.head.includes('cross-origin-resource-policy: same-origin') && !lost.body.includes('gone'), lost.head)
-  // In rounds: a connection that is just closing keeps its place for a moment, and the next round takes it.
-  const open = []
-  for (let round = 0; round < 3; round++) {
+  // Until it is full: a connection that is just closing keeps its place for a moment, then frees it.
+  const open = [], answers = () => ask('/').then(({ status }) => status === 200, () => false)
+  await until('open connections to block the preview', async () => {
     open.push(...await Promise.all(Array.from({ length: 64 }, () => new Promise(done => { const socket = connect(Number(port), '127.0.0.1', () => { socket.write('GET / HTTP/1.1\r\n'); done(socket) }); socket.on('error', () => done(socket)) }))))
-    await new Promise(done => setTimeout(done, 50))
-  }
-  const answers = () => ask('/').then(({ status }) => status === 200, () => false)
-  check('that many open connections do block', !await answers())
+    return !await answers()
+  })
   await until('an answer after half-open connections', answers)
   for (const socket of open) socket.destroy()
   check('Not found does not reload in a loop', await back.evaluate('return window.same'))
