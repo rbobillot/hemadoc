@@ -27,3 +27,7 @@ Links to missing headings are reported. Sites over 300 pages have a short sideba
 ## [2026-12-23] build | A logo and custom CSS
 
 `logo` and `css` under `[theme]` name files of the repository. The core checks and copies them, so every theme can use them.
+
+## [2026-12-23] build | Full GitHub links to own documents open the page
+
+Only for refs that mean the current version. A tag, a line or a file that is not a page stays on GitHub.

@@ -34,6 +34,10 @@ text = "Less than 20 dB at full speed."
 page = "docs/noise.md"
 ```
 
+## Links between documents
+
+A link to a document that is on the site opens its page. So does its full GitHub address on `main`, `master`, `HEAD`, or the tag or commit being built. Links to another version, to a line or to other files open GitHub.
+
 ## Source links
 
 A snippet of three or more lines links to its source when exactly one tracked file holds the same lines. For a snippet you shortened, name the full code:
