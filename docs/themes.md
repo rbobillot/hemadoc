@@ -12,7 +12,7 @@ palette = "violet"
 
 | Option | Values | Default |
 |---|---|---|
-| `preset` | `grove`: cards and dark code. `paper`: serif text, one quiet column. `none`: only `content.json` and the copied files | `grove` |
+| `preset` | `grove`: cards and dark code. `paper`: serif text, one quiet column. `none`: only `content.json`, the copied files and [the files for agents](agents.md#files-an-agent-can-read) | `grove` |
 | `palette` | `green`, `violet`, `ember`, `crimson` | `green` |
 | `landing` | `hero`: title, cards, then the README. `readme`: the README alone, good when it opens with a banner | `hero` |
 | `logo` | An image in the repository, for the header and the browser tab | The first letter of the title; `paper` shows it in the tab only |

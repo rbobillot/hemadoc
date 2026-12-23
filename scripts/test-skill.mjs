@@ -104,7 +104,7 @@ const names = new Set([
 for (const span of spans) {
   // A name, `[[table]]`, `table.key` or `key = "value"`. File names are not judged.
   const [, key, value] = span.match(/^\[{0,2}([a-z][a-z_.-]*)\]{0,2}(?: = "?([\w-]+)"?)?$/) ?? []
-  if (key && !/\.(md|toml|json|yml|css|svg|html)$/.test(key)) {
+  if (key && !/\.(md|toml|json|txt|yml|css|svg|html)$/.test(key)) {
     for (const name of [...key.split('.'), ...value ? [value] : []]) if (!names.has(name)) problems.push(`\`${span}\`: ${name} is not a command, key, option, code or input`)
   }
   if (span.startsWith('--') && !anyFlag.has(span.split(' ')[0])) problems.push(`no flag ${span}`)

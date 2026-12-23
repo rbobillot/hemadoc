@@ -71,7 +71,7 @@ try {
   // ---- The preview is the normal build, plus one script element in each page
   const site = join(work, 'site')
   execFileSync(binary, ['build', '--root', repo, '--repository', 'owner/name', '--out', site], { stdio: 'pipe', env })
-  const types = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json; charset=utf-8', svg: 'image/svg+xml', png: 'image/png' }
+  const types = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', md: 'text/markdown; charset=utf-8', txt: 'text/plain; charset=utf-8' }
   const built = readdirSync(site, { recursive: true }).filter(path => statSync(join(site, path)).isFile() && path !== '.hemadoc')
   check('build: made pages', built.includes('index.html') && built.includes('art/a & b.svg'))
   for (const path of built) {
@@ -107,7 +107,7 @@ try {
   check('two Hosts are refused', twice.status === 400, twice.status)
   const absolute = await ask(`http://evil.example:${port}/`)
   check('another name in the request line is refused', absolute.status >= 400, absolute.status)
-  for (const path of ['/../secret.md', '/docs/../../secret.md', '/%2e%2e/secret.md', '/..%2fsecret.md', '/docs/..%5c..%5csecret.md', '/outside/secret.md', '/docs/leak.md', '/docs/leak.html', '//etc/passwd', '/%2fetc/passwd', '/README.md', '/src/one.rs', '/.git/config', '/.hemadoc', '/index.html%00', '/index.html/', '/%', '/%ff', `/${'a'.repeat(4000)}`]) {
+  for (const path of ['/../secret.md', '/docs/../../secret.md', '/%2e%2e/secret.md', '/..%2fsecret.md', '/docs/..%5c..%5csecret.md', '/outside/secret.md', '/docs/leak.md', '/docs/leak.html', '//etc/passwd', '/%2fetc/passwd', '/hemadoc.toml', '/src/one.rs', '/.git/config', '/.hemadoc', '/index.html%00', '/index.html/', '/%', '/%ff', `/${'a'.repeat(4000)}`]) {
     const { status, body } = await ask(path)
     check(`${path.slice(0, 40)} leads nowhere`, (status === 404 || status === 400) && !body.includes('TOP-SECRET'), status)
   }
@@ -163,7 +163,7 @@ try {
   check('the report comes with each build', count(log, 'differs from revision') >= 2)
   write('docs/new.md', '# Brand new\n')
   await new Promise(done => setTimeout(done, 700))
-  check('an untracked file is not in the preview', (await ask('/docs/new.html')).status === 404)
+  check('an untracked file is not in the preview', (await ask('/docs/new.html')).status === 404 && (await ask('/docs/new.md')).status === 404 && !(await ask('/llms.txt')).body.includes('Brand'))
   git('add', 'docs/new.md')
   await until('a page added to the index', async () => (await ask('/docs/new.html')).status === 200)
   git('commit', '-qam', 'y')

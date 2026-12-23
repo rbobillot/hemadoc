@@ -77,6 +77,8 @@ priv struct Loaded {
     priv checkout: Checkout
     priv config: str
     priv site: hemadoc.content.Site
+    /// The graph, `llms.txt` and the Markdown of each page.
+    priv agents: Vec<hemadoc.core.TextFile>
 }
 
 /// The sockets and the clock are for `serve` alone: no other command declares them.
@@ -125,10 +127,10 @@ pub fn load(request: Request, thorough: bool) -> Loaded needs { std.sys.Env, std
         let revision = pin(mut checkout, request.revision.clone() ?? "")?
         let repository = hemadoc.content.Repository { url: if name.is_empty() { "" } else { "https://github.com/$name" }, revision }
         let key = std.crypto.SipKey.random()?
-        let site = provide { hemadoc.core.Source.Git(checkout) } {
-            hemadoc.core.build_site(config, repository, "hemadoc $VERSION", key, thorough)?
+        let (site, agents) = provide { hemadoc.core.Source.Git(checkout) } {
+            hemadoc.core.build_docs(config, repository, "hemadoc $VERSION", key, thorough)?
         }
-        Loaded { checkout, config: request.config.clone(), site }
+        Loaded { checkout, config: request.config.clone(), site, agents }
     } catch {
         CheckoutError { message } => fail Failure { message }
         hemadoc.core.ConfigError { message } => fail Failure { message: "${request.config}: $message" }
@@ -295,6 +297,8 @@ priv fn plan_site(loaded: Loaded) -> Plan needs { std.sys.Fs } fails { OutputErr
     let files: Vec<hemadoc.theme.File> = if theme is .Some(chosen) { chosen.files(loaded.site) } else { [] }
     let paths: Vec<str> = ["content.json"]
     for asset in loaded.site.assets { paths.push(asset.path.clone()) }
+    for file in loaded.agents { paths.push(file.path.clone()) }
+    if theme.is_none() { paths.push(".nojekyll") }
     if theme.is_some() { for page in loaded.site.pages { paths.push(page.path.clone()) } }
     for file in files { paths.push(file.path.clone()) }
     check_paths(paths)?
@@ -305,6 +309,9 @@ priv fn plan_site(loaded: Loaded) -> Plan needs { std.sys.Fs } fails { OutputErr
 /// Hand over the files of the site one at a time, because images can be large.
 priv fn each_file<E>(loaded: Loaded, plan: Plan, each: |str, [u8]| -> () fails E) needs { std.sys.Fs } fails { hemadoc.core.SourceError, E } {
     each("content.json", hemadoc.content.encode(loaded.site))?
+    for file in loaded.agents { each(file.path, file.text)? }
+    // Without it GitHub Pages can turn the Markdown into pages, raw HTML included. A theme writes its own.
+    if plan.theme.is_none() { each(".nojekyll", "")? }
     for asset in loaded.site.assets { each(asset.path, read_tracked(loaded.checkout.root, asset.source, hemadoc.core.MAX_IMAGE)?)? }
     if plan.theme is .Some(chosen) {
         for i in 0..loaded.site.pages.len() { each(loaded.site.pages[i].path, chosen.page(loaded.site, i))? }
