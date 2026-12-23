@@ -198,7 +198,7 @@ priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails 
         sources.push(page.source.clone())
         for snippet in page.snippets { if snippet.source is .Some(source) { sources.push(source.path.clone()) } }
     }
-    check_sources(loaded.checkout.root, sources, root)?
+    check_sources(loaded.checkout.root, loaded.checkout.repo.common_dir, sources, root)?
     let out = open_output(root)?
     out.write("content.json", hemadoc.content.encode(loaded.site))?
     for asset in loaded.site.assets {
