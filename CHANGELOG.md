@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.2](https://github.com/rbobillot/hemadoc/compare/v0.3.1...v0.3.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* find output paths that differ only in Unicode form before writing ([#68](https://github.com/rbobillot/hemadoc/issues/68)) ([55e8f41](https://github.com/rbobillot/hemadoc/commit/55e8f410807befd6216ca425fadb8b223a8cdb39)), refs [#53](https://github.com/rbobillot/hemadoc/issues/53)
+* publish images of dot folders where GitHub Pages keeps them ([#66](https://github.com/rbobillot/hemadoc/issues/66)) ([dd2fd64](https://github.com/rbobillot/hemadoc/commit/dd2fd64ee0a6bd7ae8fe170f4e1cfec7cd2119ee)), refs [#46](https://github.com/rbobillot/hemadoc/issues/46)
+
 ## [0.3.1](https://github.com/rbobillot/hemadoc/compare/v0.3.0...v0.3.1) (2026-12-23)
 
 
