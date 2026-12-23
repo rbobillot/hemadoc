@@ -1,0 +1,178 @@
+/// `hemadoc serve`: the site in memory, on this machine only. A request finds a file by its exact
+/// path in a table, so it can't reach the disk. Only this file opens a socket.
+namespace hemadoc.app
+
+priv const CHECK_MS: u64 = 500
+
+/// What the preview adds to a page. It is a file of the site for the page policy, which allows no
+/// inline script and no connection: to ask again, it loads itself again.
+priv const RELOAD_PATH: str = "hemadoc-assets/preview.js"
+priv const RELOAD: str = r"{
+  const { site } = document.currentScript.dataset
+  document.currentScript.remove()
+  const again = () => setTimeout(() => {
+    const next = document.createElement('script')
+    next.src = '/hemadoc-assets/preview.js?' + Date.now()
+    next.dataset.site = site
+    next.onerror = () => { next.remove(); again() }
+    document.head.append(next)
+  }, 500)
+  if (site === 'SITE') again()
+  else location.reload()
+}
+"
+
+pub struct Preview {
+    pub port: u16
+    pub files: std.SecureMap<str, Vec<u8>>
+}
+
+/// Add the reload script to every page. It is named after the content of the whole site, so a page
+/// reloads when, and only when, something in the site changed.
+pub fn add_reload(mut files: std.SecureMap<str, Vec<u8>>) {
+    let hash = std.hash.Xxh64.new(0)
+    files.for_each({ path, bytes =>
+        for part in [std.bytes.of_str(path), bytes.clone()] {
+            hash.update(std.bytes.of_str("${part.len()}:"))
+            hash.update(part)
+        }
+    })
+    let id = "${hash.finish()}"
+    let tag = std.bytes.of_str("<script src=\"/$RELOAD_PATH\" data-site=\"$id\"></script>")
+    for path in files.keys() {
+        if !path.ends_with(".html") { continue }
+        let .Some(page) = files.get_cloned(path) else { continue }
+        // The theme escapes all text, so the first one is its own.
+        let end = std.bytes.find(page, 0, page.len(), b"</head>")
+        let out = std.bytes.Bytes.with_capacity(page.len() + tag.len())
+        out.push_bytes(page.view_of()[0..end])
+        out.push_bytes(tag)
+        out.push_bytes(page.view_of()[end..page.len()])
+        files.insert(path.clone(), std.bytes.Bytes.into_vec(move out))
+    }
+    files.insert(RELOAD_PATH.clone(), std.bytes.of_str(RELOAD.replace("SITE", id)))
+}
+
+/// Whether a request names this machine. A website can point its own name at 127.0.0.1 and read
+/// what answers there, but its requests still carry that name.
+pub fn is_local_host(host: str, port: u16) -> bool {
+    let name = std.text.ascii_lower_str(host.clone())
+    for local in ["127.0.0.1", "localhost", "[::1]"] {
+        // Browsers leave the default port out.
+        if name == "$local:$port" || (port == 80 && name == local) { return true }
+    }
+    false
+}
+
+/// The file of the site a request path stands for.
+pub fn file_of(path: str) -> str {
+    if !path.starts_with("/") { return "" }
+    let file = hemadoc.core.decode_url_path(path[1..path.len()])
+    if file.is_empty() || file.ends_with("/") { "${file}index.html" } else { file }
+}
+
+priv fn type_of(path: str) -> str {
+    let kind = std.mime.from_path(path) ?? "application/octet-stream"
+    if kind.starts_with("text/") || kind == "application/json" { "$kind; charset=utf-8" } else { kind.clone() }
+}
+
+/// The preview can be private, so no other website may load a part of it, not even as a script.
+priv fn guarded(move response: http.Response) -> http.Response {
+    response.with_header("Cache-Control", "no-store").with_header("Cross-Origin-Resource-Policy", "same-origin").with_header("X-Content-Type-Options", "nosniff")
+}
+
+impl http.Handler for Preview {
+    fn check_head(mut preview: Self, head: http.RequestHead, rx: [u8], date: [u8], mut tx: std.bytes.Bytes) -> bool {
+        let span = http.header(rx, head, "Host") ?? std.bytes.Span { off: 0, len: 0 }
+        let host = http.text(rx, span.off.to_u64(), span.off.to_u64() + span.len.to_u64()) ?? ""
+        let refusal: Option<http.Response> = if !is_local_host(host, preview.port) { .Some(http.Response.status(403)) }
+            else if head.method != .Get && head.method != .Head { .Some(http.Response.wrong_method("GET, HEAD")) }
+            else { .None }
+        let .Some(response) = refusal else { return true }
+        http.write_response(mut tx, guarded(move response), date, true, .Full)
+        false
+    }
+
+    fn handle(mut preview: Self, request: http.WireRequest, rx: [u8], date: [u8], close: bool, mut tx: std.bytes.Bytes) {
+        let path = file_of(http.path(rx, request.head))
+        let response = if preview.files.get_cloned(path) is .Some(bytes) { http.Response.bytes(200, move bytes).with_content_type(type_of(path)) } else { http.Response.status(404) }
+        http.write_response(mut tx, guarded(move response), date, close, .Full)
+    }
+}
+
+/// Everything a build reads: the index, the configuration and the tracked files.
+priv fn watched(request: Request) -> Vec<str> needs { std.sys.Fs } fails { CheckoutError } {
+    let checkout = open_checkout(request.root)?
+    let out: Vec<str> = ["${checkout.repo.git_dir}/index", "${checkout.root}/${request.config}"]
+    for file in checkout.files { out.push("${checkout.root}/$file") }
+    out
+}
+
+/// Equal as long as no file was written, replaced, added or removed.
+pub fn stamp(paths: Vec<str>) -> Vec<Option<std.sys.Stat>> needs { std.sys.Fs } {
+    [(try std.sys.Fs.stat(path)).ok() for path in paths]
+}
+
+/// Build the site, serve it, and build it again when its sources change, until the process is stopped.
+priv fn serve(request: Request, port: u16) needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Clock } fails { Failure, std.sys.IoError } {
+    let paths = try { watched(request)? } catch { CheckoutError { message } => fail Failure { message } }
+    let seen = stamp(paths)
+    let explained = false
+    let preview = Preview { port, files: preview_site(request, mut explained)? }
+    let listener = try { http.listen(port)? } catch {
+        std.sys.IoError { kind, .. } => fail Failure { message: "can't listen on 127.0.0.1:$port: ${kind.message()}; choose another --port" }
+    }
+    defer std.sys.Net.close_quiet(move listener)
+    std.sys.Net.set_nonblocking(listener, true)?
+    preview.port = std.sys.Net.local_port(listener)?
+    std.sys.Stdio.write_out("Serving http://127.0.0.1:${preview.port}/ and watching for changes. Ctrl+C stops it.\n")?
+
+    let raw = listener.borrow().raw_fd()
+    let sockets = http.SocketTransport { listener: raw }
+    let reactor = http.Reactor.open(http.Config { max_body: 0 }, raw, 64)?
+    defer reactor.close_sockets(sockets)
+    let dates = http.DateCache.new()
+    let now = dates.now()
+    let next = now.ms + CHECK_MS
+    while true {
+        reactor.wait_capped(now.ms, if next > now.ms { next - now.ms } else { 1 })?
+        now = dates.now()
+        reactor.dispatch_with_sockets(sockets, mut preview, now)?
+        if now.ms < next { continue }
+        next = now.ms + CHECK_MS
+        if stamp(paths) == seen { continue }
+        // Taken before the build reads the files, so an edit during the build is seen next time.
+        paths = watched(request) ?? paths
+        seen = stamp(paths)
+        try { preview.files = preview_site(request, mut explained)? } catch {
+            Failure { message } => std.sys.Stdio.eprintln("hemadoc: ${printable(message)}\nStill serving the last good site.")
+            _ => ?
+        }
+    }
+}
+
+priv fn preview_site(request: Request, mut explained: bool) -> std.SecureMap<str, Vec<u8>> needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random } fails { Failure, std.sys.IoError } {
+    let loaded = load(request, false)?
+    if loaded.site.theme.preset == "none" { fail Failure { message: "preset `none` makes no pages to preview" } }
+    let warnings = report(loaded.site)
+    let files: std.SecureMap<str, Vec<u8>> = std.SecureMap.new()?
+    try {
+        let plan = plan_site(loaded)?
+        each_file<OutputError>(loaded, plan, { path, bytes => files.insert(path.clone(), bytes.to_vec()) })?
+    } catch {
+        OutputError { message } => fail Failure { message }
+        hemadoc.theme.ThemeError { message } => fail Failure { message }
+        hemadoc.core.SourceError { path, reason } => fail Failure { message: "`$path`: $reason" }
+    }
+    add_reload(mut files)
+    std.sys.Stdio.write_out("Built ${loaded.site.pages.len()} pages. ${tally(loaded.site, warnings)}\n")?
+    if !explained {
+        for check in loaded.site.checks {
+            if check.code != "snippet-unlinked" || !check.message.contains("differs from revision") { continue }
+            std.sys.Stdio.eprintln("Snippets of files with uncommitted changes have no source link. They get it back with the commit.")
+            explained = true
+            break
+        }
+    }
+    files
+}

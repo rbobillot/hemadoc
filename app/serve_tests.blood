@@ -1,0 +1,64 @@
+/// The parts of the preview that need no socket. `scripts/test-serve.mjs` covers the rest.
+namespace hemadoc.app.serve_tests
+
+test "a request path stands for one file" {
+    assert hemadoc.app.file_of("/") == "index.html"
+    assert hemadoc.app.file_of("/docs/") == "docs/index.html"
+    assert hemadoc.app.file_of("/docs/a%20%26%20b.html") == "docs/a & b.html"
+    assert hemadoc.app.file_of("docs/a.html") == ""
+}
+
+test "a request path is a name in a table, so it leads nowhere else" {
+    let files: std.SecureMap<str, Vec<u8>> = std.SecureMap.with_key(std.crypto.SipKey.from_bytes(b"0123456789abcdef"))
+    files.insert("docs/a.html", std.bytes.of_str("a"))
+    for path in ["/../docs/a.html", "/docs/../docs/a.html", "/docs/%2e%2e/docs/a.html", "/%2Fdocs/a.html", "//docs/a.html", "/docs//a.html", "/docs\\a.html", "/docs/a.html%00", "/docs/a.html/", "/%", "/docs"] {
+        assert !files.contains_str(hemadoc.app.file_of(path))
+    }
+    assert files.contains_str(hemadoc.app.file_of("/docs%2Fa.html"))
+}
+
+test "only requests that name this machine are answered" {
+    for host in ["127.0.0.1:4000", "localhost:4000", "LocalHost:4000", "[::1]:4000"] { assert hemadoc.app.is_local_host(host, 4000) }
+    for host in ["", "127.0.0.1", "localhost", "127.0.0.1:4001", "evil.example:4000", "localhost.evil.example:4000", "localhost:4000.evil.example", "evil@localhost:4000", "127.0.0.2:4000", "localhost.:4000"] {
+        assert !hemadoc.app.is_local_host(host, 4000)
+    }
+    assert hemadoc.app.is_local_host("localhost", 80)
+}
+
+fn page_with(css: str) -> str {
+    let files: std.SecureMap<str, Vec<u8>> = std.SecureMap.with_key(std.crypto.SipKey.from_bytes(b"0123456789abcdef"))
+    files.insert("a.html", std.bytes.of_str("<head><title>a</title></head>x</head>"))
+    files.insert("site.css", std.bytes.of_str(css))
+    hemadoc.app.add_reload(mut files)
+    let .Some(page) = files.get_cloned("a.html") else { return "" }
+    let .Some(script) = files.get_cloned("hemadoc-assets/preview.js") else { return "" }
+    let text = std.bytes.to_str(page) ?? ""
+    // The page and the script carry the same name, or the page would reload for ever.
+    let id = text.split("data-site=\"")[1].split("\"")[0].clone()
+    if (std.bytes.to_str(script) ?? "").contains("site === '$id'") { text } else { "" }
+}
+
+test "a page reloads when any file of the site changed, and only then" {
+    let page = page_with("a{}")
+    assert page.starts_with("<head><title>a</title><script src=\"/hemadoc-assets/preview.js\" data-site=\"")
+    assert page.ends_with("\"></script></head>x</head>")
+    assert page_with("a{}") == page
+    assert page_with("b{}") != page
+}
+
+test "a change is a file that was written, added or removed" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.write("/a", std.bytes.of_str("1"))?
+        let paths: Vec<str> = ["/a", "/b"]
+        let before = hemadoc.app.stamp(paths)
+        assert hemadoc.app.stamp(paths) == before
+        std.sys.Fs.write("/a", std.bytes.of_str("22"))?
+        let written = hemadoc.app.stamp(paths)
+        assert written != before
+        std.sys.Fs.write("/b", std.bytes.of_str(""))?
+        let added = hemadoc.app.stamp(paths)
+        assert added != written
+        std.sys.Fs.remove("/b")?
+        assert hemadoc.app.stamp(paths) == written
+    }
+}
