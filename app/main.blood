@@ -21,6 +21,21 @@ pub enum Cli {
         @cli.Command(help: "Fail when the report has a warning")
         strict: bool
     }
+    /// Check the docs against the repository and write nothing.
+    Check {
+        @cli.Command(value_name: "DIR", help: "A directory inside the git repository", default: ".")
+        root: str
+        @cli.Command(value_name: "FILE", help: "Configuration, relative to the repository root", default: "hemadoc.toml")
+        config: str
+        @cli.Command(value_name: "OWNER/NAME", help: "GitHub repository; default: config, GITHUB_REPOSITORY, then origin")
+        repository: Option<str>
+        @cli.Command(value_name: "TAG|COMMIT", help: "Revision links are pinned to; default: the checked-out commit")
+        revision: Option<str>
+        @cli.Command(value_name: "FORMAT", help: "text, json, or github for annotations on a pull request", default: "text")
+        format: str
+        @cli.Command(help: "Fail when the report has a warning")
+        strict: bool
+    }
     /// Print content.json without rendering a site.
     Content {
         @cli.Command(value_name: "DIR", help: "A directory inside the git repository", default: ".")
@@ -57,8 +72,11 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Rand
             .Build { root, out, config, repository, revision, strict } => {
                 build(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() }, out, strict)?
             }
+            .Check { root, config, repository, revision, format, strict } => {
+                check(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() }, format, strict)?
+            }
             .Content { root, config, repository, revision } => {
-                let loaded = load(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() })?
+                let loaded = load(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() }, false)?
                 std.sys.Stdio.write_out(hemadoc.content.encode(loaded.site))?
             }
         }
@@ -74,7 +92,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Rand
 }
 
 /// Read the repository and its configuration, and assemble the content.
-pub fn load(request: Request) -> Loaded needs { std.sys.Env, std.sys.Fs, std.sys.Random } fails { Failure } {
+pub fn load(request: Request, thorough: bool) -> Loaded needs { std.sys.Env, std.sys.Fs, std.sys.Random } fails { Failure } {
     try {
         let checkout = open_checkout(request.root)?
         let config = read_config(checkout, request.config)?
@@ -87,7 +105,7 @@ pub fn load(request: Request) -> Loaded needs { std.sys.Env, std.sys.Fs, std.sys
         let repository = hemadoc.content.Repository { url: if name.is_empty() { "" } else { "https://github.com/$name" }, revision }
         let key = std.crypto.SipKey.random()?
         let site = provide { hemadoc.core.Source.Git(checkout) } {
-            hemadoc.core.build_site(config, repository, "hemadoc $VERSION", key)?
+            hemadoc.core.build_site(config, repository, "hemadoc $VERSION", key, thorough)?
         }
         Loaded { checkout, config: request.config.clone(), site }
     } catch {
@@ -136,11 +154,9 @@ priv fn pin(mut checkout: Checkout, asked: str) -> str needs { std.sys.Env, std.
 }
 
 priv fn build(request: Request, out: str, strict: bool) needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random } fails { Failure, std.sys.IoError } {
-    let loaded = load(request)?
+    let loaded = load(request, false)?
     let warnings = report(loaded.site)
-    // The GitHub Action can't leave a flag out, so it sets this variable instead.
-    let must_pass = strict || (std.sys.Env.var("HEMADOC_STRICT") ?? "") == "true"
-    if must_pass && warnings > 0 { fail Failure { message: "$warnings warnings with --strict; nothing was written" } }
+    if must_pass(strict) && warnings > 0 { fail Failure { message: "$warnings warnings with --strict; nothing was written" } }
     let count = try { write_site(loaded, out)? } catch {
         OutputError { message } => fail Failure { message }
         hemadoc.theme.ThemeError { message } => fail Failure { message }
@@ -156,6 +172,54 @@ priv fn build(request: Request, out: str, strict: bool) needs { std.sys.Env, std
     }
     std.sys.Stdio.write_out("Built ${loaded.site.pages.len()} pages ($count files) in $out. $linked of $total snippets link to source. $warnings warnings.\n")?
 }
+
+/// The GitHub Action can't leave a flag out, so it sets a variable instead.
+priv fn must_pass(strict: bool) -> bool needs { std.sys.Env } { strict || (std.sys.Env.var("HEMADOC_STRICT") ?? "") == "true" }
+
+/// One line of `hemadoc check --format json`. `source` is the Markdown file, or empty.
+@derive(std.Json)
+priv struct Line {
+    priv severity: hemadoc.content.Severity
+    priv code: str
+    priv source: str
+    priv message: str
+}
+
+@derive(std.Json)
+priv struct Report { priv pages: u64, priv warnings: u64, priv checks: Vec<Line> }
+
+priv fn check(request: Request, format: str, strict: bool) needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random } fails { Failure, std.sys.IoError } {
+    if format != "text" && format != "json" && format != "github" { fail Failure { message: "unknown format `$format`; use text, json or github" } }
+    let site = load(request, true)?.site
+    let warnings: u64 = 0
+    for item in site.checks { if item.severity is .Warning { warnings += 1 } }
+    let summary = "Checked ${site.pages.len()} pages. $warnings warnings."
+    if format == "text" {
+        let _ = report(site)
+        std.sys.Stdio.write_out("$summary\n")?
+    } else {
+        let sources: Map<str, str> = Map.new()
+        for page in site.pages { sources.insert(page.id.clone(), page.source.clone()) }
+        let lines: Vec<Line> = [Line { severity: item.severity, code: item.code.clone(), source: sources.get(item.page) ?? "", message: item.message.clone() } for item in site.checks]
+        if format == "json" {
+            std.sys.Stdio.write_out("${std.json.encode<Report>(Report { pages: site.pages.len(), warnings, checks: lines })}\n")?
+        } else {
+            for line in lines { std.sys.Stdio.write_out(annotation(line))? }
+            std.sys.Stdio.eprintln(summary)
+        }
+    }
+    if must_pass(strict) && warnings > 0 { fail Failure { message: "$warnings warnings with --strict" } }
+}
+
+/// A GitHub Actions command that shows a check next to its file.
+priv fn annotation(line: Line) -> str {
+    let kind = if line.severity is .Warning { "warning" } else { "notice" }
+    let file: str = if line.source.is_empty() { "" } else { "file=${command_text(line.source).replace(":", "%3A").replace(",", "%2C")}," }
+    "::$kind ${file}title=${line.code}::${command_text(line.message)}\n"
+}
+
+/// `printable` removes line ends, so repository text can't start a command of its own.
+priv fn command_text(text: str) -> str { printable(text).replace("%", "%25") }
 
 /// Print the checks to stderr and count the warnings.
 priv fn report(site: hemadoc.content.Site) -> u64 needs { std.sys.Stdio } {

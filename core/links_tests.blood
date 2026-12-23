@@ -37,6 +37,8 @@ test "GitHub links to the repository's own documents become links to pages" {
     let tagged = sample_links("https://github.com/o/r")
     tagged.repository.revision = "release/1.0"
     assert tagged.resolve("docs/a.md", "docs/a.html", "https://github.com/o/r/blob/release/1.0/docs/b%20c.md#top", .Link) == b
+    tagged.repository.revision = "main/x"
+    assert tagged.resolve("docs/a.md", "docs/a.html", "https://github.com/o/r/blob/main/x/docs/b%20c.md#top", .Link) == b
     // Another version, repository, host, view or line, and files that are not pages, stay as written.
     for other in ["https://github.com/o/r/blob/v1.0/docs/a.md", "https://github.com/o/r2/blob/main/docs/a.md", "https://github.com/x/r/blob/main/docs/a.md", "https://github.com.evil.io/o/r/blob/main/docs/a.md", "https://github.com/o/r/edit/main/docs/a.md", "https://github.com/o/r/blob/main/docs/a.md#L3", "https://github.com/o/r/blob/main/docs/a.md#L3-L9", "https://github.com/o/r/blob/main/docs/a.md?plain=1", "https://github.com/o/r/blob/main/src/main.rs", "https://github.com/o/r/blob/main/no.md", "https://github.com/o/r/blob/main/../../../docs/a.md", "https://github.com/o/r/blob/main/docs/a.md#user-content-x", "https:/evil.io/github.com/o/r/blob/main/docs/a.md", "https://github.com/o/r", "https://github.com/o/r/blob/main", "https://github.com/o/r/tree/main"] {
         assert from_a(other, .Link) == Target.Href(other.clone())

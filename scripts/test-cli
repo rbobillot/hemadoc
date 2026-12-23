@@ -215,6 +215,22 @@ fails "hemadoc: " build --root "$repo" --out "$work/no"
 ! grep -q "^::error" "$work/log" || die "the configuration wrote a CI command"; ok
 printf 'title = "Named"\n' >"$repo/hemadoc.toml"
 
+# Check writes nothing, finds more than a build, and speaks three formats.
+printf '# Named\n\nText.\n\n`src/gone.rs`\n' >"$repo/docs/check, 100%.md"
+git -C "$repo" add docs
+ls -R "$repo" >"$work/files"
+"$hemadoc" check --root "$repo" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/log" 'info[path-missing] docs/check, 100%: `src/gone.rs` is not in the repository'
+ls -R "$repo" | cmp -s "$work/files" || die "check wrote a file"; ok
+fails "with --strict" check --root "$repo" --strict
+HEMADOC_STRICT=true fails "with --strict" check --root "$repo"
+"$hemadoc" check --root "$repo" --format github >"$work/log" 2>/dev/null
+has "$work/log" '::notice file=docs/check%2C 100%25.md,title=path-missing::`src/gone.rs` is not in the repository'
+"$hemadoc" check --root "$repo" --format json >"$work/check.json" 2>/dev/null
+node -e 'const c=JSON.parse(require("fs").readFileSync(process.argv[1])).checks;if(!c.some(x=>x.code==="path-missing"&&x.severity==="info"&&x.source==="docs/check, 100%.md"))process.exit(1)' "$work/check.json" || die "the JSON report lacks a check"; ok
+fails "unknown format" check --root "$repo" --format xml
+git -C "$repo" rm -qf "docs/check, 100%.md"
+
 # Strict builds fail on a warning, by flag or by the variable the action sets.
 printf '\n[gone](missing.md)\n' >>"$repo/README.md"
 fails "2 warnings with --strict" build --root "$repo" --out "$work/no" --strict

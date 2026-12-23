@@ -1,0 +1,2 @@
+# Checks the working notes for agents, which are not part of the site.
+include = ["wiki/**", ".agents/**", "AGENTS.md"]
