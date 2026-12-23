@@ -9,7 +9,7 @@ priv fn site_of(files: Vec<(str, str)>, config: str, edited: Vec<str>) -> hemado
     let tree: Map<str, str> = Map.new()
     for file in files { tree.insert(file.0.clone(), file.1.clone()) }
     let missing: Vec<str> = []
-    provide { Source.Memory(tree, edited, missing) } { build_site(parse_config(config)?, github(), "test", test_key())? }
+    provide { Source.Memory(tree, edited, missing) } { build_site(parse_config(config)?, github(), "test", test_key(), false)? }
 }
 
 priv fn error_of(files: Vec<(str, str)>, config: str) -> str {
@@ -135,7 +135,7 @@ test "a link never opens a file its revision does not hold" {
     for path in ["src/old.rs", "src/new.rs", "fresh/a.rs"] { tree.insert(path.clone(), "x") }
     let missing: Vec<str> = ["docs/new.md", "src/new.rs", "fresh/a.rs"]
     let edited: Vec<str> = []
-    let site = provide { Source.Memory(tree, edited, missing) } { build_site(parse_config("")?, github(), "test", test_key())? }
+    let site = provide { Source.Memory(tree, edited, missing) } { build_site(parse_config("")?, github(), "test", test_key(), false)? }
     let .Some(home) = site.page("index") else { fail ConfigError { message: "no home" } }
     assert home.html.contains("blob/abc123/src/old.rs")
     assert !home.html.contains("new.rs\"") && !home.html.contains("/fresh")
@@ -204,4 +204,34 @@ test "a logo and a stylesheet are published for the theme" {
     assert error_of(files, "[theme]\nlogo = \"README.md\"").contains("not a supported image")
     assert error_of(files, "[theme]\nlogo = \"art/run.svg\"").contains("could run script")
     assert error_of(files, "[theme]\ncss = \"README.md\"").contains("not a .css file")
+}
+
+/// What only `hemadoc check` reports, as `code page message`.
+priv fn extra_checks(files: Vec<(str, str)>) -> Vec<str> fails { SourceError, ConfigError } {
+    let tree: Map<str, str> = Map.new()
+    for file in files { tree.insert(file.0.clone(), file.1.clone()) }
+    let none: Vec<str> = []
+    let site = provide { Source.Memory(tree, none, none) } { build_site(Config { description: "d" }, github(), "test", test_key(), true)? }
+    ["${c.code} ${c.page} ${c.message}" for c in site.checks]
+}
+
+test "check reports a path in the text that does not exist, once per page" {
+    let found = extra_checks([("README.md", "# T\n\n`src/a.rs`, `src`, `src/`, `./src/a.rs`, `src/gone.rs`, `src/gone.rs`, `src/old/`, `src/a.rs#L3`.\n"), ("src/a.rs", "x")])?
+    assert std.text.join(found, "|") == "path-missing index `src/gone.rs` is not a tracked file or folder|path-missing index `src/old/` is not a tracked file or folder"
+}
+
+test "check does not take other code for a path" {
+    let text = "# T\n\n`src/*.rs` `src/<name>.rs` `src/{a,b}.rs` `src/$$X` `cat src/no.rs` `src/no.rs:12` `https://x.io/src/no` `dist/no` `a/b` `/src/no` `../src/no` `src/...` `src/NNNN-title.md`\n\n```sh\nsrc/no.rs\n```\n"
+    assert std.text.join(extra_checks([("README.md", text), ("src/a.rs", "x")])?, "|") == "snippet-unlinked index README.md:5: shorter than 3 lines"
+}
+
+test "a path can start from the folder of its page" {
+    let files: Vec<(str, str)> = [("README.md", "# T\n\n[a](docs/a.md)\n"), ("docs/a.md", "# A\n\n`src/a.rs` `src/b.rs` `src/c.rs`\n"), ("src/a.rs", "x"), ("docs/src/b.rs", "x")]
+    assert std.text.join(extra_checks(files)?, "|") == "path-missing docs/a `src/c.rs` is not a tracked file or folder"
+}
+
+test "check names pages nobody links to, and titles used twice" {
+    let files: Vec<(str, str)> = [("README.md", "# T\n\n[a](docs/a.md) [t](#top)\n"), ("docs/a.md", "# A\n\n[self](a.md)\n"), ("docs/b.md", "# A\n\n[self](b.md) [gone](a.md#top)\n")]
+    assert std.text.join(extra_checks(files)?, "|") == "page-unlinked docs/b no other page links here|title-repeated docs/b \"A\" is also the title of `docs/a.md`"
+    assert site_of(files, "description = \"d\"", [])?.checks.is_empty()
 }

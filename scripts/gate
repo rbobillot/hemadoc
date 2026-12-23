@@ -38,6 +38,7 @@ together \
   "site: scripts/test-site.mjs dist/hemadoc" \
   "themes: scripts/test-themes.mjs dist/hemadoc" \
   "fuzz: scripts/test-fuzz.mjs dist/hemadoc" \
-  "self: dist/hemadoc build --strict --out dist/site"
+  "self: dist/hemadoc build --strict --out dist/site" \
+  "wiki: dist/hemadoc check --strict --config wiki/hemadoc.toml"
 [ $failed = 0 ] || { echo "gate: red (logs in $logs)"; exit 1; }
 echo "gate: green"

@@ -19,7 +19,7 @@ for (const name of ['content', 'core', 'theme', 'app']) {
   for (const file of readdirSync(root + name, { recursive: true }).filter(f => f.endsWith('.blood') && f !== 'package.blood')) {
     code(readFileSync(`${root}${name}/${file}`, 'utf8')).split('\n').forEach((line, i) => {
       const at = `${name}/${file}:${i + 1}`
-      for (const [used] of line.matchAll(/\bhemadoc\.(?:content|core|theme|app)\b|(?<![\w.])(?:git|md|syntax|toml)(?=\.)/g)) {
+      for (const [used] of line.matchAll(/\bhemadoc\.(?:content|core|theme|app)\b|(?<![\w.])(?:git|http|md|syntax|toml)(?=\.)/g)) {
         if (used !== own && !declared.includes(used)) problems.push(`${at} uses ${used}, which ${name}/package.blood does not declare`)
       }
       const io = name !== 'app' && line.match(/\bstd\.(?:sys|os|net|process)\.\w+/)
