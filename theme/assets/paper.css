@@ -2,7 +2,7 @@
 :root[data-palette] {
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Source Serif 4", Georgia, serif;
   --radius: 4px;
-  --code: light-dark(#f7f6f1, #15171a);
+  --code: light-dark(#f7f6f1, var(--tint));
   --code-line: var(--border);
   --code-ink: light-dark(#22282b, #e6e8ea);
   --code-soft: light-dark(#5b6468, #a5afb5);
@@ -20,6 +20,7 @@
 .brand i { display: none }
 .layout, .layout.no-outline { grid-template-columns: 210px minmax(0, 700px) }
 .outline { display: none }
+.outline-inline { display: block; border-radius: var(--radius) }
 .sidebar a[aria-current] { background: none; box-shadow: none; text-decoration: underline; text-underline-offset: 4px }
 .sidebar ul { margin-left: 0; border: 0 }
 .hero, .hero.alone { grid-template-columns: minmax(0, 760px); justify-content: start; gap: 36px; padding: 72px 0 40px; text-align: left }
@@ -34,4 +35,4 @@
 .code figcaption { background: none }
 .code :is(figcaption a, figcaption button):hover, .code button[aria-pressed=true] { background: var(--mint) }
 .tok-deletion { color: light-dark(#b3261e, #ffa1b4) }
-@media (max-width: 820px) { .layout, .layout.no-outline { display: block } .overview { margin-inline: auto } }
+@media (max-width: 820px) { .layout, .layout.no-outline { display: block } .overview { margin-inline: 20px } }

@@ -136,7 +136,8 @@ part(async () => {
   check('phone: the menu starts closed', !(await tab.evaluate(`return ${shown}`)))
   await tab.evaluate(`document.querySelector('.menu').click()`)
   check('phone: the menu opens', await wait(tab, shown))
-  check('phone: targets are 44 px high', await tab.evaluate(`return [...document.querySelectorAll('.sidebar a, .sidebar summary, .bar button')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).length`) === 0)
+  check('phone: the outline is there', await tab.evaluate(`return document.querySelector('.outline-inline').checkVisibility()`))
+  check('phone: targets are 44 px high', await tab.evaluate(`return [...document.querySelectorAll('.sidebar a, .sidebar summary, .bar button, .crumbs a, .code button, .outline-inline summary')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).length`) === 0)
   await tab.close()
 })
 

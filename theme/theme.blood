@@ -122,15 +122,21 @@ priv fn document(theme: Theme, site: hemadoc.content.Site, i: u64) -> str {
     let outline = outline_of(page[0])
     out.push_str("<div class=\"layout${if outline.is_empty() { " no-outline" } else { "" }}\">")
     sidebar(mut out, theme, site, path, id)
-    out.push_str("<main id=\"hd:main\"><div class=\"crumbs\"><a href=\"${esc(hemadoc.content.relative_url(path, "index.html"))}\">Home</a>")
+    out.push_str("<main id=\"hd:main\"><div class=\"crumbs\">")
+    if path != "index.html" { out.push_str("<a href=\"${esc(hemadoc.content.relative_url(path, "index.html"))}\">Home</a>") }
     let group = group_of(site, id)
     if !group.is_empty() { out.push_str("${use_icon("next")}<span>${esc(group)}</span>") }
     if !page[0].source_url.is_empty() {
         out.push_str("<a class=\"source\" href=\"${esc(page[0].source_url)}\">${use_icon("github")}View source</a>")
     }
-    out.push_str("</div><article class=\"article\"><h1>${esc(title)}</h1>${article(page[0])}</article>")
+    out.push_str("</div><article class=\"article\"><h1>${esc(title)}</h1>")
+    // Where the column has no room, the same list folds under the title.
+    if !outline.is_empty() { out.push_str("<details class=\"outline-inline\"><summary>On this page</summary>$outline</details>") }
+    out.push_str("${article(page[0])}</article>")
     pager(mut out, site, path, id)
-    out.push_str("</main>$outline</div>")
+    out.push_str("</main>")
+    if !outline.is_empty() { out.push_str("<nav class=\"outline\" aria-label=\"On this page\"><strong>On this page</strong>$outline</nav>") }
+    out.push_str("</div>")
     finish(mut out)
     out.to_str() ?? ""
 }
@@ -182,6 +188,8 @@ priv fn header(mut out: std.bytes.Bytes, site: hemadoc.content.Site, path: str, 
 /// One element for both layouts: a column on a wide screen, a popover on a phone, no script needed.
 priv fn sidebar(mut out: std.bytes.Bytes, theme: Theme, site: hemadoc.content.Site, path: str, id: str) {
     out.push_str("<nav class=\"sidebar\" id=\"hd:nav\" popover aria-label=\"Pages\"><button class=\"icon close\" popovertarget=\"hd:nav\" popovertargetaction=\"hide\" aria-label=\"Close the menu\">${use_icon("close")}</button>")
+    let home: str = if path == "index.html" { " aria-current=\"page\"" } else { "" }
+    out.push_str("<a href=\"${esc(hemadoc.content.relative_url(path, "index.html"))}\"$home>Overview</a>")
     for group in site.navigation {
         let here = false
         for item in group.items { if item.page == id { here = true } }
@@ -195,6 +203,7 @@ priv fn sidebar(mut out: std.bytes.Bytes, theme: Theme, site: hemadoc.content.Si
     out.push_str("</nav>")
 }
 
+/// Links to the sections as a list, or empty when there is nothing to choose from.
 priv fn outline_of(page: hemadoc.content.Page) -> str {
     let out: str = ""
     let count: u64 = 0
@@ -204,7 +213,7 @@ priv fn outline_of(page: hemadoc.content.Page) -> str {
         let class: str = if heading.level == 3 { " class=\"sub\"" } else { "" }
         out.push("<li$class><a href=\"#${hemadoc.content.encode_url_path(heading.id)}\">${esc(heading.text)}</a></li>")
     }
-    if count < 2 { "" } else { "<nav class=\"outline\" aria-label=\"On this page\"><strong>On this page</strong><ul>$out</ul></nav>" }
+    if count < 2 { "" } else { "<ul>$out</ul>" }
 }
 
 priv fn pager(mut out: std.bytes.Bytes, site: hemadoc.content.Site, path: str, id: str) {

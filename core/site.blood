@@ -63,6 +63,9 @@ pub fn build_site(config: Config, move repository: hemadoc.content.Repository, g
     let assets: Vec<hemadoc.content.Asset> = [hemadoc.content.Asset { source: path.clone(), path: path.clone() } for path in images.keys_view()]
     let title: str = if !config.title.is_empty() { config.title.clone() } else { page_text(pages, home.page).0 }
     let description: str = if !config.description.is_empty() { config.description.clone() } else { page_text(pages, home.page).1 }
+    if description.is_empty() {
+        checks.push(hemadoc.content.Check { severity: .Info, code: "description-missing", page: "", message: "no introduction found for the landing page; set `description` in hemadoc.toml" })
+    }
     hemadoc.content.Site {
         schema: hemadoc.content.SCHEMA, generator: generator.clone(), title, description
         repository: move repository, home, navigation, pages, assets, checks, theme: config.theme.clone()
