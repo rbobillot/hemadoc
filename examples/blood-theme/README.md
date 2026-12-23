@@ -21,8 +21,12 @@ blood run hemadoc.example_theme.main -- _site
 
 Copy `package.blood` and `main.blood`, and take the contract from a release, in `package.blood`:
 
+<!-- x-release-please-start-version -->
+
 ```blood
-deps: [Dep { name: "hemadoc.content", source: .Git { url: "https://github.com/rbobillot/hemadoc", tag: "v0.0.2", path: "content" } }]
+deps: [Dep { name: "hemadoc.content", source: .Git { url: "https://github.com/rbobillot/hemadoc", tag: "v0.1.0", path: "content" } }]
 ```
+
+<!-- x-release-please-end -->
 
 Then run `blood pkg lock` in that folder. [The contract](../../docs/content-json.md) describes every field.
