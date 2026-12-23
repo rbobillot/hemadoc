@@ -82,6 +82,10 @@ priv struct Writer {
     priv alt: std.bytes.Bytes
     /// Whether the link being read has an `<a>` to close.
     priv link_open: bool
+    /// Where it is in `open`.
+    priv link_at: u64
+    /// Where each open emphasis is in `open`.
+    priv emphases: Vec<u64>
 }
 
 /// Render `markdown`, the text of the repository file `source`, for the output path `page`.
@@ -94,7 +98,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, key: 
         open: [], raw_depth: 0, slugs: std.SecureMap.with_key(key)
         title: front.title.clone(), title_from: .None, titled: false, sections: false, description: front.description.clone()
         headings: [], fences: [], images: [], problems: [], ids: [], written: std.SecureMap.with_key(key), jumps: []
-        image_depth: 0, image_src: .None, image_title: "", alt: std.bytes.Bytes.new(), link_open: false
+        image_depth: 0, image_src: .None, image_title: "", alt: std.bytes.Bytes.new(), link_open: false, link_at: 0, emphases: []
     }
     let lines = LineCounter { at: 0, line: 1 + newlines(markdown, 0, front.body) }
     md.parse_events(body, .Gfm) { batch, inlines => write_batch(mut w, batch, mut inlines, links, body, mut lines) }
@@ -264,12 +268,15 @@ priv fn note_id(mut w: Writer, id: str) {
     w.written.insert(id.clone(), ())
 }
 
-/// Close the Markdown element `tag`, first closing whatever is open inside it. Nothing happens when
-/// a raw end tag has closed it already.
+/// Close the emphasis or link opened at depth `at`, and whatever is open inside it. Nothing happens
+/// when a raw end tag has closed it already.
+priv fn close_inline(mut w: Writer, at: u64, tag: str) {
+    if at >= w.open.len() || w.open[at].raw || w.open[at].tag != tag { return }
+    while w.open.len() > at { close_top(mut w) }
+}
+
+/// Close the Markdown block `tag`, first closing whatever raw HTML left open inside it.
 priv fn close_tag(mut w: Writer, tag: str) {
-    let at = w.open.len()
-    while at > 0 && (w.open[at - 1].raw || w.open[at - 1].tag != tag) { at -= 1 }
-    if at == 0 { return }
     while w.open.len() > 0 {
         let last = w.open.len() - 1
         let done = !w.open[last].raw && w.open[last].tag == tag
@@ -581,8 +588,16 @@ priv fn inline_event(mut w: Writer, links: Links, ev: md.Inline) {
             put_text(mut w, text)
             close_link(mut w)
         }
-        .Open { tag } => if w.image_depth == 0 { open_tag(mut w, emphasis(tag), "") }
-        .Close { tag } => if w.image_depth == 0 { close_tag(mut w, emphasis(tag)) }
+        .Open { tag } => if w.image_depth == 0 {
+            w.emphases.push(w.open.len())
+            open_tag(mut w, emphasis(tag), "")
+        }
+        .Close { tag } => if w.image_depth == 0 && !w.emphases.is_empty() {
+            let last = w.emphases.len() - 1
+            let at = w.emphases[last]
+            w.emphases.truncate(last)
+            close_inline(mut w, at, emphasis(tag))
+        }
         .Link { dest, title, .. } => if w.image_depth == 0 { open_link(mut w, links, text_of(dest), text_of(title ?? b"")) }
         .EndLink => if w.image_depth == 0 { close_link(mut w) }
         .Image { dest, title, .. } => {
@@ -634,12 +649,13 @@ priv fn open_link(mut w: Writer, links: Links, raw: str, title: str) {
     w.out.push_str("<a href=\"${hemadoc.content.escape(url)}\"")
     if !title.is_empty() { w.out.push_str(" title=\"${hemadoc.content.escape(title)}\"") }
     w.out.push_byte('>')
+    w.link_at = w.open.len()
     w.open.push(Open { tag: "a", raw: false })
     w.link_open = true
 }
 
 priv fn close_link(mut w: Writer) {
-    if w.link_open { close_tag(mut w, "a") }
+    if w.link_open { close_inline(mut w, w.link_at, "a") }
     w.link_open = false
 }
 

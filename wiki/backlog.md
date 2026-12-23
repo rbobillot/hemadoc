@@ -14,3 +14,5 @@
 - Keep both ids of `<a name="x" id="y">`, and the query of `page.md?plain=1#L3`.
 - Publish SVG files with a DOCTYPE by writing a cleaned copy. Graphviz and Inkscape add that line; today such an image is refused, and deleting the line fixes it.
 - Link snippets in a checkout with CRLF line endings. Today the file differs from its commit, so there is no link.
+- Read every named character reference in raw HTML headings (`&mdash;`, `&nbsp;`), for the anchor and for search.
+- Write an id once when an author puts `<a name="x">` above a heading with the same name.

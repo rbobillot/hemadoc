@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-23, 01:36.
+Updated 2026-12-23, 01:38.
 
 **Works.** A repository becomes a themed site with search, navigation and links from snippets to source. There are two presets, a JavaScript theme example, a Docker image, an action definition and a GitHub Pages recipe. M0 to M5 are done, without the stretch items.
 

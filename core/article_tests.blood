@@ -212,6 +212,11 @@ test "hostile repetition takes linear time" {
     let headings = std.bytes.Bytes.new()
     for _n in 0..100_000 { headings.push_str("# a\n\n![](x)\n\n") }
     assert article(text_of(headings)).headings.len() == 100_000
+    let links = std.bytes.Bytes.new()
+    for _n in 0..100_000 { links.push_byte('>') }
+    links.push_byte(' ')
+    for _n in 0..100_000 { links.push_str("[*b</a>*](#y) ") }
+    assert article(text_of(links)).html.contains("<em>b</em></a>")
     let attributes = std.bytes.Bytes.new()
     attributes.push_str("<p")
     for n in 0..100_000 { attributes.push_str(" a$n") }
@@ -234,6 +239,7 @@ test "a title inside raw HTML leaves the page whole" {
 test "emphasis and links close the HTML they contain" {
     assert html("**<kbd>a** b\n") == "<p><strong><kbd>a</kbd></strong> b</p>"
     assert html("[<b>a](https://x.io/) b\n") == "<p><a href=\"https://x.io/\"><b>a</b></a> b</p>"
+    assert html("**x [**a</a>b**](https://x.io/) c** d\n").ends_with(" d</p>")
     assert html("[**a</a>b**](https://x.io/) c\n") == "<p><a href=\"https://x.io/\"><strong>a</strong></a>b c</p>"
 }
 
