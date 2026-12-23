@@ -111,7 +111,7 @@ jobs:
           name: release-linux-${{ matrix.arch }}
           path: dist/release/
           if-no-files-found: error
-          # A rerun, after ghcr refused the push for good, finds the artifact of the first try.
+          # A rerun of the job finds the artifact of the first try.
           overwrite: true
   # Built on every push, like the image, so that a release takes a path that already worked.
   macos:
