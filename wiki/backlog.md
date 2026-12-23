@@ -1,5 +1,6 @@
 # Backlog
 
+- Refuse an output folder that holds the main repository when `--root` is a linked git worktree. Today such a build deletes that repository, if the folder carries a `.hemadoc` marker. Compare the common git directory too.
 - Check the performance budgets in CI.
 - Compress or split the search index of large sites.
 - Turn absolute GitHub links to this repository's own documents into page links.

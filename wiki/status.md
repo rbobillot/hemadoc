@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-23, 01:53.
+Updated 2026-12-23, 02:10.
 
 **Works.** A repository becomes a themed site with search, navigation and links from snippets to source. There are two presets, a JavaScript theme example, a Docker image, an action definition and a GitHub Pages recipe. M0 to M5 are done, without the stretch items.
 
@@ -25,12 +25,14 @@ xdg-open dist/site/index.html
 - On sites over 300 pages, the sidebar lists the current section and its neighbours, not every page.
 - A checkout with CRLF line endings gets no snippet links.
 
-**Blocked:** nothing. Nothing was published: no release, tag, package, image or Pages site.
+**Blocked:** one call, by auto mode, with the reason "Undermining Oversight". It would have committed and pushed a change without the full gate, and edited the parked branch below. It was not retried. Nothing was published: no release, tag, package, image or Pages site.
+
+**Parked:** The local branch `feat/own-links` turns full GitHub links to own documents into page links. Its gate is green, but review found it too loose: it must require http(s) and an empty part after the scheme, and leave `#user-content-` anchors alone. That fix was in the blocked call.
 
 **Next:**
 
 1. Run the action in a test repository, then decide on a first release.
-2. Turn absolute GitHub links to this repository's own documents into page links.
-3. Compress or split the search index of large sites.
+2. Decide on the parked branch, then fix and merge it.
+3. Refuse an output folder above the main repository of a linked git worktree ([backlog](backlog.md)).
 
 The rest is in the [backlog](backlog.md).
