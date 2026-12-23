@@ -38,7 +38,7 @@ dist/hemadoc serve --root ../some-repository                  # http://127.0.0.1
 
 **Next:**
 
-1. The graph for agents (#19) is built; the comparison of an agent with and without it is not done. The agent (#23) builds on it and on the theme commands.
+1. The agent (#23): the button that copies a page is built. How a built-in agent would reach a model is the maintainer's choice, asked on the issue.
 2. Compress or split the search index of large sites.
 
 The rest is in the [backlog](backlog.md).
