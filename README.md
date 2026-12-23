@@ -19,6 +19,8 @@
   <img src="docs/assets/site.png" alt="A page made by hemadoc: sidebar, article, outline, and a code block that links to lines 2 to 25 of its source file" width="840">
 </p>
 
+hemadoc's own docs, built by hemadoc: <https://rbobillot.github.io/hemadoc/>
+
 ## Try it
 
 Build it once ([what you need](CONTRIBUTING.md#set-up)), then point it at any git repository:
