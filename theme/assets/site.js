@@ -47,7 +47,12 @@
   }
   // Bring the current page into view in the sidebar. `scrollIntoView` could move the document too.
   const here = document.querySelector('.sidebar [aria-current]'), bar = here?.closest('.sidebar')
-  if (here && here.getBoundingClientRect().bottom > bar.getBoundingClientRect().bottom - 40) bar.scrollTop += here.getBoundingClientRect().top - bar.getBoundingClientRect().top - bar.clientHeight / 2
+  const reveal = () => {
+    const to = here.getBoundingClientRect(), box = bar.getBoundingClientRect()
+    if (to.bottom > box.bottom - 40) bar.scrollTop += to.top - box.top - bar.clientHeight / 2
+  }
+  // On a phone the sidebar is a menu, which has no size until it opens.
+  if (here) { reveal(); bar.addEventListener('toggle', reveal) }
 
   // Search. The index loads on first use, as a script so it also works from file://.
   const dialog = $('search'), input = dialog.querySelector('input'), list = dialog.querySelector('ol'), status = dialog.querySelector('[role=status]')

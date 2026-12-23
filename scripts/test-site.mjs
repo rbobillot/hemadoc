@@ -153,6 +153,13 @@ part(async () => {
 })
 
 part(async () => {
+  const tab = await browser.tab({ width: 390, height: 260, phone: true })
+  await tab.open(base + 'docs/hostile.html')
+  await tab.evaluate(`document.querySelector('[popovertarget="hd:nav"]').click()`)
+  check('phone: the menu opens at the current page', await wait(tab, `(() => { const here = document.querySelector('.sidebar [aria-current]').getBoundingClientRect(); return here.height > 0 && here.top >= 0 && here.bottom <= innerHeight })()`))
+  await tab.close()
+})
+part(async () => {
   const tab = await browser.tab({ width: 1280 })
   await tab.send('Emulation.setScriptExecutionDisabled', { value: true })
   await tab.open(base + 'docs/guide.html', { settle: false })
