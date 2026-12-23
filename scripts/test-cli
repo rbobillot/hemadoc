@@ -210,8 +210,8 @@ for _ in 1 2 3 4 5 6 7 8 9; do
 done
 bomb=$(git -C "$work/bomb" -c user.name=t -c user.email=t@example.com commit-tree "$leaf" -m bomb)
 timeout 10 "$hemadoc" content --root "$work/bomb" --repository o/r --revision "$bomb" >/dev/null 2>&1 || die "a repeating tree stalls the build"; ok
-printf 'title = "a"\nrepository = "x\\n::error::y"\n' >"$repo/hemadoc.toml"
-fails "hemadoc: " build --root "$repo" --out "$work/no"
+printf '"x\\n::error::y" = 1\n' >"$repo/hemadoc.toml"
+fails 'unknown key `x ::error::y`' build --root "$repo" --out "$work/no"
 ! grep -q "^::error" "$work/log" || die "the configuration wrote a CI command"; ok
 printf 'title = "Named"\n' >"$repo/hemadoc.toml"
 
@@ -221,7 +221,7 @@ git -C "$repo" add docs
 ls -R "$repo" >"$work/files"
 "$hemadoc" check --root "$repo" >"$work/log" 2>&1 || die "$(cat "$work/log")"
 has "$work/log" 'info[path-missing] docs/check, 100%: `src/gone.rs` is not a tracked file or folder'
-ls -R "$repo" | cmp -s "$work/files" || die "check wrote a file"; ok
+ls -R "$repo" | cmp -s - "$work/files" || die "check wrote a file"; ok
 fails "with --strict" check --root "$repo" --strict
 HEMADOC_STRICT=true fails "with --strict" check --root "$repo"
 "$hemadoc" check --root "$repo" --format github >"$work/log" 2>/dev/null
