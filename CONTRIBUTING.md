@@ -2,7 +2,7 @@
 
 ## Set up
 
-You need Git, Clang 16 or newer, lld, Node 22 or newer, and Blood 0.0.19:
+You need Git, Clang 16 or newer, lld, Node 22 or newer, Chromium, and Blood 0.0.19:
 
 ```sh
 scripts/install-blood      # downloads it, checks its SHA-256, installs under ~/.blood
@@ -19,7 +19,7 @@ If a link step reports `TLS definition ... mismatches`, set `BLOOD_CPU=generic`.
 |---|---|---|
 | `content/` | The versioned contract, `content.json` | nothing |
 | `core/` | Markdown, links, snippets, navigation. No I/O of its own | `content` |
-| `theme/` | HTML, CSS and JavaScript of the built-in presets | `content` |
+| `theme/` | HTML, CSS and JavaScript of the built-in presets. After editing `theme/assets/`, run `scripts/embed.mjs` | `content` |
 | `app/` | Command line, git, disk | all of them |
 | `scripts/` | The gate and its parts | |
 | `wiki/` | Decisions, lessons, status | |

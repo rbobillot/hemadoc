@@ -21,6 +21,7 @@ Working knowledge for contributors and agents. Code wins over anything written h
 
 - [core](modules/core.md)
 - [app](modules/app.md)
+- [theme](modules/theme.md)
 
 ## Sources
 

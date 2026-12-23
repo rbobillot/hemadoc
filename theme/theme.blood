@@ -1,9 +1,327 @@
+/// The built-in themes. `Theme.page` draws one page of the site and `Theme.files` lists the
+/// assets. Element ids written here start with `hd:`, which no heading or author id can.
 namespace hemadoc.theme
 
 pub struct File { pub path: str, pub text: str }
-pub struct Theme { pub preset: str }
-pub fn Theme.new(site: hemadoc.content.Site) -> Theme { Theme { preset: site.theme.preset.clone() } }
-pub fn Theme.page(_theme: Theme, site: hemadoc.content.Site, i: u64) -> str {
-    "<!doctype html><meta charset=\"utf-8\"><title>${site.pages[i].id}</title>${site.pages[i].html}"
+
+pub struct Theme {
+    priv palette: str
+    /// Whether every sidebar section starts open.
+    priv open_all: bool
 }
-pub fn Theme.files(_theme: Theme, _site: hemadoc.content.Site) -> Vec<File> { [] }
+
+@derive(Eq, Show)
+pub struct ThemeError { pub message: str }
+
+const PALETTES: Vec<str> = ["green", "violet", "ember", "crimson"]
+const ASSETS: str = "hemadoc-assets"
+/// More pages than this and only the current sidebar section starts open.
+const SMALL_SITE: u64 = 30
+
+/// Read the theme settings. An unknown preset, option or value is refused by name.
+pub fn Theme.new(site: hemadoc.content.Site) -> Theme fails { ThemeError } {
+    if site.theme.preset != "grove" {
+        fail ThemeError { message: "unknown theme preset `${site.theme.preset}`; use `grove`, or `none` to write content.json for your own theme" }
+    }
+    let theme = Theme { palette: "green", open_all: site.pages.len() <= SMALL_SITE }
+    for option in site.theme.options {
+        if option.key != "palette" { fail ThemeError { message: "unknown theme option `${option.key}`; the option is `palette`" } }
+        if !PALETTES.contains(option.value) { fail ThemeError { message: "unknown palette `${option.value}`; use green, violet, ember or crimson" } }
+        theme.palette = option.value.clone()
+    }
+    theme
+}
+
+/// Everything but the pages: styles, scripts, the search index, and a landing page when no
+/// document takes that place.
+pub fn Theme.files(theme: Theme, site: hemadoc.content.Site) -> Vec<File> {
+    let files: Vec<File> = [
+        File { path: "$ASSETS/site.css", text: SITE_CSS.clone() }
+        File { path: "$ASSETS/mode.js", text: MODE_JS.clone() }
+        File { path: "$ASSETS/site.js", text: SITE_JS.clone() }
+        File { path: "$ASSETS/icon.svg", text: icon(theme, site) }
+        File { path: "$ASSETS/search.js", text: search_index(site) }
+        // GitHub Pages would otherwise run Jekyll, which drops files starting with an underscore.
+        File { path: ".nojekyll", text: "" }
+    ]
+    if site.page("index").is_none() { files.push(File { path: "index.html", text: landing(theme, site, .None) }) }
+    files
+}
+
+pub fn Theme.page(theme: Theme, site: hemadoc.content.Site, i: u64) -> str {
+    if site.pages[i].path == "index.html" { landing(theme, site, .Some(i)) } else { document(theme, site, i) }
+}
+
+priv fn esc(text: str) -> str { hemadoc.content.escape(text) }
+
+// ---- Pages ---------------------------------------------------------------------------------------
+
+priv fn landing(theme: Theme, site: hemadoc.content.Site, readme: Option<u64>) -> str {
+    let out = head(theme, site, "index.html", site.title, site.description)
+    header(mut out, site, "index.html", "")
+    out.push_str("<main id=\"hd:main\">")
+    // The first linked snippet shows what the site is about better than any drawing.
+    let sample: str = ""
+    if readme is .Some(i) {
+        for snippet in site.pages[i].snippets {
+            if sample.is_empty() && snippet.source.is_some() { sample = code_block(snippet) }
+        }
+    }
+    out.push_str("<div class=\"wrap\"><div class=\"hero${if sample.is_empty() { " alone" } else { "" }}\"><div><h1>${esc(site.title)}</h1>")
+    if !site.description.is_empty() { out.push_str("<p>${esc(site.description)}</p>") }
+    if site.home.start.is_some() || !site.repository.url.is_empty() { out.push_str("<div class=\"actions\">") }
+    if site.home.start is .Some(start) {
+        out.push_str("<a class=\"action primary\" href=\"${esc(start.href)}\">${esc(start.label)}${use_icon("arrow")}</a>")
+    }
+    if !site.repository.url.is_empty() {
+        out.push_str("<a class=\"action\" href=\"${esc(site.repository.url)}\">${use_icon("github")}GitHub</a>")
+    }
+    if site.home.start.is_some() || !site.repository.url.is_empty() { out.push_str("</div>") }
+    out.push_str("</div>$sample</div></div>")
+    if !site.home.cards.is_empty() {
+        out.push_str("<section class=\"features\" aria-label=\"Highlights\"><ul class=\"wrap\">")
+        for card in site.home.cards { feature(mut out, card) }
+        out.push_str("</ul></section>")
+    }
+    if readme is .Some(i) {
+        out.push_str("<article class=\"wrap overview article\">${article(site.pages[i])}</article>")
+    }
+    out.push_str("</main>")
+    sidebar(mut out, theme, site, "index.html", "index")
+    finish(mut out)
+    out.to_str() ?? ""
+}
+
+priv fn feature(mut out: std.bytes.Bytes, card: hemadoc.content.Card) {
+    if card.href.is_empty() {
+        out.push_str("<li><div><h2>${esc(card.title)}</h2><p>${esc(card.text)}</p></div></li>")
+    } else {
+        out.push_str("<li><a href=\"${esc(card.href)}\"><h2>${esc(card.title)}${use_icon("arrow")}</h2><p>${esc(card.text)}</p></a></li>")
+    }
+}
+
+priv fn document(theme: Theme, site: hemadoc.content.Site, i: u64) -> str {
+    let page = site.pages.view_of()[i..i + 1]
+    let id: str = page[0].id.clone()
+    let path: str = page[0].path.clone()
+    let title: str = page[0].title.clone()
+    let out = head(theme, site, path, "$title · ${site.title}", if page[0].description.is_empty() { site.description } else { page[0].description })
+    header(mut out, site, path, id)
+    let outline = outline_of(page[0])
+    out.push_str("<div class=\"layout${if outline.is_empty() { " no-outline" } else { "" }}\">")
+    sidebar(mut out, theme, site, path, id)
+    out.push_str("<main id=\"hd:main\"><div class=\"crumbs\"><a href=\"${esc(hemadoc.content.relative_url(path, "index.html"))}\">Home</a>")
+    let group = group_of(site, id)
+    if !group.is_empty() { out.push_str("${use_icon("next")}<span>${esc(group)}</span>") }
+    if !page[0].source_url.is_empty() {
+        out.push_str("<a class=\"source\" href=\"${esc(page[0].source_url)}\">${use_icon("github")}View source</a>")
+    }
+    out.push_str("</div><article class=\"article\"><h1>${esc(title)}</h1>${article(page[0])}</article>")
+    pager(mut out, site, path, id)
+    out.push_str("</main>$outline</div>")
+    finish(mut out)
+    out.to_str() ?? ""
+}
+
+// ---- Frame ---------------------------------------------------------------------------------------
+
+/// No inline script or style, and nothing from another host but images. Whatever slips through the
+/// sanitizer still can't run.
+const POLICY: str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https:; media-src 'self' https:; base-uri 'none'; form-action 'none'"
+
+priv fn head(theme: Theme, site: hemadoc.content.Site, path: str, title: str, description: str) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(32_768)
+    let root = root_of(path)
+    out.push_str("<!doctype html>\n<html lang=\"en\" data-palette=\"${theme.palette}\" data-root=\"$root\"><head><meta charset=\"utf-8\">")
+    out.push_str("<meta http-equiv=\"Content-Security-Policy\" content=\"$POLICY\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
+    out.push_str("<title>${esc(title)}</title><meta name=\"description\" content=\"${esc(description)}\"><meta name=\"generator\" content=\"${esc(site.generator)}\">")
+    out.push_str("<link rel=\"icon\" type=\"image/svg+xml\" href=\"$root$ASSETS/icon.svg\"><link rel=\"stylesheet\" href=\"$root$ASSETS/site.css\"><script src=\"$root$ASSETS/mode.js\"></script><script defer src=\"$root$ASSETS/site.js\"></script></head>")
+    out.push_str("<body><a class=\"skip\" href=\"#hd:main\">Skip to content</a>$SPRITE")
+    out
+}
+
+/// `../` once per folder, so the site works below any address and from the disk.
+priv fn root_of(path: str) -> str {
+    let out: str = ""
+    for c in path.chars() { if c == '/' { out.push("../") } }
+    out
+}
+
+priv fn header(mut out: std.bytes.Bytes, site: hemadoc.content.Site, path: str, id: str) {
+    out.push_str("<header class=\"bar\"><div>")
+    out.push_str("<button class=\"icon menu\" popovertarget=\"hd:nav\" aria-label=\"Open the menu\">${use_icon("menu")}</button>")
+    out.push_str("<a class=\"brand\" href=\"${esc(hemadoc.content.relative_url(path, "index.html"))}\"><i aria-hidden=\"true\">${esc(initial(site.title))}</i><span>${esc(site.title)}</span></a>")
+    out.push_str("<nav class=\"main-nav\" aria-label=\"Sections\">")
+    let current = group_of(site, id)
+    for i in 0..site.navigation.len() {
+        if i >= 4 { break }
+        let target = path_of(site, site.navigation[i].items[0].page)
+        let mark: str = if site.navigation[i].title == current { " aria-current=\"true\"" } else { "" }
+        out.push_str("<a href=\"${esc(hemadoc.content.relative_url(path, target))}\"$mark>${esc(site.navigation[i].title)}</a>")
+    }
+    out.push_str("</nav><div class=\"tools\"><button class=\"find needs-js\" id=\"hd:find\" aria-label=\"Search\">${use_icon("search")}<span>Search</span><kbd>/</kbd></button>")
+    out.push_str("<button class=\"icon needs-js\" id=\"hd:mode\" aria-label=\"Switch between light and dark\"><svg class=\"to-dark\" aria-hidden=\"true\"><use href=\"#hd:i-moon\"/></svg><svg class=\"to-light\" aria-hidden=\"true\"><use href=\"#hd:i-sun\"/></svg></button>")
+    if !site.repository.url.is_empty() {
+        out.push_str("<a class=\"icon\" href=\"${esc(site.repository.url)}\" aria-label=\"GitHub repository\">${use_icon("github")}</a>")
+    }
+    out.push_str("</div></div></header>")
+}
+
+/// One element for both layouts: a column on a wide screen, a popover on a phone, no script needed.
+priv fn sidebar(mut out: std.bytes.Bytes, theme: Theme, site: hemadoc.content.Site, path: str, id: str) {
+    out.push_str("<nav class=\"sidebar\" id=\"hd:nav\" popover aria-label=\"Pages\"><button class=\"icon close\" popovertarget=\"hd:nav\" popovertargetaction=\"hide\" aria-label=\"Close the menu\">${use_icon("close")}</button>")
+    for group in site.navigation {
+        let here = false
+        for item in group.items { if item.page == id { here = true } }
+        out.push_str("<details${if here || theme.open_all { " open" } else { "" }}><summary>${esc(group.title)}${use_icon("next")}</summary><ul>")
+        for item in group.items {
+            let mark: str = if item.page == id { " aria-current=\"page\"" } else { "" }
+            out.push_str("<li><a href=\"${esc(hemadoc.content.relative_url(path, path_of(site, item.page)))}\"$mark>${esc(item.title)}</a></li>")
+        }
+        out.push_str("</ul></details>")
+    }
+    out.push_str("</nav>")
+}
+
+priv fn outline_of(page: hemadoc.content.Page) -> str {
+    let out: str = ""
+    let count: u64 = 0
+    for heading in page.headings {
+        if heading.level != 2 && heading.level != 3 { continue }
+        count += 1
+        let class: str = if heading.level == 3 { " class=\"sub\"" } else { "" }
+        out.push("<li$class><a href=\"#${hemadoc.content.encode_url_path(heading.id)}\">${esc(heading.text)}</a></li>")
+    }
+    if count < 2 { "" } else { "<nav class=\"outline\" aria-label=\"On this page\"><strong>On this page</strong><ul>$out</ul></nav>" }
+}
+
+priv fn pager(mut out: std.bytes.Bytes, site: hemadoc.content.Site, path: str, id: str) {
+    let order: Vec<hemadoc.content.Item> = []
+    for group in site.navigation { for item in group.items { order.push(item.clone()) } }
+    let at: u64 = 0
+    while at < order.len() && order[at].page != id { at += 1 }
+    if at == order.len() || order.len() < 2 { return }
+    out.push_str("<nav class=\"pager\" aria-label=\"Previous and next page\">")
+    if at > 0 { out.push_str(pager_link(site, path, order[at - 1], "prev", "Previous")) }
+    if at + 1 < order.len() { out.push_str(pager_link(site, path, order[at + 1], "next", "Next")) }
+    out.push_str("</nav>")
+}
+
+priv fn pager_link(site: hemadoc.content.Site, path: str, item: hemadoc.content.Item, rel: str, label: str) -> str {
+    "<a rel=\"$rel\" href=\"${esc(hemadoc.content.relative_url(path, path_of(site, item.page)))}\"><small>$label</small>${esc(item.title)}</a>"
+}
+
+priv fn finish(mut out: std.bytes.Bytes) {
+    out.push_str("<footer class=\"foot\">Built with <a href=\"https://github.com/rbobillot/hemadoc\">hemadoc</a></footer>")
+    out.push_str("<dialog class=\"search\" id=\"hd:search\" aria-label=\"Search\"><form>${use_icon("search")}<input type=\"search\" placeholder=\"Search the docs\" aria-label=\"Search the docs\" autocomplete=\"off\" spellcheck=\"false\"><button type=\"button\" class=\"icon close\" aria-label=\"Close the search\">${use_icon("close")}</button></form><p role=\"status\"></p><ol></ol></dialog>")
+    out.push_str("<div class=\"skip\" id=\"hd:live\" role=\"status\"></div></body></html>\n")
+}
+
+// ---- Article -------------------------------------------------------------------------------------
+
+const OPEN: str = "<hd-snippet data-id=\""
+const CLOSE: str = "</hd-snippet>"
+
+/// The article with every snippet placeholder replaced by a code block. The core writes one
+/// placeholder per snippet, in order, and never lets the author write one.
+priv fn article(page: hemadoc.content.Page) -> str {
+    let out = std.bytes.Bytes.with_capacity(page.html.len() * 2)
+    let from: u64 = 0
+    for snippet in page.snippets {
+        let start = std.text.find_from(page.html, "$OPEN${snippet.id}\"", from) ?? page.html.len()
+        let close = std.text.find_from(page.html, CLOSE, start) ?? page.html.len()
+        if close == page.html.len() { break }
+        out.push_str(page.html[from..start])
+        out.push_str(code_block(snippet))
+        from = close + CLOSE.len()
+    }
+    out.push_str(page.html[from..page.html.len()])
+    out.to_str() ?? ""
+}
+
+priv fn code_block(snippet: hemadoc.content.Snippet) -> str {
+    let out: str = "<figure class=\"code\"><figcaption><span class=\"language\">${esc(if snippet.language.is_empty() { "text" } else { snippet.language })}</span>"
+    if snippet.source is .Some(source) {
+        let lines: str = if source.start == source.end { "${source.start}" } else { "${source.start}-${source.end}" }
+        let hint: str = if source.kind is .Exact { "These lines on GitHub" } else { "The full example on GitHub" }
+        let label: str = if source.kind is .Exact { "" } else { "full example" }
+        out.push("<a href=\"${esc(source.url)}\" title=\"$hint: ${esc(source.path)}, lines $lines\">${use_icon("github")}<span>${esc(name_of(source.path))}</span><small>${if label.is_empty() { "L$lines" } else { label }}</small></a>")
+    }
+    out.push("<button class=\"needs-js\" data-do=\"wrap\" aria-pressed=\"false\" aria-label=\"Wrap long lines\" title=\"Wrap long lines\">${use_icon("wrap")}</button>")
+    out.push("<button class=\"needs-js\" data-do=\"copy\" aria-label=\"Copy the code\"><svg class=\"copy\" aria-hidden=\"true\"><use href=\"#hd:i-copy\"/></svg><svg class=\"done\" aria-hidden=\"true\"><use href=\"#hd:i-check\"/></svg><span>Copy</span></button>")
+    out.push("</figcaption><pre tabindex=\"0\"><code>${snippet.html}</code></pre></figure>")
+    out
+}
+
+// ---- Lookups -------------------------------------------------------------------------------------
+
+priv fn name_of(path: str) -> str {
+    let parts = path.split("/")
+    parts[parts.len() - 1].clone()
+}
+
+priv fn path_of(site: hemadoc.content.Site, id: str) -> str {
+    if site.page(id) is .Some(page) { page.path.clone() } else { "index.html" }
+}
+
+priv fn group_of(site: hemadoc.content.Site, id: str) -> str {
+    for group in site.navigation { for item in group.items { if item.page == id { return group.title.clone() } } }
+    ""
+}
+
+/// The first letter or digit of the title, for the mark next to it.
+priv fn initial(title: str) -> str {
+    for c in title.chars() {
+        if std.text.is_alphanumeric(c) {
+            let out: str = ""
+            std.text.push_char(mut out, c)
+            return std.text.upper(out)
+        }
+    }
+    "D"
+}
+
+// ---- Assets --------------------------------------------------------------------------------------
+
+priv fn icon(theme: Theme, site: hemadoc.content.Site) -> str {
+    let color: str = match theme.palette { "violet" => "#5741cb", "ember" => "#b13a14", "crimson" => "#b8142e", _ => "#04755d" }
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\"><rect width=\"32\" height=\"32\" rx=\"9\" fill=\"$color\"/><text x=\"16\" y=\"22.5\" text-anchor=\"middle\" font-family=\"system-ui,sans-serif\" font-size=\"19\" font-weight=\"800\" fill=\"#fff\">${esc(initial(site.title))}</text></svg>\n"
+}
+
+@derive(std.Json)
+priv struct Entry {
+    priv title: str
+    priv url: str
+    /// `[id, text]` pairs.
+    priv headings: Vec<Vec<str>>
+    priv text: str
+}
+
+/// The search index as a script, because a page opened from the disk can't fetch a file.
+priv fn search_index(site: hemadoc.content.Site) -> str {
+    let entries: Vec<Entry> = []
+    for page in site.pages {
+        entries.push(Entry {
+            title: page.title.clone(), url: hemadoc.content.encode_url_path(page.path)
+            headings: [[heading.id.clone(), heading.text.clone()] for heading in page.headings if heading.level > 1]
+            text: page.text.clone()
+        })
+    }
+    "window.hemadocSearch = ${std.json.encode<Vec<Entry>>(entries)}\n"
+}
+
+priv fn use_icon(name: str) -> str { "<svg aria-hidden=\"true\"><use href=\"#hd:i-$name\"/></svg>" }
+
+const SPRITE: str = r##"<svg class="sprite" aria-hidden="true"><defs>
+<symbol id="hd:i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="hd:i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="hd:i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></symbol>
+<symbol id="hd:i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.500 10.500z"/></symbol>
+<symbol id="hd:i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></symbol>
+<symbol id="hd:i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="hd:i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="hd:i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1"/></symbol>
+<symbol id="hd:i-check" viewBox="0 0 24 24"><path d="M5 13l4.500 4.500L19 7"/></symbol>
+<symbol id="hd:i-wrap" viewBox="0 0 24 24"><path d="M4 6h16M4 12h13a3.500 3.500 0 0 1 0 7h-4M15.500 16.500L13 19l2.500 2.500M4 18h4"/></symbol>
+<symbol id="hd:i-github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 2a10 10 0 0 0-3.160 19.490c.5.090.680-.220.680-.480v-1.700c-2.780.600-3.370-1.340-3.370-1.340-.450-1.160-1.110-1.470-1.110-1.470-.910-.620.070-.600.070-.600 1 .070 1.530 1.030 1.530 1.030.890 1.530 2.340 1.090 2.910.830.090-.650.350-1.090.630-1.340-2.220-.250-4.550-1.110-4.550-4.940 0-1.090.390-1.980 1.030-2.680-.100-.250-.450-1.270.100-2.650 0 0 .840-.270 2.750 1.020a9.560 9.560 0 0 1 5 0c1.910-1.290 2.750-1.020 2.750-1.020.550 1.380.200 2.400.100 2.650.640.700 1.030 1.590 1.030 2.680 0 3.840-2.340 4.680-4.570 4.930.360.310.680.920.680 1.850v2.750c0 .270.180.580.690.480A10 10 0 0 0 12 2z"/></symbol>
+</defs></svg>"##

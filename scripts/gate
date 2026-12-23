@@ -25,6 +25,7 @@ together() {
 together "check: blood check"
 [ $failed = 0 ] || { echo "gate: red (logs in $logs)"; exit 1; }
 together \
+  "embed: scripts/embed.mjs --check" \
   "lint: blood lint" \
   "test: blood test" \
   "build: blood build hemadoc.app.main -o dist/hemadoc"
@@ -33,6 +34,7 @@ together \
 # These use the binary built above. The last one builds this repository's own site.
 together \
   "cli: scripts/test-cli dist/hemadoc" \
+  "site: scripts/test-site.mjs dist/hemadoc" \
   "self: dist/hemadoc build --strict --out dist/site"
 [ $failed = 0 ] || { echo "gate: red (logs in $logs)"; exit 1; }
 echo "gate: green"

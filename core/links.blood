@@ -53,7 +53,7 @@ pub fn Links.new(key: std.crypto.SipKey, files: Vec<str>, move repository: hemad
 /// The pinned GitHub URL of a repository path, or `None` without a repository or revision.
 pub fn pinned_url(repository: hemadoc.content.Repository, view_kind: str, path: str) -> Option<str> {
     if repository.url.is_empty() || repository.revision.is_empty() { return .None }
-    .Some("${repository.url}/$view_kind/${encode_url_path(repository.revision)}/${encode_url_path(path)}")
+    .Some("${repository.url}/$view_kind/${hemadoc.content.encode_url_path(repository.revision)}/${hemadoc.content.encode_url_path(path)}")
 }
 
 priv fn scheme_of(url: str) -> Option<str> {
@@ -92,15 +92,15 @@ pub fn Links.resolve(links: Links, source: str, page: str, raw: str, how: Use) -
         if !links.files.contains_str(path) { return .Refused { code: "link-missing", reason: "`$path` is not a tracked file" } }
         if !is_image(path) || !is_safe_path(path) { return .Refused { code: "link-unsafe", reason: "`$path` is not a supported image" } }
         if links.blocked.contains_str(path) { return .Refused { code: "image-unsafe", reason: "`$path` could run script when opened" } }
-        let href = relative_url(page, path)
+        let href = hemadoc.content.relative_url(page, path)
         return .Asset { source: path, href }
     }
-    if links.pages.get_view_str(path) is .Some(output) { return .Href("${relative_url(page, output)}$fragment") }
+    if links.pages.get_view_str(path) is .Some(output) { return .Href("${hemadoc.content.relative_url(page, output)}$fragment") }
     let is_directory = links.directories.contains_str(path)
     if is_directory {
         for index in ["README.md", "index.md"] {
             let inside = if path.is_empty() { index.clone() } else { "$path/$index" }
-            if links.pages.get_view_str(inside) is .Some(output) { return .Href("${relative_url(page, output)}$fragment") }
+            if links.pages.get_view_str(inside) is .Some(output) { return .Href("${hemadoc.content.relative_url(page, output)}$fragment") }
         }
     }
     if !is_directory && !links.files.contains_str(path) {

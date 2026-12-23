@@ -142,7 +142,7 @@ priv fn raw_text(mut w: Writer, text: [u8]) {
             let end = i + 1
             while end < text.len && end < i + 32 && (is_letter(text[end]) || is_digit(text[end]) || text[end] == '#') { end += 1 }
             if end < text.len && text[end] == ';' && end > i + 1 {
-                escape_into(mut w.out, text[from..i])
+                hemadoc.content.escape_into(mut w.out, text[from..i])
                 w.out.push_bytes(text[i..end + 1])
                 from = end + 1
                 i = from
@@ -151,7 +151,7 @@ priv fn raw_text(mut w: Writer, text: [u8]) {
         }
         i += 1
     }
-    escape_into(mut w.out, text[from..text.len])
+    hemadoc.content.escape_into(mut w.out, text[from..text.len])
     w.text.push_bytes(text)
 }
 
@@ -193,7 +193,7 @@ priv fn source_set(mut w: Writer, links: Links, value: str) -> Option<str> {
 }
 
 priv fn push_attribute(mut w: Writer, name: str, value: str) {
-    w.out.push_str(" $name=\"${escape(value)}\"")
+    w.out.push_str(" $name=\"${hemadoc.content.escape(value)}\"")
 }
 
 priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Attribute>) {
@@ -207,7 +207,7 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
             if name == "source" && a.name == "srcset" { source = source_set(mut w, links, a.value) ?? "" }
         }
         if source.is_empty() {
-            if name == "img" { for a in attributes { if a.name == "alt" { w.out.push_str(escape(a.value)) } } }
+            if name == "img" { for a in attributes { if a.name == "alt" { w.out.push_str(hemadoc.content.escape(a.value)) } } }
             return
         }
     }

@@ -45,6 +45,9 @@ lacks "$work/site/docs/guide.html" "javascript:"
 ! grep -rq "TOP-SECRET" "$work/site" || die "a symbolic link leaked a file"; ok
 [ ! -e "$work/site/docs/leak.html" ] || die "a symbolic link became a page"; ok
 
+unreadable=$(find "$work/site" ! -perm -a+r)
+[ -z "$unreadable" ] || die "a web server can't read: $unreadable"; ok
+
 # Packed objects and packed refs are read like loose ones.
 git -C "$repo" tag v1.0.0
 git -C "$repo" -c user.name=t -c user.email=t@example.com tag -a v1.0.1 -m annotated
@@ -93,6 +96,15 @@ has "$work/named.json" '"title":"Named"'
 fails "not found" build --root "$repo" --out "$work/no" --config other.toml
 fails "unsafe path" build --root "$repo" --out "$work/no" --config ../secret.md
 mkdir -p "$work/safe"
+
+# Theme settings are checked before the old site is touched.
+printf '[theme]\npalette = "mauve"\n' >"$repo/hemadoc.toml"
+fails "unknown palette" build --root "$repo" --out "$work/site"
+[ -f "$work/site/index.html" ] || die "a wrong setting destroyed the old site"; ok
+printf '[theme]\npreset = "none"\n' >"$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --out "$work/bare" >/dev/null 2>&1
+[ -f "$work/bare/content.json" ] && [ ! -e "$work/bare/index.html" ] || die "preset none must write the content only"; ok
+printf 'title = "Named"\n' >"$repo/hemadoc.toml"
 
 # Output safety.
 mkdir "$work/mine" && echo keep >"$work/mine/file"

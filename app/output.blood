@@ -15,6 +15,14 @@ pub struct Output {
 
 priv fn io_error(path: str, kind: std.sys.IoKind) -> OutputError { OutputError { message: "`$path`: ${reason_of(kind)}" } }
 
+/// A new file with mode 0644. `Fs.write` would give 0600, which a web server or GitHub Pages can't
+/// read. Creating it exclusively also means never writing through a link.
+priv fn create(path: str, bytes: [u8]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, std.sys.OpenHow.CreateNew)?
+    defer std.sys.close_quiet(move fd)
+    std.sys.Fs.write_all(fd, bytes)?
+}
+
 /// Prepare `root`: create it, or empty it when hemadoc made it. Anything else there is refused.
 pub fn open_output(root: str) -> Output needs { std.sys.Fs } fails { OutputError } {
     try {
@@ -31,7 +39,7 @@ pub fn open_output(root: str) -> Output needs { std.sys.Fs } fails { OutputError
             for entry in entries { std.sys.Fs.remove_tree("$root/${entry.name}")? }
         }
         std.sys.Fs.make_dir_all(root)?
-        std.sys.write_text("$root/$MARKER", "Made by hemadoc. The next build replaces this directory.\n")?
+        create("$root/$MARKER", std.bytes.of_str("Made by hemadoc. The next build replaces this directory.\n"))?
     } catch {
         std.sys.IoError { kind, .. } => fail io_error(root, kind)
         OutputError { message } => fail OutputError { message }
@@ -47,7 +55,7 @@ pub fn Output.write(mut out: Output, path: str, bytes: [u8]) needs { std.sys.Fs 
     let target = "${out.root}/$path"
     try {
         std.sys.Fs.make_dir_all(std.path.parent(target) ?? out.root.clone())?
-        std.sys.Fs.write(target, bytes.to_vec())?
+        create(target, bytes)?
     } catch { std.sys.IoError { kind, .. } => fail io_error(target, kind) }
 }
 

@@ -368,20 +368,22 @@ priv fn home_of(config: Config, pages: Vec<hemadoc.content.Page>, navigation: Ve
         if !href.is_empty() && !href.starts_with("https://") {
             let i = position(chosen, href)
             if i == chosen.len() { fail ConfigError { message: "feature \"${feature.title}\": `$href` is not a page of the site" } }
-            href = relative_url("index.html", chosen[i].output)
+            href = hemadoc.content.relative_url("index.html", chosen[i].output)
         }
         cards.push(hemadoc.content.Card { title: feature.title.clone(), text: feature.text.clone(), href })
     }
-    if cards.is_empty() {
+    if config.features.is_empty() {
         for group in navigation {
             for item in group.items {
                 for page in pages {
                     if page.id != item.page || page.description.is_empty() || cards.len() >= MAX_CARDS { continue }
-                    cards.push(hemadoc.content.Card { title: page.title.clone(), text: page.description.clone(), href: relative_url("index.html", page.path) })
+                    cards.push(hemadoc.content.Card { title: page.title.clone(), text: page.description.clone(), href: hemadoc.content.relative_url("index.html", page.path) })
                 }
             }
         }
     }
+    // One automatic card says nothing the button above it doesn't.
+    if config.features.is_empty() && cards.len() < 2 { cards.clear() }
     hemadoc.content.Home { start: start_link(pages, navigation, home), page: home, cards }
 }
 
@@ -398,7 +400,7 @@ priv fn start_link(pages: Vec<hemadoc.content.Page>, navigation: Vec<hemadoc.con
     for page in pages {
         let folder = base_of(dir_of(page.path))
         if is_start(base_of(page.id)) || (base_of(page.id) == "index" && is_start(folder)) {
-            return .Some(hemadoc.content.Link { label: page.title.clone(), href: relative_url("index.html", page.path) })
+            return .Some(hemadoc.content.Link { label: page.title.clone(), href: hemadoc.content.relative_url("index.html", page.path) })
         }
     }
     for page in pages {
@@ -410,7 +412,7 @@ priv fn start_link(pages: Vec<hemadoc.content.Page>, navigation: Vec<hemadoc.con
     if navigation.is_empty() { return .None }
     for page in pages {
         if page.id == navigation[0].items[0].page {
-            return .Some(hemadoc.content.Link { label: page.title.clone(), href: relative_url("index.html", page.path) })
+            return .Some(hemadoc.content.Link { label: page.title.clone(), href: hemadoc.content.relative_url("index.html", page.path) })
         }
     }
     .None

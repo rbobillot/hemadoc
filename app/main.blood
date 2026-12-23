@@ -139,6 +139,7 @@ priv fn build(request: Request, out: str, strict: bool) needs { std.sys.Env, std
     if strict && warnings > 0 { fail Failure { message: "$warnings warnings with --strict; nothing was written" } }
     let count = try { write_site(loaded, out)? } catch {
         OutputError { message } => fail Failure { message }
+        hemadoc.theme.ThemeError { message } => fail Failure { message }
         hemadoc.core.SourceError { path, reason } => fail Failure { message: "`$path`: $reason" }
     }
     let linked: u64 = 0
@@ -171,16 +172,17 @@ priv fn printable(text: str) -> str {
     out
 }
 
-priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails { OutputError, hemadoc.core.SourceError } {
+priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails { OutputError, hemadoc.core.SourceError, hemadoc.theme.ThemeError } {
+    // A wrong theme setting must fail before the old site is emptied.
+    let theme: Option<hemadoc.theme.Theme> = if loaded.site.theme.preset == "none" { .None } else { .Some(hemadoc.theme.Theme.new(loaded.site)?) }
     let out = open_output(root)?
     out.write("content.json", hemadoc.content.encode(loaded.site))?
     for asset in loaded.site.assets {
         out.write(asset.path, read_tracked(loaded.checkout.root, asset.source, hemadoc.core.MAX_IMAGE)?)?
     }
-    if loaded.site.theme.preset != "none" {
-        let theme = hemadoc.theme.Theme.new(loaded.site)
-        for i in 0..loaded.site.pages.len() { out.write(loaded.site.pages[i].path, theme.page(loaded.site, i))? }
-        for file in theme.files(loaded.site) { out.write(file.path, file.text)? }
+    if theme is .Some(chosen) {
+        for i in 0..loaded.site.pages.len() { out.write(loaded.site.pages[i].path, chosen.page(loaded.site, i))? }
+        for file in chosen.files(loaded.site) { out.write(file.path, file.text)? }
     }
     out.count()
 }

@@ -251,13 +251,13 @@ priv fn write_batch(mut w: Writer, batch: md.Batch, mut inl: md.Inlines, links: 
                 let content = skip_alert_marker(text.slice(batch.text), i > 0 && batch.events[i - 1] is .Quote { .. })
                 if content.len == 0 { continue }
                 let tight = md.is_tight_para(batch.events, i)
-                let top = w.open.is_empty()
+                let intro = is_intro(w)
                 if !tight { open_tag(mut w, "p", "") }
                 let from = w.text.len()
                 inline_into(mut w, mut inl, links, content, false)
                 if !tight { close_tag(mut w, "p") }
-                if top && w.description.is_empty() {
-                    w.description = shorten(squeeze(text_of(w.text.view_of()[from..w.text.len()])), MAX_DESCRIPTION)
+                if intro && w.description.is_empty() {
+                    w.description = shorten(without_announcement(squeeze(text_of(w.text.view_of()[from..w.text.len()]))), MAX_DESCRIPTION)
                 }
                 w.text.push_byte(' ')
             }
@@ -270,6 +270,21 @@ priv fn write_batch(mut w: Writer, batch: md.Batch, mut inl: md.Inlines, links: 
             .Table { text, layout } => table(mut w, mut inl, links, text.slice(batch.text), batch.columns[layout.start..layout.end], layout.body)
         }
     }
+}
+
+/// Whether a paragraph written now introduces the page: before any section, and in nothing but the
+/// `<div align="center">` that READMEs use for their header.
+priv fn is_intro(w: Writer) -> bool {
+    for heading in w.headings { if heading.level > 1 { return false } }
+    for element in w.open { if element.tag != "div" { return false } }
+    true
+}
+
+/// "Fast. Try this:" announces a block that a description doesn't show, so it becomes "Fast."
+priv fn without_announcement(text: str) -> str {
+    if !text.ends_with(":") { return text.clone() }
+    let end = std.text.rfind(text, ". ") ?? 0
+    if end > 0 { text[0..end + 1].clone() } else { "${text[0..text.len() - 1]}." }
 }
 
 /// The lower-case kind of a GitHub alert such as `[!NOTE]`, or empty.
@@ -303,9 +318,9 @@ priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, co
         return
     }
     let tag: str = "h$level"
-    open_tag(mut w, tag, " id=\"${escape(id)}\"")
+    open_tag(mut w, tag, " id=\"${hemadoc.content.escape(id)}\"")
     inline_into(mut w, mut inl, links, content, true)
-    w.out.push_str("<a class=\"hd-anchor\" href=\"#${encode_url_path(id)}\" aria-hidden=\"true\" tabindex=\"-1\"></a>")
+    w.out.push_str("<a class=\"hd-anchor\" href=\"#${hemadoc.content.encode_url_path(id)}\" aria-hidden=\"true\" tabindex=\"-1\"></a>")
     close_tag(mut w, tag)
     w.out.push_byte('\n')
     w.text.push_byte(' ')
@@ -349,7 +364,7 @@ priv fn fence(mut w: Writer, info: str, code: str, line: u64) {
     let language = if words.is_empty() { "" } else { language_of(words[0]) }
     let text = if code.ends_with("\n") { code[0..code.len() - 1].clone() } else { code.clone() }
     w.out.push_str("<hd-snippet data-id=\"s${w.fences.len() + 1}\"><pre><code>")
-    escape_into(mut w.out, text)
+    hemadoc.content.escape_into(mut w.out, text)
     w.out.push_str("</code></pre></hd-snippet>\n")
     w.fences.push(Fence { language, code: text, line })
 }
@@ -423,7 +438,7 @@ priv fn put_text(mut w: Writer, text: [u8]) {
         w.alt.push_bytes(text)
         return
     }
-    escape_into(mut w.out, text)
+    hemadoc.content.escape_into(mut w.out, text)
     w.text.push_bytes(text)
 }
 
@@ -486,8 +501,8 @@ priv fn image_url(mut w: Writer, links: Links, raw: str) -> Option<str> { link_u
 priv fn open_link(mut w: Writer, links: Links, raw: str, title: str) {
     close_link(mut w)
     let .Some(url) = link_url(mut w, links, raw, .Link) else { return }
-    w.out.push_str("<a href=\"${escape(url)}\"")
-    if !title.is_empty() { w.out.push_str(" title=\"${escape(title)}\"") }
+    w.out.push_str("<a href=\"${hemadoc.content.escape(url)}\"")
+    if !title.is_empty() { w.out.push_str(" title=\"${hemadoc.content.escape(title)}\"") }
     w.out.push_byte('>')
     w.link_open = true
 }
@@ -500,10 +515,10 @@ priv fn close_link(mut w: Writer) {
 priv fn put_image(mut w: Writer) {
     let alt = text_of(w.alt)
     if w.image_src is .Some(src) {
-        w.out.push_str("<img src=\"${escape(src)}\" alt=\"${escape(alt)}\" loading=\"lazy\"")
-        if !w.image_title.is_empty() { w.out.push_str(" title=\"${escape(w.image_title)}\"") }
+        w.out.push_str("<img src=\"${hemadoc.content.escape(src)}\" alt=\"${hemadoc.content.escape(alt)}\" loading=\"lazy\"")
+        if !w.image_title.is_empty() { w.out.push_str(" title=\"${hemadoc.content.escape(w.image_title)}\"") }
         w.out.push_byte('>')
     } else {
-        w.out.push_str(escape(alt))
+        w.out.push_str(hemadoc.content.escape(alt))
     }
 }

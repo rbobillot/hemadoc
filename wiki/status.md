@@ -2,10 +2,10 @@
 
 Updated 2026-12-23.
 
-**Works:** `scripts/gate`. `dist/hemadoc build --root DIR --out DIR` makes a plain, unstyled site with source links.
+**Works:** `scripts/gate`. `dist/hemadoc build --root DIR --out DIR` makes a themed site with search and source links. `scripts/shot.mjs` takes screenshots.
 
-**In progress:** the first theme (M2).
+**In progress:** review of the core and the first theme.
 
 **Blocked:** nothing.
 
-**Next:** M2 theme, dogfooding on three repositories, M4 delivery.
+**Next:** M4 delivery, M5 second theme and JavaScript example, a landing page for READMEs with a banner.

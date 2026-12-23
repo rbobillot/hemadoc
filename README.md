@@ -62,7 +62,7 @@ The build fails when the mapping no longer holds.
 | Pages, navigation and links from plain Markdown | Done |
 | Source links pinned to a commit or tag | Done |
 | Hostile Markdown, HTML and paths kept out | Done |
-| First theme: search, dark mode, phone layout | Planned |
+| First theme: search, light and dark, phone layout, four palettes | Done |
 | GitHub Action, Docker image, Pages recipe | Planned |
 | Second theme, themes in JavaScript | Planned |
 | API reference, versioned docs | Planned |
