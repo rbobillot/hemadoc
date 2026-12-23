@@ -2,14 +2,14 @@
 kind: guide
 description: What each step of the gate proves and does not prove, how to run one alone, and where to look when it is red.
 paths: [scripts, .github/workflows/ci.yml]
-checked: 961980d
+checked: 49c5781
 ---
 
 # The gate
 
 `scripts/gate` runs every check. CI runs the same script. Setup is in [CONTRIBUTING.md](../CONTRIBUTING.md#set-up).
 
-It has three stages and stops after a red one: `check` alone, then five steps together, then six that use the binary built in stage two. `check` runs alone because of a [Blood problem](blood-issues.md) with a cold store.
+It has three stages and stops after a red one: `check` alone, then five steps together, then seven that use the binary built in stage two. `check` runs alone because of a [Blood problem](blood-issues.md) with a cold store.
 
 | Step | Alone | Proves | Does not prove |
 |---|---|---|---|
@@ -22,6 +22,7 @@ It has three stages and stops after a red one: `check` alone, then five steps to
 | cli | `scripts/test-cli dist/hemadoc` | Real repositories: pinning, symbolic links, output safety, `--strict`, equal bytes twice | How a page looks |
 | site | `scripts/test-site.mjs dist/hemadoc` | In Chromium: links, layout at five widths, search, keyboard, phone menu, no JavaScript, contrast of every palette, a hostile page | Safari ([issue 15](https://github.com/rbobillot/hemadoc/issues/15)). Firefox, unless you [ask for it](#firefox). |
 | themes | `scripts/test-themes.mjs dist/hemadoc` | Every contract field is in `docs/content-json.md`, the JavaScript theme works, sidebars of large sites | |
+| serve | `scripts/test-serve.mjs dist/hemadoc` | The preview answers this machine only, serves only the site, reloads on a change and keeps the last good site | Firefox. On macOS, that other addresses are refused, when the machine has none to try |
 | fuzz | `scripts/test-fuzz.mjs dist/hemadoc [SEED]` | 2,000 random pages build, close their tags and hold no script | Theme output, links to source. The seed is fixed, so it is the same 2,000 each time |
 | self | `dist/hemadoc build --strict --out dist/site` | This repository's own docs have no warning | The wiki: `hemadoc.toml` excludes it |
 | wiki | `dist/hemadoc check --strict --config wiki/hemadoc.toml` | No dead link or heading in the wiki, the skills and `AGENTS.md` | That a sentence is true, or that a page [is up to date](../.agents/skills/wiki-maintain/SKILL.md#check) |

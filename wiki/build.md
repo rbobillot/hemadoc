@@ -18,7 +18,7 @@ checked: a938613
 | 5. Assemble | `build_site` in `core/site.blood` | See below. Reads files only through the `Source` service |
 | 6. Contract | `Site` in `content/content.blood` | One value holds everything a theme may know |
 | 7. Report | `report` in `app/main.blood` | Prints the [checks](report.md) to stderr. With `--strict`, a warning stops here |
-| 8. Prepare | `write_site` in `app/main.blood` | Checks theme settings, every output path, every image and the output folder |
+| 8. Prepare | `plan_site`, then `write_site`, in `app/main.blood` | Checks theme settings, every output path, every image and the output folder |
 | 9. Empty | `open_output` in `app/output.blood` | Deletes the old site |
 | 10. Write | `Output.write` in `app/output.blood` | `content.json`, assets, pages, then the theme's own files |
 

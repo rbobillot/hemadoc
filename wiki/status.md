@@ -2,14 +2,14 @@
 kind: state
 description: What works now, what is unverified, blocked or parked, and what comes next. Start here to resume work.
 paths: []
-checked: 7bd4d5f
+checked: 49c5781
 ---
 
 # Status
 
-Updated 2026-12-23, 03:02.
+Updated 2026-12-23, 03:30.
 
-**Works.** A repository becomes a themed site with search, navigation and links from snippets to source. There are two presets, a JavaScript theme example, a Docker image, an action definition and a GitHub Pages recipe. `hemadoc check` reports without building. M0 to M3 and M5 are done, without the later ideas. M4 is built and tested locally, and waits for a maintainer to publish it.
+**Works.** A repository becomes a themed site with search, navigation and links from snippets to source. There are two presets, a JavaScript theme example, a Docker image, an action definition and a GitHub Pages recipe. `hemadoc check` reports without building, and `hemadoc serve` previews a site and reloads it on each change, for the built-in presets. M0 to M3 and M5 are done, without the later ideas. M4 is built and tested locally, and waits for a maintainer to publish it.
 
 See it:
 
@@ -17,6 +17,7 @@ See it:
 scripts/gate                                                  # every check
 dist/hemadoc build --root ../some-repository --out dist/site
 xdg-open dist/site/index.html
+dist/hemadoc serve --root ../some-repository                  # http://127.0.0.1:4000/
 ```
 
 **Not verified:**
@@ -37,7 +38,7 @@ xdg-open dist/site/index.html
 **Next:**
 
 1. Run the action in a test repository, then decide on a first release.
-2. Preview a site locally (#16). Report pages older than the code they quote (#18). Some choices wait for a maintainer: [who decides](goals.md#who-decides).
+2. Report pages older than the code they quote (#18). Theme commands in `serve` (#16), the skill (#17), the graph (#19) and the agent (#23) wait for choices of a maintainer (#21): [who decides](goals.md#who-decides).
 3. Compress or split the search index of large sites.
 
 The rest is in the [backlog](backlog.md).
