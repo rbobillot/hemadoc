@@ -86,3 +86,7 @@ One name on every platform, so a build no longer stops on macOS after the old si
 ## [2026-12-23] fix | Escape closes the search in Safari
 
 The first run of the site test in Safari showed that a search field there keeps Escape, so the search box stayed open (#15). The test can now run in Safari.
+
+## [2026-12-23] docs | A way in
+
+The README starts with the Action and Docker before a source build, the sidebar has a reading order, and an image replaces a Mermaid block the site showed as code.

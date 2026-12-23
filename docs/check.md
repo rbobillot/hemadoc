@@ -1,5 +1,9 @@
 # Check
 
+`hemadoc check` tells you what is wrong or missing in a repository's docs, without writing a site.
+
+[Get started](../README.md#get-started) says how to run it.
+
 ```sh
 hemadoc check            # report only, writes nothing
 hemadoc check --strict   # fails when there is a warning

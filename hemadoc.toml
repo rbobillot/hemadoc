@@ -6,3 +6,28 @@ exclude = ["wiki/**", ".agents/**", ".claude/**", ".cursor/**", "AGENTS.md", "CL
 [theme]
 palette = "crimson"
 landing = "readme"
+
+# The sidebar, in reading order. A new page must be listed here, or the gate reports page-unlisted.
+[[navigation]]
+title = "Guides"
+pages = [
+  "docs/deploy.md",
+  "docs/configuration.md",
+  "docs/preview.md",
+  "docs/check.md",
+  "docs/themes.md",
+  "docs/content-json.md",
+  "docs/agents.md",
+]
+
+[[navigation]]
+title = "Examples"
+pages = [
+  "examples/js-theme/README.md",
+  "examples/ts-theme/README.md",
+  "examples/blood-theme/README.md",
+]
+
+[[navigation]]
+title = "Project"
+pages = ["CONTRIBUTING.md", "CHANGELOG.md"]

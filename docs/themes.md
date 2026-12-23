@@ -1,5 +1,7 @@
 # Themes
 
+A theme decides how a site looks. Choose a built-in preset, change it with CSS, or write your own.
+
 To shape a site while you look at it, run [`hemadoc serve`](preview.md):
 
 ```sh

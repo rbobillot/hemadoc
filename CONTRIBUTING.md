@@ -1,5 +1,7 @@
 # Contributing
 
+How to build hemadoc, test it and send a change.
+
 ## Set up
 
 You need Git, Clang 16 or newer, lld, Node 22.18 or newer, Chromium, and Blood 0.0.19:
