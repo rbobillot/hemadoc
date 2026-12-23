@@ -76,9 +76,34 @@ jobs:
             sleep "$wait"
           done
           docker push "$IMAGE:$TAG"
-      # After the push, so that packing can't hold the image back. The released Linux binary is the one of the image, which needs only the C library.
+  # The released Linux binary is the one of the pushed image, which needs only the C library. A job of
+  # its own, so that a failure to pack can't hold the image back.
+  linux:
+    needs: [release-please, image]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, arch: amd64 }
+          - { os: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
       - run: |
           docker create --name packed "$IMAGE:$TAG"
+          mkdir -p dist
           docker cp packed:/usr/local/bin/hemadoc dist/hemadoc
           scripts/package dist/hemadoc "linux-${{ matrix.arch }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -115,7 +140,7 @@ jobs:
           overwrite: true
   # The archives and their checksums on the GitHub release.
   binaries:
-    needs: [release-please, image, macos]
+    needs: [release-please, linux, macos]
     if: needs.release-please.outputs.tag != 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
