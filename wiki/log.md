@@ -15,3 +15,11 @@ Contract, Markdown, links, snippets, navigation, command line.
 ## [2026-12-23] build | Themes, delivery, extensibility
 
 Grove and paper presets, Docker image, action, Pages recipe, JavaScript theme, contract docs. Tried on this repository, a link list and a 60-page documentation tree.
+
+## [2026-12-23] review | Hostile input, correct results, looks
+
+Several rounds by reviewers who did not write the code. Fixed: script in SVG files, log injection, a crash on a title inside raw HTML, dead anchors, slow input. Added a random-input test to the gate.
+
+## [2026-12-23] build | Anchor checks and large sites
+
+Links to missing headings are reported. Sites over 300 pages have a short sidebar.
