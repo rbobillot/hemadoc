@@ -46,7 +46,7 @@ It finds mistakes, not a name hidden on purpose. Known limits:
 
 `HEMADOC_BROWSER=firefox scripts/test-site.mjs dist/hemadoc` runs the same checks in Firefox. `FIREFOX` names another binary. Neither the gate nor CI does it.
 
-With `safari`, on macOS, they run in Safari, after "Allow remote automation" is turned on in its Developer settings (`sudo safaridriver --enable` does it too). Quit Safari first: a session did not start while it was open. It cannot switch scripts off, report console errors or go narrower than 336 px, so those checks are counted as skipped, and the tabs run one after another.
+With `safari`, on macOS, they run in Safari, after "Allow remote automation" is turned on in its Developer settings (`sudo safaridriver --enable` does it too). Quit Safari first: a session did not start while it was open. It cannot switch scripts off, report console errors or go narrower than 336 px, so those are skipped, and the run says how many checks or groups of checks, and the tabs run one after another.
 
 ## Traps when you run one part
 

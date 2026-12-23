@@ -198,8 +198,9 @@ ${text}${text.endsWith('\n') ? '' : '\n'}----- END PAGE ${mark} -----
   dialog.addEventListener('keydown', event => {
     if (event.key === 'ArrowDown') { event.preventDefault(); move(1) }
     if (event.key === 'ArrowUp') { event.preventDefault(); move(-1) }
-    // Safari keeps Escape in a search field. With text in it, the first press still only clears it.
-    if (event.key === 'Escape' && !input.value) { event.preventDefault(); dialog.close() }
+    // Safari keeps Escape in a search field. With text in it, the first press still only clears it, and one
+    // that cancels an input method's composition (229) is not for the dialog.
+    if (event.key === 'Escape' && !input.value && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); dialog.close() }
   })
   addEventListener('keydown', event => {
     const typing = event.target.closest?.('input, textarea, select, [contenteditable]')
