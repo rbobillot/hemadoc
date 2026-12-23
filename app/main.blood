@@ -33,6 +33,10 @@ pub enum Cli {
         revision: Option<str>
         @cli.Command(value_name: "PORT", help: "Port on 127.0.0.1; 0 picks a free one", default: "4000")
         port: u16
+        @cli.Command(value_name: "COMMAND", help: "Your own theme: a shell command that runs after the preset, on the folder of the site")
+        theme: Option<str>
+        @cli.Command(value_name: "PATH", help: "A file or folder to watch as well, such as a theme that git does not track")
+        watch: Option<str>
     }
     /// Check the docs against the repository and write nothing.
     Check {
@@ -79,16 +83,17 @@ priv struct Loaded {
     priv site: hemadoc.content.Site
 }
 
-/// The sockets and the clock are for `serve` alone: no other command declares them.
-pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Clock } {
+/// The sockets, the clock and processes are for `serve` alone: no other command declares them.
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Process } {
     try {
         match cli.parse<Cli>(std.os.args())? {
             .Build { root, out, config, repository, revision, strict } => {
                 build(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() }, out, strict)?
             }
-            .Serve { root, config, repository, revision, port } => {
+            .Serve { root, config, repository, revision, port, theme, watch } => {
                 let request = Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() }
-                try { serve(request, port)? } catch {
+                let options = Options { port, theme: theme.clone() ?? "", watch: watch.clone() ?? "" }
+                try { serve(request, options)? } catch {
                     std.sys.IoError { kind, .. } => fail Failure { message: "the preview stopped: ${kind.message()}" }
                     _ => ?
                 }

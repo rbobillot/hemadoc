@@ -74,7 +74,7 @@ A command, a flag, a configuration key, a theme option, a report code or an inpu
 
 ## Change `content.json`
 
-See [modules/content.md](modules/content.md).
+See [modules/content.md](modules/content.md). The themes in `examples/` read it too.
 
 ## Colour another language
 

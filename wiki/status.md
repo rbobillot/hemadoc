@@ -9,7 +9,7 @@ checked: 49c5781
 
 Updated 2026-12-23, 04:30.
 
-**Works.** A repository becomes a themed site with search, navigation and links from snippets to source. There are two presets, a JavaScript theme example, a Docker image, an action definition and a GitHub Pages recipe. A [skill](../docs/agents.md) teaches a user's agent to set up a site and CI. `hemadoc check` reports without building, and `hemadoc serve` previews a site and reloads it on each change, for the built-in presets. M0 to M3 and M5 are done, without the later ideas. M4 is done: `main` is tagged `v0.0.1`, and the action and the Pages recipe work on GitHub ([hemadoc-test](https://github.com/rbobillot/hemadoc-test)). release-please prepares the next releases; a maintainer merges its pull request.
+**Works.** A repository becomes a themed site with search, navigation and links from snippets to source. There are two presets, theme examples in JavaScript, TypeScript and Blood, a Docker image, an action definition and a GitHub Pages recipe. A [skill](../docs/agents.md) teaches a user's agent to set up a site and CI. `hemadoc check` reports without building, and `hemadoc serve` previews a site and reloads it on each change. `serve --theme` runs a theme of the user's own after the preset. M0 to M3 and M5 are done, without the later ideas. M4 is done: `main` is tagged `v0.0.1`, and the action and the Pages recipe work on GitHub ([hemadoc-test](https://github.com/rbobillot/hemadoc-test)). release-please prepares the next releases; a maintainer merges its pull request.
 
 See it:
 
@@ -36,7 +36,7 @@ dist/hemadoc serve --root ../some-repository                  # http://127.0.0.1
 
 **Next:**
 
-1. Theme commands in `serve` (#16), then the graph (#19). Their design is confirmed (#21). The agent (#23) builds on them.
+1. The graph (#19). Its design is confirmed (#21). The agent (#23) builds on it.
 2. Report pages older than the code they quote (#18).
 3. Compress or split the search index of large sites.
 

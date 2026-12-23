@@ -30,6 +30,8 @@ Tests in `*_tests.blood` are named by title. `scripts/test-cli` has no titles, s
 | `hemadoc.toml` | Unknown keys refused, repository name checked, `logo` and `css` must be tracked | `mistakes are named`, `a logo and a stylesheet are published for the theme` |
 | The `origin` URL | `github_name` accepts github.com only and drops the user part, which can hold a token | `a user, a default port and www do not change the origin` |
 | Requests to `hemadoc serve` | `app/serve.blood`: listens on 127.0.0.1, refuses a foreign `Host`, answers from a table in memory, and forbids other websites to load its files | `only requests that name this machine are answered`, `a request path is a name in a table, so it leads nowhere else`, `scripts/test-serve.mjs` |
+| The output of a theme command | `read_site` in `app/theme_command.blood`: regular files and real folders only, in a folder only the user can open, with limits on number and size | `scripts/test-theme-command.mjs` (`leak.html is not served`, `a folder that became a link is not read`) |
+| Who names a theme command | Only `--theme`. The configuration has no key for it | `scripts/test-theme-command.mjs` (`a command in hemadoc.toml does not run`) |
 | Text in messages | `printable` removes control and reordering characters, so a CI log takes no command | `repository text cannot command a terminal or a CI log`, `a file name wrote a command`, `a control character reached the terminal`, `the configuration wrote a CI command` |
 | Git trees | `Checkout.pin` opens only folders of tracked files | `a repeating tree stalls the build` |
 | Size and nesting | Named limits at the top of `core/site.blood`, `core/raw_html.blood`, `core/article.blood` and `core/highlight.blood` | `deeply nested input stays bounded and balanced`, `a tag keeps its first 64 attributes`. `hostile repetition takes linear time` checks results and measures no time |
@@ -41,6 +43,7 @@ Behind all this, the built-in themes set a content security policy (`POLICY` in 
 
 - A stylesheet named in the configuration can restyle or cover a page and load images from other hosts.
 - Images of any `https` host load, so that host sees the reader.
+- A theme command runs with the rights of the user, and can write anywhere they can. Its output is checked, not its actions.
 - A custom theme must escape every field except `html` itself: see [content-json.md](../docs/content-json.md).
 
 ## Known gaps

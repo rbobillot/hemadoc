@@ -44,6 +44,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | [0007](decisions/0007-svg-doctype.md) | An SVG with a DOCTYPE is refused, without exception |
 | [0008](decisions/0008-output-folder.md) | An output folder that holds the site's sources is refused |
 | [0009](decisions/0009-theme-files.md) | The core publishes the logo and stylesheet, not the theme |
+| [0010](decisions/0010-theme-commands.md) | A theme command runs on a throwaway copy of the site |
 
 ## What we learned
 

@@ -108,21 +108,36 @@ impl http.Handler for Preview {
     }
 }
 
+/// What `serve` takes besides what a build takes.
+pub struct Options {
+    pub port: u16
+    /// A command that runs on the site after the preset, or empty.
+    pub theme: str
+    /// A file or folder to watch besides the repository, or empty.
+    pub watch: str
+}
+
 /// Everything a build reads: the index, the configuration, the tracked files, and the commit that
-/// links are pinned to, which can move alone. Equal as long as none of it changed.
-pub fn stamp(checkout: Checkout, config: str) -> (str, Vec<Option<std.sys.Stat>>) needs { std.sys.Fs } {
+/// links are pinned to, which can move alone. `watch` adds the files of a theme. Equal as long as
+/// none of it changed.
+pub fn stamp(checkout: Checkout, config: str, watch: str) -> (str, Vec<str>, Vec<Option<std.sys.Stat>>) needs { std.sys.Fs } {
     let head = try { head_commit(checkout)? ?? "" } catch { CheckoutError { message } => message.clone() }
     let paths: Vec<str> = ["${checkout.repo.git_dir}/index", "${checkout.root}/$config"]
     for file in checkout.files { paths.push("${checkout.root}/$file") }
-    (head, [(try std.sys.Fs.stat(path)).ok() for path in paths])
+    if !watch.is_empty() { for path in watched(watch) { paths.push(path.clone()) } }
+    let stats = [(try std.sys.Fs.stat(path)).ok() for path in paths]
+    (head, paths, stats)
 }
 
 /// Build the site, serve it, and build it again when its sources change, until the process is stopped.
-priv fn serve(request: Request, port: u16) needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Clock } fails { Failure, std.sys.IoError } {
+priv fn serve(request: Request, options: Options) needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Process } fails { Failure, std.sys.IoError } {
     let checkout = try { open_checkout(request.root)? } catch { CheckoutError { message } => fail Failure { message } }
-    let seen = stamp(checkout, request.config)
+    let port = options.port
+    let present = options.watch.is_empty() || (try { std.sys.Fs.exists(options.watch)? } catch { std.sys.IoError { .. } => false })
+    if !present { fail Failure { message: "--watch `${options.watch}` does not exist" } }
+    let seen = stamp(checkout, request.config, options.watch)
     let explained = false
-    let preview = Preview { port, files: preview_site(request, mut explained)? }
+    let preview = Preview { port, files: preview_site(request, options.theme, mut explained)? }
     let listener = try { http.listen(port)? } catch {
         std.sys.IoError { kind, .. } => fail Failure { message: "can't listen on 127.0.0.1:$port: ${kind.message()}; choose another --port" }
     }
@@ -144,26 +159,32 @@ priv fn serve(request: Request, port: u16) needs { std.sys.Env, std.sys.Stdio, s
         reactor.dispatch_with_sockets(sockets, mut preview, now)?
         if now.ms < next { continue }
         next = now.ms + CHECK_MS
-        if stamp(checkout, request.config) == seen { continue }
+        if stamp(checkout, request.config, options.watch) == seen { continue }
         // Taken before the build reads the files, so an edit during the build is seen next time.
         checkout = open_checkout(request.root) ?? checkout
-        seen = stamp(checkout, request.config)
-        try { preview.files = preview_site(request, mut explained)? } catch {
+        seen = stamp(checkout, request.config, options.watch)
+        try { preview.files = preview_site(request, options.theme, mut explained)? } catch {
             Failure { message } => std.sys.Stdio.eprintln("hemadoc: ${printable(message)}\nStill serving the last good site.")
             _ => ?
         }
     }
 }
 
-priv fn preview_site(request: Request, mut explained: bool) -> std.SecureMap<str, Vec<u8>> needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random } fails { Failure, std.sys.IoError } {
+priv fn preview_site(request: Request, theme: str, mut explained: bool) -> std.SecureMap<str, Vec<u8>> needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random, std.sys.Process } fails { Failure, std.sys.IoError } {
     let loaded = load(request, false)?
-    if loaded.site.theme.preset == "none" { fail Failure { message: "preset `none` makes no pages to preview" } }
+    if loaded.site.theme.preset == "none" && theme.is_empty() { fail Failure { message: "preset `none` makes no pages to preview" } }
     let warnings = report(loaded.site)
     let files: std.SecureMap<str, Vec<u8>> = std.SecureMap.new()?
     try {
-        let plan = plan_site(loaded)?
-        each_file<OutputError>(loaded, plan, { path, bytes => files.insert(path.clone(), bytes.to_vec()) })?
+        if theme.is_empty() {
+            let plan = plan_site(loaded)?
+            each_file<OutputError>(loaded, plan, { path, bytes => files.insert(path.clone(), bytes.to_vec()) })?
+        } else {
+            run_theme(loaded, theme, mut files)?
+        }
     } catch {
+        Failure { message } => fail Failure { message }
+        std.sys.IoError { kind, .. } => fail Failure { message: "the theme's files can't be read: ${kind.message()}" }
         OutputError { message } => fail Failure { message }
         hemadoc.theme.ThemeError { message } => fail Failure { message }
         hemadoc.core.SourceError { path, reason } => fail Failure { message: "`$path`: $reason" }

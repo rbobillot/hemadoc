@@ -2,7 +2,7 @@
 
 ## Set up
 
-You need Git, Clang 16 or newer, lld, Node 22 or newer, Chromium, and Blood 0.0.19:
+You need Git, Clang 16 or newer, lld, Node 22.18 or newer, Chromium, and Blood 0.0.19:
 
 ```sh
 scripts/install-blood      # downloads it, checks its SHA-256, installs under ~/.blood
@@ -25,6 +25,7 @@ If a link step reports `TLS definition ... mismatches`, set `BLOOD_CPU=generic`.
 | `core/` | Markdown, links, snippets, navigation. No I/O of its own | `content` |
 | `theme/` | HTML, CSS and JavaScript of the built-in presets. After editing `theme/assets/`, run `scripts/embed.mjs` | `content` |
 | `app/` | Command line, git, disk | all of them |
+| `examples/` | Example themes. The Blood one is a member of the workspace | `content` |
 | `skills/` | The skill that teaches a user's agent to use hemadoc. Name only what exists: the gate checks it | |
 | `scripts/` | The gate and its parts | |
 | `wiki/` | Decisions, lessons, status | |

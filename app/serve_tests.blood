@@ -53,16 +53,16 @@ test "a change is a file that was written, added or removed" {
         std.sys.Fs.make_dir_all("/r")?
         std.sys.Fs.write("/r/a", std.bytes.of_str("1"))?
         let checkout = checkout_of(["a", "b"], "/r/.git")
-        let before = hemadoc.app.stamp(checkout, "hemadoc.toml")
-        assert hemadoc.app.stamp(checkout, "hemadoc.toml") == before
+        let before = hemadoc.app.stamp(checkout, "hemadoc.toml", "")
+        assert hemadoc.app.stamp(checkout, "hemadoc.toml", "") == before
         std.sys.Fs.write("/r/a", std.bytes.of_str("22"))?
-        let written = hemadoc.app.stamp(checkout, "hemadoc.toml")
+        let written = hemadoc.app.stamp(checkout, "hemadoc.toml", "")
         assert written != before
         std.sys.Fs.write("/r/b", std.bytes.of_str(""))?
-        let added = hemadoc.app.stamp(checkout, "hemadoc.toml")
+        let added = hemadoc.app.stamp(checkout, "hemadoc.toml", "")
         assert added != written
         std.sys.Fs.remove("/r/b")?
-        assert hemadoc.app.stamp(checkout, "hemadoc.toml") == written
+        assert hemadoc.app.stamp(checkout, "hemadoc.toml", "") == written
     }
 }
 
@@ -79,15 +79,30 @@ test "a commit is a change even when the index stays the same" {
             std.sys.Fs.write("$git_dir/HEAD", std.bytes.of_str("ref: refs/heads/main\n"))?
             std.sys.Fs.write("/r/.git/packed-refs", std.bytes.of_str("0000000000000000000000000000000000000001 refs/heads/main\n"))?
             let checkout = checkout_of([], git_dir)
-            let packed = hemadoc.app.stamp(checkout, "hemadoc.toml")
+            let packed = hemadoc.app.stamp(checkout, "hemadoc.toml", "")
             std.sys.Fs.write("/r/.git/packed-refs", std.bytes.of_str("0000000000000000000000000000000000000002 refs/heads/main\n"))?
-            let repacked = hemadoc.app.stamp(checkout, "hemadoc.toml")
+            let repacked = hemadoc.app.stamp(checkout, "hemadoc.toml", "")
             assert repacked != packed
             std.sys.Fs.write("/r/.git/refs/heads/main", std.bytes.of_str("0000000000000000000000000000000000000003\n"))?
-            let loose = hemadoc.app.stamp(checkout, "hemadoc.toml")
+            let loose = hemadoc.app.stamp(checkout, "hemadoc.toml", "")
             assert loose != repacked
-            assert hemadoc.app.stamp(checkout, "hemadoc.toml") == loose
+            assert hemadoc.app.stamp(checkout, "hemadoc.toml", "") == loose
             std.sys.Fs.remove("/r/.git/refs/heads/main")?
         }
+    }
+}
+
+test "a watched theme folder counts its files, but no dot file and no node_modules" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/t/parts")?
+        std.sys.Fs.make_dir_all("/t/node_modules/x")?
+        std.sys.Fs.write("/t/build.mjs", std.bytes.of_str("1"))?
+        std.sys.Fs.write("/t/parts/a.html", std.bytes.of_str("1"))?
+        std.sys.Fs.write("/t/.cache", std.bytes.of_str("1"))?
+        std.sys.Fs.write("/t/node_modules/x/y.js", std.bytes.of_str("1"))?
+        let found = hemadoc.app.watched("/t")
+        for path in ["/t", "/t/build.mjs", "/t/parts", "/t/parts/a.html"] { assert found.contains(path) }
+        assert found.len() == 4
+        assert hemadoc.app.watched("/t/build.mjs") == ["/t/build.mjs"]
     }
 }

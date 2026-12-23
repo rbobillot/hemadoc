@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// The contract is documented, and the JavaScript theme works. Usage: scripts/test-themes.mjs BINARY
+// The contract is documented, and the example themes work. Usage: scripts/test-themes.mjs BINARY
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
@@ -25,11 +25,25 @@ git('add', '-A'); git('commit', '-qm', 'x')
 execFileSync(resolve(process.argv[2]), ['build', '--root', repo, '--out', site, '--repository', 'o/r'], { stdio: 'pipe' })
 assert(!existsSync(join(site, 'index.html')))
 assert.deepEqual(JSON.parse(readFileSync(join(site, 'content.json'))).theme, { preset: 'none', options: [{ key: 'anything', value: 'goes' }] })
-execFileSync('node', [join(root, 'examples/js-theme/build.mjs'), site])
-const html = readFileSync(join(site, 'index.html'), 'utf8')
-assert.match(html, /<h1>A &amp; B<\/h1>/)
-assert.match(html, /<figcaption>js <a href="https:\/\/github\.com\/o\/r\/blob\/[0-9a-f]{40}\/a\.js#L1-L3">a\.js:1<\/a>/)
-assert(!html.includes('hd-snippet') && html.includes('href="docs/other.html"') && existsSync(join(site, 'docs/other.html')))
+// Each example draws the same content. The Blood one is compiled first, from the repository root.
+const bloodTheme = join(work, 'blood-theme')
+execFileSync('blood', ['build', 'hemadoc.example_theme.main', '-o', bloodTheme], { cwd: root, stdio: 'pipe' })
+const themes = { js: ['node', join(root, 'examples/js-theme/build.mjs')], ts: ['node', join(root, 'examples/ts-theme/build.ts')], blood: [bloodTheme] }
+const drawn = {}
+for (const [name, [program, ...args]] of Object.entries(themes)) {
+  const copy = join(work, `site-${name}`)
+  cpSync(site, copy, { recursive: true })
+  execFileSync(program, [...args, copy], { stdio: 'pipe' })
+  const html = drawn[name] = readFileSync(join(copy, 'index.html'), 'utf8')
+  assert.match(html, /<h1>A &amp; B<\/h1>/, name)
+  assert.match(html, /<figcaption>js <a href="https:\/\/github\.com\/o\/r\/blob\/[0-9a-f]{40}\/a\.js#L1-L3">a\.js:1<\/a>/, name)
+  assert(!html.includes('hd-snippet') && html.includes('href="docs/other.html"') && html.includes('class="tok-'), name)
+  assert(existsSync(join(copy, 'docs/other.html')) && existsSync(join(copy, 'theme.css')), name)
+  // A web server must be able to read what a theme writes.
+  for (const file of ['index.html', 'docs/other.html', 'theme.css']) assert(statSync(join(copy, file)).mode & 0o044, `${name}: ${file} is private`)
+}
+// The TypeScript example is the JavaScript one with types.
+assert.equal(drawn.ts, drawn.js)
 // Large sites. `sidebarOf` builds a site with one page per path and reads one page's sidebar.
 let builds = 0
 const sidebarOf = (paths, page) => {
