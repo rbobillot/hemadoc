@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.3](https://github.com/rbobillot/hemadoc/compare/v0.3.2...v0.3.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* keep a list whole after an empty item ([#74](https://github.com/rbobillot/hemadoc/issues/74)) ([352257f](https://github.com/rbobillot/hemadoc/commit/352257f5ed3c81985616bb6c586a4bc08fefe4d9))
+
 ## [0.3.2](https://github.com/rbobillot/hemadoc/compare/v0.3.1...v0.3.2) (2026-12-23)
 
 
