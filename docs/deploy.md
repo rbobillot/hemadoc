@@ -1,0 +1,65 @@
+# Deploy
+
+hemadoc writes plain files, so any static host works.
+
+## GitHub Pages
+
+In the repository, open **Settings**, then **Pages**, and choose **GitHub Actions** as the source. Then add `.github/workflows/docs.yml`:
+
+```yaml
+name: Docs
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: rbobillot/hemadoc@main
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v5
+```
+
+hemadoc has no release yet, so this follows `main`. The action compiles hemadoc on each run.
+
+To check pull requests without deploying, run the first two steps with `strict: true`:
+
+```yaml
+      - uses: rbobillot/hemadoc@main
+        with:
+          strict: true
+```
+
+| Input | Default | Meaning |
+|---|---|---|
+| `root` | `.` | Directory of the checked-out repository |
+| `out` | `_site` | Directory to write |
+| `config` | `hemadoc.toml` | Configuration file |
+| `revision` | the tag or commit being built | What source links are pinned to |
+| `strict` | `false` | Fail when the report has a warning |
+
+## Docker
+
+```sh
+docker build -t hemadoc https://github.com/rbobillot/hemadoc.git
+docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" hemadoc
+```
+
+The site is in `_site`.
+
+## Netlify, Cloudflare Pages and others
+
+Build the site in GitHub Actions as above, then upload `_site` with the host's own action or command.

@@ -1,0 +1,37 @@
+name: hemadoc
+description: Turn a repository's READMEs, docs and code into a static documentation site.
+author: rbobillot
+branding:
+  icon: droplet
+  color: red
+inputs:
+  root:
+    description: Directory of the checked-out repository.
+    default: .
+  out:
+    description: Directory to write the site to.
+    default: _site
+  config:
+    description: Configuration file, relative to the repository root.
+    default: hemadoc.toml
+  revision:
+    description: Tag or full commit that source links are pinned to. Empty means the tag or commit being built.
+    default: ""
+  strict:
+    description: Set to true to fail when the build report has a warning.
+    default: "false"
+runs:
+  using: docker
+  image: Dockerfile
+  env:
+    HEMADOC_STRICT: ${{ inputs.strict }}
+  args:
+    - build
+    - --root
+    - ${{ inputs.root }}
+    - --out
+    - ${{ inputs.out }}
+    - --config
+    - ${{ inputs.config }}
+    - --revision
+    - ${{ inputs.revision }}

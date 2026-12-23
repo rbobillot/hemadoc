@@ -136,7 +136,9 @@ priv fn pin(mut checkout: Checkout, asked: str) -> str needs { std.sys.Env, std.
 priv fn build(request: Request, out: str, strict: bool) needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random } fails { Failure, std.sys.IoError } {
     let loaded = load(request)?
     let warnings = report(loaded.site)
-    if strict && warnings > 0 { fail Failure { message: "$warnings warnings with --strict; nothing was written" } }
+    // The GitHub Action can't leave a flag out, so it sets this variable instead.
+    let must_pass = strict || (std.sys.Env.var("HEMADOC_STRICT") ?? "") == "true"
+    if must_pass && warnings > 0 { fail Failure { message: "$warnings warnings with --strict; nothing was written" } }
     let count = try { write_site(loaded, out)? } catch {
         OutputError { message } => fail Failure { message }
         hemadoc.theme.ThemeError { message } => fail Failure { message }
