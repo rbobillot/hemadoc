@@ -1,0 +1,55 @@
+namespace hemadoc.content
+
+priv fn sample() -> Site {
+    Site {
+        schema: SCHEMA, generator: "hemadoc test", title: "T", description: "D"
+        repository: Repository { url: "https://github.com/o/r", revision: "abc" }
+        home: Home { page: "index", start: .Some(Link { label: "Start", href: "a.html" }), cards: [] }
+        navigation: [Group { title: "Guides", items: [Item { title: "A", page: "a" }] }]
+        pages: [Page {
+            id: "index", path: "index.html", title: "T", description: "", source: "README.md", source_url: ""
+            html: "<p>\"é\" </p>", headings: [Heading { level: 2, id: "x", text: "X" }]
+            snippets: [Snippet {
+                id: "s1", language: "sh", code: "a\n", html: "a\n"
+                source: .Some(SnippetSource { kind: .Exact, path: "a.sh", start: 1, end: 3, url: "u" }), reason: ""
+            }]
+            text: "x"
+        }]
+        assets: [], checks: [Check { severity: .Warning, code: "c", page: "index", message: "m" }]
+        theme: Theme {}
+    }
+}
+
+test "a site survives a JSON round trip" {
+    let site = sample()
+    assert decode(encode(site))? == site
+}
+
+test "wire names are the documented ones" {
+    let text = encode(sample())
+    assert text.starts_with("{\"schema\":1,")
+    assert text.contains("\"kind\":\"exact\"")
+    assert text.contains("\"severity\":\"warning\"")
+}
+
+test "a newer schema is named, not misread" {
+    let found: u64 = try { let _ = decode("{\"schema\":2,\"pages\":0}")?; 0 } catch {
+        DecodeError.Schema { found } => found
+        DecodeError.Invalid { .. } => 0
+    }
+    assert found == 2
+}
+
+test "a missing field is reported by name" {
+    let field: str = try { let _ = decode("{\"schema\":1}")?; "none" } catch {
+        DecodeError.Schema { .. } => "schema"
+        DecodeError.Invalid { field, .. } => field
+    }
+    assert field == "generator"
+}
+
+test "Site.page finds a page by id" {
+    let site = sample()
+    assert site.page("index").is_some()
+    assert site.page("nope").is_none()
+}

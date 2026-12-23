@@ -1,0 +1,14 @@
+/// `hemadoc.core`: turns repository files into a `hemadoc.content.Site`. Every read goes through
+/// the `Source` service, so tests replace the disk and git with memory.
+Package {
+    name: "hemadoc.core"
+    version: "0.0.1"
+    src: "."
+    deps: [
+        Dep { name: "hemadoc.content" }
+        Dep { name: "md", source: .Blood }
+        Dep { name: "syntax", source: .Blood }
+        Dep { name: "toml", source: .Blood }
+    ]
+    caps: []
+}

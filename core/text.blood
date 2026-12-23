@@ -1,0 +1,138 @@
+/// Heading slugs and path arithmetic. Everything here is pure and total.
+namespace hemadoc.core
+
+/// Text assembled from valid UTF-8 pieces; anything else is replaced, never trapped on.
+priv fn text_of(bytes: [u8]) -> str { std.text.from_utf8_lossy(bytes) }
+
+@inline
+priv fn is_ascii_word(c: u32) -> bool {
+    (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-'
+}
+
+/// Non-ASCII punctuation, symbols and emoji, which GitHub leaves out of heading anchors.
+priv fn is_symbol(c: u32) -> bool {
+    (c >= 0x80 && c <= 0xBF && c != 0xAA && c != 0xB5 && c != 0xBA) || c == 0xD7 || c == 0xF7
+        || (c >= 0x2000 && c <= 0x2BFF && !(c >= 0x20D0 && c <= 0x20F0)) || (c >= 0x3000 && c <= 0x3004) || (c >= 0x3008 && c <= 0x3020)
+        || (c >= 0xFE10 && c <= 0xFE1F) || (c >= 0xFE30 && c <= 0xFE6F) || (c >= 0xFF01 && c <= 0xFF0F)
+        || (c >= 0xFF1A && c <= 0xFF20) || (c >= 0xFF3B && c <= 0xFF40 && c != 0xFF3F) || (c >= 0xFF5B && c <= 0xFF65)
+        || c == 0x060C || c == 0x061B || c == 0x061F || (c >= 0x066A && c <= 0x066D) || c == 0x06D4 || (c >= 0xE000 && c <= 0xF8FF)
+        || c >= 0x1F000
+}
+
+/// The anchor GitHub gives a heading, so links written for GitHub keep working.
+pub fn slug(heading: str) -> str {
+    let out: str = ""
+    for c in std.text.lower(heading.trim()).chars() {
+        if c == ' ' { out.push("-") }
+        else if is_ascii_word(c) || (c >= 0x80 && !is_symbol(c)) { std.text.push_char(mut out, c) }
+    }
+    out
+}
+
+/// The directory of a repository path, without a trailing slash; empty at the root.
+pub fn dir_of(path: str) -> str {
+    let cut = std.text.rfind(path, "/") ?? 0
+    path[0..cut].clone()
+}
+
+/// The last segment of a path.
+pub fn base_of(path: str) -> str {
+    let cut = try { std.text.rfind(path, "/")? + 1 } catch { NotFound { .. } => 0 }
+    path[cut..path.len()].clone()
+}
+
+/// `text[from..to]` in ASCII lower case, as an owned string.
+priv fn lower(text: str, from: u64, to: u64) -> str {
+    let part: str = text[from..to].clone()
+    let lowered = std.text.ascii_lower_str(part)
+    lowered.clone()
+}
+
+/// The lower-case extension without its dot, or empty.
+pub fn extension_of(path: str) -> str {
+    let name = base_of(path)
+    let cut = try { std.text.rfind(name, ".")? + 1 } catch { NotFound { .. } => name.len() }
+    lower(name, cut, name.len())
+}
+
+/// Resolve `target` against the repository directory `dir`. A leading slash means the repository
+/// root, as on GitHub. `None` when it climbs out of the repository.
+pub fn resolve_in_repo(dir: str, target: str) -> Option<str> {
+    let parts: Vec<str> = []
+    if !target.starts_with("/") {
+        for part in dir.split("/") { if !part.is_empty() { parts.push(part.clone()) } }
+    }
+    for part in target.split("/") {
+        if part.is_empty() || part == "." { continue }
+        if part == ".." {
+            if parts.is_empty() { return .None }
+            parts.truncate(parts.len() - 1)
+        } else {
+            parts.push(part.clone())
+        }
+    }
+    .Some(std.text.join(parts, "/"))
+}
+
+/// Whether a repository path is also safe as a path below the output directory on every host.
+pub fn is_safe_path(path: str) -> bool {
+    if path.is_empty() || path.len() > 1024 || path.starts_with("/") { return false }
+    let bytes: [u8] = path
+    for i in 0..bytes.len {
+        if bytes[i] < 0x20 || bytes[i] == '\\' || bytes[i] == ':' || bytes[i] == 0x7F { return false }
+    }
+    for part in path.split("/") {
+        if part.is_empty() || part == "." || part == ".." { return false }
+    }
+    true
+}
+
+priv fn hex_value(c: u8) -> Option<u8> {
+    if c >= '0' && c <= '9' { .Some(c - '0') }
+    else if c >= 'a' && c <= 'f' { .Some(c - 'a' + 10) }
+    else if c >= 'A' && c <= 'F' { .Some(c - 'A' + 10) }
+    else { .None }
+}
+
+/// Undo percent-encoding. Malformed escapes stay as written.
+pub fn decode_url_path(path: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(path.len())
+    let bytes: [u8] = path
+    let i: u64 = 0
+    while i < bytes.len {
+        if bytes[i] == '%' && i + 2 < bytes.len {
+            if hex_value(bytes[i + 1]) is .Some(hi) {
+                if hex_value(bytes[i + 2]) is .Some(lo) {
+                    out.push_byte(hi * 16 + lo)
+                    i += 3
+                    continue
+                }
+            }
+        }
+        out.push_byte(bytes[i])
+        i += 1
+    }
+    text_of(out)
+}
+
+/// A title for a file or directory name: `getting-started` becomes `Getting started`.
+pub fn title_from_name(name: str) -> str {
+    let stem = name.clone()
+    for ending in [".md", ".markdown"] {
+        if std.text.ascii_lower_str(stem).ends_with(ending) { stem = stem[0..stem.len() - ending.len()].clone() }
+    }
+    // An ordering prefix such as `01-` sorts the file; it isn't part of the title.
+    let digits: u64 = 0
+    while digits < stem.len() && stem.byte(digits) >= '0' && stem.byte(digits) <= '9' { digits += 1 }
+    if digits > 0 && digits + 1 < stem.len() && (stem.byte(digits) == '-' || stem.byte(digits) == '_') {
+        stem = stem[digits + 1..stem.len()].clone()
+    }
+    let words = stem.replace("-", " ").replace("_", " ")
+    if words.is_empty() { return words }
+    let out: str = ""
+    let first = std.text.decode_char(words, 0)
+    out.push(std.text.upper(words[0..first.len]))
+    let rest = words[first.len..words.len()].clone()
+    out.push(if stem == std.text.upper(stem) { std.text.lower(rest) } else { rest })
+    out
+}

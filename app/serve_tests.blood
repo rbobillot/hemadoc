@@ -1,0 +1,93 @@
+/// The parts of the preview that need no socket. `scripts/test-serve.mjs` covers the rest.
+namespace hemadoc.app.serve_tests
+
+test "a request path stands for one file" {
+    assert hemadoc.app.file_of("/") == "index.html"
+    assert hemadoc.app.file_of("/docs/") == "docs/index.html"
+    assert hemadoc.app.file_of("/docs/a%20%26%20b.html") == "docs/a & b.html"
+    assert hemadoc.app.file_of("docs/a.html") == ""
+}
+
+test "a request path is a name in a table, so it leads nowhere else" {
+    let files: std.SecureMap<str, Vec<u8>> = std.SecureMap.with_key(std.crypto.SipKey.from_bytes(b"0123456789abcdef"))
+    files.insert("docs/a.html", std.bytes.of_str("a"))
+    for path in ["/../docs/a.html", "/docs/../docs/a.html", "/docs/%2e%2e/docs/a.html", "/%2Fdocs/a.html", "//docs/a.html", "/docs//a.html", "/docs\\a.html", "/docs/a.html%00", "/docs/a.html/", "/%", "/docs"] {
+        assert !files.contains_str(hemadoc.app.file_of(path))
+    }
+    assert files.contains_str(hemadoc.app.file_of("/docs%2Fa.html"))
+}
+
+test "only requests that name this machine are answered" {
+    for host in ["127.0.0.1:4000", "localhost:4000", "LocalHost:4000"] { assert hemadoc.app.is_local_host(host, 4000) }
+    for host in ["", "[::1]:4000", "127.0.0.1", "localhost", "127.0.0.1:4001", "evil.example:4000", "localhost.evil.example:4000", "localhost:4000.evil.example", "evil@localhost:4000", "127.0.0.2:4000", "localhost.:4000"] {
+        assert !hemadoc.app.is_local_host(host, 4000)
+    }
+    assert hemadoc.app.is_local_host("localhost", 80)
+}
+
+fn page_with(css: str) -> str {
+    let files: std.SecureMap<str, Vec<u8>> = std.SecureMap.with_key(std.crypto.SipKey.from_bytes(b"0123456789abcdef"))
+    files.insert("a.html", std.bytes.of_str("<head><title>a</title></head>x</head>"))
+    files.insert("site.css", std.bytes.of_str(css))
+    hemadoc.app.add_reload(mut files)
+    let .Some(page) = files.get_cloned("a.html") else { return "" }
+    let .Some(script) = files.get_cloned("hemadoc-assets/preview.js") else { return "" }
+    let text = std.bytes.to_str(page) ?? ""
+    // The page and the script carry the same name, or the page would reload for ever.
+    let id = text.split("data-site=\"")[1].split("\"")[0].clone()
+    let .Some(lost) = files.get_cloned(hemadoc.app.NOT_FOUND) else { return "" }
+    if !(std.bytes.to_str(lost) ?? "").contains("data-site=\"$id\"") { return "" }
+    if (std.bytes.to_str(script) ?? "").contains("site === '$id'") { text } else { "" }
+}
+
+test "a page reloads when any file of the site changed, and only then" {
+    let page = page_with("a{}")
+    assert page.starts_with("<head><title>a</title><script src=\"/hemadoc-assets/preview.js\" data-site=\"")
+    assert page.ends_with("\"></script></head>x</head>")
+    assert page_with("a{}") == page
+    assert page_with("b{}") != page
+}
+
+test "a change is a file that was written, added or removed" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/r")?
+        std.sys.Fs.write("/r/a", std.bytes.of_str("1"))?
+        let checkout = checkout_of(["a", "b"], "/r/.git")
+        let before = hemadoc.app.stamp(checkout, "hemadoc.toml")
+        assert hemadoc.app.stamp(checkout, "hemadoc.toml") == before
+        std.sys.Fs.write("/r/a", std.bytes.of_str("22"))?
+        let written = hemadoc.app.stamp(checkout, "hemadoc.toml")
+        assert written != before
+        std.sys.Fs.write("/r/b", std.bytes.of_str(""))?
+        let added = hemadoc.app.stamp(checkout, "hemadoc.toml")
+        assert added != written
+        std.sys.Fs.remove("/r/b")?
+        assert hemadoc.app.stamp(checkout, "hemadoc.toml") == written
+    }
+}
+
+fn checkout_of(files: Vec<str>, git_dir: str) -> hemadoc.app.Checkout {
+    hemadoc.app.Checkout { root: "/r", files: files.clone(), commit: "", missing: [], repo: git.Repo { root: "/r", git_dir: git_dir.clone(), common_dir: "/r/.git", prefix: "" } }
+}
+
+test "a commit is a change even when the index stays the same" {
+    provide { std.sys.MemFs } {
+        // A linked worktree has its own HEAD, and its branch in the main repository.
+        for git_dir in ["/r/.git", "/r/.git/worktrees/w"] {
+            std.sys.Fs.make_dir_all("/r/.git/refs/heads")?
+            std.sys.Fs.make_dir_all(git_dir)?
+            std.sys.Fs.write("$git_dir/HEAD", std.bytes.of_str("ref: refs/heads/main\n"))?
+            std.sys.Fs.write("/r/.git/packed-refs", std.bytes.of_str("0000000000000000000000000000000000000001 refs/heads/main\n"))?
+            let checkout = checkout_of([], git_dir)
+            let packed = hemadoc.app.stamp(checkout, "hemadoc.toml")
+            std.sys.Fs.write("/r/.git/packed-refs", std.bytes.of_str("0000000000000000000000000000000000000002 refs/heads/main\n"))?
+            let repacked = hemadoc.app.stamp(checkout, "hemadoc.toml")
+            assert repacked != packed
+            std.sys.Fs.write("/r/.git/refs/heads/main", std.bytes.of_str("0000000000000000000000000000000000000003\n"))?
+            let loose = hemadoc.app.stamp(checkout, "hemadoc.toml")
+            assert loose != repacked
+            assert hemadoc.app.stamp(checkout, "hemadoc.toml") == loose
+            std.sys.Fs.remove("/r/.git/refs/heads/main")?
+        }
+    }
+}

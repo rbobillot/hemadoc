@@ -1,0 +1,68 @@
+---
+kind: guide
+description: What each step of the gate proves and does not prove, how to run one alone, and where to look when it is red.
+paths: [scripts, .github/workflows/ci.yml]
+checked: 49c5781
+---
+
+# The gate
+
+`scripts/gate` runs every check. CI runs the same script. Setup is in [CONTRIBUTING.md](../CONTRIBUTING.md#set-up).
+
+It has three stages and stops after a red one: `check` alone, then five steps together, then seven that use the binary built in stage two. `check` runs alone because of a [Blood problem](blood-issues.md) with a cold store.
+
+| Step | Alone | Proves | Does not prove |
+|---|---|---|---|
+| check | `blood check` | All code compiles | Behaviour. That a package uses only what it declares: see `boundaries` |
+| boundaries | `scripts/test-boundaries.mjs` | [What it enforces](#package-boundaries) | A name hidden on purpose |
+| embed | `scripts/embed.mjs --check` | `theme/assets.blood` equals `theme/assets/` | |
+| lint | `blood lint` | Blood's own style rules | |
+| test | `blood test`, `blood test -k NAME` | The core, the contract and the output rules, in memory | Anything in `theme/`: it has no unit test. Real git and disk |
+| build | `blood build hemadoc.app.main -o dist/hemadoc` | The binary links | |
+| cli | `scripts/test-cli dist/hemadoc` | Real repositories: pinning, symbolic links, output safety, `--strict`, equal bytes twice | How a page looks |
+| site | `scripts/test-site.mjs dist/hemadoc` | In Chromium: links, layout at five widths, search, keyboard, phone menu, no JavaScript, contrast of every palette, a hostile page | Safari ([issue 15](https://github.com/rbobillot/hemadoc/issues/15)). Firefox, unless you [ask for it](#firefox). |
+| themes | `scripts/test-themes.mjs dist/hemadoc` | Every contract field is in `docs/content-json.md`, the JavaScript theme works, sidebars of large sites | |
+| serve | `scripts/test-serve.mjs dist/hemadoc` | The preview answers this machine only, serves only the site, reloads on a change and keeps the last good site | Firefox. On macOS, that other addresses are refused, when the machine has none to try |
+| fuzz | `scripts/test-fuzz.mjs dist/hemadoc [SEED]` | 2,000 random pages build, close their tags and hold no script | Theme output, links to source. The seed is fixed, so it is the same 2,000 each time |
+| self | `dist/hemadoc build --strict --out dist/site` | This repository's own docs have no warning | The wiki: `hemadoc.toml` excludes it |
+| wiki | `dist/hemadoc check --strict --config wiki/hemadoc.toml` | No dead link or heading in the wiki, the skills and `AGENTS.md` | That a sentence is true, or that a page [is up to date](../.agents/skills/wiki-maintain/SKILL.md#check) |
+
+Not covered by any step: the action on GitHub ([issue 13](https://github.com/rbobillot/hemadoc/issues/13)), the [performance budgets](performance.md), the Docker image.
+
+CI runs the gate on Linux x86-64, Linux arm64 and macOS on Apple silicon. Not covered there: the Docker image on arm64, and on macOS, file names that differ only in case or accents.
+
+## Package boundaries
+
+`content` uses no other package, `core` and `theme` use what their `package.blood` declares, and only `app` does I/O. **Blood 0.0.19 does not enforce this** ([how to see it](blood-issues.md)). `scripts/test-boundaries.mjs` does: it reads each manifest and looks in the code, subfolders included, for undeclared `hemadoc` packages, for five of Blood's own (`git`, `http`, `md`, `syntax`, `toml`) and, outside `app`, for the parts of `std` that do I/O.
+
+It finds mistakes, not a name hidden on purpose. Known limits:
+
+- Missed: a name split over two lines, inside nested quotes in `${}`, or after a raw string with an odd number of quotes.
+- False alarm: a parameter called `syntax` in `theme/`. Give it another name.
+
+## Firefox
+
+`HEMADOC_BROWSER=firefox scripts/test-site.mjs dist/hemadoc` runs the same checks in Firefox. `FIREFOX` names another binary. Neither the gate nor CI does it.
+
+## Traps when you run one part
+
+- **Rebuild first.** The scripts test the binary you name, not your source. After a change under `theme/assets/`, run `scripts/embed.mjs` and then the build.
+- `scripts/test-cli` clears the GitHub variables and the user's git configuration. If you try the binary by hand in CI, `GITHUB_REPOSITORY` changes the result.
+- A new check must be seen failing. See [lessons.md](lessons.md).
+
+## It is red
+
+The gate prints the last 60 lines of the failed step and the folder with full logs. Then:
+
+| Red | Look at |
+|---|---|
+| embed | You edited `theme/assets/` without `scripts/embed.mjs`, or edited the generated file |
+| site, but `blood test` is green | `theme/theme.blood` and `theme/assets/`: no unit test reaches them. Each `FAIL` line names the check, most with the look, page or width. The last line names the work folder; open `www/LOOK/` in it. `scripts/shot.mjs SITE OUT PAGE...` takes screenshots |
+| site, with `Chromium stopped`, `Firefox stopped` or `no answer in 15 s` | The environment, not the site. Set `CHROMIUM` to the binary, and `CHROMIUM_FLAGS` for extra flags. Chromium did not start inside an agent's command sandbox |
+| themes, `does not mention` | A field of `content/content.blood` is missing in `docs/content-json.md` |
+| fuzz | The failure prints the Markdown that caused it. Reduce it and make it a test in `core/article_tests.blood` |
+| boundaries | The line names the file and the package. Declare it only if [decision 1](decisions/0001-four-packages.md) allows it |
+| self, wiki | A dead link: `self` in the README or `docs/`, `wiki` in `wiki/`, `.agents/` or `AGENTS.md`. The code is in [report.md](report.md) |
+| only in CI | A cold store, another CPU (`BLOOD_CPU=generic`), another browser binary (`CHROMIUM` in `ci.yml`), or the platform: the job name says which |
+
+Then follow the [self-heal skill](../.agents/skills/self-heal/SKILL.md).

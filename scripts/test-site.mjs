@@ -1,0 +1,283 @@
+#!/usr/bin/env node
+// Use a built site like a reader would, in Chromium or Firefox. Usage: scripts/test-site.mjs BINARY
+// Set CHROMIUM to use another binary than `chromium`; HEMADOC_BROWSER=firefox to run in Firefox (FIREFOX: binary).
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { extname, join, resolve } from 'node:path'
+import { launch } from './browser.mjs'
+
+const binary = resolve(process.argv[2])
+const work = mkdtempSync(join(tmpdir(), 'hemadoc-site-'))
+let checks = 0
+const failures = []
+const check = (what, ok, detail = '') => { checks++; if (!ok) failures.push(`${what}${detail ? `: ${detail}` : ''}`) }
+
+// ---- A repository with the shapes that break layouts, and a hostile page
+const code = 'pub fn start(rate: u32) -> Pump {\n    let pump = Pump::new(rate);\n    pump.prime();\n    pump\n}\n'
+const long = 'a_very_long_identifier_that_never_ends_'.repeat(6)
+const files = {
+  'README.md': `# Pump\n\nMoves water without noise.\n\n\`\`\`rust\n${code}\`\`\`\n\nRead the [guide](docs/guide.md#the-valve).\n\n## Features\n\n| | |\n|---|---|\n| Quiet | Yes |\n`,
+  'src/pump.rs': `// Pump\n${code}`,
+  'docs/guide.md': `# Guide\n\nHow to run the pump.\n\n## The valve\n\nTurn the <kbd>valve</kbd> slowly. ${long}\n\n### Pressure\n\n> [!WARNING]\n> Do not exceed the zanzibar limit.\n\n\`\`\`sh\n# ${long}\necho "${long}" && ls -la /tmp | grep 42\n\`\`\`\n\n## Table\n\n| ${'Column | '.repeat(9)}\n|${'---|'.repeat(9)}\n| ${'\`some_code_value\` | '.repeat(9)}\n\n- [x] done\n- [ ] open\n`,
+  'docs/hostile.md': `# Hostile <img src=x onerror=hacked=1>\n\n<script>window.hacked = 1</script>\n<img src=x onerror="window.hacked = 1">\n<svg onload="window.hacked = 1"></svg>\n<a href="javascript:window.hacked=1" id="hd:search">x</a> [y](javascript:window.hacked=1)\n</article></main></div><style>body{display:none}</style>\n\n## "></a><script>window.hacked=1</script>\n\n\`\`\`"><script>window.hacked=1</script>\n</code></pre><script>window.hacked = 1</script>\n\`\`\`\n\nEnd of the hostile page.\n`,
+  'docs/deep/er/page.md': '# A deep page\n\nBack to the [guide](../../guide.md).\n\n## One\n\nText.\n\n## Two\n\nText.\n',
+}
+const repo = join(work, 'repo')
+for (const [path, text] of Object.entries(files)) { mkdirSync(join(repo, path, '..'), { recursive: true }); writeFileSync(join(repo, path), text) }
+const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } })
+git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'x')
+mkdirSync(join(work, 'www'))
+const build = look => {
+  const [preset, palette] = look.split('-'), site = join(work, 'www', look)
+  writeFileSync(join(repo, 'hemadoc.toml'), `[theme]\npreset = "${preset}"\npalette = "${palette}"\n`)
+  execFileSync(binary, ['build', '--root', repo, '--out', site, '--repository', 'owner/pump'], { stdio: 'pipe' })
+  return site
+}
+const looks = ['grove', 'paper'].flatMap(preset => ['green', 'violet', 'ember', 'crimson'].map(palette => `${preset}-${palette}`))
+const [site] = looks.map(build)
+// The same repository with its own logo and stylesheet. A wide logo is the hard case on a phone.
+writeFileSync(join(repo, 'docs/logo.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 60"><rect width="600" height="60" fill="#04506d"/></svg>`)
+writeFileSync(join(repo, 'docs/own.css'), ':root[data-palette] { --accent: light-dark(#04506d, #7ed0e6) }')
+git('add', 'docs/logo.svg', 'docs/own.css')
+const branded = ['grove', 'paper'].map(preset => {
+  writeFileSync(join(repo, 'hemadoc.toml'), `title = "A pump with quite a long name"\n[theme]\npreset = "${preset}"\npalette = "violet"\nlogo = "docs/logo.svg"\ncss = "docs/own.css"\n`)
+  execFileSync(binary, ['build', '--root', repo, '--out', join(work, 'www', preset + '-own'), '--repository', 'owner/pump'], { stdio: 'pipe' })
+  return preset + '-own'
+})
+const pages = readdirSync(site, { recursive: true }).filter(p => p.endsWith('.html')).sort()
+
+// ---- Every link leads somewhere
+const html = Object.fromEntries(pages.map(p => [p, readFileSync(join(site, p), 'utf8')]))
+for (const page of pages) {
+  const ids = [...html[page].matchAll(/ id="([^"]*)"/g)].map(m => m[1])
+  check(`${page}: ids are unique`, new Set(ids).size === ids.length)
+  check(`${page}: one h1`, html[page].match(/<h1[ >]/g)?.length === 1)
+  for (const [, raw] of html[page].matchAll(/ (?:href|src)="([^"]*)"/g)) {
+    const url = raw.replaceAll('&amp;', '&')
+    if (/^https:/.test(url)) continue
+    const [path, hash] = url.split('#')
+    const target = path ? join(page, '..', decodeURIComponent(path)) : page
+    const there = existsSync(join(site, target))
+    check(`${page}: ${url} exists`, there && (!hash || (html[target] ?? '').includes(` id="${decodeURIComponent(hash)}"`)))
+  }
+}
+
+// ---- Served below a sub-path, like a GitHub project page
+const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml' }
+const server = createServer((request, response) => {
+  const path = join(work, 'www', decodeURIComponent(new URL(request.url, 'http://x').pathname))
+  const file = existsSync(path) && statSync(path).isDirectory() ? join(path, 'index.html') : path
+  if (!existsSync(file)) { response.writeHead(404); return response.end() }
+  response.writeHead(200, { 'content-type': types[extname(file)] ?? 'text/plain' })
+  response.end(readFileSync(file))
+})
+await new Promise(done => server.listen(0, '127.0.0.1', done))
+const host = `http://127.0.0.1:${server.address().port}/`, base = `${host}grove-green/`
+const browser = await launch()
+
+// The parts share nothing but the server and the browser, so they run at the same time.
+const parts = []
+const part = run => parts.push(run().catch(error => { failures.push(error.stack) }))
+
+// Asked from here, not by a loop in the page: a page that is left takes its loop with it.
+const wait = async (tab, condition) => {
+  for (let i = 0; i < 60; i++) {
+    if (await tab.evaluate(`return !!(${condition})`).catch(() => false)) return true
+    await new Promise(done => setTimeout(done, 50))
+  }
+  return false
+}
+
+for (const look of ['grove-green', 'paper-green']) for (const width of [320, 390, 768, 1024, 1440]) part(async () => {
+  const tab = await browser.tab({ width, height: 800, phone: width < 700 })
+  for (const page of pages) {
+    await tab.open(`${host}${look}/${page}`)
+    const wide = await tab.evaluate(`return document.scrollingElement.scrollWidth > ${width} ? [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > ${width} + 1).slice(0, 3).map(e => e.outerHTML.slice(0, 80)).join(' | ') || 'page' : ''`)
+    check(`${look} ${page} at ${width}px: no sideways scrolling`, !wide, wide)
+    check(`${page}: hostile script did not run`, await tab.evaluate('return typeof window.hacked') === 'undefined')
+  }
+  check(`no browser errors at ${width}px`, tab.problems.length === 0, [...new Set(tab.problems)].join(' / '))
+  await tab.close()
+})
+
+// The page's policy is a second wall: script that got into the markup anyway must not run.
+// It has its own tab, because the browser reports what it blocks as an error.
+part(async () => {
+  const tab = await browser.tab({ width: 1280, height: 800 })
+  await tab.open(base + 'index.html')
+  check('policy: an injected script does not run', await tab.evaluate(`const s = document.createElement('script'); s.textContent = 'window.injected = 1'; document.body.append(s); const b = document.createElement('button'); b.setAttribute('onclick', 'window.injected = 1'); document.body.append(b); b.click(); return typeof window.injected`) === 'undefined')
+  await tab.close()
+})
+
+part(async () => {
+  const tab = await browser.tab({ width: 1280, height: 800 })
+  await tab.open(base + 'docs/hostile.html')
+  check('hostile page: the frame survives', await tab.evaluate(`return document.body.innerText.includes('End of the hostile page.') && !!document.querySelector('main .pager') && document.querySelector('#hd\\\\:search').tagName === 'DIALOG'`))
+
+  await tab.open(base + 'index.html')
+  const paper = 'return getComputedStyle(document.body).backgroundColor'
+  const before = await tab.evaluate(paper)
+  await tab.evaluate(`document.getElementById('hd:mode').click()`)
+  check('mode: the button changes the colours', await tab.evaluate(paper) !== before)
+  await tab.evaluate(`document.getElementById('hd:mode').click()`)
+  check('mode: the button changes them back', await tab.evaluate(paper) === before)
+  check('landing: the linked snippet is in the hero', await tab.evaluate(`return /^https:\\/\\/github\\.com\\/owner\\/pump\\/blob\\/[0-9a-f]{40}\\/src\\/pump\\.rs#L2-L6$/.test(document.querySelector('.hero .code a')?.href)`))
+
+  // Search with the keyboard only.
+  await tab.key('/', 'Slash', 191, '/')
+  await wait(tab, 'window.hemadocSearch')
+  await tab.type('zanzibar')
+  check('search: finds body text', await wait(tab, `document.querySelector('.search li')?.innerText.includes('Guide')`))
+  await tab.type(' nowhere')
+  check('search: says when nothing matches', await wait(tab, `document.querySelector('.search [role=status]').textContent.startsWith('No page')`))
+  const clear = () => tab.evaluate(`const i = document.querySelector('.search input'); i.value = ''; i.focus()`)
+  await clear()
+  await tab.type('deep')
+  check('search: a hit in the title shows the start of the page', await wait(tab, `document.querySelector('.search li small')?.textContent.startsWith('Back to the')`), await tab.evaluate(`return document.querySelector('.search li small')?.textContent.slice(0, 40)`))
+  await clear()
+  await tab.type('pump')
+  await wait(tab, `document.querySelectorAll('.search li a').length > 1`)
+  const active = () => tab.evaluate(`return [...document.querySelectorAll('.search li a')].findIndex(a => a.hasAttribute('data-active'))`)
+  // The arrows wrap around, so this holds with any number of results.
+  const results = await tab.evaluate(`return document.querySelectorAll('.search li a').length`)
+  await tab.key('ArrowUp', 'ArrowUp', 38)
+  check('search: arrow up goes to the last result', results > 1 && await active() === results - 1, `${await active()} of ${results}`)
+  await tab.key('ArrowDown', 'ArrowDown', 40)
+  check('search: arrow down goes back to the first', await active() === 0)
+  await clear()
+  await tab.type('valve')
+  await wait(tab, `document.querySelector('.search li a[data-active]')`)
+  await tab.key('Enter', 'Enter', 13, '\r')
+  check('search: Enter opens the result at its heading', await wait(tab, `location.href.endsWith('docs/guide.html#the-valve') && document.readyState === 'complete'`), await tab.evaluate('return location.href'))
+  await tab.evaluate(`document.getElementById('hd:find').click()`)
+  await wait(tab, `document.querySelector('dialog').open`)
+  await tab.key('Escape', 'Escape', 27)
+  check('search: Escape closes it', await wait(tab, `!document.querySelector('dialog').open`))
+  await tab.open(base + 'index.html')
+  await tab.click('[id="hd:find"]')
+  await wait(tab, 'window.hemadocSearch')
+  await tab.type('zanzibar')
+  await wait(tab, `document.querySelector('.search li a')`)
+  await tab.click('.search li a')
+  check('search: the mouse opens a result', await wait(tab, `location.href.includes('docs/guide.html')`), await tab.evaluate('return location.href'))
+
+  // Code blocks.
+  await tab.send('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] }).catch(() => {})
+  await tab.open(base + 'index.html')
+  await tab.evaluate(`window.copied = null; navigator.clipboard.writeText = async text => { window.copied = text }; document.querySelector('.article [data-do=copy]').click()`)
+  check('copy: the exact source', (await tab.evaluate('return window.copied'))?.trimEnd() === code.trimEnd())
+  await tab.open(base + 'docs/guide.html')
+  check('wrap: long lines fold', await tab.evaluate(`const pre = document.querySelector('.code pre'), before = pre.scrollWidth > pre.clientWidth; document.querySelector('[data-do=wrap]').click(); return before && pre.scrollWidth <= pre.clientWidth`))
+
+  // Mode is kept from page to page.
+  await tab.evaluate(`document.getElementById('hd:mode').click()`)
+  await tab.open(base + 'docs/deep/er/page.html')
+  check('mode: remembered', await tab.evaluate(`return document.documentElement.dataset.mode`) === 'dark')
+  check('outline: a page too short to scroll marks nothing below the line', await tab.evaluate(`return document.documentElement.scrollHeight > innerHeight || !document.querySelector('.outline li:last-child [aria-current], .outline a:last-child[aria-current]')`))
+  // A low window: the last sidebar entry is out of sight until the page brings it in.
+  await tab.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 300, deviceScaleFactor: 1, mobile: false })
+  await tab.open(base + 'docs/hostile.html')
+  check('sidebar: shows the current page and leaves the document at its top', await tab.evaluate(`const bar = document.querySelector('.sidebar').getBoundingClientRect(), here = document.querySelector('.sidebar [aria-current]').getBoundingClientRect(); return scrollY === 0 && here.top >= bar.top && here.bottom <= bar.bottom`))
+  await tab.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false })
+  await tab.open(base + 'docs/guide.html')
+  await tab.evaluate('scrollTo(0, 99999)')
+  check('outline: marks a section', await wait(tab, `document.querySelector('.outline [aria-current]')`))
+  check('no browser errors while using the page', tab.problems.length === 0, tab.problems.join(' / '))
+  check('names: every control has one', await tab.evaluate(`return [...document.querySelectorAll('a, button, input')].filter(e => !e.closest('[aria-hidden]') && !e.matches('[aria-hidden]') && !(e.innerText || e.textContent).trim() && !e.getAttribute('aria-label')).length`) === 0)
+  await tab.close()
+})
+
+part(async () => {
+  const tab = await browser.tab({ width: 390, height: 800, phone: true })
+  await tab.open(base + 'docs/guide.html')
+  const shown = `document.getElementById('hd:nav').checkVisibility()`
+  check('phone: the menu starts closed', !(await tab.evaluate(`return ${shown}`)))
+  await tab.evaluate(`document.querySelector('.menu').click()`)
+  check('phone: the menu opens', await wait(tab, shown))
+  check('phone: the outline is there', await tab.evaluate(`return document.querySelector('.outline-inline').checkVisibility()`))
+  check('phone: targets are 44 px high', await tab.evaluate(`return [...document.querySelectorAll('.sidebar a, .sidebar summary, .bar button, .crumbs a, .code button, .outline-inline summary')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).length`) === 0)
+  await tab.click('.sidebar .close')
+  check('phone: the menu closes', await wait(tab, `!${shown}`))
+  await tab.close()
+})
+
+part(async () => {
+  const tab = await browser.tab({ width: 390, height: 260, phone: true })
+  await tab.open(base + 'docs/deep/er/page.html')
+  await tab.evaluate(`document.querySelector('[popovertarget="hd:nav"]').click()`)
+  check('phone: the menu opens at the current page', await wait(tab, `(() => { const here = document.querySelector('.sidebar [aria-current]').getBoundingClientRect(); return here.height > 0 && document.querySelector('.sidebar').scrollTop > 0 && here.top >= 0 && here.bottom <= innerHeight })()`))
+  await tab.close()
+})
+part(async () => {
+  const tab = await browser.tab({ width: 1280, scripts: false })
+  await tab.send('Emulation.setScriptExecutionDisabled', { value: true })
+  await tab.open(base + 'docs/guide.html', { settle: false })
+  await tab.send('Emulation.setScriptExecutionDisabled', { value: false })
+  check('no JavaScript: no dead buttons', await tab.evaluate(`return [...document.querySelectorAll('main button, .tools button')].filter(e => e.checkVisibility()).length`) === 0)
+  check('no JavaScript: navigation works', await tab.evaluate(`return document.querySelector('.sidebar a').checkVisibility()`))
+  await tab.close()
+})
+
+part(async () => {
+  const tab = await browser.tab()
+  await tab.open('file://' + join(site, 'docs/guide.html'))
+  await tab.evaluate(`document.getElementById('hd:find').click()`)
+  check('from the disk: search loads', await wait(tab, 'window.hemadocSearch'))
+  check('from the disk: styles load', await tab.evaluate(`return getComputedStyle(document.querySelector('.bar')).position`) === 'sticky')
+  check('from the disk: no browser errors', tab.problems.length === 0, tab.problems.join(' / '))
+  await tab.close()
+})
+
+// ---- Contrast of all visible text, WCAG AA, in each palette and mode
+const contrast = `
+  const canvas = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })
+  const rgba = color => { canvas.clearRect(0, 0, 1, 1); canvas.fillStyle = color; canvas.fillRect(0, 0, 1, 1); const d = canvas.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255] }
+  const over = (top, under) => top.slice(0, 3).map((c, i) => c * top[3] + under[i] * (1 - top[3]))
+  const light = c => { const [r, g, b] = c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b }
+  const bad = new Set(), walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  for (let node; node = walk.nextNode();) {
+    const e = node.parentElement
+    if (!node.data.trim() || !e.checkVisibility({ opacityProperty: true }) || e.closest('svg, .skip, [aria-hidden]')) continue
+    const layers = []
+    for (let p = e; p; p = p.parentElement) layers.push(rgba(getComputedStyle(p).backgroundColor))
+    const back = layers.reverse().reduce((under, top) => over(top, under), [255, 255, 255])
+    const a = light(over(rgba(getComputedStyle(e).color), back)), b = light(back)
+    const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05), size = parseFloat(getComputedStyle(e).fontSize)
+    if (ratio < (size >= 24 ? 3 : 4.5)) bad.add((e.className || e.tagName) + ' ' + ratio.toFixed(2))
+  }
+  return [...bad].join(', ')`
+for (const look of looks) {
+  for (const mode of ['light', 'dark']) part(async () => {
+    const tab = await browser.tab({ width: 1440, mode })
+    for (const page of ['index.html', 'docs/guide.html']) {
+      await tab.open(host + look + '/' + page)
+      const low = await tab.evaluate(contrast)
+      check(`contrast: ${look} ${mode} ${page}`, !low, low)
+    }
+    await tab.close()
+  })
+}
+
+// ---- A logo and a stylesheet of the repository
+for (const look of branded) {
+  for (const width of [1440, 390, 320]) part(async () => {
+    const tab = await browser.tab({ width, mode: 'light', phone: width < 500 })
+    await tab.open(host + look + '/docs/guide.html')
+    const seen = await tab.evaluate(`const logo = document.querySelector('.brand img'), box = logo.getBoundingClientRect()
+      return { title: document.querySelector('.brand span').clientWidth, loaded: logo.naturalWidth > 0, width: box.width, height: box.height, wide: document.documentElement.scrollWidth, accent: getComputedStyle(document.querySelector('.article a, .brand')).getPropertyValue('--accent') }`)
+    check(`${look} ${width}: the logo shows`, seen.loaded && seen.width > 0 && seen.width <= 160 && seen.height <= 32, JSON.stringify(seen))
+    check(`${look} ${width}: the logo leaves room for the title`, seen.title >= (width < 350 ? 40 : 90), JSON.stringify(seen))
+    check(`${look} ${width}: nothing is wider than the screen`, seen.wide <= width, JSON.stringify(seen))
+    check(`${look} ${width}: the stylesheet wins`, seen.accent.includes('04506d'), JSON.stringify(seen))
+    await tab.close()
+  })
+}
+
+await Promise.all(parts)
+await browser.close()
+server.close()
+for (const failure of failures) console.error(`FAIL ${failure}`)
+if (failures.length) { console.error(`test-site: ${failures.length} of ${checks} checks failed, in ${work}`); process.exit(1) }
+console.log(`ok: test-site (${checks} checks)`)

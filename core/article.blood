@@ -1,0 +1,675 @@
+/// One Markdown file to one article. `pkg/md` parses; this file decides what reaches the page.
+///
+/// Markdown is untrusted: text is escaped, raw HTML passes an allow-list of tags and attributes,
+/// and every URL goes through `Links.resolve`. One stack tracks open elements, so tags are
+/// always balanced and raw HTML can't leave its container. A raw `</a>` does end a Markdown link.
+namespace hemadoc.core
+
+/// Why something in the source didn't make it to the page.
+@derive(Eq, Show)
+pub struct Problem {
+    pub code: str
+    pub message: str
+}
+
+/// A fenced or indented code block, before any source link is known.
+@derive(Eq, Show)
+pub struct Fence {
+    pub language: str
+    pub code: str
+    /// One-based line of the block in the Markdown file.
+    pub line: u64
+}
+
+pub struct Article {
+    /// The first level-1 heading, or empty. It is lifted out of `html`.
+    pub title: str
+    pub description: str
+    pub html: str
+    pub headings: Vec<hemadoc.content.Heading>
+    pub fences: Vec<Fence>
+    pub text: str
+    /// Repository paths of the images the article shows.
+    pub images: Vec<str>
+    pub problems: Vec<Problem>
+    /// The ids authors gave to raw HTML elements.
+    pub ids: Vec<str>
+    pub jumps: Vec<Jump>
+    /// Inline code, for the check of paths.
+    pub codes: Vec<str>
+}
+
+/// A link to a page, checked once every page is read. An empty `anchor` is its top.
+pub struct Jump { pub page: str, pub anchor: str, pub written: str }
+
+/// An element that is open in the output. Raw ones came from HTML in the source.
+priv struct Open {
+    priv tag: str
+    priv raw: bool
+    /// For a raw heading, where its text starts.
+    priv heading_from: Option<u64> = .None
+}
+
+/// Raw HTML may nest this deep; further tags are dropped and their text kept.
+const MAX_RAW_DEPTH: u64 = 64
+const MAX_DESCRIPTION: u64 = 280
+
+priv struct Writer {
+    priv source: str
+    priv page: str
+    priv out: std.bytes.Bytes
+    priv text: std.bytes.Bytes
+    priv open: Vec<Open>
+    priv raw_depth: u64
+    priv slugs: std.SecureMap<str, u64>
+    priv title: str
+    priv title_from: Option<u64>
+    /// Whether a heading already gave the page its name.
+    priv titled: bool
+    /// Whether a heading below the title was seen, so the introduction is over.
+    priv sections: bool
+    priv description: str
+    priv headings: Vec<hemadoc.content.Heading>
+    priv fences: Vec<Fence>
+    priv images: Vec<str>
+    priv problems: Vec<Problem>
+    priv ids: Vec<str>
+    /// The same ids, to look one up.
+    priv written: std.SecureMap<str, ()>
+    priv jumps: Vec<Jump>
+    priv codes: Vec<str>
+    /// Depth of nested images: their text is alt text.
+    priv image_depth: u64
+    priv image_src: Option<str>
+    priv image_title: str
+    priv alt: std.bytes.Bytes
+    /// Whether the link being read has an `<a>` to close.
+    priv link_open: bool
+    /// Where it is in `open`.
+    priv link_at: u64
+    /// Where each open emphasis is in `open`.
+    priv emphases: Vec<u64>
+}
+
+/// Render `markdown`, the text of the repository file `source`, for the output path `page`.
+pub fn render_article(markdown: str, source: str, page: str, links: Links, key: std.crypto.SipKey) -> Article {
+    let front = front_matter(markdown)
+    let body = keep_footnotes(markdown[front.body..markdown.len()].clone())
+    let w = Writer {
+        source: source.clone(), page: page.clone()
+        out: std.bytes.Bytes.with_capacity(body.len() * 2), text: std.bytes.Bytes.new()
+        open: [], raw_depth: 0, slugs: std.SecureMap.with_key(key)
+        title: front.title.clone(), title_from: .None, titled: false, sections: false, description: front.description.clone()
+        headings: [], fences: [], images: [], problems: [], ids: [], written: std.SecureMap.with_key(key), jumps: [], codes: []
+        image_depth: 0, image_src: .None, image_title: "", alt: std.bytes.Bytes.new(), link_open: false, link_at: 0, emphases: []
+    }
+    let lines = LineCounter { at: 0, line: 1 + newlines(markdown, 0, front.body) }
+    md.parse_events(body, .Gfm) { batch, inlines => write_batch(mut w, batch, mut inlines, links, body, mut lines) }
+    close_all(mut w)
+    Article {
+        title: w.title.clone(), description: w.description.clone(), html: text_of(w.out)
+        headings: w.headings.clone(), fences: w.fences.clone(), text: squeeze(text_of(w.text))
+        images: w.images.clone(), problems: w.problems.clone()
+        ids: w.ids.clone(), jumps: w.jumps.clone(), codes: w.codes.clone()
+    }
+}
+
+// ---- Footnotes ----------------------------------------------------------------------------------
+
+/// CommonMark reads `[^1]: Text` as a link definition and would show nothing. Escaping the bracket
+/// keeps the author's words on the page. Lines stay where they were, for the report. A first parse
+/// tells which lines reach the page anyway: only the ones it drops are changed.
+priv fn keep_footnotes(markdown: str) -> str {
+    if !markdown.contains("[^") { return markdown.clone() }
+    let shown: Vec<md.Span> = []
+    md.parse_events(markdown, .Gfm) { batch, _inlines =>
+        for i in 0..batch.events.len {
+            match batch.events[i] {
+                .Para { .. } | .Heading { .. } | .Code { .. } | .Raw { .. } | .Table { .. } => shown.push(batch.sources[i])
+                _ => ()
+            }
+        }
+    }
+    let out = std.bytes.Bytes.with_capacity(markdown.len() + 64)
+    let bytes: [u8] = markdown
+    let block: u64 = 0
+    let at: u64 = 0
+    while at < bytes.len {
+        let end = std.bytes.find_byte(bytes, at, bytes.len, '\n')
+        while block < shown.len() && shown[block].end <= at { block += 1 }
+        let is_shown = block < shown.len() && shown[block].start < end
+        let start = at
+        // Past quote and list marks, where a definition also counts.
+        while start < end && (bytes[start] <= ' ' || is_digit(bytes[start]) || std.bytes.find_byte(b">-+*.)", 0, 6, bytes[start]) < 6) { start += 1 }
+        if !is_shown && has_at(bytes, start, "[^") && std.bytes.find(bytes, start, end, b"]:") < end {
+            out.push_bytes(bytes[at..start])
+            out.push_byte('\\')
+            at = start
+        }
+        let next = if end < bytes.len { end + 1 } else { end }
+        out.push_bytes(bytes[at..next])
+        at = next
+    }
+    text_of(out)
+}
+
+// ---- Front matter -------------------------------------------------------------------------------
+
+priv struct FrontMatter { priv title: str = "", priv description: str = "", priv body: u64 = 0 }
+
+/// The `title` and `description` of a leading `---` block. Other keys are ignored; the block is
+/// never shown. This reads `key: value` lines, not full YAML.
+priv fn front_matter(markdown: str) -> FrontMatter {
+    let none = FrontMatter {}
+    if !markdown.starts_with("---\n") && !markdown.starts_with("---\r\n") { return none }
+    let at: u64 = (std.text.find(markdown, "\n") ?? 0) + 1
+    let found = FrontMatter {}
+    while at < markdown.len() {
+        let end = std.text.find_from(markdown, "\n", at) ?? markdown.len()
+        let line = markdown[at..end].trim().clone()
+        at = if end < markdown.len() { end + 1 } else { end }
+        if line == "---" || line == "..." {
+            found.body = at
+            return found
+        }
+        let colon = std.text.find(line, ":") ?? line.len()
+        if colon == line.len() { continue }
+        let value = unquote(line[colon + 1..line.len()].trim())
+        match line[0..colon] {
+            "title" => found.title = value
+            "description" => found.description = value
+            _ => ()
+        }
+    }
+    none
+}
+
+priv fn unquote(value: str) -> str {
+    let n = value.len()
+    if n >= 2 && (value.byte(0) == '"' || value.byte(0) == '\'') && value.byte(n - 1) == value.byte(0) {
+        return value[1..n - 1].clone()
+    }
+    value.clone()
+}
+
+// ---- Positions and text ---------------------------------------------------------------------------
+
+/// Counts lines forward only, so finding every fence's line costs one pass.
+@derive(Copy)
+priv struct LineCounter { priv at: u64, priv line: u64 }
+
+priv fn newlines(text: str, from: u64, to: u64) -> u64 {
+    let bytes: [u8] = text
+    let n: u64 = 0
+    for i in from..to { if bytes[i] == '\n' { n += 1 } }
+    n
+}
+
+priv fn line_at(mut counter: LineCounter, text: str, offset: u64) -> u64 {
+    if offset > counter.at && offset <= text.len() {
+        counter.line += newlines(text, counter.at, offset)
+        counter.at = offset
+    }
+    counter.line
+}
+
+/// Runs of whitespace become one space.
+priv fn squeeze(text: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(text.len())
+    let bytes: [u8] = text
+    let pending = false
+    for i in 0..bytes.len {
+        if bytes[i] <= ' ' { pending = out.len() > 0; continue }
+        if pending { out.push_byte(' ') }
+        pending = false
+        out.push_byte(bytes[i])
+    }
+    text_of(out)
+}
+
+/// At most `limit` bytes, cut after a word.
+priv fn shorten(text: str, limit: u64) -> str {
+    if text.len() <= limit { return text.clone() }
+    let end = std.text.floor_char_boundary(text, limit)
+    let head = text[0..end].clone()
+    let cut = std.text.rfind(head, " ") ?? end
+    "${head[0..cut]}…"
+}
+
+// ---- Open elements --------------------------------------------------------------------------------
+
+priv fn open_tag(mut w: Writer, tag: str, attributes: str) {
+    w.out.push_byte('<')
+    w.out.push_str(tag)
+    w.out.push_str(attributes)
+    w.out.push_byte('>')
+    w.open.push(Open { tag: tag.clone(), raw: false })
+}
+
+priv fn close_top(mut w: Writer) {
+    let last = w.open.len() - 1
+    if w.open[last].heading_from is .Some(from) {
+        // Raw headings get GitHub's anchor too. Their text is only known here, at the end.
+        let label = squeeze(text_of(w.text.view_of()[from..w.text.len()]))
+        // Nobody links to a longer one, and nested headings would each repeat it.
+        if !label.is_empty() && label.len() <= 200 { put_anchor(mut w, unique_slug(mut w, label)) }
+    }
+    w.out.push_str("</${w.open[last].tag}>")
+    if w.open[last].raw { w.raw_depth -= 1 }
+    w.open.truncate(last)
+}
+
+/// An empty element that links can lead to, unless the page already has that id.
+priv fn put_anchor(mut w: Writer, id: str) {
+    if w.written.contains_str(id) { return }
+    w.out.push_str("<span id=\"${hemadoc.content.escape(id)}\"></span>")
+    note_id(mut w, id)
+}
+
+priv fn note_id(mut w: Writer, id: str) {
+    w.ids.push(id.clone())
+    w.written.insert(id.clone(), ())
+}
+
+/// Close the emphasis or link opened at depth `at`, and whatever is open inside it. Nothing happens
+/// when a raw end tag has closed it already.
+priv fn close_inline(mut w: Writer, at: u64, tag: str) {
+    if at >= w.open.len() || w.open[at].raw || w.open[at].tag != tag { return }
+    while w.open.len() > at { close_top(mut w) }
+}
+
+/// Close the Markdown block `tag`, first closing whatever raw HTML left open inside it.
+priv fn close_tag(mut w: Writer, tag: str) {
+    while w.open.len() > 0 {
+        let last = w.open.len() - 1
+        let done = !w.open[last].raw && w.open[last].tag == tag
+        close_top(mut w)
+        if done { break }
+    }
+}
+
+priv fn close_all(mut w: Writer) { while w.open.len() > 0 { close_top(mut w) } }
+
+/// Close a raw element, but never past the Markdown element that contains it.
+priv fn close_raw(mut w: Writer, tag: str) {
+    let i = w.open.len()
+    while i > 0 && w.open[i - 1].raw {
+        if w.open[i - 1].tag == tag {
+            while w.open.len() >= i { close_top(mut w) }
+            return
+        }
+        i -= 1
+    }
+}
+
+// ---- Blocks ---------------------------------------------------------------------------------------
+
+priv fn list_tag(kind: md.ListKind) -> str { if kind is .Bullet { "ul" } else { "ol" } }
+
+priv fn write_batch(mut w: Writer, batch: md.Batch, mut inl: md.Inlines, links: Links, body: str, mut lines: LineCounter) {
+    for i in 0..batch.events.len {
+        match batch.events[i] {
+            .Quote { count } => {
+                let alert = if i + 1 < batch.events.len { alert_of(batch.events[i + 1], batch.text) } else { "" }
+                for n in 0..count {
+                    let marked = n + 1 == count && !alert.is_empty()
+                    open_tag(mut w, "blockquote", if marked { " class=\"alert alert-$alert\"" } else { "" })
+                    if marked { w.out.push_str("<p class=\"alert-title\">${title_from_name(alert)}</p>\n") }
+                }
+            }
+            .EndQuote { count } => for _n in 0..count { close_tag(mut w, "blockquote") }
+            .Item { kind, position, task } => {
+                if position is .First { .. } {
+                    let start: str = if kind is .Ordered { start } && start != 1 { " start=\"$start\"" } else { "" }
+                    open_tag(mut w, list_tag(kind), start)
+                }
+                open_tag(mut w, "li", if task is .None { "" } else { " class=\"task\"" })
+                if !(task is .None) {
+                    let checked = if task is .Checked { " checked aria-label=\"done\"" } else { " aria-label=\"to do\"" }
+                    w.out.push_str("<input type=\"checkbox\" disabled$checked> ")
+                }
+            }
+            .EndItem => close_tag(mut w, "li")
+            .EndList { kind, count } => for _n in 0..count {
+                close_tag(mut w, "li")
+                close_tag(mut w, list_tag(kind))
+            }
+            .Heading { level, text } => heading(mut w, mut inl, links, level, text.slice(batch.text))
+            .Para { text, .. } => {
+                let content = skip_alert_marker(text.slice(batch.text), i > 0 && batch.events[i - 1] is .Quote { .. })
+                if content.len == 0 { continue }
+                let tight = md.is_tight_para(batch.events, i)
+                let intro = is_intro(w)
+                if !tight { open_tag(mut w, "p", "") }
+                let from = w.text.len()
+                inline_into(mut w, mut inl, links, content)
+                if !tight { close_tag(mut w, "p") }
+                if intro {
+                    w.description = shorten(without_announcement(squeeze(text_of(w.text.view_of()[from..w.text.len()]))), MAX_DESCRIPTION)
+                }
+                w.text.push_byte(' ')
+            }
+            .Rule => w.out.push_str("<hr>\n")
+            .Code { info, text } => {
+                let offset = batch.sources[i].start
+                fence(mut w, text_of(info.slice(batch.text)), text_of(text.slice(batch.text)), line_at(mut lines, body, offset))
+            }
+            .Raw { text } => raw_html(mut w, links, text.slice(batch.text))
+            .Table { text, layout } => table(mut w, mut inl, links, text.slice(batch.text), batch.columns[layout.start..layout.end], layout.body)
+        }
+    }
+}
+
+/// Whether the writer is in nothing but the `<div align="center">` that READMEs use for their header.
+priv fn in_header(w: Writer) -> bool {
+    for element in w.open { if element.tag != "div" { return false } }
+    true
+}
+
+/// Whether a paragraph written now introduces the page: before any section, in the header or below.
+priv fn is_intro(w: Writer) -> bool {
+    !w.sections && w.description.is_empty() && in_header(w)
+}
+
+/// "Fast. Try this:" announces a block that a description doesn't show, so it becomes "Fast."
+priv fn without_announcement(text: str) -> str {
+    if !text.ends_with(":") { return text.clone() }
+    let end = std.text.rfind(text, ". ") ?? 0
+    if end > 0 { text[0..end + 1].clone() } else { "${text[0..text.len() - 1]}." }
+}
+
+/// The lower-case kind of a GitHub alert such as `[!NOTE]`, or empty.
+priv fn alert_of(event: md.Block, text: [u8]) -> str {
+    let .Para { text: span, .. } = event else { return "" }
+    let content = span.slice(text)
+    for kind in ["note", "tip", "important", "warning", "caution"] {
+        let end = kind.len() + 3
+        if content.len >= end && content[0] == '[' && content[1] == '!' && content[end - 1] == ']'
+            && std.bytes.find_byte(content, 0, content.len, '\n') == skip_spaces(content, end) && std.bytes.eq_ignore_ascii_case(content, 2, end - 1, kind) {
+            return kind.clone()
+        }
+    }
+    ""
+}
+
+priv fn skip_spaces(text: [u8], from: u64) -> u64 {
+    let i = from
+    while i < text.len && (text[i] == ' ' || text[i] == '\t') { i += 1 }
+    i
+}
+
+/// The paragraph without its `[!NOTE]` line.
+priv fn skip_alert_marker(content: [u8], first_in_quote: bool) -> [u8] from { content } {
+    let marked = first_in_quote && !alert_of(md.Block.Para { text: md.Span { start: 0, end: content.len }, parent: .None }, content).is_empty()
+    if !marked { return content }
+    let end = std.bytes.find_byte(content, 0, content.len, '\n')
+    if end == content.len { content[end..end] } else { content[end + 1..content.len] }
+}
+
+priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, content: [u8]) {
+    let label = plain_text(mut inl, content)
+    let id = unique_slug(mut w, label)
+    w.headings.push(hemadoc.content.Heading { level, id: id.clone(), text: label.clone() })
+    if level > 1 { w.sections = true }
+    // A title from the front matter replaces the heading that opens the page.
+    let names_page = level == 1 && !w.titled && (w.title.is_empty() || w.headings.len() == 1)
+    if names_page && in_header(w) {
+        if w.title.is_empty() { w.title = label }
+        w.titled = true
+        // Themes draw the title, so links to it land here.
+        put_anchor(mut w, id)
+        keep_ids(mut w, mut inl, content)
+        return
+    }
+    let tag: str = "h$level"
+    open_tag(mut w, tag, " id=\"${hemadoc.content.escape(id)}\"")
+    inline_into(mut w, mut inl, links, content)
+    w.out.push_str("<a class=\"hd-anchor\" href=\"#${hemadoc.content.encode_url_path(id)}\" aria-hidden=\"true\" tabindex=\"-1\"></a>")
+    close_tag(mut w, tag)
+    w.out.push_byte('\n')
+    w.text.push_byte(' ')
+}
+
+/// Keep the ids written inside a lifted title, such as `<a name="top"></a>`, but not what it shows.
+/// A tag that closes an element from before the title still does.
+priv fn keep_ids(mut w: Writer, mut inl: md.Inlines, content: [u8]) {
+    let opened: Vec<str> = []
+    inl.parse(content) { ev => if ev is .Html { text } { title_tag(mut w, mut opened, text) } }
+}
+
+priv fn title_tag(mut w: Writer, mut opened: Vec<str>, html: [u8]) {
+    let closing = has_at(html, 0, "</")
+    let start: u64 = if closing { 2 } else { 1 }
+    let end = start
+    while end < html.len && (is_letter(html[end]) || is_digit(html[end])) { end += 1 }
+    if end == start { return }
+    let written = text_of(html[start..end])
+    let name = lower(written, 0, written.len())
+    if !listed(ALLOWED_TAGS, name) || listed(VOID_TAGS, name) { return }
+    if closing {
+        let last = opened.len()
+        while last > 0 && opened[last - 1] != name { last -= 1 }
+        if last > 0 { opened.truncate(last - 1) } else { close_raw_tag(mut w, name) }
+        return
+    }
+    if opened.len() < MAX_RAW_DEPTH { opened.push(name) }
+    let attributes: Vec<Attribute> = []
+    let _ = read_attributes(html, end, mut attributes)
+    for a in attributes { if (a.name == "id" || a.name == "name") && is_anchor(a.value) { put_anchor(mut w, a.value) } }
+}
+
+/// GitHub numbers repeated anchors: `x`, `x-1`, `x-2`.
+priv fn unique_slug(mut w: Writer, label: str) -> str {
+    let base = slug(label)
+    if base.is_empty() { base = "section" }
+    let n = w.slugs.get_cloned(base) ?? 0
+    let id = if n == 0 { base.clone() } else { "$base-$n" }
+    while n > 0 && w.slugs.contains(id) {
+        n += 1
+        id = "$base-$n"
+    }
+    w.slugs.insert(base, n + 1)
+    if n > 0 { w.slugs.insert(id.clone(), 1) }
+    id
+}
+
+/// The text a reader sees, without markup or image descriptions.
+priv fn plain_text(mut inl: md.Inlines, content: [u8]) -> str {
+    let out = std.bytes.Bytes.new()
+    let images: u64 = 0
+    inl.parse(content) { ev =>
+        match ev {
+            .Text { text } | .Code { text } => if images == 0 { out.push_bytes(text) }
+            .Autolink { text, .. } => out.push_bytes(text)
+            .Image { .. } => images += 1
+            .EndImage => images -= 1
+            .Break { .. } => out.push_byte(' ')
+            _ => ()
+        }
+    }
+    squeeze(text_of(out))
+}
+
+/// A code block. The placeholder keeps readable code for a theme that doesn't replace it.
+priv fn fence(mut w: Writer, info: str, code: str, line: u64) {
+    let words = std.text.split_whitespace(info)
+    let language = if words.is_empty() { "" } else { language_of(words[0]) }
+    let text = if code.ends_with("\n") { code[0..code.len() - 1].clone() } else { code.clone() }
+    w.out.push_str("<hd-snippet data-id=\"s${w.fences.len() + 1}\"><pre><code>")
+    hemadoc.content.escape_into(mut w.out, text)
+    w.out.push_str("</code></pre></hd-snippet>\n")
+    w.fences.push(Fence { language, code: text, line })
+}
+
+/// The language in an info string: `rust,ignore`, `{.python}` and `scala mdoc:silent` name one.
+priv fn language_of(word: str) -> str {
+    let out: str = ""
+    let bytes: [u8] = word
+    for i in 0..bytes.len {
+        let c = bytes[i]
+        if (c == '{' || c == '.') && out.is_empty() { continue }
+        if !(is_letter(c) || is_digit(c) || c == '+' || c == '#' || c == '-') || c >= 0x80 || out.len() >= 32 { break }
+        out.push(text_of(bytes[i..i + 1]))
+    }
+    lower(out, 0, out.len())
+}
+
+priv fn cell_attributes(align: md.Align) -> str {
+    match align {
+        .None => ""
+        .Left => " class=\"left\""
+        .Right => " class=\"right\""
+        .Center => " class=\"center\""
+    }
+}
+
+priv fn table(mut w: Writer, mut inl: md.Inlines, links: Links, text: [u8], columns: [md.TableColumn], body: u64) {
+    w.out.push_str("<div class=\"hd-table\" tabindex=\"0\" role=\"region\" aria-label=\"Table\">")
+    w.open.push(Open { tag: "div", raw: false })
+    open_tag(mut w, "table", "")
+    open_tag(mut w, "thead", "")
+    open_tag(mut w, "tr", "")
+    for column in columns {
+        cell(mut w, mut inl, links, "th", column.align, column.cell.slice(text))
+    }
+    close_tag(mut w, "tr")
+    close_tag(mut w, "thead")
+    let at = body
+    let cells: Vec<md.Span> = []
+    if at < text.len { open_tag(mut w, "tbody", "") }
+    while at < text.len {
+        let end = std.bytes.find_byte(text, at, text.len, '\n')
+        let row = text[at..end]
+        md.split_table_row(row, mut cells)
+        open_tag(mut w, "tr", "")
+        for i in 0..columns.len {
+            if i < cells.len() { cell(mut w, mut inl, links, "td", columns[i].align, cells[i].slice(row)) }
+        }
+        close_tag(mut w, "tr")
+        at = end + 1
+    }
+    close_tag(mut w, "div")
+    w.out.push_byte('\n')
+}
+
+priv fn cell(mut w: Writer, mut inl: md.Inlines, links: Links, tag: str, align: md.Align, content: [u8]) {
+    open_tag(mut w, tag, cell_attributes(align))
+    inl.parse_cell(content) { ev => inline_event(mut w, links, ev) }
+    close_tag(mut w, tag)
+    w.text.push_byte(' ')
+}
+
+// ---- Inlines --------------------------------------------------------------------------------------
+
+priv fn inline_into(mut w: Writer, mut inl: md.Inlines, links: Links, content: [u8]) {
+    inl.parse(content) { ev => inline_event(mut w, links, ev) }
+}
+
+priv fn put_text(mut w: Writer, text: [u8]) {
+    if w.image_depth > 0 {
+        w.alt.push_bytes(text)
+        return
+    }
+    hemadoc.content.escape_into(mut w.out, text)
+    w.text.push_bytes(text)
+}
+
+priv fn emphasis(tag: md.Tag) -> str { match tag { .Em => "em", .Strong => "strong", .Del => "del" } }
+
+priv fn inline_event(mut w: Writer, links: Links, ev: md.Inline) {
+    match ev {
+        .Text { text } => put_text(mut w, text)
+        .Code { text } => {
+            if w.image_depth == 0 { w.out.push_str("<code>") }
+            put_text(mut w, text)
+            if w.image_depth == 0 { w.out.push_str("</code>") }
+            w.codes.push(text_of(text))
+        }
+        .Html { text } => if w.image_depth == 0 { raw_html(mut w, links, text) }
+        .Autolink { kind, text, .. } => {
+            let prefix: str = match kind { .Email => "mailto:", .Www => "http://", .Uri | .Address => "" }
+            open_link(mut w, links, "$prefix${text_of(text)}", "")
+            put_text(mut w, text)
+            close_link(mut w)
+        }
+        .Open { tag } => if w.image_depth == 0 {
+            w.emphases.push(w.open.len())
+            open_tag(mut w, emphasis(tag), "")
+        }
+        .Close { tag } => if w.image_depth == 0 && !w.emphases.is_empty() {
+            let last = w.emphases.len() - 1
+            let at = w.emphases[last]
+            w.emphases.truncate(last)
+            close_inline(mut w, at, emphasis(tag))
+        }
+        .Link { dest, title, .. } => if w.image_depth == 0 { open_link(mut w, links, text_of(dest), text_of(title ?? b"")) }
+        .EndLink => if w.image_depth == 0 { close_link(mut w) }
+        .Image { dest, title, .. } => {
+            if w.image_depth == 0 {
+                w.alt.clear()
+                w.image_src = image_url(mut w, links, text_of(dest))
+                w.image_title = text_of(title ?? b"")
+            }
+            w.image_depth += 1
+        }
+        .EndImage => {
+            w.image_depth -= 1
+            if w.image_depth == 0 { put_image(mut w) }
+        }
+        .Break { kind } => {
+            if w.image_depth > 0 { w.alt.push_byte(' '); return }
+            w.out.push_str(if kind is .Hard { "<br>\n" } else { "\n" })
+            w.text.push_byte(' ')
+        }
+    }
+}
+
+/// The URL for a link, or `None` after recording why there is none.
+priv fn link_url(mut w: Writer, links: Links, raw: str, how: Use) -> Option<str> {
+    match links.resolve(w.source, w.page, raw, how) {
+        .Href(url) => .Some(url.clone())
+        .Page { path, href, anchor } => {
+            // Browsers cut a text fragment off first, then take `#` and `#top` as the top of any page.
+            let anchor: str = anchor[0..std.text.find(anchor, ":~:") ?? anchor.len()].clone()
+            w.jumps.push(Jump { page: path.clone(), anchor: if lower(anchor, 0, anchor.len()) == "top" { "" } else { anchor.clone() }, written: raw.clone() })
+            .Some(href.clone())
+        }
+        .Asset { source, href } => {
+            w.images.push(source.clone())
+            .Some(href.clone())
+        }
+        .Refused { code, reason } => {
+            w.problems.push(Problem { code: code.clone(), message: "`${shorten(raw, 120)}`: $reason" })
+            .None
+        }
+    }
+}
+
+priv fn image_url(mut w: Writer, links: Links, raw: str) -> Option<str> { link_url(mut w, links, raw, .Image) }
+
+priv fn open_link(mut w: Writer, links: Links, raw: str, title: str) {
+    close_link(mut w)
+    let .Some(url) = link_url(mut w, links, raw, .Link) else { return }
+    w.out.push_str("<a href=\"${hemadoc.content.escape(url)}\"")
+    if !title.is_empty() { w.out.push_str(" title=\"${hemadoc.content.escape(title)}\"") }
+    w.out.push_byte('>')
+    w.link_at = w.open.len()
+    w.open.push(Open { tag: "a", raw: false })
+    w.link_open = true
+}
+
+priv fn close_link(mut w: Writer) {
+    if w.link_open { close_inline(mut w, w.link_at, "a") }
+    w.link_open = false
+}
+
+priv fn put_image(mut w: Writer) {
+    let alt = text_of(w.alt)
+    if w.image_src is .Some(src) {
+        w.out.push_str("<img src=\"${hemadoc.content.escape(src)}\" alt=\"${hemadoc.content.escape(alt)}\" loading=\"lazy\"")
+        if !w.image_title.is_empty() { w.out.push_str(" title=\"${hemadoc.content.escape(w.image_title)}\"") }
+        w.out.push_byte('>')
+    } else {
+        w.out.push_str(hemadoc.content.escape(alt))
+    }
+}

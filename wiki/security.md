@@ -1,0 +1,55 @@
+---
+kind: guide
+description: Everything untrusted that enters hemadoc, the wall in front of each, the test that proves the wall, and the known gaps.
+paths: [core/raw_html.blood, core/links.blood, core/text.blood, core/article.blood, app, theme/theme.blood]
+checked: 961980d
+---
+
+# Security
+
+Everything in the repository is untrusted, including `hemadoc.toml`. Trusted: the command line, the environment, and the machine. The reasons are in [decision 4](decisions/0004-untrusted-repositories.md). To report a hole, see [CONTRIBUTING.md](../CONTRIBUTING.md#report-a-security-problem).
+
+Three things must never happen: script in a page, a read or write outside the allowed folders, an untracked file on the site.
+
+## Walls
+
+Tests in `*_tests.blood` are named by title. `scripts/test-cli` has no titles, so its failure message is given.
+
+| Untrusted | Wall | Proof |
+|---|---|---|
+| Raw HTML | Allow-list of tags and attributes in `open_raw_tag`, `core/raw_html.blood`. A stack in `core/article.blood` keeps raw tags inside their container | `script injection fails in every form`, `raw HTML can't break out of its container`, `scripts/test-fuzz.mjs` |
+| Markdown text, titles, code | `escape_into` in `content/html.blood` | `escaping covers text and attributes`, `highlighting never changes the code` |
+| URLs in Markdown and raw HTML | `Links.resolve` in `core/links.blood`: a list of schemes, after control characters are refused | `script-carrying URLs are refused in every spelling`, `a control character spoils an allowed URL` |
+| SVG files | `is_safe_svg`, asked for every tracked SVG by `block_unsafe_images`. [Decision 7](decisions/0007-svg-doctype.md) | `only inert SVG is published`, `images are listed once, and unsafe SVG never` |
+| Element ids | `is_anchor` refuses the prefix `hd:`, which the theme uses for its controls | `ids an author can link to reach the page` |
+| Which files exist | `open_checkout` keeps regular files of the index only | `not a regular file inside the repository`: without this wall, the next one stops the build |
+| Symbolic links made after the commit | `check_tracked` in `app/repository.blood` looks at each part of the path before a read | `not a regular file inside the repository` |
+| Relative paths | `resolve_in_repo` gives nothing for a path that climbs out | `repository paths resolve like GitHub and never climb out` |
+| Output paths | `is_safe_path`, `check_paths`, and `Output.write`, which creates files exclusively | `output stays in its directory`, `colliding output paths are found before anything is written` |
+| The output folder | Marker, `.git` check and `check_sources`. [Decision 8](decisions/0008-output-folder.md) | `a git repository is never emptied, even with the marker`, `a build deleted its own source` |
+| `hemadoc.toml` | Unknown keys refused, repository name checked, `logo` and `css` must be tracked | `mistakes are named`, `a logo and a stylesheet are published for the theme` |
+| The `origin` URL | `github_name` accepts github.com only and drops the user part, which can hold a token | `a user, a default port and www do not change the origin` |
+| Requests to `hemadoc serve` | `app/serve.blood`: listens on 127.0.0.1, refuses a foreign `Host`, answers from a table in memory, and forbids other websites to load its files | `only requests that name this machine are answered`, `a request path is a name in a table, so it leads nowhere else`, `scripts/test-serve.mjs` |
+| Text in messages | `printable` removes control and reordering characters, so a CI log takes no command | `repository text cannot command a terminal or a CI log`, `a file name wrote a command`, `a control character reached the terminal`, `the configuration wrote a CI command` |
+| Git trees | `Checkout.pin` opens only folders of tracked files | `a repeating tree stalls the build` |
+| Size and nesting | Named limits at the top of `core/site.blood`, `core/raw_html.blood`, `core/article.blood` and `core/highlight.blood` | `deeply nested input stays bounded and balanced`, `a tag keeps its first 64 attributes`. `hostile repetition takes linear time` checks results and measures no time |
+| Chosen hash keys | `std.SecureMap` in the core, with a random key from `load` | No test |
+
+Behind all this, the built-in themes set a content security policy (`POLICY` in `theme/theme.blood`): no inline script or style, nothing from another host but images and media. `policy: an injected script does not run` in `scripts/test-site.mjs` proves the script part. Search results are built from text nodes, never markup.
+
+## Accepted
+
+- A stylesheet named in the configuration can restyle or cover a page and load images from other hosts.
+- Images of any `https` host load, so that host sees the reader.
+- A custom theme must escape every field except `html` itself: see [content-json.md](../docs/content-json.md).
+
+## Known gaps
+
+- **`tracked` in `read_tracked` and `check_tracked` is only a name.** They check the path, links and size, not the index. Callers must pass paths that came from `Checkout.files`. The one exception is the configuration file, which may be untracked.
+- `app/` uses plain `Map` with repository paths as keys (`Checkout.pin`, `check_paths`, `Output`). Only the core uses `std.SecureMap`.
+- A `[[feature]]` link that starts with `https://` skips `Links.resolve`. The theme escapes it, and no other scheme is accepted (`home_of` in `core/site.blood`).
+- `check_tracked` looks, then `read_tracked` opens by path. Someone who can change the checkout during the build could swap a file in between (inferred, not tried).
+
+## Adding an input
+
+Write the hostile test first, with the cases listed in the [tdd-loop skill](../.agents/skills/tdd-loop/SKILL.md). Prefer refusing what makes a trick possible over listing its spellings, and never write an exception as a pattern: [lessons.md](lessons.md) says what that cost. Then add a row above.

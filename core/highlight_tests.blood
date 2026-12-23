@@ -1,0 +1,35 @@
+namespace hemadoc.core
+
+/// The highlighted HTML without its spans.
+priv fn bare(html: str) -> str {
+    let out: str = ""
+    for part in html.split("<span class=\"tok-") {
+        let at = std.text.find(part, "\">") ?? part.len()
+        out.push(if at == part.len() || at > 12 { part.clone() } else { part[at + 2..part.len()].clone() })
+    }
+    out.replace("</span>", "")
+}
+
+test "highlighting never changes the code" {
+    let code = "val x = \"a<b\" // é & more\n/* open\n'q' 12.5 \"\"\"t\nu\"\"\" key: v\n\t\\\"\n"
+    for language in ["scala", "java", "go", "yaml", "toml", "css", "html", "lua", "haskell", "rust", "ts", "sh", "json", "python", "sql", "c", "diff", "blood", "", "nope", "SCALA"] {
+        assert bare(highlight(language, code)) == hemadoc.content.escape(code)
+    }
+}
+
+test "Scala keywords, strings and comments are marked" {
+    let html = highlight("scala", "def f = \"x\" // c")
+    assert html.contains("<span class=\"tok-keyword\">def</span>")
+    assert html.contains("<span class=\"tok-string\">&quot;x&quot;</span>")
+    assert html.contains("<span class=\"tok-comment\">// c</span>")
+}
+
+test "YAML keys are properties and a URL is not a comment" {
+    let html = highlight("yaml", "- uses: a#b # note\n")
+    assert html.contains("<span class=\"tok-property\">uses</span>")
+    assert html.contains("<span class=\"tok-comment\"># note</span>")
+}
+
+test "an unknown language is only escaped" {
+    assert highlight("nope", "a<b") == "a&lt;b"
+}

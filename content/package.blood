@@ -1,0 +1,8 @@
+/// `hemadoc.content`: the versioned contract between the core and every theme. Data and its JSON
+/// codec only: no I/O, no Markdown, no HTML rendering.
+Package {
+    name: "hemadoc.content"
+    version: "0.0.1"
+    src: "."
+    caps: []
+}

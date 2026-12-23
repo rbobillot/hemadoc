@@ -1,0 +1,254 @@
+#!/usr/bin/env bash
+# Run the built binary against real git repositories. Usage: scripts/test-cli BINARY
+# Work happens in a new temporary directory, which is left there for inspection.
+set -euo pipefail
+hemadoc=$(realpath "$1")
+work=$(mktemp -d "${TMPDIR:-/tmp}/hemadoc-cli.XXXXXX")
+passed=0
+
+# Only the repositories below, never the caller's configuration or CI variables.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+unset GITHUB_REPOSITORY GITHUB_REF_TYPE GITHUB_REF_NAME
+
+die() { echo "test-cli: $1" >&2; echo "  in $work" >&2; exit 1; }
+ok() { passed=$((passed + 1)); }
+has() { grep -qF -- "$2" "$1" || die "$1 lacks: $2"; ok; }
+lacks() { ! grep -qF -- "$2" "$1" || die "$1 must not hold: $2"; ok; }
+# fails MESSAGE ARG... : the command fails and says why.
+fails() {
+  local want=$1; shift
+  if "$hemadoc" "$@" >"$work/log" 2>&1; then die "should fail: $*"; fi
+  has "$work/log" "$want"
+}
+commit() { git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm "$1"; }
+save() { git -C "$repo" add -A && commit "$1"; }
+
+repo=$work/repo
+mkdir -p "$repo/src" "$repo/docs"
+git -C "$repo" init -q -b main
+git -C "$repo" remote add origin https://github.com/owner/name.git
+printf 'fn one() {\n    a();\n    b();\n    c();\n}\n' >"$repo/src/one.rs"
+{ printf '# Demo\n\nA demo.\n\n[guide](docs/guide.md)\n\n```rust\n'; cat "$repo/src/one.rs"; printf '```\n'; } >"$repo/README.md"
+printf '# Guide\n\n[home](../README.md) <script>alert(1)</script> [x](javascript:alert(1))\n' >"$repo/docs/guide.md"
+echo "TOP-SECRET" >"$work/secret.md"
+ln -s "$work/secret.md" "$repo/docs/leak.md"
+ln -s "$work" "$repo/outside"
+save first
+first=$(git -C "$repo" rev-parse HEAD)
+
+# A build with no configuration, from a subdirectory, with the repository name read from origin.
+"$hemadoc" build --root "$repo/docs" --out "$work/site" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/log" "1 of 1 snippets link to source"
+has "$work/site/content.json" "https://github.com/owner/name/blob/$first/src/one.rs#L1-L5"
+[ -f "$work/site/index.html" ] && [ -f "$work/site/docs/guide.html" ] || die "pages are missing"; ok
+lacks "$work/site/docs/guide.html" "<script>alert"
+lacks "$work/site/docs/guide.html" "javascript:"
+! grep -rq "TOP-SECRET" "$work/site" || die "a symbolic link leaked a file"; ok
+[ ! -e "$work/site/docs/leak.html" ] || die "a symbolic link became a page"; ok
+
+unreadable=$(find "$work/site" ! -perm -a+r)
+[ -z "$unreadable" ] || die "a web server can't read: $unreadable"; ok
+
+# Packed objects and packed refs are read like loose ones.
+git -C "$repo" tag v1.0.0
+git -C "$repo" -c user.name=t -c user.email=t@example.com tag -a v1.0.1 -m annotated
+git -C "$repo" gc -q
+"$hemadoc" content --root "$repo" >"$work/packed.json" 2>"$work/log" || die "$(cat "$work/log")"
+has "$work/packed.json" "/blob/$first/src/one.rs#L1-L5"
+
+# Links are pinned to a tag or a commit, never to a branch.
+for tag in v1.0.0 v1.0.1; do
+  "$hemadoc" content --root "$repo" --revision "$tag" >"$work/tag.json" 2>/dev/null
+  has "$work/tag.json" "/blob/$tag/src/one.rs#L1-L5"
+done
+GITHUB_REF_TYPE=tag GITHUB_REF_NAME=v1.0.0 "$hemadoc" content --root "$repo" >"$work/tag.json" 2>/dev/null
+has "$work/tag.json" "/blob/v1.0.0/src/one.rs"
+GITHUB_REF_TYPE=branch GITHUB_REF_NAME=main "$hemadoc" content --root "$repo" >"$work/branch.json" 2>/dev/null
+has "$work/branch.json" "/blob/$first/src/one.rs"
+fails "is not a tag or full commit hash" build --root "$repo" --out "$work/no" --revision main
+fails "is not a tag or full commit hash" build --root "$repo" --out "$work/no" --revision "${first:0:8}"
+fails "is not a tag or full commit hash" build --root "$repo" --out "$work/no" --revision "0000000000000000000000000000000000000000"
+
+# A tag object's own hash opens nothing on GitHub, so the link uses its commit.
+"$hemadoc" content --root "$repo" --revision "$(git -C "$repo" rev-parse v1.0.1)" >"$work/tag.json" 2>/dev/null
+has "$work/tag.json" "/blob/$first/src/one.rs"
+
+# A staged file is in no commit, so nothing links to it.
+printf 'new\n' >"$repo/src/staged.rs" && printf '\n[staged](src/staged.rs)\n' >>"$repo/README.md"
+git -C "$repo" add src/staged.rs
+"$hemadoc" content --root "$repo" >"$work/staged.json" 2>"$work/log"
+has "$work/staged.json" 'staged.rs` is not in revision'
+lacks "$work/staged.json" "blob/$first/src/staged.rs"
+git -C "$repo" rm -q --cached src/staged.rs && unlink "$repo/src/staged.rs" && git -C "$repo" checkout -q -- README.md
+
+# A text file in another encoding could hold a second copy, so the report names it; a binary one is no text.
+printf 'fn \351() {}\n' >"$repo/src/latin.rs" && printf 'a\0\351' >"$repo/src/data.bin"
+git -C "$repo" add src/latin.rs src/data.bin
+"$hemadoc" content --root "$repo" >"$work/latin.json" 2>/dev/null
+has "$work/latin.json" 'src/latin.rs` was not searched for snippets: not UTF-8 text'
+lacks "$work/latin.json" "data.bin"
+git -C "$repo" rm -qf src/latin.rs src/data.bin
+
+# An uncommitted edit moves the lines away from the commit, so there is no link.
+printf '// new\n%s\n' "$(cat "$repo/src/one.rs")" >"$repo/src/one.rs"
+"$hemadoc" content --root "$repo" >"$work/dirty.json" 2>"$work/log"
+has "$work/dirty.json" "differs from revision $first"
+lacks "$work/dirty.json" "one.rs#L"
+save second
+
+# The site of an old tag compares against that tag, not against HEAD.
+"$hemadoc" content --root "$repo" --revision v1.0.0 >"$work/old.json" 2>"$work/log"
+lacks "$work/old.json" "one.rs#L"
+
+# A tracked file replaced by a link after the commit is not followed.
+ln -sf "$work/secret.md" "$repo/docs/guide.md"
+fails "not a regular file inside the repository" build --root "$repo" --out "$work/no"
+git -C "$repo" checkout -q -- docs/guide.md
+mv "$repo/docs" "$work/moved" && ln -s "$work/moved" "$repo/docs"
+fails "not a regular file inside the repository" build --root "$repo" --out "$work/no"
+unlink "$repo/docs" && mv "$work/moved" "$repo/docs"
+
+# Configuration.
+printf 'titel = "x"\n' >"$repo/hemadoc.toml"
+fails "titel" build --root "$repo" --out "$work/no"
+printf 'title = "Named"\n' >"$repo/hemadoc.toml"
+"$hemadoc" content --root "$repo" 2>/dev/null >"$work/named.json"
+has "$work/named.json" '"title":"Named"'
+fails "not found" build --root "$repo" --out "$work/no" --config other.toml
+fails "unsafe path" build --root "$repo" --out "$work/no" --config ../secret.md
+mkdir -p "$work/safe"
+
+# Theme settings are checked before the old site is touched.
+printf '[theme]\npalette = "mauve"\n' >"$repo/hemadoc.toml"
+fails "unknown palette" build --root "$repo" --out "$work/site"
+[ -f "$work/site/index.html" ] || die "a wrong setting destroyed the old site"; ok
+# A logo and a stylesheet: copied, and used on every page. A symbolic link is not followed.
+mkdir "$repo/art" && printf '<svg xmlns="http://www.w3.org/2000/svg"/>' >"$repo/art/a & b.svg" && printf '.brand{color:red}' >"$repo/art/my.css"
+echo "TOP-SECRET{}" >"$work/secret.css" && ln -s "$work/secret.css" "$repo/art/leak.css"
+save art
+printf '[theme]\nlogo = "art/a & b.svg"\ncss = "art/my.css"\n' >"$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --out "$work/branded" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/branded/docs/guide.html" '<img src="../art/a%20%26%20b.svg" alt="">'
+has "$work/branded/docs/guide.html" '<link rel="icon" href="../art/a%20%26%20b.svg">'
+has "$work/branded/index.html" '<link rel="stylesheet" href="hemadoc-assets/site.css"><link rel="stylesheet" href="art/my.css">'
+cmp -s "$repo/art/my.css" "$work/branded/art/my.css" || die "the stylesheet was not copied"; ok
+printf '[theme]\ncss = "art/leak.css"\n' >"$repo/hemadoc.toml"
+fails "not a tracked file" build --root "$repo" --out "$work/no"
+printf '[theme]\npreset = "none"\n' >"$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --out "$work/bare" >/dev/null 2>&1
+[ -f "$work/bare/content.json" ] && [ ! -e "$work/bare/index.html" ] || die "preset none must write the content only"; ok
+printf 'title = "Named"\n' >"$repo/hemadoc.toml"
+
+# Output safety.
+mkdir "$work/mine" && echo keep >"$work/mine/file"
+fails "not made by hemadoc" build --root "$repo" --out "$work/mine"
+[ -f "$work/mine/file" ] || die "a foreign file was removed"; ok
+ln -s "$work/mine" "$work/link"
+fails "is not a directory" build --root "$repo" --out "$work/link"
+[ ! -e "$work/no" ] || die "a failed build wrote output"; ok
+echo stale >"$work/site/stale.html"
+ln -s "$work/mine" "$work/site/away"
+"$hemadoc" build --root "$repo" --out "$work/site" >/dev/null 2>&1
+[ ! -e "$work/site/stale.html" ] || die "a stale page survived"; ok
+[ -f "$work/mine/file" ] || die "emptying the output followed a link"; ok
+
+# The same input gives the same bytes.
+"$hemadoc" build --root "$repo" --out "$work/again" >/dev/null 2>&1
+diff -r "$work/site" "$work/again" >"$work/log" || die "two builds differ"; ok
+
+# A file the site is made from is never emptied with the old output, however the folder is named.
+"$hemadoc" build --root "$repo" --out "$repo/docs/out" >/dev/null 2>&1
+printf 'a{}' >"$repo/docs/out/own.css" && printf '# In\n' >"$repo/docs/out/in.md"
+ln -s "$repo/docs" "$work/alias"
+git -C "$repo" add -f docs/out/own.css && printf '[theme]\ncss = "docs/out/own.css"\n' >"$repo/hemadoc.toml"
+fails "holds \`docs/out/own.css\`" build --root "$repo" --out "$work/alias/../docs/out"
+[ -f "$repo/docs/out/own.css" ] && [ -f "$repo/docs/out/index.html" ] || die "a build deleted its own source"; ok
+git -C "$repo" rm -q --cached docs/out/own.css && git -C "$repo" add -f docs/out/in.md && printf 'title = "Named"\n' >"$repo/hemadoc.toml"
+fails "holds \`docs/out/in.md\`" build --root "$repo" --out "$repo/docs/out"
+[ -f "$repo/docs/out/in.md" ] || die "a build deleted a page"; ok
+git -C "$repo" rm -q --cached docs/out/in.md
+# Nor is the configuration, a linked code file, or the repository itself.
+printf 'title = "Out"\n' >"$repo/docs/out/own.toml" && git -C "$repo" add -f docs/out/own.toml
+fails "holds \`docs/out/own.toml\`" build --root "$repo" --out "$repo/docs/out" --config docs/out/own.toml
+git -C "$repo" rm -q --cached docs/out/own.toml
+printf 'x1();\nx2();\nx3();\n' >"$repo/docs/out/x.js" && printf '# Q\n\n```js\nx1();\nx2();\nx3();\n```\n' >"$repo/docs/q.md"
+git -C "$repo" add -f docs/out/x.js docs/q.md && commit quote
+fails "holds \`docs/out/x.js\`" build --root "$repo" --out "$repo/docs/out"
+git -C "$repo" rm -q --cached docs/out/x.js && git -C "$repo" rm -q docs/q.md && commit unquote
+mkdir -p "$work/above/in" && git clone -q "$repo" "$work/above/in/repo" && touch "$work/above/.hemadoc" "$work/above/in/.hemadoc" "$work/above/in/repo/.hemadoc"
+printf 'title = "Above"\n' >"$work/above/in/repo/hemadoc.toml"
+for out in "$work/above" "$work/above/in" "$work/above/in/repo"; do
+  fails "holds the repository" build --root "$work/above/in/repo" --out "$out"
+  [ -d "$work/above/in/repo/.git" ] || die "a build deleted the repository"; ok
+done
+# A linked worktree keeps its history in the main repository.
+git -C "$work/above/in/repo" worktree add -q "$work/linked" && printf 'title = "Linked"\n' >"$work/linked/hemadoc.toml"
+fails "holds the repository" build --root "$work/linked" --out "$work/above"
+[ -d "$work/above/in/repo/.git" ] || die "a build deleted the main repository"; ok
+"$hemadoc" build --root "$work/linked" --out "$work/linked/_site" >"$work/log" 2>&1 || die "$(cat "$work/log")"; ok
+# Committed output is not a source: it is replaced as usual.
+git -C "$repo" add -f docs/out/index.html
+"$hemadoc" build --root "$repo" --out "$repo/docs/out" >"$work/log" 2>&1 || die "$(cat "$work/log")"; ok
+git -C "$repo" rm -rq --cached --force docs/out && mv "$repo/docs/out" "$work/moved"
+
+# A collision is found before the old site is emptied, and messages stay on one line.
+mkdir "$repo/docs/x.html" && printf '# X\n' >"$repo/docs/x.md" && printf '# Y\n' >"$repo/docs/x.html/y.md"
+save clash
+fails "both a file and a folder" build --root "$repo" --out "$work/site"
+[ -f "$work/site/index.html" ] || die "a collision destroyed the old site"; ok
+git -C "$repo" rm -q -r docs/x.html docs/x.md && save unclash
+truncate -s 20000001 "$repo/big.png" && printf '# Big\n\n![b](../big.png)\n' >"$repo/docs/big.md" && save big
+fails "larger than" build --root "$repo" --out "$work/site"
+[ -f "$work/site/index.html" ] || die "an oversized image destroyed the old site"; ok
+git -C "$repo" rm -q big.png docs/big.md && save small
+
+# A tree that names itself many times over is not walked in full.
+git init -q "$work/bomb" && printf '# B\n' >"$work/bomb/README.md" && git -C "$work/bomb" add README.md
+leaf=$(git -C "$work/bomb" hash-object -w README.md) && kind=blob mode=100644
+for _ in 1 2 3 4 5 6 7 8 9; do
+  leaf=$(for n in 0 1 2 3 4 5 6 7 8 9; do printf '%s %s %s\td%s\n' "$mode" "$kind" "$leaf" "$n"; done | git -C "$work/bomb" mktree) && kind=tree mode=040000
+done
+bomb=$(git -C "$work/bomb" -c user.name=t -c user.email=t@example.com commit-tree "$leaf" -m bomb)
+timeout 10 "$hemadoc" content --root "$work/bomb" --repository o/r --revision "$bomb" >/dev/null 2>&1 || die "a repeating tree stalls the build"; ok
+printf '"x\\n::error::y" = 1\n' >"$repo/hemadoc.toml"
+fails 'unknown key `x ::error::y`' build --root "$repo" --out "$work/no"
+! grep -q "^::error" "$work/log" || die "the configuration wrote a CI command"; ok
+printf 'title = "Named"\n' >"$repo/hemadoc.toml"
+
+# Check writes nothing, finds more than a build, and speaks three formats.
+printf '# Named\n\nText.\n\n`src/gone.rs`\n' >"$repo/docs/check, 100%.md"
+git -C "$repo" add docs
+ls -R "$repo" >"$work/files"
+"$hemadoc" check --root "$repo" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/log" 'info[path-missing] docs/check, 100%: `src/gone.rs` is not a tracked file or folder'
+ls -R "$repo" | cmp -s - "$work/files" || die "check wrote a file"; ok
+fails "with --strict" check --root "$repo" --strict
+HEMADOC_STRICT=true fails "with --strict" check --root "$repo"
+"$hemadoc" check --root "$repo" --format github >"$work/log" 2>/dev/null
+has "$work/log" '::notice file=docs/check%2C 100%25.md,title=path-missing::`src/gone.rs` is not a tracked file or folder'
+"$hemadoc" check --root "$repo" --format json >"$work/check.json" 2>/dev/null
+node -e 'const c=JSON.parse(require("fs").readFileSync(process.argv[1])).checks;if(!c.some(x=>x.code==="path-missing"&&x.severity==="info"&&x.source==="docs/check, 100%.md"))process.exit(1)' "$work/check.json" || die "the JSON report lacks a check"; ok
+fails "unknown format" check --root "$repo" --format xml
+# Repository text can't write a command, a terminal sequence or a second document.
+printf '# Odd\n\n[x](#a\302\233\342\200\25631mb)\n' >"$repo/docs/odd"$'\342\200\256'".md"
+printf '# Y\n' >"$repo/docs/x"$'\n'"::error::y.md" && git -C "$repo" add docs
+for format in text json github; do
+  "$hemadoc" check --root "$repo" --format "$format" >"$work/log" 2>&1
+  ! grep -qE '^::error|^y\.md' "$work/log" || die "a file name wrote a command ($format)"; ok
+  ! grep -qE $'\302\233|\342\200\256' "$work/log" || die "a control character reached the terminal ($format)"; ok
+done
+"$hemadoc" content --root "$repo" 2>/dev/null >"$work/log"
+! grep -qE $'\302\233|\342\200\256' "$work/log" || die "a control character reached the terminal (content)"; ok
+"$hemadoc" check --root "$repo" --format json --strict >"$work/check.json" 2>/dev/null && die "a warning must fail with --strict"
+node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1]));if(!r.warnings||!r.checks.some(c=>c.message.includes("\u009b\u202e")))process.exit(1)' "$work/check.json" || die "the JSON report is not one exact document"; ok
+git -C "$repo" rm -qf "docs/odd"$'\342\200\256'".md" "docs/x"$'\n'"::error::y.md"
+git -C "$repo" rm -qf "docs/check, 100%.md"
+
+# Strict builds fail on a warning, by flag or by the variable the action sets.
+printf '\n[gone](missing.md)\n' >>"$repo/README.md"
+fails "2 warnings with --strict" build --root "$repo" --out "$work/no" --strict
+HEMADOC_STRICT=true fails "2 warnings with --strict" build --root "$repo" --out "$work/no"
+HEMADOC_STRICT=false "$hemadoc" build --root "$repo" --out "$work/loose" --revision "" >/dev/null 2>&1 || die "a loose build must pass"; ok
+
+fails "not in a readable git repository" build --root "$work/mine" --out "$work/no"
+echo "ok: test-cli ($passed checks)"

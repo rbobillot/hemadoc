@@ -1,0 +1,46 @@
+namespace hemadoc.core
+
+test "slugs match GitHub" {
+    assert slug("❤️ Love") == "\u{FE0F}-love"
+    assert slug("何：？［a＿b］") == "何a＿b"
+    assert slug("ما هذا؟") == "ما-هذا"
+    assert slug("Quick start") == "quick-start"
+    assert slug("What's `new` in v1.2?") == "whats-new-in-v12"
+    assert slug("Éléments & co") == "éléments--co"
+    assert slug("🚀 Launch") == "-launch"
+    assert slug("snake_case-Name") == "snake_case-name"
+}
+
+test "repository paths resolve like GitHub and never climb out" {
+    assert resolve_in_repo("docs/a", "../b.md") == .Some("docs/b.md")
+    assert resolve_in_repo("docs", "/README.md") == .Some("README.md")
+    assert resolve_in_repo("", "./x//y") == .Some("x/y")
+    assert resolve_in_repo("docs", "../../etc/passwd") is .None
+    assert resolve_in_repo("", "..") is .None
+}
+
+test "unsafe output paths are refused" {
+    for path in ["", "/a", "a/../b", "..", "a//b", "a\\b", "C:x", "a\nb", "."] { assert !is_safe_path(path) }
+    for path in ["a", "a/b.md", "é/x y.md", ".hidden/x"] { assert is_safe_path(path) }
+}
+
+test "percent coding round trips and tolerates junk" {
+    assert decode_url_path(hemadoc.content.encode_url_path("é x/%y")) == "é x/%y"
+    assert decode_url_path("a%2") == "a%2"
+    assert decode_url_path("a%zz") == "a%zz"
+    assert decode_url_path("%41") == "A"
+}
+
+test "names become titles" {
+    assert title_from_name("getting-started") == "Getting started"
+    assert title_from_name("01-install.md") == "Install"
+    assert title_from_name("CONTRIBUTING.md") == "Contributing"
+    assert title_from_name("élan.md") == "Élan"
+    assert title_from_name("2024") == "2024"
+}
+
+test "path parts" {
+    assert dir_of("a/b/c.md") == "a/b" && dir_of("c.md") == ""
+    assert base_of("a/b/c.md") == "c.md" && base_of("c.md") == "c.md"
+    assert extension_of("a.b/C.PNG") == "png" && extension_of("Makefile") == ""
+}

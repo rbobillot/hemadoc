@@ -1,0 +1,218 @@
+/// Where a Markdown link or image leads once the page is on the site. Every URL in a
+/// document passes through `Links.resolve`: it is the only place that decides which schemes are
+/// allowed and what counts as inside the repository. A `[[feature]]` of the configuration may also
+/// name an `https://` address, see `home_of`.
+namespace hemadoc.core
+
+/// What the resolver knows about the repository.
+pub struct Links {
+    /// Markdown source path to output path.
+    pub pages: std.SecureMap<str, str>
+    pub files: std.SecureMap<str, ()>
+    pub directories: std.SecureMap<str, ()>
+    /// Tracked images that must not be published, such as an SVG with a script, and why.
+    pub blocked: std.SecureMap<str, str>
+    /// Files and directories a pinned link can open.
+    pub committed: std.SecureMap<str, ()>
+    pub repository: hemadoc.content.Repository
+}
+
+@derive(Copy, Eq)
+pub enum Use { Link, Image }
+
+@derive(Eq, Show)
+pub enum Target {
+    /// Use this URL.
+    Href(str)
+    /// Use this URL, which leads to an element of a page of the site. An empty `anchor` is its top.
+    Page { path: str, href: str, anchor: str }
+    /// Publish this repository file, then use the URL.
+    Asset { source: str, href: str }
+    /// Show the text without a link, and report why.
+    Refused { code: str, reason: str }
+}
+
+/// File types published as images. SVG is also checked by `is_safe_svg` before it is copied.
+pub fn is_image(path: str) -> bool {
+    let kind = extension_of(path)
+    for known in ["png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "ico"] { if kind == known { return true } }
+    false
+}
+
+/// Index the tracked `files` and their directories. The pinned revision lacks the `missing` ones.
+pub fn Links.new(key: std.crypto.SipKey, files: Vec<str>, missing: Vec<str>, move repository: hemadoc.content.Repository) -> Links {
+    let known: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+    let directories: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+    directories.insert("", ())
+    let committed: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+    let absent: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+    for file in missing { absent.insert(file.clone(), ()) }
+    for file in files {
+        known.insert(file.clone(), ())
+        let there = !absent.contains_str(file)
+        if there { committed.insert(file.clone(), ()) }
+        let dir = dir_of(file)
+        while !dir.is_empty() && (!directories.contains_str(dir) || (there && !committed.contains_str(dir))) {
+            directories.insert(dir.clone(), ())
+            if there { committed.insert(dir.clone(), ()) }
+            dir = dir_of(dir)
+        }
+    }
+    Links { pages: std.SecureMap.with_key(key), files: move known, directories: move directories, blocked: std.SecureMap.with_key(key), committed: move committed, repository: move repository }
+}
+
+/// The pinned GitHub URL of a repository path, or `None` without a repository or revision.
+pub fn pinned_url(repository: hemadoc.content.Repository, view_kind: str, path: str) -> Option<str> {
+    if repository.url.is_empty() || repository.revision.is_empty() { return .None }
+    .Some("${repository.url}/$view_kind/${hemadoc.content.encode_url_path(repository.revision)}/${hemadoc.content.encode_url_path(path)}")
+}
+
+priv fn scheme_of(url: str) -> Option<str> {
+    let bytes: [u8] = url
+    for i in 0..bytes.len {
+        if bytes[i] == ':' { return .Some(lower(url, 0, i)) }
+        if bytes[i] == '/' || bytes[i] == '?' || bytes[i] == '#' { return .None }
+    }
+    .None
+}
+
+/// Resolve `raw`, written in the repository file `source`, for the page at output path `page`.
+pub fn Links.resolve(links: Links, source: str, page: str, raw: str, how: Use) -> Target {
+    let url = raw.trim().clone()
+    let bytes: [u8] = url
+    for i in 0..bytes.len {
+        // Browsers drop these inside a URL, so `java\nscript:` would pass a naive scheme check.
+        if bytes[i] < 0x20 || bytes[i] == 0x7F { return .Refused { code: "link-unsafe", reason: "the URL holds control characters" } }
+    }
+    if scheme_of(url) is .Some(scheme) {
+        let web = scheme == "https" || scheme == "http"
+        if web && how is .Link { if links.own_page(page, url) is .Some(target) { return target } }
+        if web || (scheme == "mailto" && how is .Link) { return .Href(url) }
+        return .Refused { code: "link-unsafe", reason: "`$scheme:` URLs are not allowed" }
+    }
+    if url.starts_with("//") || url.starts_with("\\") { return .Refused { code: "link-unsafe", reason: "the URL has no scheme" } }
+    if url.is_empty() { return .Refused { code: "link-missing", reason: "the URL is empty" } }
+    if url.starts_with("#") { return .Page { path: page.clone(), href: url.clone(), anchor: decode_url_path(url[1..url.len()]) } }
+
+    let cut = min_of(std.text.find(url, "#") ?? url.len(), std.text.find(url, "?") ?? url.len())
+    let hash = std.text.find(url, "#") ?? url.len()
+    let fragment: str = url[hash..url.len()].clone()
+    let written = decode_url_path(url[0..cut])
+    let resolved = resolve_in_repo(dir_of(source), written)
+    let .Some(path) = resolved else { return .Refused { code: "link-missing", reason: "`$written` is outside the repository" } }
+
+    if how is .Image {
+        if !links.files.contains_str(path) { return .Refused { code: "link-missing", reason: "`$path` is not a tracked file" } }
+        if !is_image(path) || !is_safe_path(path) { return .Refused { code: "link-unsafe", reason: "`$path` is not a supported image" } }
+        if links.blocked.get_cloned_str(path) is .Some(why) { return .Refused { code: "image-unsafe", reason: "`$path` $why" } }
+        let href = hemadoc.content.relative_url(page, path)
+        return .Asset { source: path, href }
+    }
+    if links.page_at(page, path, fragment) is .Some(target) { return target }
+    let is_directory = links.directories.contains_str(path)
+    if !is_directory && !links.files.contains_str(path) {
+        return .Refused { code: "link-missing", reason: "`$path` is not a tracked file" }
+    }
+    if !path.is_empty() && !links.repository.revision.is_empty() && !links.committed.contains_str(path) {
+        return .Refused { code: "link-missing", reason: "`$path` is not in revision ${links.repository.revision}" }
+    }
+    match pinned_url(links.repository, if is_directory { "tree" } else { "blob" }, path) {
+        .Some(pinned) => .Href("$pinned$fragment")
+        .None => .Refused { code: "link-missing", reason: "`$path` is not a page, and no GitHub repository is known" }
+    }
+}
+
+/// The page of a repository document, or of a directory's index.
+priv fn Links.page_at(links: Links, page: str, path: str, fragment: str) -> Option<Target> {
+    let wanted: Vec<str> = [path.clone()]
+    if links.directories.contains_str(path) {
+        for index in ["README.md", "readme.md", "Readme.md", "README.markdown", "readme.markdown", "index.md"] {
+            wanted.push(if path.is_empty() { index.clone() } else { "$path/$index" })
+        }
+    }
+    for candidate in wanted {
+        if links.pages.get_cloned_str(candidate) is .Some(output) {
+            let anchor = if fragment.is_empty() { "" } else { decode_url_path(fragment[1..fragment.len()]) }
+            return .Some(.Page { href: "${hemadoc.content.relative_url(page, output)}$fragment", path: output, anchor })
+        }
+    }
+    .None
+}
+
+/// Refs that mean "this version" in a link that an author wrote in full.
+const CURRENT_REFS: Vec<str> = ["main", "master", "HEAD"]
+
+/// The page behind a full GitHub URL of this repository. A link to another version, to a line or
+/// to a file that is not a page isn't one.
+priv fn Links.own_page(links: Links, page: str, url: str) -> Option<Target> {
+    if links.repository.url.is_empty() { return .None }
+    let hash = std.text.find(url, "#") ?? url.len()
+    let fragment: str = url[hash..url.len()].clone()
+    if fragment.len() > 2 && fragment.starts_with("#L") { if is_digit(fragment.byte(2)) { return .None } }
+    // GitHub adds this prefix to the ids it shows. Pages here do not have it.
+    if fragment.starts_with("#user-content-") { return .None }
+    let parts = url[0..hash].clone().split("/")
+    // scheme, "", host, owner, name, view, ref, then at least one part of a path
+    if parts.len() < 8 || !parts[1].is_empty() || url[0..hash].contains("?") { return .None }
+    let host = std.text.ascii_lower_str(parts[2])
+    if host != "github.com" && host != "www.github.com" { return .None }
+    if std.text.ascii_lower_str("https://github.com/${parts[3]}/${parts[4]}") != std.text.ascii_lower_str(links.repository.url) { return .None }
+    if parts[5] != "blob" && parts[5] != "tree" { return .None }
+    let rest = std.text.join([parts[i].clone() for i in 6..parts.len()], "/")
+    let refs: Vec<str> = if links.repository.revision.is_empty() { [] } else { [links.repository.revision.clone()] }
+    // A tag can hold a slash, so refs are compared as text, the built one first: it can be `main/x`.
+    for ref in CURRENT_REFS { refs.push(ref.clone()) }
+    for ref in refs {
+        if !rest.starts_with("$ref/") { continue }
+        let .Some(path) = resolve_in_repo("", decode_url_path(rest[ref.len() + 1..rest.len()])) else { continue }
+        if path.is_empty() { continue }
+        if links.page_at(page, path, fragment) is .Some(target) { return .Some(target) }
+    }
+    .None
+}
+
+@inline
+priv fn min_of(a: u64, b: u64) -> u64 { if a < b { a } else { b } }
+
+/// Whether the XML declaration, if any, leaves the encoding at UTF-8.
+priv fn declares_utf8(text: str) -> bool {
+    if !text.contains("<?xml") { return true }
+    let end = std.text.find(text, "?>") ?? text.len()
+    let declaration = text[0..end].clone().replace(" ", "").replace("'", "\"")
+    !declaration.contains("encoding") || declaration.contains("encoding=\"utf-8\"")
+}
+
+/// Whether an SVG file is inert when opened on its own. An `<img>` never runs its scripts, but a
+/// visitor can open the file directly on the site's origin. Doubtful files are refused.
+pub fn is_safe_svg(bytes: [u8]) -> bool {
+    let raw = try { std.bytes.to_str(bytes)? } catch { std.Malformed { .. } => return false }
+    // Escape and NUL bytes are how other encodings hide a tag from this scan.
+    for i in 0..bytes.len { if bytes[i] < 0x20 && bytes[i] != '\t' && bytes[i] != '\n' && bytes[i] != '\r' { return false } }
+    let text = std.text.ascii_lower_str(raw)
+    if !declares_utf8(text) { return false }
+    // Without the XHTML namespace no prefix can make an HTML element.
+    for word in ["1999/xhtml", "javascript", "&#", "<!doctype", "foreignobject", "<?xml-stylesheet", "<iframe", "<embed", "<object", "data:text", "data:application"] {
+        if text.contains(word) { return false }
+    }
+    let at: u64 = 0
+    let b: [u8] = text
+    while (try std.text.find_from(text, "script", at)).ok() is .Some(hit) {
+        let end = hit + 6
+        let opens = hit > 0 && (b[hit - 1] == '<' || b[hit - 1] == ':')
+        let ends = end >= b.len || !(b[end] >= 'a' && b[end] <= 'z')
+        if opens && ends { return false }
+        at = end
+    }
+    // An event handler: `on` after a separator, letters, optional space, then `=`.
+    for i in 1..b.len {
+        if b[i] != 'o' || i + 2 >= b.len || b[i + 1] != 'n' { continue }
+        let before = b[i - 1]
+        if (before >= 'a' && before <= 'z') || (before >= '0' && before <= '9') || before == '-' || before == '_' { continue }
+        let j = i + 2
+        while j < b.len && b[j] >= 'a' && b[j] <= 'z' { j += 1 }
+        if j == i + 2 { continue }
+        while j < b.len && b[j] <= ' ' { j += 1 }
+        if j < b.len && b[j] == '=' { return false }
+    }
+    true
+}

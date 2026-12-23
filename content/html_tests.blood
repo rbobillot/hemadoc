@@ -1,0 +1,14 @@
+namespace hemadoc.content
+
+test "escaping covers text and attributes" {
+    assert escape("a<b>&\"\0é") == "a&lt;b&gt;&amp;&quot;\u{FFFD}é"
+    assert escape("") == ""
+}
+
+test "relative URLs stay relative at every depth" {
+    assert relative_url("index.html", "docs/a.html") == "docs/a.html"
+    assert relative_url("docs/a.html", "index.html") == "../index.html"
+    assert relative_url("docs/a.html", "docs/b.html") == "b.html"
+    assert relative_url("docs/x/a.html", "docs/y/b c.html") == "../y/b%20c.html"
+    assert relative_url("a/a/x.html", "a/b.html") == "../b.html"
+}

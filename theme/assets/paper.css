@@ -1,0 +1,38 @@
+/* The paper preset: site.css with a book's manners. Serif text, one quiet column, light code. */
+:root[data-palette] {
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Source Serif 4", Georgia, serif;
+  --radius: 4px;
+  --code: var(--tint);
+  --code-line: var(--border);
+  --code-ink: light-dark(#22282b, #e6e8ea);
+  --code-soft: light-dark(#5b6468, #a5afb5);
+  --tok-keyword: light-dark(#6b2fa8, #cbb4ff);
+  --tok-string: light-dark(#1b6b42, #9ce4bf);
+  --tok-number: light-dark(#8a4b00, #ffcf7e);
+  --tok-function: light-dark(#0b5a94, #8fd3ff);
+  --tok-type: light-dark(#9b3520, #ffb8a3);
+}
+.article, .hero h1 + p { font-family: var(--serif); font-size: 18px }
+.article { line-height: 1.7 }
+.article h1, .article h2, .article h3, .hero h1, .brand { font-family: var(--serif); font-weight: 600; letter-spacing: -.015em }
+.article h2 { padding-bottom: 8px; border-bottom: 1px solid var(--border) }
+.article table { font: 15px/1.6 var(--sans) }
+.brand i { display: none }
+.layout, .layout.no-outline { grid-template-columns: 210px minmax(0, 700px) }
+.outline { display: none }
+.outline-inline { display: block; border-radius: var(--radius) }
+.sidebar a[aria-current] { background: none; box-shadow: none; text-decoration: underline; text-underline-offset: 4px }
+.sidebar ul { margin-left: 0; border: 0 }
+.hero, .hero.alone { grid-template-columns: minmax(0, 760px); justify-content: start; gap: 36px; padding: 72px 0 40px; text-align: left }
+.hero.alone p { margin-inline: 0 }
+.hero.alone .actions { justify-content: flex-start }
+.hero h1 { font-size: clamp(40px, 5vw, 60px) }
+.action, .find, .source, .icon, .pager a, .features li > * { border-radius: var(--radius) }
+.features { padding: 28px 0 36px; border-block: 0; background: none }
+.features li > * { padding: 18px 0; border-width: 1px 0 0; border-radius: 0; background: none }
+.features a:hover { transform: none }
+.overview { max-width: 760px; margin-inline: max(5vw, calc((100vw - 1170px) / 2)) auto; padding-top: 12px }
+.code figcaption { background: none }
+.code :is(figcaption a, figcaption button):hover, .code button[aria-pressed=true] { background: var(--mint) }
+.tok-deletion { color: light-dark(#b3261e, #ffa1b4) }
+@media (max-width: 820px) { .layout, .layout.no-outline { display: block } .overview { margin-inline: 20px } }

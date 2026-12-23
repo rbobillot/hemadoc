@@ -1,0 +1,43 @@
+# Contributing
+
+## Set up
+
+You need Git, Clang 16 or newer, lld, Node 22 or newer, Chromium, and Blood 0.0.19:
+
+```sh
+scripts/install-blood      # downloads it, checks its SHA-256, installs under ~/.blood
+export PATH="$HOME/.blood/bin:$PATH"
+blood pkg fetch            # the packages in package.lock
+scripts/gate
+```
+
+The gate uses Chromium. To run the site test in Firefox too, build the binary and run `HEMADOC_BROWSER=firefox scripts/test-site.mjs dist/hemadoc`.
+
+CI runs the gate on Linux x86-64, Linux arm64 and macOS with Apple silicon. On macOS, also install `lld` and `coreutils` with Homebrew. Blood has no build for Intel Macs.
+
+If a link step reports `TLS definition ... mismatches`, set `BLOOD_CPU=generic`.
+
+## Layout
+
+| Folder | Holds | May use |
+|---|---|---|
+| `content/` | The versioned contract, `content.json` | nothing |
+| `core/` | Markdown, links, snippets, navigation. No I/O of its own | `content` |
+| `theme/` | HTML, CSS and JavaScript of the built-in presets. After editing `theme/assets/`, run `scripts/embed.mjs` | `content` |
+| `app/` | Command line, git, disk | all of them |
+| `scripts/` | The gate and its parts | |
+| `wiki/` | Decisions, lessons, status | |
+
+Each folder declares the third column in its `package.blood`. Blood does not enforce it yet, so `scripts/test-boundaries.mjs` does.
+
+## Work on a change
+
+1. Write a failing test, then the smallest code that passes it. `blood test` is the fast loop; `blood test -k NAME` runs some.
+2. Run `scripts/gate`. CI runs the same script.
+3. Commit with [Conventional Commits](https://www.conventionalcommits.org/) and open a pull request that says what changed and how you checked it.
+
+Changing `content.json` in a way that breaks a theme needs a new `SCHEMA` number and a note in the wiki.
+
+## Report a security problem
+
+Repository contents are treated as hostile. If you get script into a page, a file out of the output directory or a file into the site that is not tracked, please report it privately through the repository's Security tab.

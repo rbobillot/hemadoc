@@ -1,0 +1,110 @@
+namespace hemadoc.core
+
+priv fn test_key() -> std.crypto.SipKey { std.crypto.SipKey.from_bytes(b"0123456789abcdef") }
+
+priv fn sample_links(url: str) -> Links {
+    let files: Vec<str> = ["README.md", "docs/a.md", "docs/b c.md", "docs/img/x.png", "src/main.rs", "lib/README.md"]
+    let links = Links.new(test_key(), files, [], hemadoc.content.Repository { url: url.clone(), revision: "abc123" })
+    links.pages.insert("README.md", "index.html")
+    links.pages.insert("docs/a.md", "docs/a.html")
+    links.pages.insert("docs/b c.md", "docs/b c.html")
+    links.pages.insert("lib/README.md", "lib/index.html")
+    links
+}
+
+priv fn from_a(raw: str, how: Use) -> Target {
+    sample_links("https://github.com/o/r").resolve("docs/a.md", "docs/a.html", raw, how)
+}
+
+priv fn code_of(target: Target) -> str {
+    match target { .Refused { code, .. } => code.clone(), _ => "ok" }
+}
+
+test "links to Markdown become links to pages" {
+    assert from_a("b%20c.md#top", .Link) == Target.Page { path: "docs/b c.html", href: "b%20c.html#top", anchor: "top" }
+    assert from_a("../README.md", .Link) == Target.Page { path: "index.html", href: "../index.html", anchor: "" }
+    assert from_a("/docs/a.md", .Link) == Target.Page { path: "docs/a.html", href: "a.html", anchor: "" }
+    assert from_a("../lib", .Link) == Target.Page { path: "lib/index.html", href: "../lib/index.html", anchor: "" }
+    assert from_a("#here", .Link) == Target.Page { path: "docs/a.html", href: "#here", anchor: "here" }
+}
+
+test "GitHub links to the repository's own documents become links to pages" {
+    let b: Target = .Page { path: "docs/b c.html", href: "b%20c.html#top", anchor: "top" }
+    for start in ["https://github.com/o/r/blob/main", "https://github.com/o/r/blob/master", "https://github.com/o/r/blob/HEAD", "https://github.com/o/r/blob/abc123", "https://github.com/O/R/blob/main", "http://www.github.com/o/r/blob/main"] {
+        assert from_a("$start/docs/b%20c.md#top", .Link) == b
+    }
+    assert from_a("https://github.com/o/r/tree/main/lib/", .Link) == Target.Page { path: "lib/index.html", href: "../lib/index.html", anchor: "" }
+    let tagged = sample_links("https://github.com/o/r")
+    tagged.repository.revision = "release/1.0"
+    assert tagged.resolve("docs/a.md", "docs/a.html", "https://github.com/o/r/blob/release/1.0/docs/b%20c.md#top", .Link) == b
+    tagged.repository.revision = "main/x"
+    assert tagged.resolve("docs/a.md", "docs/a.html", "https://github.com/o/r/blob/main/x/docs/b%20c.md#top", .Link) == b
+    tagged.repository.revision = "main/docs"
+    assert tagged.resolve("docs/a.md", "docs/a.html", "https://github.com/o/r/blob/main/docs/b%20c.md#top", .Link) == b
+    // Another version, repository, host, view or line, and files that are not pages, stay as written.
+    for other in ["https://github.com/o/r/blob/v1.0/docs/a.md", "https://github.com/o/r2/blob/main/docs/a.md", "https://github.com/x/r/blob/main/docs/a.md", "https://github.com.evil.io/o/r/blob/main/docs/a.md", "https://github.com/o/r/edit/main/docs/a.md", "https://github.com/o/r/blob/main/docs/a.md#L3", "https://github.com/o/r/blob/main/docs/a.md#L3-L9", "https://github.com/o/r/blob/main/docs/a.md?plain=1", "https://github.com/o/r/blob/main/src/main.rs", "https://github.com/o/r/blob/main/no.md", "https://github.com/o/r/blob/main/../../../docs/a.md", "https://github.com/o/r/blob/main/docs/a.md#user-content-x", "https:/evil.io/github.com/o/r/blob/main/docs/a.md", "https://github.com/o/r", "https://github.com/o/r/blob/main", "https://github.com/o/r/tree/main"] {
+        assert from_a(other, .Link) == Target.Href(other.clone())
+    }
+    for raw in ["ftp://github.com/o/r/blob/main/docs/a.md", "javascript://github.com/o/r/blob/main/docs/a.md"] { assert code_of(from_a(raw, .Link)) == "link-unsafe" }
+    assert sample_links("").resolve("docs/a.md", "docs/a.html", "https://github.com/o/r/blob/main/docs/a.md", .Link) == Target.Href("https://github.com/o/r/blob/main/docs/a.md")
+}
+
+test "other repository files link to the pinned revision" {
+    assert from_a("../src/main.rs#L3", .Link) == Target.Href("https://github.com/o/r/blob/abc123/src/main.rs#L3")
+    assert from_a("../src", .Link) == Target.Href("https://github.com/o/r/tree/abc123/src")
+}
+
+test "without a repository a file link is reported, not invented" {
+    let links = sample_links("")
+    assert code_of(links.resolve("docs/a.md", "docs/a.html", "../src/main.rs", .Link)) == "link-missing"
+}
+
+test "images are published from tracked files only" {
+    assert from_a("img/x.png", .Image) == Target.Asset { source: "docs/img/x.png", href: "img/x.png" }
+    assert code_of(from_a("img/none.png", .Image)) == "link-missing"
+    assert code_of(from_a("../src/main.rs", .Image)) == "link-unsafe"
+    assert from_a("https://x.io/a.png", .Image) == Target.Href("https://x.io/a.png")
+}
+
+test "missing and escaping targets are refused" {
+    assert code_of(from_a("nope.md", .Link)) == "link-missing"
+    assert code_of(from_a("../../../etc/passwd", .Link)) == "link-missing"
+    assert code_of(from_a("%2e%2e/%2e%2e/etc/passwd", .Link)) == "link-missing"
+}
+
+test "a control character spoils an allowed URL" {
+    assert from_a("https://x.io/ab", .Link) == Target.Href("https://x.io/ab")
+    for raw in ["https://x.io/a\u{1}b", "https://x.io/a\nb", "https://x.io/a\u{7F}b", "b%20c.md#a\tb"] {
+        assert code_of(from_a(raw, .Link)) == "link-unsafe"
+        assert code_of(from_a(raw, .Image)) == "link-unsafe"
+    }
+}
+
+test "script-carrying URLs are refused in every spelling" {
+    for raw in ["javascript:alert(1)", " JaVaScRiPt:alert(1)", "java\nscript:alert(1)", "java\tscript:x", "data:text/html,x", "vbscript:x", "//evil.example", "\\\\evil", "file:///etc/passwd", "\u{1}javascript:x"] {
+        assert code_of(from_a(raw, .Link)) == "link-unsafe"
+        assert code_of(from_a(raw, .Image)) == "link-unsafe"
+    }
+}
+
+test "only inert SVG is published" {
+    assert is_safe_svg("<svg><path d=\"M0 0\"/><desc>description of one=two</desc></svg>") == false
+    assert is_safe_svg("<svg><title>A description</title><path d=\"M0 0\"/></svg>")
+    for bad in ["<svg><script>x</script></svg>", "<svg onload=alert(1)>", "<svg/onload = 'x'>", "<svg><x:script/></svg>", "<svg><a href='javascript:x'/></svg>", "<svg><a href='&#106;avascript:x'/></svg>", "<svg><foreignObject/></svg>", "<!DOCTYPE svg [<!ENTITY a 'b'>]><svg/>"] {
+        assert !is_safe_svg(bad)
+    }
+    assert !is_safe_svg(b"\xff\xfe<\x00s\x00")
+    // Even the standard DOCTYPE: with it, browsers skip unknown entities instead of failing, so
+    // `java&z;script:` becomes a working URL. It can also hide an attribute list.
+    for rest in ["><svg/>", "><svg><a href=\"java&z;script:x\"/></svg>", " [<!ATTLIST svg onload CDATA \"x\">]><svg/>"] {
+        assert !is_safe_svg("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\"$rest")
+    }
+    // HTML elements under any prefix need the XHTML namespace.
+    assert !is_safe_svg("<svg xmlns:h=\"http://www.w3.org/1999/xhtml\"><h:iframe srcdoc=\"x\"/></svg>")
+    // Encodings in which other bytes spell a tag: UTF-16 without a mark, and ISO-2022-JP.
+    assert !is_safe_svg(b"<\x00s\x00v\x00g\x00>\x00")
+    assert !is_safe_svg(b"<svg>\x1b(J<\x1b(Bscr\x1b(Bipt></svg>")
+    assert !is_safe_svg("<?xml version=\"1.0\" encoding=\"iso-2022-jp\"?><svg/>")
+    assert !is_safe_svg("<?xml version='1.0' encoding = 'UTF-7'?><svg/>")
+    assert is_safe_svg("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg/>")
+}

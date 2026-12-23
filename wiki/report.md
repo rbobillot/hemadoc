@@ -1,0 +1,70 @@
+---
+kind: guide
+description: Where each code of the report comes from, every reason a snippet has no link, and the errors that stop a build.
+paths: [core/site.blood, core/links.blood, core/article.blood, core/snippets.blood, app/main.blood]
+checked: a938613
+---
+
+# Build report
+
+The report is `checks` in `content.json`. `hemadoc build` also prints it to stderr as `severity[code] page: message`. `hemadoc content` prints only the JSON. `hemadoc check` prints the report without building a site.
+
+`--strict`, or `HEMADOC_STRICT=true`, fails the build when there is a **warning**. An `info` never fails a build.
+
+## Codes
+
+The list, with levels and meanings, is in [docs/check.md](../docs/check.md). What it does not say:
+
+| Code | Raised in | Good to know |
+|---|---|---|
+| `link-missing`, `link-unsafe` | `Links.resolve` | A link to a file that is no page needs a known GitHub repository and the file in the pinned revision |
+| `image-unsafe` | `Links.resolve`, from the list `block_unsafe_images` makes | Also for an SVG that could not be read |
+| `anchor-missing` | `check_anchors` | Once per page and target |
+| `page-skipped` | `choose_pages` | Two files want the same output path, or the path is unsafe |
+| `page-unlisted` | `navigation_of` | Only when `[[navigation]]` is written by hand |
+| `snippet-unlinked`, `description-missing` | `build_site` | |
+| `file-unsearched` | `link_snippets` | Over 1 MB, not UTF-8, or unreadable. A binary file (with a NUL byte) is skipped without a word |
+| `path-missing` | `check_paths_in_text` | Only with `hemadoc check`. Often not a mistake, so it is a hint |
+| `page-unlinked`, `title-repeated` | `check_reach` | Only with `hemadoc check` |
+
+A refused link or image keeps its text on the page. Theme code raises no check, and `hemadoc check` does not call the theme, so it does not judge theme options.
+
+To add a code: push a `Check` in `core/site.blood`, or return `Refused` from `Links.resolve`, which always becomes a warning. Then add it here and in `docs/check.md`. Codes are documented as stable names in `content/content.blood`, so do not rename one.
+
+## Why did my snippet get no link?
+
+Read `reason` on the snippet, or the `snippet-unlinked` line. The rule is [decision 3](decisions/0003-source-links.md).
+
+| Reason says | Why | What to do |
+|---|---|---|
+| `shorter than 3 lines` | Blank lines do not count | Quote more, or map it with `[[example]]` |
+| `no tracked file holds these lines` | No exact copy. One changed character is enough. Copies in Markdown and image files never count | Correct the snippet, or map it |
+| `several places hold these lines` | Two or more copies, also inside one file | Quote more lines, or map it |
+| `no GitHub repository and revision are known` | No `github.com` origin and no setting, or no commit yet | Pass `--repository owner/name`; commit |
+| `differs from revision`, after the file's name | The file on disk is not byte for byte the committed one: an edit, a file staged but never committed, line endings that git converted on checkout, or a `--revision` older than the file | Commit, or check out without conversion. With an older `--revision`, committing does not help: check that revision out |
+
+Matching ignores carriage returns, blank lines around the block, and an indentation that the whole block shares in the file. A file *committed* with CRLF therefore links.
+
+## Errors that stop the build
+
+They start with `hemadoc: ` and end with exit code 1. The old site stays, unless writing had begun (see [build.md](build.md)).
+
+- An unknown key, a stale `[[example]]`, a navigation or feature page that is not on the site, a wrong `logo` or `css`: `ConfigError`, prefixed with the configuration file.
+- A page that is tracked but missing on disk, over 4 MB or not UTF-8: `SourceError`. A bad page fails. A bad code file is only reported, unless an `[[example]]` names it: then the build fails.
+- A damaged git object: `CheckoutError` or `SourceError`. It is never turned into "no link".
+- A refused output folder or path: `OutputError`. See below.
+- An unknown palette, preset or theme option: `ThemeError`.
+
+## Why was my `--out` refused?
+
+A relative `--out` starts at the current directory, not at `--root`. The reasons are in [decision 8](decisions/0008-output-folder.md).
+
+| Message says | Why |
+|---|---|
+| `is not empty and was not made by hemadoc` | There are files, and no marker `.hemadoc` |
+| `exists and is not a directory` | A file, or a symbolic link, even one to a folder |
+| `holds a git repository` | `.git` is directly inside |
+| `holds the repository` | It is the repository, its git folder, or a folder above either |
+| `which this site is made from` | A page, an image, the configuration or a linked code file is inside |
+
+Choose another folder. Only the first can also be solved by emptying the folder yourself.

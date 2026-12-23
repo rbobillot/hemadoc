@@ -1,0 +1,24 @@
+---
+kind: record
+description: Measured build times, memory and site sizes, with the budgets.
+paths: [core, theme/theme.blood]
+checked: 7bd4d5f
+---
+
+# Performance
+
+Measured 2026-12-23 at commit `9e44eac`, release build, AMD Ryzen 5 6600H, Linux, best and worst of three runs.
+
+| Repository | Time | Peak memory | Budget |
+|---|---|---|---|
+| 1,000 pages (7.9 MB), 5,000 source files (20 MB), 12,000 snippets, all linked | 1.84 to 1.90 s | 103 MB | 5 s, 250 MB |
+
+A site of 3,000 short pages takes 0.4 to 0.5 s to build and 39 MB on disk. Before [decision 6](decisions/0006-large-site-sidebars.md) it took 31 s and 448 MB. With 3,000 sections of one page it takes 0.6 s and 48 MB. The commit and command of these runs were not recorded; they come from pull request [8](https://github.com/rbobillot/hemadoc/pull/8).
+
+Command: `hemadoc build --root REPO --repository o/r --out OUT`, memory from `VmHWM`. The repository is synthetic: 12 sections, links and snippets per page, each snippet present in one source file.
+
+Its search index is 4.3 MB before compression, loaded on the first search. That is the first thing to improve for very large sites.
+
+Commit `9e44eac` is on the branch `feat/themes`, not in the history of the integration branch: pull requests are squashed.
+
+The budgets are goals. Nothing enforces them yet.

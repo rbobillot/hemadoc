@@ -1,0 +1,120 @@
+/// Writes the site. A build starts from an empty directory, so no stale page survives, and only a
+/// directory hemadoc made itself is ever emptied.
+namespace hemadoc.app
+
+/// Present in every directory hemadoc created.
+pub const MARKER: str = ".hemadoc"
+
+@derive(Eq, Show)
+pub struct OutputError { pub message: str }
+
+pub struct Output {
+    pub root: str
+    priv written: Map<str, ()>
+}
+
+priv fn io_error(path: str, kind: std.sys.IoKind) -> OutputError { OutputError { message: "`$path`: ${reason_of(kind)}" } }
+
+/// A new file with mode 0644. `Fs.write` would give 0600, which a web server or GitHub Pages can't
+/// read. Creating it exclusively also means never writing through a link.
+priv fn create(path: str, bytes: [u8]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, std.sys.OpenHow.CreateNew)?
+    defer std.sys.close_quiet(move fd)
+    std.sys.Fs.write_all(fd, bytes)?
+}
+
+/// Prepare `root`: create it, or empty it when hemadoc made it. Anything else there is refused.
+pub fn open_output(root: str) -> Output needs { std.sys.Fs } fails { OutputError } {
+    try {
+        if std.sys.Fs.exists(root)? {
+            // `stat` doesn't follow links: replacing the target of a link would surprise.
+            if !(std.sys.Fs.stat(root)?.kind is .Dir) { fail OutputError { message: "`$root` exists and is not a directory" } }
+            let entries = std.sys.Fs.list(root)?
+            let ours = false
+            for entry in entries { if entry.name == MARKER { ours = true } }
+            if !ours && !entries.is_empty() {
+                fail OutputError { message: "`$root` is not empty and was not made by hemadoc; choose another --out or empty it yourself" }
+            }
+            for entry in entries { if entry.name == ".git" { fail OutputError { message: "`$root` holds a git repository; choose another --out" } } }
+            for entry in entries { std.sys.Fs.remove_tree("$root/${entry.name}")? }
+        }
+        std.sys.Fs.make_dir_all(root)?
+        create("$root/$MARKER", std.bytes.of_str("Made by hemadoc. The next build replaces this directory.\n"))?
+    } catch {
+        std.sys.IoError { kind, .. } => fail io_error(root, kind)
+        OutputError { message } => fail OutputError { message }
+    }
+    Output { root: root.clone(), written: Map.new() }
+}
+
+/// Check every path of a site together, before the old one is emptied.
+pub fn check_paths(paths: Vec<str>) fails { OutputError } {
+    let files: Map<str, ()> = Map.new()
+    files.insert(MARKER.clone(), ())
+    for path in paths {
+        if !hemadoc.core.is_safe_path(path) || path == MARKER { fail OutputError { message: "refusing to write `$path`" } }
+        if files.contains(path) { fail OutputError { message: "two files would be written to `$path`" } }
+        // The longest name common file systems accept.
+        for part in path.split("/") { if part.len() > 255 { fail OutputError { message: "`$path` has a name that is too long" } } }
+        files.insert(path.clone(), ())
+    }
+    for path in paths {
+        let bytes: [u8] = path
+        for i in 0..bytes.len {
+            if bytes[i] != '/' { continue }
+            let folder: str = path[0..i]
+            if files.contains(folder) { fail OutputError { message: "`$folder` would be both a file and a folder" } }
+        }
+    }
+}
+
+/// Refuse an output directory that holds the repository or a file the site is made from: emptying it
+/// would delete them. Directories are compared by identity, so another spelling of the path makes no difference.
+/// `history` is the git directory, which a linked worktree has outside `root`.
+pub fn check_sources(root: str, history: str, sources: Vec<str>, out: str) needs { std.sys.Fs } fails { OutputError } {
+    try {
+        if !std.sys.Fs.exists(out)? { return }
+        let target = std.sys.Fs.stat(out)?.file_id()
+        if target.is_none() { return }
+        for start in [root.clone(), history.clone()] {
+            let above: str = start.clone()
+            let id = std.sys.Fs.stat(above)?.file_id()
+            while true {
+                if id == target { fail OutputError { message: "`$out` holds the repository; choose another --out" } }
+                above = "$above/.."
+                let next = std.sys.Fs.stat(above)?.file_id()
+                // The top directory is its own parent.
+                if next == id { break }
+                id = next
+            }
+        }
+        let seen: Map<str, ()> = Map.new()
+        for source in sources {
+            let dir = hemadoc.core.dir_of(source)
+            while !dir.is_empty() && !seen.contains(dir) {
+                if std.sys.Fs.stat("$root/$dir")?.file_id() == target {
+                    fail OutputError { message: "`$out` holds `$source`, which this site is made from; choose another --out" }
+                }
+                seen.insert(dir.clone(), ())
+                dir = hemadoc.core.dir_of(dir)
+            }
+        }
+    } catch {
+        std.sys.IoError { kind, .. } => fail io_error(out, kind)
+        OutputError { message } => fail OutputError { message }
+    }
+}
+
+/// Write one file below the root. Unsafe and repeated paths are refused.
+pub fn Output.write(mut out: Output, path: str, bytes: [u8]) needs { std.sys.Fs } fails { OutputError } {
+    if !hemadoc.core.is_safe_path(path) || path == MARKER { fail OutputError { message: "refusing to write `$path`" } }
+    if out.written.contains(path) { fail OutputError { message: "two files would be written to `$path`" } }
+    out.written.insert(path.clone(), ())
+    let target = "${out.root}/$path"
+    try {
+        std.sys.Fs.make_dir_all(std.path.parent(target) ?? out.root.clone())?
+        create(target, bytes)?
+    } catch { std.sys.IoError { kind, .. } => fail io_error(target, kind) }
+}
+
+pub fn Output.count(out: Output) -> u64 { out.written.len() }

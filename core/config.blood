@@ -1,0 +1,196 @@
+/// `hemadoc.toml`. Every key is optional. An unknown key is an error with its name, because a
+/// silently ignored typo is the hardest configuration bug to find.
+namespace hemadoc.core
+
+pub struct Config {
+    pub title: str = ""
+    pub description: str = ""
+    /// `owner/name` on GitHub.
+    pub repository: str = ""
+    pub include: Vec<str> = []
+    pub exclude: Vec<str> = []
+    pub navigation: Vec<NavigationRule> = []
+    pub features: Vec<hemadoc.content.Card> = []
+    pub examples: Vec<Example> = []
+    pub theme: hemadoc.content.Theme = hemadoc.content.Theme {}
+}
+
+/// One sidebar section: pages by repository path, in order.
+pub struct NavigationRule {
+    pub title: str
+    pub pages: Vec<str>
+}
+
+/// A reviewed link from a shortened snippet to the fuller code it came from.
+pub struct Example {
+    /// Markdown file holding the snippet.
+    pub page: str
+    /// Text found in exactly one snippet of that page, and also in the linked lines. It ties the
+    /// two together: when either side drops it, the build fails.
+    pub contains: str
+    pub file: str
+    /// Text found on exactly one line of `file`: the first line to link.
+    pub from: str
+    /// The same for the last line. Empty links one line.
+    pub to: str = ""
+}
+
+@derive(Eq, Show)
+pub struct ConfigError {
+    pub message: str
+}
+
+pub fn parse_config(text: str) -> Config fails { ConfigError } {
+    let root = try { toml.parse(text)? } catch {
+        toml.Error { line, col, msg, .. } => fail ConfigError { message: "line $line, column $col: $msg" }
+    }
+    only_keys(root, "", " title description repository include exclude navigation feature example theme ")?
+    let config = Config {
+        title: text_at(root, "", "title", "")?, description: text_at(root, "", "description", "")?
+        repository: text_at(root, "", "repository", "")?
+        include: texts_at(root, "", "include")?, exclude: texts_at(root, "", "exclude")?
+    }
+    if !config.repository.is_empty() && !is_repository_name(config.repository) {
+        fail ConfigError { message: "`repository` must look like \"owner/name\"" }
+    }
+    for table in tables_at(root, "navigation")? {
+        only_keys(table, "navigation.", " title pages ")?
+        config.navigation.push(NavigationRule {
+            title: required(table, "navigation.", "title")?, pages: texts_at(table, "navigation.", "pages")?
+        })
+    }
+    for table in tables_at(root, "feature")? {
+        only_keys(table, "feature.", " title text page ")?
+        config.features.push(hemadoc.content.Card {
+            title: required(table, "feature.", "title")?, text: text_at(table, "feature.", "text", "")?
+            href: text_at(table, "feature.", "page", "")?
+        })
+    }
+    for table in tables_at(root, "example")? {
+        only_keys(table, "example.", " page contains file from to ")?
+        config.examples.push(Example {
+            page: required(table, "example.", "page")?, contains: required(table, "example.", "contains")?
+            file: required(table, "example.", "file")?, from: required(table, "example.", "from")?
+            to: text_at(table, "example.", "to", "")?
+        })
+    }
+    if root.get("theme") is .Some(theme) {
+        let toml.Value.Table { entries } = theme else { fail ConfigError { message: "`theme` must be a table" } }
+        for entry in entries {
+            let value: str = match entry.value {
+                .Str { v } => v.clone()
+                .Bool { v } => if v { "true" } else { "false" }
+                .Int { v } => "$v"
+                _ => fail ConfigError { message: "`theme.${entry.key}` must be text, a number or a boolean" }
+            }
+            if entry.key == "preset" { config.theme.preset = value }
+            else { config.theme.options.push(hemadoc.content.Setting { key: entry.key.clone(), value }) }
+        }
+    }
+    config
+}
+
+/// `owner/name`, with the characters GitHub allows.
+pub fn is_repository_name(name: str) -> bool {
+    let parts = name.split("/")
+    if parts.len() != 2 { return false }
+    for part in parts {
+        let bytes: [u8] = part
+        if bytes.len == 0 || part == "." || part == ".." { return false }
+        for i in 0..bytes.len {
+            let c = bytes[i]
+            if !((is_letter(c) && c < 0x80) || is_digit(c) || c == '-' || c == '.') { return false }
+        }
+    }
+    true
+}
+
+priv fn only_keys(table: toml.Value, prefix: str, known: str) fails { ConfigError } {
+    let toml.Value.Table { entries } = table else { fail ConfigError { message: "`$prefix` must be a table" } }
+    for entry in entries {
+        if !listed(known, entry.key) {
+            fail ConfigError { message: "unknown key `$prefix${entry.key}`; known keys:${std.text.trim_end(known)}" }
+        }
+    }
+}
+
+priv fn text_at(table: toml.Value, prefix: str, key: str, fallback: str) -> str fails { ConfigError } {
+    let .Some(value) = table.get(key) else { return fallback.clone() }
+    let toml.Value.Str { v } = value else { fail ConfigError { message: "`$prefix$key` must be text" } }
+    v.clone()
+}
+
+priv fn required(table: toml.Value, prefix: str, key: str) -> str fails { ConfigError } {
+    let value = text_at(table, prefix, key, "")?
+    if value.is_empty() { fail ConfigError { message: "`$prefix$key` is required" } }
+    value
+}
+
+priv fn texts_at(table: toml.Value, prefix: str, key: str) -> Vec<str> fails { ConfigError } {
+    let out: Vec<str> = []
+    let .Some(value) = table.get(key) else { return out }
+    let toml.Value.Array { items } = value else { fail ConfigError { message: "`$prefix$key` must be a list" } }
+    for item in items {
+        let toml.Value.Str { v } = item else { fail ConfigError { message: "`$prefix$key` must list text only" } }
+        out.push(v.clone())
+    }
+    out
+}
+
+priv fn tables_at(table: toml.Value, key: str) -> Vec<toml.Value> fails { ConfigError } {
+    let .Some(value) = table.get(key) else { return [] }
+    let toml.Value.Array { items } = value else { fail ConfigError { message: "write `$key` as `[[$key]]`" } }
+    items.clone()
+}
+
+/// Whether `path` matches a glob: `*` and `?` stay inside a segment, `**` spans any number.
+pub fn glob_matches(pattern: str, path: str) -> bool {
+    segments_match(pattern.split("/"), path.split("/"))
+}
+
+/// Greedy matching with one restart point, so the cost is at most pattern times path.
+priv fn segments_match(pattern: Vec<str>, path: Vec<str>) -> bool {
+    let p: u64 = 0
+    let s: u64 = 0
+    let star: Option<(u64, u64)> = .None
+    while s < path.len() {
+        if p < pattern.len() && pattern[p] == "**" {
+            star = .Some((p, s))
+            p += 1
+        } else if p < pattern.len() && segment_matches(pattern[p], path[s]) {
+            p += 1
+            s += 1
+        } else if star is .Some(at) {
+            star = .Some((at.0, at.1 + 1))
+            p = at.0 + 1
+            s = at.1 + 1
+        } else {
+            return false
+        }
+    }
+    while p < pattern.len() && pattern[p] == "**" { p += 1 }
+    p == pattern.len()
+}
+
+priv fn segment_matches(pattern: [u8], text: [u8]) -> bool {
+    let p: u64 = 0
+    let t: u64 = 0
+    let star: Option<(u64, u64)> = .None
+    while t < text.len {
+        if p < pattern.len && pattern[p] == '*' {
+            star = .Some((p, t))
+            p += 1
+        } else if p < pattern.len && (pattern[p] == '?' || pattern[p] == text[t]) {
+            p += 1
+            t += 1
+        } else if star is .Some(at) {
+            star = .Some((at.0, at.1 + 1))
+            p = at.0 + 1
+            t = at.1 + 1
+        } else {
+            return false
+        }
+    }
+    while p < pattern.len && pattern[p] == '*' { p += 1 }
+    p == pattern.len
+}

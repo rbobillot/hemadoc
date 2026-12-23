@@ -1,0 +1,19 @@
+---
+kind: record
+description: Problems in Blood 0.0.19 that cost time here, with how to reproduce and work around them.
+paths: [workspace.blood, scripts/gate, scripts/embed.mjs]
+checked: 7bd4d5f
+---
+
+# Blood issues
+
+Seen with Blood 0.0.19.
+
+| Problem | Reproduce | Workaround |
+|---|---|---|
+| `blood pkg lock` and `add` drop the credentials of an `HTTPS_PROXY` with a user and password | Set such a proxy, then `blood pkg lock` | Fetch packages without that proxy |
+| A dependency's FFI grants do not follow it: using `git` also needs grants for its own dependencies `diff` and `walk` | Depend on `git` only, `blood check` | Repeat them in `workspace.blood` |
+| Commands started together on a cold store fail with `source was superseded by a newer owner` | Remove `.blood/store-main`, start `blood check` and `blood test` at once | Run `blood check` alone first |
+| An import that `deps` does not declare is accepted between members of a workspace, by `check`, `lint`, `test` and `build` | Two members, no `deps`; call a `pub fn` of one from the other | The gate looks: [package boundaries](gate.md#package-boundaries) |
+| `caps: []` does not stop a library function from asking for `std.sys.Fs`. Only the package that provides the service is checked | A member with `caps: []` and a function that `needs { std.sys.Fs }`, called from a `main` without `caps` | The same check |
+| No way to embed a file in a binary | Look for one in `blood guide language` | Generated `.blood` file, checked for drift |

@@ -1,0 +1,210 @@
+/// The `Source` service answered from a git checkout. Only regular files recorded in the index are
+/// visible, and a path is read only when no part of it is a symbolic link, so repository contents
+/// can't make the build read anything else on the machine.
+namespace hemadoc.app
+
+pub struct Checkout {
+    pub root: str
+    /// Tracked regular files, sorted.
+    pub files: Vec<str>
+    /// Full hash of the commit links are pinned to, or empty.
+    pub commit: str
+    /// Tracked files that commit does not hold.
+    pub missing: Vec<str>
+    pub repo: git.Repo
+}
+
+@derive(Eq, Show)
+pub struct CheckoutError { pub message: str }
+
+/// Open the repository that contains `start`.
+pub fn open_checkout(start: str) -> Checkout needs { std.sys.Fs } fails { CheckoutError } {
+    let (repo, index) = try { git.index.open_with(start, git.index.Options.default())? } catch {
+        std.sys.IoError { kind, .. } => fail CheckoutError { message: "can't read the git index: ${reason_of(kind)}" }
+        _ => fail CheckoutError { message: "`$start` is not in a readable git repository" }
+    }
+    let files: Vec<str> = []
+    for i in 0..index.len() {
+        let .Some(entry) = index.entry(i) else { continue }
+        // 100644 and 100755. This leaves out symbolic links (120000) and submodules (160000).
+        if !entry.stage0() || (entry.mode & 0xF000) != 0x8000 { continue }
+        let path = try { std.bytes.to_str(entry.path(index))? } catch { std.Malformed { .. } => continue }
+        files.push(path)
+    }
+    files.sort()
+    Checkout { root: repo.root.clone(), files, commit: "", missing: [], repo }
+}
+
+/// The commit `name` stands for. Only a full hash or a tag is accepted, because a link must keep
+/// showing the same lines. `None` when the repository has no such object. A damaged repository
+/// fails instead: guessing there would drop links without a word.
+pub fn resolve_pin(checkout: Checkout, name: str) -> Option<str> needs { std.sys.Fs } fails { CheckoutError } {
+    let spec: str = if is_full_hash(name) { name.clone() } else if git.refs.is_safe_ref_name("refs/tags/$name") { "refs/tags/$name" } else { return .None }
+    try {
+        let store = git.object.Store.open(checkout.repo)?
+        let id = git.rev.rev_parse(checkout.repo, mut store, "$spec^{commit}")?
+        .Some(id.to_hex())
+    } catch {
+        std.sys.IoError { kind, .. } => fail CheckoutError { message: "can't read git objects: ${reason_of(kind)}" }
+        git.Error.ObjectNotFound => .None
+        git.Error.RefNotFound => .None
+        git.Error.BadRevSpec => .None
+        _ => fail CheckoutError { message: "can't resolve `$name`: the git objects are damaged or in an unsupported format" }
+    }
+}
+
+/// The checked-out commit, or `None` in a repository without one.
+pub fn head_commit(checkout: Checkout) -> Option<str> needs { std.sys.Fs } fails { CheckoutError } {
+    try {
+        let id = git.refs.resolve_head(checkout.repo)?
+        if id is .Some(oid) { .Some(oid.to_hex()) } else { .None }
+    } catch {
+        std.sys.IoError { kind, .. } => fail CheckoutError { message: "can't read the git HEAD: ${reason_of(kind)}" }
+        _ => fail CheckoutError { message: "can't resolve the git HEAD: a ref is damaged or in an unsupported format" }
+    }
+}
+
+/// Pin the checkout to `commit` and note which tracked files are not in it: a link to one of those
+/// would open nothing.
+pub fn Checkout.pin(mut checkout: Checkout, commit: str) needs { std.sys.Fs } fails { CheckoutError } {
+    let there: Map<str, ()> = Map.new()
+    // Only folders of tracked files are opened: a small repository can name a huge tree.
+    let wanted: Map<str, ()> = Map.new()
+    for file in checkout.files {
+        let bytes: [u8] = file
+        for i in 0..bytes.len { if bytes[i] == '/' { wanted.insert(file[0..i + 1].clone(), ()) } }
+    }
+    try {
+        let store = git.object.Store.open(checkout.repo)?
+        let root = git.rev.rev_parse(checkout.repo, mut store, "$commit^{tree}")?
+        let folders: Vec<(str, git.Oid)> = [("", root)]
+        let next: u64 = 0
+        while next < folders.len() {
+            let (prefix, id) = folders[next].clone()
+            next += 1
+            for entry in store.read_tree(id)?.entries {
+                let path = "$prefix${entry.name}"
+                if !entry.is_dir() { there.insert(path, ()) }
+                else if wanted.contains("$path/") { folders.push(("$path/", entry.oid)) }
+            }
+        }
+    } catch {
+        std.sys.IoError { kind, .. } => fail CheckoutError { message: "can't read git objects: ${reason_of(kind)}" }
+        _ => fail CheckoutError { message: "can't list the files of commit $commit: a git object is missing or damaged" }
+    }
+    checkout.commit = commit.clone()
+    checkout.missing = [file.clone() for file in checkout.files if !there.contains(file)]
+}
+
+pub fn is_full_hash(name: str) -> bool {
+    if name.len() != 40 && name.len() != 64 { return false }
+    let bytes: [u8] = name
+    for i in 0..bytes.len {
+        if !((bytes[i] >= '0' && bytes[i] <= '9') || (bytes[i] >= 'a' && bytes[i] <= 'f')) { return false }
+    }
+    true
+}
+
+/// `owner/name` of the `origin` remote when it is on github.com, or empty.
+pub fn origin_repository(checkout: Checkout) -> str needs { std.sys.Fs } {
+    let text = try { std.sys.Fs.read_text("${checkout.repo.common_dir}/config")? } catch {
+        std.sys.IoError { .. } => return ""
+        std.Malformed { .. } => return ""
+    }
+    let in_origin = false
+    for line in text.split("\n") {
+        let entry = line.trim().clone()
+        if entry.starts_with("[") { in_origin = entry == "[remote \"origin\"]"; continue }
+        if !in_origin || !entry.starts_with("url") { continue }
+        let equals = std.text.find(entry, "=") ?? entry.len()
+        if equals < entry.len() { return github_name(entry[equals + 1..entry.len()].trim()) }
+    }
+    ""
+}
+
+/// `owner/name` from any of the URL forms git accepts for github.com, or empty. The user part is
+/// dropped unseen: it can hold a token.
+pub fn github_name(url: str) -> str {
+    let scheme = (try std.text.find(url, "://")).ok()
+    let rest: str = if scheme is .Some(at) { url[at + 3..url.len()].clone() } else { url.clone() }
+    let slash = std.text.find(rest, "/") ?? rest.len()
+    // `git@github.com:owner/name` has a colon where a URL has its first slash.
+    let end = if scheme is .Some(_) { slash } else { std.text.find(rest, ":") ?? rest.len() }
+    if end >= rest.len() || end > slash { return "" }
+    let host = std.text.ascii_lower_str(rest[0..end].clone())
+    // Git ends the host at these, whatever follows.
+    if host.contains("?") || host.contains("#") || host.contains("\\") { return "" }
+    if (try std.text.rfind(host, "@")).ok() is .Some(at) { host = host[at + 1..host.len()].clone() }
+    let port: str = if scheme is .Some(at) {
+        match std.text.ascii_lower_str(url[0..at].clone()) { "https" => ":443", "http" => ":80", "ssh" => ":22", "git" => ":9418", _ => return "" }
+    } else { "" }
+    if !port.is_empty() && host.ends_with(port) { host = host[0..host.len() - port.len()].clone() }
+    if host != "github.com" && host != "www.github.com" { return "" }
+    let name: str = rest[end + 1..rest.len()].clone()
+    if name.ends_with("/") { name = name[0..name.len() - 1].clone() }
+    if name.ends_with(".git") { name = name[0..name.len() - 4].clone() }
+    if hemadoc.core.is_repository_name(name) { name } else { "" }
+}
+
+pub fn reason_of(kind: std.sys.IoKind) -> str {
+    match kind {
+        .NotFound => "not found"
+        .Denied => "permission denied"
+        .Exists => "already exists"
+        .IsDir => "is a directory"
+        _ => "I/O error"
+    }
+}
+
+pub layer hemadoc.core.Source.Git(checkout: view Checkout): hemadoc.core.Source needs { std.sys.Fs } {
+    fn files() -> Vec<str> { checkout.files.clone() }
+
+    fn missing() -> Vec<str> { checkout.missing.clone() }
+
+    fn read(path: str, limit: u64) -> Vec<u8> fails { hemadoc.core.SourceError } {
+        read_tracked(checkout.root, path, limit)?
+    }
+
+    fn is_pinned(path: str, bytes: [u8]) -> bool fails { hemadoc.core.SourceError } {
+        if checkout.commit.is_empty() { return false }
+        try {
+            let store = git.object.Store.open(checkout.repo)?
+            let committed = git.rev.rev_parse(checkout.repo, mut store, "${checkout.commit}:$path")?
+            committed == git.Oid.hash_object(committed.format(), .Blob, bytes)
+        } catch {
+            // The path is not in that commit.
+            git.Error.PathNotFound => false
+            std.sys.IoError { kind, .. } => fail hemadoc.core.SourceError { path: path.clone(), reason: "can't read its git object: ${reason_of(kind)}" }
+            _ => fail hemadoc.core.SourceError { path: path.clone(), reason: "can't compare it with commit ${checkout.commit}: a git object is missing or damaged" }
+        }
+    }
+}
+
+/// Read a repository file, refusing it when any part of its path is a symbolic link.
+pub fn read_tracked(root: str, path: str, limit: u64) -> Vec<u8> needs { std.sys.Fs } fails { hemadoc.core.SourceError } {
+    let at = check_tracked(root, path, limit)?
+    try { std.sys.Fs.read(at)? } catch {
+        std.sys.IoError { kind, .. } => fail hemadoc.core.SourceError { path: path.clone(), reason: reason_of(kind) }
+    }
+}
+
+/// The place of a repository file on disk, once it is known to be safe to read.
+pub fn check_tracked(root: str, path: str, limit: u64) -> str needs { std.sys.Fs } fails { hemadoc.core.SourceError } {
+    if !hemadoc.core.is_safe_path(path) { fail hemadoc.core.SourceError { path: path.clone(), reason: "unsafe path" } }
+    try {
+        let at: str = root.clone()
+        let parts = path.split("/")
+        for i in 0..parts.len() {
+            at = "$at/${parts[i]}"
+            let stat = std.sys.Fs.stat(at)?
+            let last = i + 1 == parts.len()
+            let expected = if last { stat.kind is .File } else { stat.kind is .Dir }
+            if !expected { fail hemadoc.core.SourceError { path: path.clone(), reason: "not a regular file inside the repository" } }
+            if last && stat.len > limit { fail hemadoc.core.SourceError { path: path.clone(), reason: "larger than $limit bytes" } }
+        }
+        at
+    } catch {
+        std.sys.IoError { kind, .. } => fail hemadoc.core.SourceError { path: path.clone(), reason: reason_of(kind) }
+        hemadoc.core.SourceError { reason, .. } => fail hemadoc.core.SourceError { path: path.clone(), reason }
+    }
+}

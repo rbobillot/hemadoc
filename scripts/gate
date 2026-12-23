@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# The one command that proves the repository is healthy. CI runs exactly this.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+logs=$(mktemp -d "${TMPDIR:-/tmp}/hemadoc-gate.XXXXXX")
+mkdir -p dist
+failed=0
+
+# Run each "name: command" at the same time, then report in order.
+together() {
+  local names=() pids=() step
+  for step in "$@"; do
+    names+=("${step%%:*}")
+    bash -c "${step#*: }" >"$logs/${step%%:*}" 2>&1 &
+    pids+=($!)
+  done
+  for i in "${!pids[@]}"; do
+    if wait "${pids[$i]}"; then echo "ok    ${names[$i]}"
+    else echo "FAIL  ${names[$i]}"; tail -n 60 "$logs/${names[$i]}" | sed 's/^/      /'; failed=1; fi
+  done
+}
+
+# Alone first: it records the sources. On a cold store, commands started together would supersede
+# each other and fail (wiki/blood-issues.md).
+together "check: blood check"
+[ $failed = 0 ] || { echo "gate: red (logs in $logs)"; exit 1; }
+together \
+  "embed: scripts/embed.mjs --check" \
+  "boundaries: scripts/test-boundaries.mjs" \
+  "lint: blood lint" \
+  "test: blood test" \
+  "build: blood build hemadoc.app.main -o dist/hemadoc"
+[ $failed = 0 ] || { echo "gate: red (logs in $logs)"; exit 1; }
+
+# These use the binary built above. The last one builds this repository's own site.
+together \
+  "cli: scripts/test-cli dist/hemadoc" \
+  "site: scripts/test-site.mjs dist/hemadoc" \
+  "themes: scripts/test-themes.mjs dist/hemadoc" \
+  "serve: scripts/test-serve.mjs dist/hemadoc" \
+  "fuzz: scripts/test-fuzz.mjs dist/hemadoc" \
+  "self: dist/hemadoc build --strict --out dist/site" \
+  "wiki: dist/hemadoc check --strict --config wiki/hemadoc.toml"
+[ $failed = 0 ] || { echo "gate: red (logs in $logs)"; exit 1; }
+echo "gate: green"

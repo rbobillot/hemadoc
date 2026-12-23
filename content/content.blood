@@ -1,0 +1,196 @@
+/// The `content.json` contract. Themes depend on this and on nothing else. Changing the meaning
+/// or removing a field requires a new `SCHEMA`; adding an optional field doesn't.
+namespace hemadoc.content
+
+/// Version of the document shape, written as `schema`.
+pub const SCHEMA: u64 = 1
+
+/// Everything a theme needs to draw a site.
+@derive(std.Json, Eq)
+pub struct Site {
+    pub schema: u64
+    pub generator: str
+    pub title: str
+    pub description: str
+    pub repository: Repository
+    pub home: Home
+    pub navigation: Vec<Group>
+    pub pages: Vec<Page>
+    pub assets: Vec<Asset>
+    pub checks: Vec<Check>
+    pub theme: Theme
+}
+
+/// Where the sources live. Both fields are empty when no GitHub repository is known, and then no
+/// source link exists anywhere in the document.
+@derive(std.Json, Eq)
+pub struct Repository {
+    /// `https://github.com/owner/name`, or empty.
+    pub url: str = ""
+    /// The tag or full commit every source link is pinned to, or empty.
+    pub revision: str = ""
+}
+
+/// The landing page. `page` names the page whose article follows the hero.
+@derive(std.Json, Eq)
+pub struct Home {
+    pub page: str
+    pub start: Option<Link>
+    pub cards: Vec<Card>
+}
+
+@derive(std.Json, Eq)
+pub struct Link {
+    pub label: str
+    pub href: str
+}
+
+@derive(std.Json, Eq)
+pub struct Card {
+    pub title: str
+    pub text: str
+    pub href: str
+}
+
+/// One sidebar section, in reading order.
+@derive(std.Json, Eq)
+pub struct Group {
+    pub title: str
+    pub items: Vec<Item>
+}
+
+/// A link to a page. `page` is a `Page.id`.
+@derive(std.Json, Eq)
+pub struct Item {
+    pub title: str
+    pub page: str
+}
+
+@derive(std.Json, Eq)
+pub struct Page {
+    /// Stable identifier: the output path without `.html`.
+    pub id: str
+    /// Output path relative to the site root, such as `docs/install.html`.
+    pub path: str
+    pub title: str
+    pub description: str
+    /// Repository path of the Markdown file.
+    pub source: str
+    /// Pinned link to that file, or empty.
+    pub source_url: str
+    /// Sanitized article HTML. A snippet appears as
+    /// `<hd-snippet data-id="s1"><pre><code>..</code></pre></hd-snippet>`, so a theme that
+    /// replaces nothing still shows readable code.
+    pub html: str
+    pub headings: Vec<Heading>
+    pub snippets: Vec<Snippet>
+    /// Plain text of the article without code, for search.
+    pub text: str
+}
+
+@derive(std.Json, Eq)
+pub struct Heading {
+    pub level: u64
+    pub id: str
+    pub text: str
+}
+
+@derive(std.Json, Eq)
+pub struct Snippet {
+    pub id: str
+    /// The first word of the fence's info string, or empty.
+    pub language: str
+    /// The exact text a copy button must copy.
+    pub code: str
+    /// `code` as escaped HTML with `<span class="tok-..">` runs.
+    pub html: str
+    pub source: Option<SnippetSource>
+    /// Why there is no `source`, or empty when there is one.
+    pub reason: str
+}
+
+/// `Exact`: the lines are the snippet. `Example`: a configured mapping to a fuller version.
+@derive(std.Json, Eq, Copy)
+pub enum SourceKind {
+    @std.Json(rename: "exact") Exact
+    @std.Json(rename: "example") Example
+}
+
+@derive(std.Json, Eq)
+pub struct SnippetSource {
+    pub kind: SourceKind
+    pub path: str
+    pub start: u64
+    pub end: u64
+    pub url: str
+}
+
+/// A repository file to publish unchanged at `path`.
+@derive(std.Json, Eq)
+pub struct Asset {
+    pub source: str
+    pub path: str
+}
+
+@derive(std.Json, Eq, Copy)
+pub enum Severity {
+    @std.Json(rename: "info") Info
+    @std.Json(rename: "warning") Warning
+}
+
+/// One line of the build report.
+@derive(std.Json, Eq)
+pub struct Check {
+    pub severity: Severity
+    /// Stable machine name, such as `snippet-ambiguous`.
+    pub code: str
+    pub page: str
+    pub message: str
+}
+
+/// Theme settings from the config, passed through untouched. The files that `logo` and `css` name
+/// are among the assets.
+@derive(std.Json, Eq)
+pub struct Theme {
+    pub preset: str = "grove"
+    pub options: Vec<Setting> = []
+}
+
+@derive(std.Json, Eq)
+pub struct Setting {
+    pub key: str
+    pub value: str
+}
+
+/// The document as `content.json` text.
+pub fn encode(site: Site) -> str { std.json.encode<Site>(site) }
+
+pub enum DecodeError {
+    /// Not JSON, or a required field is missing or has the wrong type.
+    Invalid { field: str, expected: str }
+    /// Written by an incompatible version.
+    Schema { found: u64 }
+}
+
+@derive(std.Json, Copy)
+priv struct Header { priv schema: u64 }
+
+/// Read `content.json`, checking `schema` before anything else so a newer document reports its
+/// version instead of a confusing missing field.
+pub fn decode(text: str) -> Site fails { DecodeError } {
+    let header = try { std.json.decode<Header>(text)? } catch {
+        std.json.Bad { field, expected, .. } => fail DecodeError.Invalid { field: field ?? "", expected }
+    }
+    if header.schema != SCHEMA { fail DecodeError.Schema { found: header.schema } }
+    try { std.json.decode<Site>(text)? } catch {
+        std.json.Bad { field, expected, .. } => fail DecodeError.Invalid { field: field ?? "", expected }
+    }
+}
+
+/// The page with this id.
+pub fn Site.page(site: Site, id: str) -> Option<view Page> {
+    for i in 0..site.pages.len() {
+        if site.pages[i].id == id { return site.pages.get_view(i) }
+    }
+    .None
+}
