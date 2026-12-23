@@ -73,6 +73,7 @@ The build fails when the mapping no longer holds.
 | [Preview on your machine](docs/preview.md) that reloads while you edit | Done |
 | [A skill](docs/agents.md) that teaches your agent to set up a site | Done |
 | [A graph of the docs, `llms.txt` and the Markdown of each page](docs/agents.md#files-an-agent-can-read), for agents | Done |
+| [Copy a page for your own agent](docs/agents.md#copy-a-page-for-your-agent) | Done |
 | API reference, versioned docs | Planned |
 
 ## Contributing

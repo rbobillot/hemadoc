@@ -211,6 +211,8 @@ After a change to code that the docs quote, run `hemadoc check`. A snippet that 
 
 ## 6. Find the right page
 
+Readers can give a page to their own agent with the **Copy for an agent** button of the built-in presets; there is nothing to set up, and nothing is sent.
+
 Every build writes `_site/llms.txt`, one line per page in reading order, and `_site/graph.json`, one line per link, path or quote that a page writes. Read them before many pages, and after a change to a file, find the pages to update:
 
 ```sh

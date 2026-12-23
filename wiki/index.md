@@ -21,6 +21,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | Change how a site looks, or search | [modules/theme.md](modules/theme.md) |
 | Change `content.json` | [modules/content.md](modules/content.md) |
 | Change the graph, `llms.txt` or the published Markdown | [decision 10](decisions/0010-files-for-agents.md) |
+| Change what a reader copies for an agent | [decision 12](decisions/0012-copy-for-an-agent.md) |
 | Know what a build may delete, and what stops it | [decision 8](decisions/0008-output-folder.md) |
 | Accept a new input, or loosen a rule about HTML, SVG, paths or symbolic links | [security.md](security.md) |
 | Understand a warning, a snippet without a link, a refused `--out`, or a failed build | [report.md](report.md) |
@@ -47,6 +48,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | [0009](decisions/0009-theme-files.md) | The core publishes the logo and stylesheet, not the theme |
 | [0010](decisions/0010-files-for-agents.md) | The graph and the other files for agents |
 | [0011](decisions/0011-theme-commands.md) | A theme command runs on a throwaway copy of the site |
+| [0012](decisions/0012-copy-for-an-agent.md) | A reader copies a page for their own agent |
 
 ## What we learned
 

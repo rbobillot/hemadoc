@@ -106,11 +106,12 @@ priv fn landing(theme: Theme, site: hemadoc.content.Site, readme: Option<u64>) -
         out.push_str("</ul></section>")
     }
     if readme is .Some(i) {
+        out.push_str("<div class=\"wrap overview for-agent\"><div class=\"crumbs\">${agent_button("index.html", site.pages[i].source)}</div></div>")
         out.push_str("<article class=\"wrap overview article\">${article(site.pages[i])}</article>")
     }
     out.push_str("</main>")
     sidebar(mut out, theme, site, "index.html", "index")
-    finish(mut out)
+    finish(mut out, "index.html")
     out.to_str() ?? ""
 }
 
@@ -139,7 +140,7 @@ priv fn document(theme: Theme, site: hemadoc.content.Site, i: u64) -> str {
     if !page[0].source_url.is_empty() {
         out.push_str("<a class=\"source\" href=\"${esc(page[0].source_url)}\">${use_icon("github")}View source</a>")
     }
-    out.push_str("</div><article class=\"article\"><h1>${esc(title)}</h1>")
+    out.push_str("${agent_button(path, page[0].source)}</div><article class=\"article\"><h1>${esc(title)}</h1>")
     // Where the column has no room, the same list folds under the title.
     if !outline.is_empty() { out.push_str("<details class=\"outline-inline\"><summary>On this page</summary>$outline</details>") }
     out.push_str("${article(page[0])}</article>")
@@ -147,15 +148,21 @@ priv fn document(theme: Theme, site: hemadoc.content.Site, i: u64) -> str {
     out.push_str("</main>")
     if !outline.is_empty() { out.push_str("<nav class=\"outline\" aria-label=\"On this page\"><strong>On this page</strong>$outline</nav>") }
     out.push_str("</div>")
-    finish(mut out)
+    finish(mut out, path)
     out.to_str() ?? ""
+}
+
+/// `site.js` copies the published Markdown of the page, which `data-md` leads to, for a reader's
+/// own agent.
+priv fn agent_button(path: str, source: str) -> str {
+    "<button class=\"source agent needs-js\" id=\"hd:agent\" data-md=\"${esc(hemadoc.content.relative_url(path, source))}\" title=\"Copy this page as Markdown, marked as content, to give to your agent\">${use_icon("copy")}<span>Copy for an agent</span></button>"
 }
 
 // ---- Frame ---------------------------------------------------------------------------------------
 
-/// No inline script or style, and nothing from another host but images. Whatever slips through the
-/// sanitizer still can't run.
-const POLICY: str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https:; media-src 'self' https:; base-uri 'none'; form-action 'none'"
+/// No inline script or style, and nothing from another host but images and media. Scripts fetch
+/// from the site alone. Whatever slips through the sanitizer still can't run.
+const POLICY: str = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https:; media-src 'self' https:; base-uri 'none'; form-action 'none'"
 
 priv fn head(theme: Theme, site: hemadoc.content.Site, path: str, title: str, description: str) -> std.bytes.Bytes {
     let out = std.bytes.Bytes.with_capacity(32_768)
@@ -296,8 +303,9 @@ priv fn pager_link(path: str, item: hemadoc.content.Item, rel: str, label: str) 
     "<a rel=\"$rel\" href=\"${esc(hemadoc.content.relative_url(path, path_of(item.page)))}\"><small>$label</small>${esc(item.title)}</a>"
 }
 
-priv fn finish(mut out: std.bytes.Bytes) {
-    out.push_str("<footer class=\"foot\">Built with <a href=\"https://github.com/rbobillot/hemadoc\">hemadoc</a></footer>")
+/// `llms.txt` is where an agent starts: every build writes it at the root.
+priv fn finish(mut out: std.bytes.Bytes, path: str) {
+    out.push_str("<footer class=\"foot\">Built with <a href=\"https://github.com/rbobillot/hemadoc\">hemadoc</a> · For agents: <a href=\"${root_of(path)}llms.txt\">llms.txt</a></footer>")
     out.push_str("<dialog class=\"search\" id=\"hd:search\" aria-label=\"Search\"><form>${use_icon("search")}<input type=\"search\" placeholder=\"Search the docs\" aria-label=\"Search the docs\" autocomplete=\"off\" spellcheck=\"false\"><button type=\"button\" class=\"icon close\" aria-label=\"Close the search\">${use_icon("close")}</button></form><p role=\"status\"></p><ol></ol></dialog>")
     out.push_str("<div class=\"skip\" id=\"hd:live\" role=\"status\"></div></body></html>\n")
 }
