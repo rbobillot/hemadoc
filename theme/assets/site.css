@@ -114,13 +114,15 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 .sidebar summary svg { width: 15px; margin-left: auto; color: var(--soft); transition: transform .2s }
 .sidebar [open] > summary svg { transform: rotate(90deg) }
 .sidebar ul { margin: 2px 0 10px 14px; padding: 0 0 0 7px; border-left: 1px solid var(--border); list-style: none }
-.sidebar a { color: var(--soft); font-weight: 560; text-decoration: none }
+.sidebar a { color: var(--soft); font-weight: 560; text-decoration: none; scroll-margin-block: 80px }
 .sidebar :is(a, summary):hover { background: var(--tint); color: var(--accent) }
 .sidebar a[aria-current] { background: var(--mint); color: var(--accent); font-weight: 700; box-shadow: -8px 0 0 -5px var(--accent) }
 /* The sidebar clips a shadow of its direct children. */
 .sidebar > a[aria-current] { box-shadow: none }
 .sidebar :is(a, summary):focus-visible { outline-offset: -3px }
 .sidebar > a { margin-bottom: 4px; color: var(--ink); font-weight: 700 }
+.sidebar > a svg { width: 15px; margin-left: auto; color: var(--soft) }
+.sidebar .more { padding: 7px 10px; color: var(--soft); font-size: 13px }
 .sidebar .close { display: none }
 .outline { font-size: 13px }
 .outline strong { display: block; margin: 8px 11px 10px; color: var(--accent); font: 650 12px var(--mono); letter-spacing: .08em; text-transform: uppercase }

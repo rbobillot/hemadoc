@@ -16,13 +16,14 @@ xdg-open dist/site/index.html
 
 - The action on GitHub itself. The image was run locally the way GitHub runs it.
 - arm64, macOS, Safari and Firefox.
-- Sites over 1,000 pages. Every page repeats the sidebar, so output grows with the square of the page count.
+- Sites over 3,000 pages.
 
 **Decisions to check:**
 
 - Short, ambiguous or edited snippets get no link ([decision 3](decisions/0003-source-links.md)). In a 60-page documentation tree, 3 of 290 snippets were linked.
 - An SVG file that could run script is left out, with a warning. So is any SVG with a DOCTYPE line, which Graphviz and Inkscape write. Deleting that line fixes it.
 - Only `github.com` repositories get source links.
+- On sites over 300 pages, a page lists its own section and links to the others.
 - A checkout with CRLF line endings gets no snippet links.
 
 **Blocked:** nothing. Nothing was published: no release, tag, package, image or Pages site.
@@ -30,7 +31,7 @@ xdg-open dist/site/index.html
 **Next:**
 
 1. Run the action in a test repository, then decide on a first release.
-2. Share the sidebar between pages, so that large sites stay small.
-3. A logo and custom CSS for the built-in presets.
+2. A logo and custom CSS for the built-in presets.
+3. Compress or split the search index of large sites.
 
 The rest is in the [backlog](backlog.md).
