@@ -32,7 +32,9 @@ async function connect(name, binary, args, env, path = '') {
   }
   const call = (method, params = {}, sessionId) => new Promise((done, fail) => {
     // A page can wait for something that never comes. Say which call it was instead of hanging.
-    const late = setTimeout(() => fail(new Error(`no answer in 15 s: ${method} ${JSON.stringify(params).slice(0, 200)}`)), 15_000)
+    // Opening a tab checks nothing, and a busy CI machine can take long over it.
+    const seconds = method.startsWith('Target.') ? 60 : 15
+    const late = setTimeout(() => fail(new Error(`no answer in ${seconds} s: ${method} ${JSON.stringify(params).slice(0, 200)}`)), seconds * 1000)
     waiting.set(++last, { done: value => { clearTimeout(late); done(value) }, fail: error => { clearTimeout(late); fail(error) } })
     socket.send(JSON.stringify({ id: last, method, params, sessionId }))
   })

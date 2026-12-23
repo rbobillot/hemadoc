@@ -25,7 +25,8 @@ Use the first that works:
    <!-- x-release-please-end -->
 
    For another command, replace `build`. `serve` does not work in Docker.
-3. [Build it from source](https://github.com/rbobillot/hemadoc/blob/main/CONTRIBUTING.md#set-up). Linux, or macOS with Apple silicon.
+3. [Download the program](https://github.com/rbobillot/hemadoc#download-the-program), for Linux or macOS with Apple silicon, and check its SHA-256 as shown there.
+4. [Build it from source](https://github.com/rbobillot/hemadoc/blob/main/CONTRIBUTING.md#set-up).
 
 ## Before the first publication: a knowledge base
 

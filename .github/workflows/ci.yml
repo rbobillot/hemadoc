@@ -52,6 +52,9 @@ jobs:
       - run: scripts/install-blood && echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
       - run: blood pkg fetch
       - run: scripts/gate
+      # The release packs this binary, so try the packing here too.
+      - if: runner.os == 'macOS'
+        run: scripts/package dist/hemadoc macos-arm64
   image:
     strategy:
       fail-fast: false
@@ -65,3 +68,8 @@ jobs:
           persist-credentials: false
       - run: docker build -t hemadoc .
       - run: scripts/test-image hemadoc
+      # As in the release: the binary of the image, run on the machine itself.
+      - run: |
+          docker create --name packed hemadoc
+          docker cp packed:/usr/local/bin/hemadoc dist/hemadoc
+          scripts/package dist/hemadoc "linux-$(dpkg --print-architecture)"

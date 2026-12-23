@@ -91,6 +91,10 @@ The first run of the site test in Safari showed that a search field there keeps 
 
 The README starts with the Action and Docker before a source build, the sidebar has a reading order, and an image replaces a Mermaid block the site showed as code.
 
+## [2026-12-23] build | Binaries on releases
+
+A release attaches one archive and its SHA-256 for Linux x86-64, Linux arm64 and macOS arm64 (#63). The Linux ones are the binaries of the images: they need only glibc 2.34.
+
 ## [2026-12-23] fix | Images of dot folders on GitHub Pages
 
 An image, logo or stylesheet below a dot name is published under `dot-` (#46), because the upload action of the Pages recipe leaves dot names out. The test removes what that action leaves out.
