@@ -62,6 +62,10 @@ With `preset = "none"`, options reach the custom theme unchecked. Only `logo` an
 
 Edit `theme/assets/`, then run `scripts/embed.mjs`, then build. Never edit `theme/assets.blood`. More in [modules/theme.md](modules/theme.md).
 
+## Change what users type
+
+A command, a flag, a configuration key, a theme option, a report code or an input of the action: see whether `skills/hemadoc/SKILL.md` should say it. The `skill` step of the gate fails when the skill names something that is gone. It does not notice something new.
+
 ## Add a configuration key
 
 1. In `core/config.blood`, add a field with a default to `Config`, the key to the list given to `only_keys` (space on both sides), and the read in `parse_config`.

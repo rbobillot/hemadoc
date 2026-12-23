@@ -71,6 +71,7 @@ The build fails when the mapping no longer holds.
 | [Two presets, and themes in JavaScript](docs/themes.md) | Done |
 | [Check the docs against the code](docs/check.md), on their own or in CI | Done |
 | [Preview on your machine](docs/preview.md) that reloads while you edit | Done |
+| [A skill](docs/agents.md) that teaches your agent to set up a site | Done |
 | API reference, versioned docs | Planned |
 
 ## Contributing

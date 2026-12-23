@@ -25,6 +25,7 @@ If a link step reports `TLS definition ... mismatches`, set `BLOOD_CPU=generic`.
 | `core/` | Markdown, links, snippets, navigation. No I/O of its own | `content` |
 | `theme/` | HTML, CSS and JavaScript of the built-in presets. After editing `theme/assets/`, run `scripts/embed.mjs` | `content` |
 | `app/` | Command line, git, disk | all of them |
+| `skills/` | The skill that teaches a user's agent to use hemadoc. Name only what exists: the gate checks it | |
 | `scripts/` | The gate and its parts | |
 | `wiki/` | Decisions, lessons, status | |
 
