@@ -65,7 +65,7 @@ docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc
 
 <!-- x-release-please-end -->
 
-The site is in `_site`. The tag `latest` is the last release, and `main` the current state of the repository.
+The site is in `_site`. The tag `latest` is the last release, and `main` is for trying changes before a release.
 
 The other commands work the same way: add `check` at the end, for example. `serve` does not, because it answers only its own machine, which here is the container.
 

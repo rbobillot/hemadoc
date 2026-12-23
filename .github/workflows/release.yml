@@ -19,14 +19,31 @@ jobs:
       issues: write
       pull-requests: write
     outputs:
-      tag: ${{ steps.release.outputs.release_created == 'true' && steps.release.outputs.version || 'main' }}
-      sha: ${{ steps.release.outputs.release_created == 'true' && steps.release.outputs.sha || github.sha }}
+      tag: ${{ steps.image.outputs.tag }}
+      sha: ${{ steps.image.outputs.sha }}
     steps:
       - id: release
         uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           config-file: .github/release-please-config.json
           manifest-file: .github/release-please-manifest.json
+      # A rerun creates no release, so the tag of this commit also tells that it is one.
+      - id: image
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+          SHA: ${{ steps.release.outputs.sha }}
+        run: |
+          tag=$VERSION sha=$SHA
+          if [ -z "$tag" ]; then
+            sha=$GITHUB_SHA
+            version=$(gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/.github/release-please-manifest.json?ref=$sha" | jq -er '."."')
+            released=$(gh api "repos/$GITHUB_REPOSITORY/commits/v$version" --jq .sha)
+            if [ "$released" = "$sha" ]; then tag=$version; else tag=main; fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
   image:
     needs: release-please
     strategy:
