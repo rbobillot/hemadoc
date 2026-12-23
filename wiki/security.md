@@ -29,7 +29,7 @@ Tests in `*_tests.blood` are named by title. `scripts/test-cli` has no titles, s
 | The output folder | Marker, `.git` check and `check_sources`. [Decision 8](decisions/0008-output-folder.md) | `a git repository is never emptied, even with the marker`, `a build deleted its own source` |
 | `hemadoc.toml` | Unknown keys refused, repository name checked, `logo` and `css` must be tracked | `mistakes are named`, `a logo and a stylesheet are published for the theme` |
 | The `origin` URL | `github_name` accepts github.com only and drops the user part, which can hold a token | `a user, a default port and www do not change the origin` |
-| Text in messages | `printable` removes control and reordering characters, so a CI log takes no command | `repository text cannot command a terminal or a CI log`, `a file name wrote a command`, `the configuration wrote a CI command` |
+| Text in messages | `printable` removes control and reordering characters, so a CI log takes no command | `repository text cannot command a terminal or a CI log`, `a file name wrote a command`, `a control character reached the terminal`, `the configuration wrote a CI command` |
 | Git trees | `Checkout.pin` opens only folders of tracked files | `a repeating tree stalls the build` |
 | Size and nesting | Named limits at the top of `core/site.blood`, `core/raw_html.blood`, `core/article.blood` and `core/highlight.blood` | `deeply nested input stays bounded and balanced`, `a tag keeps its first 64 attributes`. `hostile repetition takes linear time` checks results and measures no time |
 | Chosen hash keys | `std.SecureMap` in the core, with a random key from `load` | No test |
@@ -44,7 +44,6 @@ Behind all this, the built-in themes set a content security policy (`POLICY` in 
 
 ## Known gaps
 
-- **`printable` on the page name in `report`.** Removed on purpose at `961980d`, `scripts/test-cli` stayed green. It fails without the call in `main` or on the message of a check.
 - **`tracked` in `read_tracked` and `check_tracked` is only a name.** They check the path, links and size, not the index. Callers must pass paths that came from `Checkout.files`. The one exception is the configuration file, which may be untracked.
 - `app/` uses plain `Map` with repository paths as keys (`Checkout.pin`, `check_paths`, `Output`). Only the core uses `std.SecureMap`.
 - A `[[feature]]` link that starts with `https://` skips `Links.resolve`. The theme escapes it, and no other scheme is accepted (`home_of` in `core/site.blood`).
