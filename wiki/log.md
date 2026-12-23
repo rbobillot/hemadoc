@@ -94,3 +94,7 @@ The README starts with the Action and Docker before a source build, the sidebar 
 ## [2026-12-23] build | Binaries on releases
 
 A release attaches one archive and its SHA-256 for Linux x86-64, Linux arm64 and macOS arm64 (#63). The Linux ones are the binaries of the images: they need only glibc 2.34.
+
+## [2026-12-23] fix | The Linux binary ran only with glibc 2.36
+
+0.3.0 shipped saying 2.34, checked by reading version names. RELR relocations add `GLIBC_ABI_DT_RELR`, which has no number. The image now builds with `BLOOD_NO_RELR=1`, and `scripts/package` runs the binary on a glibc 2.34 system.

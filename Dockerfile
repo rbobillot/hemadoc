@@ -14,6 +14,8 @@ COPY app app
 COPY examples/blood-theme examples/blood-theme
 # The image runs on other machines than the one that builds it.
 ENV BLOOD_CPU=generic
+# The release attaches this binary. With RELR relocations it would need glibc 2.36, not 2.34.
+ENV BLOOD_NO_RELR=1
 RUN blood pkg fetch && blood build hemadoc.app.main -o /hemadoc
 
 FROM gcr.io/distroless/base-debian13@sha256:923cd61432dc06a56a66d41059814c462411d341c2e5aec92f3f281667a6dd69
