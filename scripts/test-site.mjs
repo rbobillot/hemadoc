@@ -128,6 +128,11 @@ part(async () => {
   await tab.open(base + 'docs/deep/er/page.html')
   check('mode: remembered', await tab.evaluate(`return document.documentElement.dataset.mode`) === 'dark')
   check('outline: a page too short to scroll marks nothing below the line', await tab.evaluate(`return document.documentElement.scrollHeight > innerHeight || !document.querySelector('.outline li:last-child [aria-current], .outline a:last-child[aria-current]')`))
+  // A low window: the last sidebar entry is out of sight until the page brings it in.
+  await tab.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 300, deviceScaleFactor: 1, mobile: false })
+  await tab.open(base + 'docs/hostile.html')
+  check('sidebar: shows the current page and leaves the document at its top', await tab.evaluate(`const bar = document.querySelector('.sidebar').getBoundingClientRect(), here = document.querySelector('.sidebar [aria-current]').getBoundingClientRect(); return scrollY === 0 && here.top >= bar.top && here.bottom <= bar.bottom`))
+  await tab.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false })
   await tab.open(base + 'docs/guide.html')
   await tab.evaluate('scrollTo(0, 99999)')
   check('outline: marks a section', await wait(tab, `document.querySelector('.outline [aria-current]')`))
@@ -147,6 +152,13 @@ part(async () => {
   await tab.close()
 })
 
+part(async () => {
+  const tab = await browser.tab({ width: 390, height: 260, phone: true })
+  await tab.open(base + 'docs/deep/er/page.html')
+  await tab.evaluate(`document.querySelector('[popovertarget="hd:nav"]').click()`)
+  check('phone: the menu opens at the current page', await wait(tab, `(() => { const here = document.querySelector('.sidebar [aria-current]').getBoundingClientRect(); return here.height > 0 && document.querySelector('.sidebar').scrollTop > 0 && here.top >= 0 && here.bottom <= innerHeight })()`))
+  await tab.close()
+})
 part(async () => {
   const tab = await browser.tab({ width: 1280 })
   await tab.send('Emulation.setScriptExecutionDisabled', { value: true })

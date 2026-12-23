@@ -21,6 +21,11 @@ const PALETTES: Vec<str> = ["green", "violet", "ember", "crimson"]
 const ASSETS: str = "hemadoc-assets"
 /// More pages than this and only the current sidebar section starts open.
 const SMALL_SITE: u64 = 30
+/// More pages than this and a page lists only its own section. All sections on all pages would make
+/// the site grow with the square of its page count.
+const LARGE_SITE: u64 = 300
+/// In a large site, how many neighbours a page lists on each side: pages, and also sections.
+const NEIGHBOURS: u64 = 50
 
 /// Read the theme settings. An unknown preset, option or value is refused by name.
 pub fn Theme.new(site: hemadoc.content.Site) -> Theme fails { ThemeError } {
@@ -173,7 +178,7 @@ priv fn header(mut out: std.bytes.Bytes, site: hemadoc.content.Site, path: str, 
     let current = group_of(site, id)
     for i in 0..site.navigation.len() {
         if i >= 4 { break }
-        let target = path_of(site, site.navigation[i].items[0].page)
+        let target = path_of(site.navigation[i].items[0].page)
         let mark: str = if site.navigation[i].title == current { " aria-current=\"true\"" } else { "" }
         out.push_str("<a href=\"${esc(hemadoc.content.relative_url(path, target))}\"$mark>${esc(site.navigation[i].title)}</a>")
     }
@@ -190,17 +195,52 @@ priv fn sidebar(mut out: std.bytes.Bytes, theme: Theme, site: hemadoc.content.Si
     out.push_str("<nav class=\"sidebar\" id=\"hd:nav\" popover aria-label=\"Pages\"><button class=\"icon close\" popovertarget=\"hd:nav\" popovertargetaction=\"hide\" aria-label=\"Close the menu\">${use_icon("close")}</button>")
     let home: str = if path == "index.html" { " aria-current=\"page\"" } else { "" }
     out.push_str("<a href=\"${esc(hemadoc.content.relative_url(path, "index.html"))}\"$home>Overview</a>")
-    for group in site.navigation {
-        let here = false
-        for item in group.items { if item.page == id { here = true } }
-        out.push_str("<details${if here || theme.open_all { " open" } else { "" }}><summary>${esc(group.title)}${use_icon("next")}</summary><ul>")
-        for item in group.items {
-            let mark: str = if item.page == id { " aria-current=\"page\"" } else { "" }
-            out.push_str("<li><a href=\"${esc(hemadoc.content.relative_url(path, path_of(site, item.page)))}\"$mark>${esc(item.title)}</a></li>")
+    let large = site.pages.len() > LARGE_SITE
+    let current = place_of(site, id)
+    let near: u64 = if current is .Some((g, _)) { g } else { 0 }
+    let skipped: u64 = 0
+    for g in 0..site.navigation.len() {
+        if large && g > 0 && (g + NEIGHBOURS < near || g > near + NEIGHBOURS) { skipped += 1; continue }
+        push_skipped(mut out, mut skipped)
+        let group = site.navigation[g]
+        let at = group.items.len()
+        if large { if current is .Some((mine, i)) { if mine == g { at = i } } }
+        else { for i in 0..group.items.len() { if group.items[i].page == id { at = i } } }
+        let here = at < group.items.len()
+        if large && !here {
+            out.push_str("<a href=\"${esc(hemadoc.content.relative_url(path, path_of(group.items[0].page)))}\">${esc(group.title)}${use_icon("next")}</a>")
+            continue
         }
+        let from: u64 = if large && at > NEIGHBOURS { at - NEIGHBOURS } else { 0 }
+        let to: u64 = if large && at + NEIGHBOURS < group.items.len() { at + NEIGHBOURS + 1 } else { group.items.len() }
+        out.push_str("<details${if here || theme.open_all { " open" } else { "" }}><summary>${esc(group.title)}${use_icon("next")}</summary><ul>")
+        if from > 0 { out.push_str(sidebar_link(path, group.items[0], id)) }
+        if from > 1 { out.push_str("<li class=\"more\">${from - 1} more</li>") }
+        for i in from..to { out.push_str(sidebar_link(path, group.items[i], id)) }
+        if to < group.items.len() { out.push_str("<li class=\"more\">${group.items.len() - to} more</li>") }
         out.push_str("</ul></details>")
     }
+    push_skipped(mut out, mut skipped)
     out.push_str("</nav>")
+}
+
+/// Section and position of the first entry for a page.
+priv fn place_of(site: hemadoc.content.Site, id: str) -> Option<(u64, u64)> {
+    for g in 0..site.navigation.len() {
+        for i in 0..site.navigation[g].items.len() { if site.navigation[g].items[i].page == id { return .Some((g, i)) } }
+    }
+    .None
+}
+
+/// Say how many sections were left out here, if any.
+priv fn push_skipped(mut out: std.bytes.Bytes, mut count: u64) {
+    if count > 0 { out.push_str("<p class=\"more\">$count more</p>") }
+    count = 0
+}
+
+priv fn sidebar_link(path: str, item: hemadoc.content.Item, id: str) -> str {
+    let mark: str = if item.page == id { " aria-current=\"page\"" } else { "" }
+    "<li><a href=\"${esc(hemadoc.content.relative_url(path, path_of(item.page)))}\"$mark>${esc(item.title)}</a></li>"
 }
 
 /// Links to the sections as a list, or empty when there is nothing to choose from.
@@ -217,19 +257,32 @@ priv fn outline_of(page: hemadoc.content.Page) -> str {
 }
 
 priv fn pager(mut out: std.bytes.Bytes, site: hemadoc.content.Site, path: str, id: str) {
-    let order: Vec<hemadoc.content.Item> = []
-    for group in site.navigation { for item in group.items { order.push(item.clone()) } }
-    let at: u64 = 0
-    while at < order.len() && order[at].page != id { at += 1 }
-    if at == order.len() || order.len() < 2 { return }
+    let before: str = ""
+    let after: str = ""
+    let found = false
+    let last: Option<(u64, u64)> = .None
+    for g in 0..site.navigation.len() {
+        for i in 0..site.navigation[g].items.len() {
+            if found {
+                if after.is_empty() { after = pager_link(path, site.navigation[g].items[i], "next", "Next") }
+                break
+            }
+            if site.navigation[g].items[i].page == id {
+                found = true
+                if last is .Some((a, b)) { before = pager_link(path, site.navigation[a].items[b], "prev", "Previous") }
+            }
+            last = .Some((g, i))
+        }
+    }
+    if !found || (before.is_empty() && after.is_empty()) { return }
     out.push_str("<nav class=\"pager\" aria-label=\"Previous and next page\">")
-    if at > 0 { out.push_str(pager_link(site, path, order[at - 1], "prev", "Previous")) }
-    if at + 1 < order.len() { out.push_str(pager_link(site, path, order[at + 1], "next", "Next")) }
+    out.push_str(before)
+    out.push_str(after)
     out.push_str("</nav>")
 }
 
-priv fn pager_link(site: hemadoc.content.Site, path: str, item: hemadoc.content.Item, rel: str, label: str) -> str {
-    "<a rel=\"$rel\" href=\"${esc(hemadoc.content.relative_url(path, path_of(site, item.page)))}\"><small>$label</small>${esc(item.title)}</a>"
+priv fn pager_link(path: str, item: hemadoc.content.Item, rel: str, label: str) -> str {
+    "<a rel=\"$rel\" href=\"${esc(hemadoc.content.relative_url(path, path_of(item.page)))}\"><small>$label</small>${esc(item.title)}</a>"
 }
 
 priv fn finish(mut out: std.bytes.Bytes) {
@@ -281,9 +334,8 @@ priv fn name_of(path: str) -> str {
     parts[parts.len() - 1].clone()
 }
 
-priv fn path_of(site: hemadoc.content.Site, id: str) -> str {
-    if site.page(id) is .Some(page) { page.path.clone() } else { "index.html" }
-}
+/// A page's id is its path without `.html`.
+priv fn path_of(id: str) -> str { "$id.html" }
 
 priv fn group_of(site: hemadoc.content.Site, id: str) -> str {
     for group in site.navigation { for item in group.items { if item.page == id { return group.title.clone() } } }

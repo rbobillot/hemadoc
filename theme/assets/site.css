@@ -121,6 +121,8 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 .sidebar > a[aria-current] { box-shadow: none }
 .sidebar :is(a, summary):focus-visible { outline-offset: -3px }
 .sidebar > a { margin-bottom: 4px; color: var(--ink); font-weight: 700 }
+.sidebar > a svg { width: 15px; margin-left: auto; color: var(--soft) }
+.sidebar .more { margin: 0; padding: 7px 10px; color: var(--soft); font-size: 13px }
 .sidebar .close { display: none }
 .outline { font-size: 13px }
 .outline strong { display: block; margin: 8px 11px 10px; color: var(--accent); font: 650 12px var(--mono); letter-spacing: .08em; text-transform: uppercase }
