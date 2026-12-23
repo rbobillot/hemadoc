@@ -15,3 +15,12 @@ For each finding:
 Then ask the same reviewer to look at the fixes. Stop after three rounds. Park what is left in `wiki/backlog.md` with its evidence.
 
 Merge when the gate and CI are green and no finding is open.
+
+## After the merge
+
+Remove what the change left on the machine:
+
+1. `git worktree remove PATH` for its worktree. Git refuses when a file is not committed: look at the file, do not force.
+2. `git branch -D NAME` for the local branch, only when GitHub says the pull request is merged.
+
+Copies for experiments go in `.tmp/` inside the worktree, which git ignores, so step 1 removes them too. The test scripts delete their own folder when they pass.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run the built binary against real git repositories. Usage: scripts/test-cli BINARY
-# Work happens in a new temporary directory, which is left there for inspection.
+# Work happens in a new temporary directory, which stays there when a check fails.
 set -euo pipefail
 hemadoc=$(realpath "$1")
 work=$(mktemp -d "${TMPDIR:-/tmp}/hemadoc-cli.XXXXXX")
@@ -251,4 +251,5 @@ HEMADOC_STRICT=true fails "2 warnings with --strict" build --root "$repo" --out 
 HEMADOC_STRICT=false "$hemadoc" build --root "$repo" --out "$work/loose" --revision "" >/dev/null 2>&1 || die "a loose build must pass"; ok
 
 fails "not in a readable git repository" build --root "$work/mine" --out "$work/no"
+cd / && rm -r -- "$work" </dev/null
 echo "ok: test-cli ($passed checks)"

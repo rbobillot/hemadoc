@@ -16,7 +16,7 @@ checked: 7bd4d5f
 - A test suite that passes at once proves nothing yet. Breaking the theme on purpose showed that the phone overflow check could not fail.
 - `Fs.write` creates files with mode 0600. GitHub Pages refuses those, so output files are created explicitly.
 - A list of forbidden words did not keep script out of an SVG: a namespace prefix and two odd encodings got past it. Refuse what makes the trick possible (foreign namespaces, other encodings), not each spelling of it.
-- `/tmp` can be a RAM disk with a quota. Copies of the repository for experiments go under `.claude/worktrees/tmp`, which git ignores.
+- `/tmp` can be a RAM disk with a quota. Copies of the repository for experiments go in `.tmp/` of the worktree, which git ignores and which leaves with it. One night left 7 GB behind.
 - An exception to a security rule must be an exact match. "Accept the standard SVG DOCTYPE", written as a pattern, let a script in; three rounds of review found it. The exact match had a second hole, so the exception is gone.
 - A fix made in a hurry is new code. Escaping footnotes by scanning for fences broke code blocks in four ways; asking the parser where the code is broke none.
 - Run a page check on the page with the most features. The accessible-name check ran on a plain page and missed unnamed task checkboxes.

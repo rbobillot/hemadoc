@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Run `hemadoc serve` like someone editing their docs. Usage: scripts/test-serve.mjs BINARY
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { connect } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
@@ -224,5 +224,6 @@ try {
 } catch (error) { failures.push(error.stack) }
 
 if (failures.length) { console.error(`test-serve: ${failures.length} of ${checks} checks failed in ${work}\n${failures.join('\n')}`); process.exit(1) }
+rmSync(work, { recursive: true, force: true })
 console.log(`ok: test-serve (${checks} checks)`)
 process.exit(0)

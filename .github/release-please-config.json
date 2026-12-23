@@ -1,0 +1,20 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "f878d9c59cce1caa9768b924a3d5d7e6b1d7e77e",
+  "include-component-in-tag": false,
+  "bump-minor-pre-major": true,
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "package-name": "hemadoc",
+      "extra-files": [
+        "app/main.blood",
+        "app/package.blood",
+        "content/package.blood",
+        "core/package.blood",
+        "theme/package.blood",
+        "docs/deploy.md"
+      ]
+    }
+  }
+}

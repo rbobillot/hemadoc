@@ -42,4 +42,5 @@ together \
   "self: dist/hemadoc build --strict --out dist/site" \
   "wiki: dist/hemadoc check --strict --config wiki/hemadoc.toml"
 [ $failed = 0 ] || { echo "gate: red (logs in $logs)"; exit 1; }
+rm -r -- "$logs"
 echo "gate: green"

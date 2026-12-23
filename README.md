@@ -13,7 +13,7 @@
 </p>
 
 > [!NOTE]
-> hemadoc is young and has no release yet. The table below says what works.
+> hemadoc is young: expect changes between versions. The table below says what works.
 
 <p align="center">
   <img src="docs/assets/site.png" alt="A page made by hemadoc: sidebar, article, outline, and a code block that links to lines 1 to 24 of its source file" width="840">
@@ -67,7 +67,7 @@ The build fails when the mapping no longer holds.
 | Source links pinned to a commit or tag | Done |
 | Hostile Markdown, HTML and paths kept out | Done |
 | First theme: search, light and dark, phone layout, four palettes | Done |
-| [GitHub Action, Dockerfile and Pages recipe](docs/deploy.md) | Done, not released |
+| [GitHub Action, Dockerfile and Pages recipe](docs/deploy.md) | Done |
 | [Two presets, and themes in JavaScript](docs/themes.md) | Done |
 | [Check the docs against the code](docs/check.md), on their own or in CI | Done |
 | [Preview on your machine](docs/preview.md) that reloads while you edit | Done |

@@ -2,7 +2,7 @@
 // Use a built site like a reader would, in Chromium or Firefox. Usage: scripts/test-site.mjs BINARY
 // Set CHROMIUM to use another binary than `chromium`; HEMADOC_BROWSER=firefox to run in Firefox (FIREFOX: binary).
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { extname, join, resolve } from 'node:path'
@@ -280,4 +280,5 @@ await browser.close()
 server.close()
 for (const failure of failures) console.error(`FAIL ${failure}`)
 if (failures.length) { console.error(`test-site: ${failures.length} of ${checks} checks failed, in ${work}`); process.exit(1) }
+rmSync(work, { recursive: true, force: true })
 console.log(`ok: test-site (${checks} checks)`)

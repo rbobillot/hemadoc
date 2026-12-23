@@ -6,6 +6,8 @@ hemadoc writes plain files, so any static host works.
 
 In the repository, open **Settings**, then **Pages**, and choose **GitHub Actions** as the source. Then add `.github/workflows/docs.yml`:
 
+<!-- x-release-please-start-version -->
+
 ```yaml
 name: Docs
 on:
@@ -25,7 +27,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - uses: rbobillot/hemadoc@main
+      - uses: rbobillot/hemadoc@v0.0.1
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
@@ -33,15 +35,17 @@ jobs:
         uses: actions/deploy-pages@v5
 ```
 
-hemadoc has no release yet, so this follows `main`. The action compiles hemadoc on each run.
+The action compiles hemadoc on each run.
 
 To check pull requests without deploying, run the first two steps with `strict: true`:
 
 ```yaml
-      - uses: rbobillot/hemadoc@main
+      - uses: rbobillot/hemadoc@v0.0.1
         with:
           strict: true
 ```
+
+<!-- x-release-please-end -->
 
 | Input | Default | Meaning |
 |---|---|---|
