@@ -106,3 +106,7 @@ An image, logo or stylesheet below a dot name is published under `dot-` (#46), b
 ## [2026-12-23] fix | Output names that differ only in Unicode form
 
 `é` as one character or as two is one name on every platform (#53). `folded` normalizes with generated tables.
+
+## [2026-12-23] build | Blood 0.0.21
+
+No code changed. The site of the Blood repository, 420 files, is the same byte for byte as with 0.0.19. The [known problems](blood-issues.md) are still there.

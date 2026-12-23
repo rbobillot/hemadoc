@@ -1,13 +1,13 @@
 ---
 kind: record
-description: Problems in Blood 0.0.19 that cost time here, with how to reproduce and work around them.
+description: Problems in Blood 0.0.21 that cost time here, with how to reproduce and work around them.
 paths: [workspace.blood, scripts/gate, scripts/embed.mjs]
 checked: 7bd4d5f
 ---
 
 # Blood issues
 
-Seen with Blood 0.0.19.
+Reproduced with Blood 0.0.21, except the proxy: seen with 0.0.19 and not tried again.
 
 | Problem | Reproduce | Workaround |
 |---|---|---|
