@@ -230,7 +230,7 @@ has "$work/log" '::notice file=docs/check%2C 100%25.md,title=path-missing::`src/
 node -e 'const c=JSON.parse(require("fs").readFileSync(process.argv[1])).checks;if(!c.some(x=>x.code==="path-missing"&&x.severity==="info"&&x.source==="docs/check, 100%.md"))process.exit(1)' "$work/check.json" || die "the JSON report lacks a check"; ok
 fails "unknown format" check --root "$repo" --format xml
 # Repository text can't write a command, a terminal sequence or a second document.
-printf '# Odd\n\n[x](#a\302\233\342\200\25631mb)\n' >"$repo/docs/odd.md"
+printf '# Odd\n\n[x](#a\302\233\342\200\25631mb)\n' >"$repo/docs/odd"$'\342\200\256'".md"
 printf '# Y\n' >"$repo/docs/x"$'\n'"::error::y.md" && git -C "$repo" add docs
 for format in text json github; do
   "$hemadoc" check --root "$repo" --format "$format" >"$work/log" 2>&1
@@ -241,7 +241,7 @@ done
 ! grep -qE $'\302\233|\342\200\256' "$work/log" || die "a control character reached the terminal (content)"; ok
 "$hemadoc" check --root "$repo" --format json --strict >"$work/check.json" 2>/dev/null && die "a warning must fail with --strict"
 node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1]));if(!r.warnings||!r.checks.some(c=>c.message.includes("\u009b\u202e")))process.exit(1)' "$work/check.json" || die "the JSON report is not one exact document"; ok
-git -C "$repo" rm -qf docs/odd.md "docs/x"$'\n'"::error::y.md"
+git -C "$repo" rm -qf "docs/odd"$'\342\200\256'".md" "docs/x"$'\n'"::error::y.md"
 git -C "$repo" rm -qf "docs/check, 100%.md"
 
 # Strict builds fail on a warning, by flag or by the variable the action sets.

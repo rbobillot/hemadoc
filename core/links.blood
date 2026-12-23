@@ -1,6 +1,7 @@
-/// Where a Markdown link or image leads once the page is on the site. Every URL that reaches the
-/// output passes through `Links.resolve`: it is the only place that decides which schemes are
-/// allowed and what counts as inside the repository.
+/// Where a Markdown link or image leads once the page is on the site. Every URL in a
+/// document passes through `Links.resolve`: it is the only place that decides which schemes are
+/// allowed and what counts as inside the repository. A `[[feature]]` of the configuration may also
+/// name an `https://` address, see `home_of`.
 namespace hemadoc.core
 
 /// What the resolver knows about the repository.

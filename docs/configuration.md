@@ -40,7 +40,7 @@ A link to a document that is on the site opens its page. So does its full GitHub
 
 ## Source links
 
-A snippet of three or more lines links to its source when exactly one tracked file holds the same lines. For a snippet you shortened, name the full code:
+A snippet of three or more lines links to its source when the same lines are in exactly one place among the tracked files, Markdown aside. For a snippet you shortened, name the full code:
 
 ```toml
 [[example]]
