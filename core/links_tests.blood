@@ -70,6 +70,10 @@ test "only inert SVG is published" {
     assert !is_safe_svg("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"x\" [<!ATTLIST svg a CDATA \"b\">]><svg/>")
     assert !is_safe_svg("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"https://evil.example/a.dtd\"><svg/>")
     assert !is_safe_svg("<!DOCTYPE html><svg/>")
+    // A `>` inside a quoted name once hid an attribute list that adds `onload`.
+    assert !is_safe_svg("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" '\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">' [<!ATTLIST svg onload CDATA \"x\">]><svg/>")
+    assert !is_safe_svg("<!DOCTYPE svg [<!ATTLIST svg onload CDATA \"x\">]><svg/>")
+    assert is_safe_svg("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.0//EN\" \"http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd\"><svg/>")
     // HTML elements under any prefix need the XHTML namespace.
     assert !is_safe_svg("<svg xmlns:h=\"http://www.w3.org/1999/xhtml\"><h:iframe srcdoc=\"x\"/></svg>")
     // Encodings in which other bytes spell a tag: UTF-16 without a mark, and ISO-2022-JP.

@@ -132,6 +132,8 @@ pub fn github_name(url: str) -> str {
     let end = if scheme is .Some(_) { slash } else { std.text.find(rest, ":") ?? rest.len() }
     if end >= rest.len() || end > slash { return "" }
     let host = std.text.ascii_lower_str(rest[0..end].clone())
+    // Git ends the host at these, whatever follows.
+    if host.contains("?") || host.contains("#") || host.contains("\\") { return "" }
     if (try std.text.rfind(host, "@")).ok() is .Some(at) { host = host[at + 1..host.len()].clone() }
     let port: str = if scheme is .Some(at) {
         match std.text.ascii_lower_str(url[0..at].clone()) { "https" => ":443", "http" => ":80", "ssh" => ":22", "git" => ":9418", _ => return "" }

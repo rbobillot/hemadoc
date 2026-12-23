@@ -1,18 +1,36 @@
 # Status
 
-Updated 2026-12-23, 01:15.
+Updated 2026-12-23, 01:35.
 
-**Works, gate green on `feat/themes`:** themed sites with search and source links, two presets, a JavaScript theme, the Docker image and the action definition.
+**Works.** A repository becomes a themed site with search, navigation and links from snippets to source. There are two presets, a JavaScript theme example, a Docker image, an action definition and a GitHub Pages recipe. M0 to M5 are done, without the stretch items.
+
+See it:
 
 ```sh
-scripts/gate
+scripts/gate                                                  # every check
 dist/hemadoc build --root ../some-repository --out dist/site
+xdg-open dist/site/index.html
 ```
 
-**Open pull requests, stacked, to merge in this order into `night/integration`:** #1 core, #2 grove theme, #3 delivery, #4 presets. None is merged. They wait for two independent reviews (hostile input, correct results) and a visual critique.
+**Not verified:**
 
-**Not verified:** the action on GitHub itself, arm64, macOS, Safari and Firefox.
+- The action on GitHub itself. The image was run locally the way GitHub runs it.
+- arm64, macOS, Safari and Firefox.
+- Sites over 1,000 pages. Every page repeats the sidebar, so output grows with the square of the page count.
 
-**Blocked:** nothing.
+**Decisions to check:**
 
-**Next:** fix what the reviews find, merge the stack, open the pull request to `main` and leave it unmerged.
+- Short, ambiguous or edited snippets get no link ([decision 3](decisions/0003-source-links.md)). In a 60-page documentation tree, 3 of 290 snippets were linked.
+- An SVG file that could run script is left out, with a warning. The standard W3C DOCTYPE is accepted.
+- Only `github.com` repositories get source links.
+- A checkout with CRLF line endings gets no snippet links.
+
+**Blocked:** nothing. Nothing was published: no release, tag, package, image or Pages site.
+
+**Next:**
+
+1. Run the action in a test repository, then decide on a first release.
+2. Share the sidebar between pages, so that large sites stay small.
+3. Report links to a `#heading` that does not exist.
+
+The rest is in the [backlog](backlog.md).
