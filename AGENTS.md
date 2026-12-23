@@ -4,6 +4,7 @@ A repository goes in, a static documentation site comes out. The core is written
 
 - How to set up, test and send a change: [CONTRIBUTING.md](CONTRIBUTING.md).
 - Why things are the way they are, what is in progress, what is next: [wiki/index.md](wiki/index.md). Resuming work? Start with [wiki/status.md](wiki/status.md).
+- What goes with a change, and which test proves it: [wiki/changes.md](wiki/changes.md).
 
 ## Rules
 

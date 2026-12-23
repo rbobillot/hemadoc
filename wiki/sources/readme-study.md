@@ -1,5 +1,8 @@
 ---
-type: source
+kind: source
+description: How eight well-known tools lay out their README, and the rules taken from them for ours.
+paths: [README.md]
+checked: 2026-12-23
 sources:
   - https://raw.githubusercontent.com/squidfunk/mkdocs-material/master/README.md
   - https://raw.githubusercontent.com/facebook/docusaurus/main/README.md
@@ -9,7 +12,6 @@ sources:
   - https://raw.githubusercontent.com/charmbracelet/vhs/main/README.md
   - https://raw.githubusercontent.com/peaceiris/actions-gh-pages/main/README.md
   - https://raw.githubusercontent.com/BurntSushi/ripgrep/master/README.md
-updated: 2026-12-23
 ---
 
 # README study

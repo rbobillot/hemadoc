@@ -1,29 +1,55 @@
+---
+kind: index
+description: Map of the wiki by task and by topic. Read this first, then open one page.
+paths: []
+checked: 7bd4d5f
+---
+
 # Wiki
 
-Working knowledge for contributors and agents. Code wins over anything written here.
+Read this page, then the one page your task needs. The code wins over anything written here. Rules for reading and updating: the [wiki-maintain skill](../.agents/skills/wiki-maintain/SKILL.md).
 
-- [status.md](status.md): what works now, what is open, what comes next. Start here.
+## I want to...
+
+| Task | Open |
+|---|---|
+| Resume work, or see what is open | [status.md](status.md) |
+| Find something to do | [GitHub issues](https://github.com/rbobillot/hemadoc/issues) for planned work, [backlog.md](backlog.md) for smaller notes |
+| Change something and know what goes with it | [changes.md](changes.md): one recipe per kind of change |
+| Change how links resolve, HTML is filtered, snippets match, or the sidebar is built | [modules/core.md](modules/core.md) |
+| Change git, the disk, the command line or the output folder | [modules/app.md](modules/app.md) |
+| Change how a site looks, or search | [modules/theme.md](modules/theme.md) |
+| Change `content.json` | [modules/content.md](modules/content.md) |
+| Know what a build may delete, and what stops it | [decision 8](decisions/0008-output-folder.md) |
+| Accept a new input, or loosen a rule about HTML, SVG, paths or symbolic links | [security.md](security.md) |
+| Understand a warning, a snippet without a link, a refused `--out`, or a failed build | [report.md](report.md) |
+| Fix a red gate or CI, or run one check alone | [gate.md](gate.md) |
+| Know what needs a maintainer | [goals.md](goals.md#who-decides) |
+| Know what a link shows for a tag, or follow a build from the command to the files | [build.md](build.md) |
+| Know what a word means here | [glossary.md](glossary.md) |
+| Write in this wiki | the [skill](../.agents/skills/wiki-maintain/SKILL.md) |
+
+## Why is it like this?
+
+[Issue 20](https://github.com/rbobillot/hemadoc/issues/20) asks a maintainer to confirm 0003, 0006 and 0007.
+
+| Decision | In short |
+|---|---|
+| [0001](decisions/0001-four-packages.md) | Four packages around one contract |
+| [0002](decisions/0002-content-contract.md) | `content.json` carries safe HTML with snippet placeholders |
+| [0003](decisions/0003-source-links.md) | A source link needs proof |
+| [0004](decisions/0004-untrusted-repositories.md) | Repository contents are hostile |
+| [0005](decisions/0005-output-paths.md) | Pages keep their repository paths |
+| [0006](decisions/0006-large-site-sidebars.md) | Over 300 pages, a page lists its neighbours only |
+| [0007](decisions/0007-svg-doctype.md) | An SVG with a DOCTYPE is refused, without exception |
+| [0008](decisions/0008-output-folder.md) | An output folder that holds the site's sources is refused |
+| [0009](decisions/0009-theme-files.md) | The core publishes the logo and stylesheet, not the theme |
+
+## What we learned
+
 - [goals.md](goals.md): the product, the milestones, what done means.
-- [backlog.md](backlog.md): work not started.
 - [lessons.md](lessons.md): mistakes not to repeat.
 - [blood-issues.md](blood-issues.md): problems in Blood and the workarounds.
 - [performance.md](performance.md): measurements and budgets.
 - [log.md](log.md): what happened, in order.
-
-## Decisions
-
-- [0001](decisions/0001-four-packages.md) Four packages around one contract
-- [0002](decisions/0002-content-contract.md) `content.json` carries safe HTML with snippet placeholders
-- [0003](decisions/0003-source-links.md) A source link needs proof
-- [0004](decisions/0004-untrusted-repositories.md) Repository contents are hostile
-- [0005](decisions/0005-output-paths.md) Pages keep their repository paths
-
-## Modules
-
-- [core](modules/core.md)
-- [app](modules/app.md)
-- [theme](modules/theme.md)
-
-## Sources
-
-- [sources/readme-study.md](sources/readme-study.md): what well-regarded READMEs do
+- [sources/readme-study.md](sources/readme-study.md): what well-known READMEs do.

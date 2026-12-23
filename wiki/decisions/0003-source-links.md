@@ -1,3 +1,10 @@
+---
+kind: decision
+description: When a snippet links to code, why most do not, and what a link is pinned to.
+paths: [core/snippets.blood, core/site.blood, app/repository.blood, app/main.blood]
+checked: 7bd4d5f
+---
+
 # 3. A source link needs proof
 
 **Decision.** A snippet gets a link in two cases:
@@ -10,3 +17,5 @@ Otherwise there is no link, and the report says why. Links are pinned to a full 
 Markdown files are never a source, because documents quote each other. A file over 1 MB or in another encoding than UTF-8 is not searched, and the report says so: a second copy could be in it.
 
 **Consequences.** Short snippets stay unlinked. A build from a dirty checkout loses the links into edited files only.
+
+See also: every reason a snippet has no link, in [report.md](../report.md#why-did-my-snippet-get-no-link).
