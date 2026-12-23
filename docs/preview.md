@@ -23,10 +23,11 @@ After the preset has drawn the site, hemadoc runs the command with one more argu
 
 - The command runs in your shell (`/bin/sh`), from the folder you are in, with your rights. It comes from the command line only: nothing in a repository can name one.
 - It runs again after each change, and must end. What it prints is shown. When it fails, the last good site stays.
-- Theme files that git tracks are watched like all others. For a theme that is outside the repository, or not yet added, name it with `--watch`. That watches a file, or a folder and all below it except dot files and `node_modules`.
+- Theme files that git tracks are watched like all others. For a theme that is outside the repository, or not yet added, name it with `--watch`. That watches a file, or a folder and all below it except dot files and `node_modules`. A link you name is followed, links inside the folder are not. Up to 10,000 files and folders are watched; hemadoc says so when there are more.
 - Do not let the command write into a tracked or watched file, or it runs again and again.
 - Each run gets a new temporary folder that only you can open. It is removed after the run; Ctrl+C during a run leaves it.
 - Links and other special files that the command leaves in the folder are not served, and are named.
+- A run fails when the command leaves more than 100,000 files and folders, a file over 64,000,000 bytes, or over 1,000,000,000 bytes in all.
 
 ## What it exposes
 

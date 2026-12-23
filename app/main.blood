@@ -92,7 +92,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Rand
             }
             .Serve { root, config, repository, revision, port, theme, watch } => {
                 let request = Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() }
-                let options = Options { port, theme: theme.clone() ?? "", watch: watch.clone() ?? "" }
+                let options = Options { port, theme: given("--theme", "a command", theme)?, watch: given("--watch", "a path", watch)? }
                 try { serve(request, options)? } catch {
                     std.sys.IoError { kind, .. } => fail Failure { message: "the preview stopped: ${kind.message()}" }
                     _ => ?
@@ -115,6 +115,13 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Rand
         std.sys.IoError { .. } => 1
         u => cli.report(u)
     }
+}
+
+/// An option that is given must say something: an empty one would be dropped without a word.
+priv fn given(flag: str, what: str, value: Option<str>) -> str fails { Failure } {
+    let .Some(text) = value else { return "" }
+    if text.trim().is_empty() { fail Failure { message: "$flag needs $what" } }
+    text.clone()
 }
 
 /// Read the repository and its configuration, and assemble the content.

@@ -2,7 +2,7 @@
 // `hemadoc serve --theme`: someone writing their own theme, and a theme that misbehaves.
 // Usage: scripts/test-theme-command.mjs BINARY
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, ftruncateSync, mkdirSync, openSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -11,8 +11,10 @@ const work = mkdtempSync(join(tmpdir(), 'hemadoc-theme-command-'))
 let checks = 0
 const failures = []
 const check = (what, ok, detail = '') => { checks++; if (!ok) failures.push(`${what}${detail ? `: ${detail}` : ''}`) }
+// Each preview adds an exit handler that stops it.
+process.setMaxListeners(0)
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(1))
-setTimeout(() => { console.error(`test-theme-command: not done in 60 s\n${failures.join('\n')}`); process.exit(1) }, 60_000).unref()
+setTimeout(() => { console.error(`test-theme-command: not done in 60 s\n${failures.join('\n')}`); process.exit(1) }, 180_000).unref()
 
 const repo = join(work, 'repo'), scratch = join(work, 'tmp'), theme = join(work, 'my theme'), outside = join(work, 'outside')
 const put = (root, path, text) => { mkdirSync(join(root, path, '..'), { recursive: true }); writeFileSync(join(root, path), text) }
@@ -44,6 +46,8 @@ if (mode === 'links') {
   symlinkSync(outside, site + '/folder')
   execFileSync('mkfifo', [site + '/pipe.html'])
 }
+// A comment and a script that name the end of the head, as a page of a user's theme may.
+writeFileSync(site + '/tricky.html', '<!-- </head> --><script type="text/plain">"</head>"</script><p>tricky</p>')
 if (mode === 'swap') { rmSync(site, { recursive: true }); symlinkSync(outside, site) }
 console.log('drew \\u001b[31m' + label)
 `)
@@ -83,6 +87,8 @@ try {
   const extra = await get('extra.html')
   check('the theme adds a page', extra.text.includes('1 pages'), extra.text)
   check('its page reloads too, without a </head>', extra.text.includes('preview.js'), extra.text)
+  const tricky = (await get('tricky.html')).text
+  check('the reload script comes at the end of a page of the theme', /<p>tricky<\/p><script src="\/hemadoc-assets\/preview\.js" data-site="\d+"><\/script>$/.test(tricky), tricky)
   check('the theme works in a folder that only this user can open', extra.text.includes('folder mode 700'), extra.text)
   check('what the theme prints is shown, without control characters', (run.out + run.log).includes('drew  [31mfirst label') && !(run.out + run.log).includes('\u001b'), run.out + run.log)
 
@@ -155,10 +161,50 @@ try {
   // A theme that was interrupted leaves its folder behind.
   for (const name of readdirSync(scratch)) rmSync(join(scratch, name), { recursive: true })
 
-  // ---- Errors at the start
-  for (const [args, message] of [[['--theme', 'exit 7'], 'theme command'], [['--theme', 'true', '--watch', join(work, 'nowhere')], 'nowhere']]) {
-    run = start(...args)
+  // ---- `--watch` on a link watches the file it points to
+  put(theme, 'pointed.txt', 'before the edit')
+  symlinkSync(join(theme, 'pointed.txt'), join(work, 'link.txt'))
+  run = start('--theme', `f() { cp "${join(work, 'link.txt')}" "$1/pointed.txt"; }; f`, '--watch', join(work, 'link.txt'))
+  const linked = await serving()
+  const pointed = async () => (await fetch(linked + 'pointed.txt', { headers: { connection: 'close' } })).text()
+  check('the theme read the file', await pointed() === 'before the edit', await pointed())
+  put(theme, 'pointed.txt', 'after the edit')
+  await until('an edit behind a watched link', async () => await pointed() === 'after the edit')
+  checks++
+  await stop()
+
+  // ---- A watched folder that is too large is said to be, not cut in silence
+  const large = join(work, 'large')
+  mkdirSync(large)
+  for (let i = 0; i <= 10_000; i++) writeFileSync(join(large, `f${i}`), '')
+  run = start('--theme', 'true', '--watch', large)
+  await serving()
+  await until('the warning about the watched folder', () => run.log.includes('more than 10000'))
+  await new Promise(done => setTimeout(done, 1200))
+  check('the warning comes once', run.log.split('more than 10000').length === 2, run.log)
+  await stop()
+
+  // ---- What a theme leaves is limited, and the message says what and how much
+  const fill = join(theme, 'fill.mjs')
+  put(theme, 'fill.mjs', `
+import { closeSync, ftruncateSync, mkdirSync, openSync, writeFileSync } from 'node:fs'
+const [kind, site] = process.argv.slice(2)
+const sparse = (name, size) => { const fd = openSync(site + '/' + name, 'w'); ftruncateSync(fd, size); closeSync(fd) }
+if (kind === 'big') sparse('big.bin', 64_000_001)
+if (kind === 'heavy') for (let i = 0; i < 16; i++) sparse('heavy' + i, 63_000_000)
+if (kind === 'many') { mkdirSync(site + '/many'); for (let i = 0; i < 100_000; i++) writeFileSync(site + '/many/' + i, '') }
+`)
+  for (const [kind, wanted] of [['big', ['big.bin', '64000000']], ['heavy', ['1000000000 bytes']], ['many', ['100000 files']]]) {
+    run = start('--theme', `node "${fill}" ${kind}`)
     await run.gone
+    check(`a theme that leaves too much (${kind})`, run.exit === 1 && wanted.every(part => run.log.includes(part)), `${run.exit} ${run.log.slice(-600)}`)
+  }
+
+  // ---- Errors at the start
+  for (const [args, message] of [[['--theme', 'exit 7'], 'theme command'], [['--theme', ''], '--theme needs a command'], [['--theme', '  '], '--theme needs a command'], [['--theme', 'true', '--watch', join(work, 'nowhere')], 'nowhere']]) {
+    run = start(...args)
+    await Promise.race([run.gone, new Promise(done => setTimeout(done, 5000))])
+    if (run.exit === null) await stop()
     check(`${args.join(' ')} stops with an error`, run.exit === 1 && run.log.includes(message), `${run.exit} ${run.log}`)
   }
   check('a failed start leaves nothing behind', readdirSync(scratch).length === 0, readdirSync(scratch).join(' '))

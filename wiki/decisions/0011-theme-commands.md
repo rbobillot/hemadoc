@@ -5,7 +5,7 @@ paths: [app/theme_command.blood, app/serve.blood, scripts/test-theme-command.mjs
 checked: ec71617
 ---
 
-# 10. A theme command runs on a throwaway copy of the site
+# 11. A theme command runs on a throwaway copy of the site
 
 **Context.** [Issue 21](https://github.com/rbobillot/hemadoc/issues/21) confirmed that a theme command comes only from the command line, and runs after the preset so that it can change or add pages. The preview keeps the site in memory, and a theme is a program that needs files.
 

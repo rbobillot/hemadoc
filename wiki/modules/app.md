@@ -39,13 +39,13 @@ The only file that opens a socket. How to use it: [docs/preview.md](../../docs/p
 
 ## Theme commands: `app/theme_command.blood`
 
-Why it works this way: [decision 10](../decisions/0010-theme-commands.md).
+Why it works this way: [decision 11](../decisions/0011-theme-commands.md).
 
 - The only code that starts a program. Only `main` and `serve` declare `Process`, so the compiler refuses one in `build`.
 - `run_theme` calls `write_site` on a new folder, so the theme gets what a build gives it, `preset = "none"` included.
-- **`read_site` is a wall.** It checks that the folder is still a folder, never follows a link, opens regular files only (a pipe would block), and bounds the number and size of files. The limits are at the top of the file.
+- **`read_site` is a wall.** It checks that the folder is still a folder, never follows a link, opens regular files only (a pipe would block), and bounds the number and size of files before it reads any. The limits are at the top of the file.
 - `Process.run` with a time limit would take the command out of hemadoc's process group. `scripts/test-theme-command.mjs` sends Ctrl+C to the group and checks that the theme stops.
-- `watched` lists what `--watch` names. `stamp` compares the names too, so a new or removed file counts.
+- `watched` lists what `--watch` names. `stamp` compares the names too, so a new or removed file counts, and follows the one link the user named.
 
 ## Command line: `app/main.blood`
 

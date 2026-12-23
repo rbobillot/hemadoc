@@ -5,7 +5,7 @@ namespace hemadoc.app
 priv const MAX_THEME_ENTRIES: u64 = 100_000
 priv const MAX_THEME_FILE: u64 = 64_000_000
 priv const MAX_THEME_BYTES: u64 = 1_000_000_000
-priv const MAX_WATCHED: u64 = 10_000
+pub const MAX_WATCHED: u64 = 10_000
 
 /// Write the site to a new folder that only this user can open, run the theme on it, and read the
 /// result into `files`. The folder is removed again.
@@ -67,6 +67,8 @@ priv fn show(output: std.sys.Output) needs { std.sys.Stdio } fails { std.sys.IoE
 /// left out, so the theme's output can't lead out of the folder.
 priv fn read_site(root: str, mut files: std.SecureMap<str, Vec<u8>>) needs { std.sys.Stdio, std.sys.Fs } fails { Failure, std.sys.IoError } {
     if !(std.sys.Fs.stat(root)?.kind is .Dir) { fail Failure { message: "the theme command replaced the site folder" } }
+    // Every limit is judged before a file is read.
+    let found: Vec<str> = []
     let folders: Vec<str> = [""]
     let entries: u64 = 0
     let bytes: u64 = 0
@@ -76,26 +78,37 @@ priv fn read_site(root: str, mut files: std.SecureMap<str, Vec<u8>>) needs { std
         next += 1
         for entry in std.sys.Fs.list("$root/$folder")? {
             entries += 1
-            if entries > MAX_THEME_ENTRIES { fail Failure { message: "the theme left more than $MAX_THEME_ENTRIES files" } }
+            if entries > MAX_THEME_ENTRIES { fail Failure { message: "the theme left more than $MAX_THEME_ENTRIES files and folders" } }
             let path = "$folder${entry.name}"
             match entry.kind {
                 .Dir => folders.push("$path/")
                 .File => {
                     if path == MARKER { continue }
-                    let data = std.sys.Fs.read_regular_bounded_nofollow("$root/$path", MAX_THEME_FILE)?
-                    bytes += data.len()
+                    let size = std.sys.Fs.stat("$root/$path")?.len
+                    if size > MAX_THEME_FILE { fail Failure { message: "the theme left `${printable(path)}`, which is larger than $MAX_THEME_FILE bytes" } }
+                    bytes += size
                     if bytes > MAX_THEME_BYTES { fail Failure { message: "the theme left more than $MAX_THEME_BYTES bytes" } }
-                    files.insert(path.clone(), std.bytes.Bytes.into_vec(move data))
+                    found.push(path.clone())
                 }
                 _ => std.sys.Stdio.eprintln("hemadoc: `${printable(path)}` is a link or a special file; it is not served")
             }
         }
     }
+    for path in found {
+        let data = std.sys.Fs.read_regular_bounded_nofollow("$root/$path", MAX_THEME_FILE)?
+        files.insert(path.clone(), std.bytes.Bytes.into_vec(move data))
+    }
 }
 
-/// What `--watch` names: the file, or everything below the folder except dot files and
-/// `node_modules`. Links below it are not followed.
-pub fn watched(path: str) -> Vec<str> needs { std.sys.Fs } {
+/// What `--watch` names: the file, or the folder and what is below it except dot files and
+/// `node_modules`. A link given as `path` is followed, links below it are not.
+pub struct Watched {
+    pub paths: Vec<str>
+    /// There is more below the folder than `MAX_WATCHED`.
+    pub cut: bool
+}
+
+pub fn watched(path: str) -> Watched needs { std.sys.Fs } {
     let found: Vec<str> = [path.clone()]
     let folders: Vec<str> = [path.clone()]
     let next: u64 = 0
@@ -105,10 +118,11 @@ pub fn watched(path: str) -> Vec<str> needs { std.sys.Fs } {
         let entries = try { std.sys.Fs.list(folder)? } catch { std.sys.IoError { .. } => continue }
         for entry in entries {
             if entry.name.starts_with(".") || entry.name == "node_modules" { continue }
-            if found.len() >= MAX_WATCHED { return found }
+            // `found` holds `path` too.
+            if found.len() > MAX_WATCHED { return Watched { paths: found, cut: true } }
             found.push("$folder/${entry.name}")
             if entry.kind is .Dir { folders.push("$folder/${entry.name}") }
         }
     }
-    found
+    Watched { paths: found, cut: false }
 }

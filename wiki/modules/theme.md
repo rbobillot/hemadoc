@@ -15,7 +15,7 @@ There are **no unit tests** here. `scripts/test-site.mjs` uses the result in Chr
 
 - **What hemadoc gives it:** `content.json`, and the files listed in `assets`, already copied to the site. Nothing else of the repository.
 - **A built-in theme** runs inside hemadoc and does no I/O, by the check above. It gets the contract and returns text.
-- **A custom theme** is a separate program that a person or a workflow starts after hemadoc, or that `serve --theme` starts ([decision 10](../decisions/0010-theme-commands.md)). hemadoc does not limit it. It has the rights of whoever starts it, so nothing stops it from reading the repository or any other file. One that does so depends on more than the contract.
+- **A custom theme** is a separate program that a person or a workflow starts after hemadoc, or that `serve --theme` starts ([decision 11](../decisions/0011-theme-commands.md)). hemadoc does not limit it. It has the rights of whoever starts it, so nothing stops it from reading the repository or any other file. One that does so depends on more than the contract.
 
 ## HTML: `theme/theme.blood`
 
