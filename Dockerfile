@@ -10,6 +10,8 @@ COPY content content
 COPY core core
 COPY theme theme
 COPY app app
+# A member of the workspace, which the build reads.
+COPY examples/blood-theme examples/blood-theme
 # The image runs on other machines than the one that builds it.
 ENV BLOOD_CPU=generic
 RUN blood pkg fetch && blood build hemadoc.app.main -o /hemadoc

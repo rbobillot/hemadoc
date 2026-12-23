@@ -1,6 +1,15 @@
 # Themes
 
-To see each change as you make it, run [`hemadoc serve`](preview.md).
+To shape a site while you look at it, run [`hemadoc serve`](preview.md):
+
+```sh
+hemadoc serve                                      # a built-in preset
+hemadoc serve --theme "node my-theme/build.mjs"    # your own theme, in any language
+```
+
+Save a page, the configuration or a file of your theme, and the open page reloads.
+
+## Presets
 
 Choose a preset in `hemadoc.toml`:
 
@@ -38,9 +47,12 @@ Class names can change between versions. Only this one file is copied: images, f
 
 ## Write your own
 
-A theme is a program that reads `content.json` and writes HTML, in any language.
+A theme is a program that reads `content.json` and writes HTML, in any language. It gets the folder of the site as its argument. Start from an example:
 
-- In JavaScript, start from [the example](../examples/js-theme/README.md).
-- In Blood, start from the built-in themes in `theme/`. They use the `content` package only.
+- [JavaScript](../examples/js-theme/README.md)
+- [TypeScript](../examples/ts-theme/README.md)
+- [Blood](../examples/blood-theme/README.md)
 
 [The contract](content-json.md) describes the file.
+
+A theme can draw the whole site, with `preset = "none"`, or run after a preset to change some pages or add some. To build such a site, run `hemadoc build` and then your theme on the folder it wrote. [`serve --theme`](preview.md#your-own-theme) does both on each change.

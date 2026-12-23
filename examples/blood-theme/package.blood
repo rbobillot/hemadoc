@@ -1,0 +1,7 @@
+/// A theme outside hemadoc: it may use the content contract and nothing else of it.
+Package {
+    name: "hemadoc.example_theme"
+    src: "."
+    entry: "hemadoc.example_theme.main"
+    deps: [Dep { name: "hemadoc.content" }]
+}

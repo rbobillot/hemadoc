@@ -1,5 +1,5 @@
 Workspace {
-    members: ["content", "core", "theme", "app"]
+    members: ["content", "core", "theme", "app", "examples/blood-theme"]
     // `git` reads the index and objects itself. Its `diff` and `walk` helpers declare C entry
     // points that hemadoc never calls; Blood still asks the root to approve them.
     grants: [

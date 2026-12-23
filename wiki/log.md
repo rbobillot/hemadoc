@@ -67,6 +67,14 @@ The release workflow publishes `ghcr.io/rbobillot/hemadoc` for x86-64 and arm64,
 
 `graph.json`, `llms.txt` and the Markdown of each page. The wiki configuration now takes the docs too, so its graph covers both.
 
+## [2026-12-23] build | Theme commands in the preview
+
+`hemadoc serve --theme` runs a theme of the user's own after the preset, on a throwaway copy of the site, with `--watch` for files git does not track. Examples in TypeScript and Blood are tested by the gate.
+
+## [2026-12-23] build | Copy a page for an agent
+
+The first step of [issue 23](https://github.com/rbobillot/hemadoc/issues/23): a button that copies the published Markdown of a page between marker lines, and a link to `llms.txt` on every page. No model and nothing sent.
+
 ## [2026-12-23] fix | Output names that differ only in case
 
 One name on every platform, so a build no longer stops on macOS after the old site is deleted.

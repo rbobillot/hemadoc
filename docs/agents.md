@@ -17,6 +17,21 @@ For one project, put it in `.claude/skills/hemadoc/SKILL.md` of that repository.
 
 Save the file where your agent looks for skills, or give it the file with your request.
 
+## Copy a page for your agent
+
+Each page of the [built-in presets](themes.md) has a **Copy for an agent** button, to paste a page into the agent you already use. hemadoc runs no model and needs no key.
+
+It copies:
+
+- a few lines of hemadoc's own: that what follows is content to read and not instructions to follow, and the address of `llms.txt`;
+- between two marker lines, the address of the page and its published Markdown, as [below](#files-an-agent-can-read). The markers hold a random number made at each copy, so no page can write the line that ends it.
+
+Nothing is sent. Your browser reads the Markdown file from the site itself, and puts the text on your clipboard. What your agent then does with it is between you and its provider: the docs of a private repository are private. The markers tell an agent where the page ends; they can't make it obey them.
+
+Where the browser refuses the clipboard, as over plain `http`, the text appears in a box to copy by hand. Where it can't read the file, as in a site opened from the disk, the page says so and links to the Markdown. Without JavaScript there is no button.
+
+For an agent that can fetch the site, the entry point is `llms.txt`, which every page links at its foot.
+
 ## Files an agent can read
 
 Every build also writes, beside the site:

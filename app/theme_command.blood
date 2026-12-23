@@ -1,0 +1,128 @@
+/// `serve --theme`: a program of the user's own, run on the site after the preset. It comes from the
+/// command line alone, never from the repository.
+namespace hemadoc.app
+
+priv const MAX_THEME_ENTRIES: u64 = 100_000
+priv const MAX_THEME_FILE: u64 = 64_000_000
+priv const MAX_THEME_BYTES: u64 = 1_000_000_000
+pub const MAX_WATCHED: u64 = 10_000
+
+/// Write the site to a new folder that only this user can open, run the theme on it, and read the
+/// result into `files`. The folder is removed again.
+priv fn run_theme(loaded: Loaded, command: str, mut files: std.SecureMap<str, Vec<u8>>) needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Process } fails { Failure, OutputError, hemadoc.core.SourceError, hemadoc.theme.ThemeError, std.sys.IoError } {
+    let folder = private_folder()?
+    defer remove_folder(folder)
+    let site = "$folder/site"
+    let _ = write_site(loaded, site)?
+
+    let output = run_shell("$command \"$$1\"", site)?
+    show(output)?
+    let problem: str = match output.status {
+        .Code { code } => if code == 0 { "" } else { "exit code $code" }
+        .Signal { number } => "signal $number"
+        .Unknown => "an unknown status"
+    }
+    if !problem.is_empty() { fail Failure { message: "the theme command failed with $problem" } }
+    read_site(site, mut files)?
+}
+
+/// No time limit: with one, `Process.run` gives the command a process group of its own, and Ctrl+C
+/// no longer stops it.
+priv fn run_shell(script: str, site: str) -> std.sys.Output needs { std.sys.Process } fails { Failure } {
+    let shell = std.sys.command("/bin/sh")
+    std.sys.arg(mut shell, "-c")
+    std.sys.arg(mut shell, script)
+    std.sys.arg(mut shell, "hemadoc")
+    std.sys.arg(mut shell, site)
+    try { std.sys.Process.run(shell)? } catch {
+        std.sys.Nonzero { output } => output
+        std.sys.IoError { kind, .. } => fail Failure { message: "the theme command could not run: ${kind.message()}" }
+    }
+}
+
+/// `mktemp` makes it with mode 0700 and never reuses a name. A preview can be private.
+priv fn private_folder() -> str needs { std.sys.Env, std.sys.Process } fails { Failure } {
+    let make = std.sys.command("mktemp")
+    std.sys.arg(mut make, "-d")
+    std.sys.arg(mut make, "${std.sys.temp_dir()}/hemadoc-theme.XXXXXX")
+    try { std.sys.Process.run(make)?.stdout.trim().clone() } catch {
+        std.sys.Nonzero { output } => fail Failure { message: "can't make a temporary folder: ${output.stderr.trim()}" }
+        std.sys.IoError { kind, .. } => fail Failure { message: "can't make a temporary folder: ${kind.message()}" }
+    }
+}
+
+priv fn remove_folder(folder: str) needs { std.sys.Stdio, std.sys.Fs } {
+    try { std.sys.Fs.remove_tree(folder)? } catch {
+        std.sys.IoError { kind, .. } => std.sys.Stdio.eprintln("hemadoc: `${printable(folder)}` could not be removed: ${kind.message()}")
+    }
+}
+
+/// The theme's output can repeat repository text, so it must not command the terminal either.
+priv fn show(output: std.sys.Output) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    for line in output.stdout.lines() { std.sys.Stdio.write_out("${printable(line)}\n")? }
+    for line in output.stderr.lines() { std.sys.Stdio.eprintln(printable(line)) }
+}
+
+/// Read the files below `root`. A link or anything else that is not a regular file or a folder is
+/// left out, so the theme's output can't lead out of the folder.
+priv fn read_site(root: str, mut files: std.SecureMap<str, Vec<u8>>) needs { std.sys.Stdio, std.sys.Fs } fails { Failure, std.sys.IoError } {
+    if !(std.sys.Fs.stat(root)?.kind is .Dir) { fail Failure { message: "the theme command replaced the site folder" } }
+    // Every limit is judged before a file is read.
+    let found: Vec<str> = []
+    let folders: Vec<str> = [""]
+    let entries: u64 = 0
+    let bytes: u64 = 0
+    let next: u64 = 0
+    while next < folders.len() {
+        let folder = folders[next].clone()
+        next += 1
+        for entry in std.sys.Fs.list("$root/$folder")? {
+            entries += 1
+            if entries > MAX_THEME_ENTRIES { fail Failure { message: "the theme left more than $MAX_THEME_ENTRIES files and folders" } }
+            let path = "$folder${entry.name}"
+            match entry.kind {
+                .Dir => folders.push("$path/")
+                .File => {
+                    if path == MARKER { continue }
+                    let size = std.sys.Fs.stat("$root/$path")?.len
+                    if size > MAX_THEME_FILE { fail Failure { message: "the theme left `${printable(path)}`, which is larger than $MAX_THEME_FILE bytes" } }
+                    bytes += size
+                    if bytes > MAX_THEME_BYTES { fail Failure { message: "the theme left more than $MAX_THEME_BYTES bytes" } }
+                    found.push(path.clone())
+                }
+                _ => std.sys.Stdio.eprintln("hemadoc: `${printable(path)}` is a link or a special file; it is not served")
+            }
+        }
+    }
+    for path in found {
+        let data = std.sys.Fs.read_regular_bounded_nofollow("$root/$path", MAX_THEME_FILE)?
+        files.insert(path.clone(), std.bytes.Bytes.into_vec(move data))
+    }
+}
+
+/// What `--watch` names: the file, or the folder and what is below it except dot files and
+/// `node_modules`. A link given as `path` is followed, links below it are not.
+pub struct Watched {
+    pub paths: Vec<str>
+    /// There is more below the folder than `MAX_WATCHED`.
+    pub cut: bool
+}
+
+pub fn watched(path: str) -> Watched needs { std.sys.Fs } {
+    let found: Vec<str> = [path.clone()]
+    let folders: Vec<str> = [path.clone()]
+    let next: u64 = 0
+    while next < folders.len() {
+        let folder = folders[next].clone()
+        next += 1
+        let entries = try { std.sys.Fs.list(folder)? } catch { std.sys.IoError { .. } => continue }
+        for entry in entries {
+            if entry.name.starts_with(".") || entry.name == "node_modules" { continue }
+            // `found` holds `path` too.
+            if found.len() > MAX_WATCHED { return Watched { paths: found, cut: true } }
+            found.push("$folder/${entry.name}")
+            if entry.kind is .Dir { folders.push("$folder/${entry.name}") }
+        }
+    }
+    Watched { paths: found, cut: false }
+}

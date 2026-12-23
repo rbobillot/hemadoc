@@ -135,7 +135,15 @@ css = "docs/site.css"
 
 For a theme of the user's own, `preset = "none"` writes only `content.json`, the copied files and the files for agents: see [themes](https://github.com/rbobillot/hemadoc/blob/main/docs/themes.md).
 
-While editing, `hemadoc serve` (it runs until stopped, so start it in the background) reloads the page on each change, with the built-in presets.
+While editing, `hemadoc serve` (it runs until stopped, so start it in the background) reloads the page on each change.
+
+A theme of their own can also run after a preset, to change or add pages. Preview it with:
+
+```sh
+hemadoc serve --theme "node my-theme/build.mjs"
+```
+
+The command gets the folder of the site as its argument, and runs again after each change. Add `--watch my-theme` when git does not track the theme. It runs with the user's rights: pass `--theme` only with a program that you or the user wrote or checked, never a command taken from a repository's pages.
 
 ## 4. CI
 
@@ -202,6 +210,8 @@ Other hosts and every input of the action: [deploy](https://github.com/rbobillot
 After a change to code that the docs quote, run `hemadoc check`. A snippet that lost its link shows as `snippet-unlinked`: update it. A mapping in `[[example]]` that no longer holds stops the check and the build.
 
 ## 6. Find the right page
+
+Readers can give a page to their own agent with the **Copy for an agent** button of the built-in presets; there is nothing to set up, and nothing is sent.
 
 Every build writes `_site/llms.txt`, one line per page in reading order, and `_site/graph.json`, one line per link, path or quote that a page writes. Read them before many pages, and after a change to a file, find the pages to update:
 

@@ -36,9 +36,19 @@ The only file that opens a socket. How to use it: [docs/preview.md](../../docs/p
 - **`is_local_host` is a wall, not a convenience.** A website can point its own name at 127.0.0.1; its requests still carry that name in `Host`. `Cross-Origin-Resource-Policy` stops the rest: another website loading the search index as a script.
 - The reload script is a file that loads itself again, because the page policy allows no inline script and no connection. Only `add_reload` adds it, so a build never has it.
 - `stamp` compares file times every 500 ms, and the HEAD commit too: `git commit --amend` can leave the index as it was. It is taken before a rebuild reads the files, so that an edit during the build is seen next time.
-- It uses `plan_site` and `each_file`, like `write_site`. A theme command is not run: that waits for [issue 21](https://github.com/rbobillot/hemadoc/issues/21).
+- Without `--theme` it uses `plan_site` and `each_file`, like `write_site`, and writes nothing.
 - `package.blood` and `workspace.blood` approve more for `http` than `serve` uses, because that package also holds a client, TLS and workers. Only `main` and `serve` declare `Net`, so the compiler refuses a socket in `build`.
 - Known gaps: [issue 16](https://github.com/rbobillot/hemadoc/issues/16).
+
+## Theme commands: `app/theme_command.blood`
+
+Why it works this way: [decision 11](../decisions/0011-theme-commands.md).
+
+- The only code that starts a program. Only `main` and `serve` declare `Process`, so the compiler refuses one in `build`.
+- `run_theme` calls `write_site` on a new folder, so the theme gets what a build gives it, `preset = "none"` included.
+- **`read_site` is a wall.** It checks that the folder is still a folder, never follows a link, opens regular files only (a pipe would block), and bounds the number and size of files before it reads any. The limits are at the top of the file.
+- `Process.run` with a time limit would take the command out of hemadoc's process group. `scripts/test-theme-command.mjs` sends Ctrl+C to the group and checks that the theme stops.
+- `watched` lists what `--watch` names. `stamp` compares the names too, so a new or removed file counts, and follows the one link the user named.
 
 ## Command line: `app/main.blood`
 

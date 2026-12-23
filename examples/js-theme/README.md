@@ -2,7 +2,15 @@
 
 One file, no dependency. It reads `content.json` and writes a page per document.
 
-Tell hemadoc to write the content and no HTML, in `hemadoc.toml`:
+While you write your theme, from the root of this repository:
+
+```sh
+hemadoc serve --theme "node examples/js-theme/build.mjs"
+```
+
+Save the theme, a page or `hemadoc.toml`, and the open page reloads. See [preview](../../docs/preview.md#your-own-theme).
+
+To build the site, tell hemadoc to write the content and no HTML, in `hemadoc.toml`:
 
 ```toml
 [theme]
