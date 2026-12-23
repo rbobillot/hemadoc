@@ -74,20 +74,80 @@ pub fn resolve_in_repo(dir: str, target: str) -> Option<str> {
     .Some(std.text.join(parts, "/"))
 }
 
-/// The same text for two names that a file system which ignores case takes for one, as macOS does
-/// by default. Unicode form is not judged: `std` cannot normalize.
+/// The same text for two names that a file system which ignores case and Unicode form takes for one,
+/// as macOS does by default.
 pub fn folded(path: str) -> str {
-    // The dotless i and the dotted capital are letters of their own, which a change of case would
-    // turn into `i`.
-    let parts: Vec<str> = []
-    for part in path.split("ı") {
-        parts.push(std.text.join([std.text.lower(std.text.upper(piece)) for piece in part.split("İ")], "İ"))
-    }
-    let out = std.text.join(parts, "ı")
+    // The dotless i is a letter of its own, which a change of case would turn into `i`.
+    let out = std.text.join([std.text.lower(std.text.upper(part)) for part in decomposed(path).split("ı")], "ı")
     // Letters that fold to more than one, which `std` leaves as they are.
     for pair in [("ß", "ss"), ("ﬀ", "ff"), ("ﬁ", "fi"), ("ﬂ", "fl"), ("ﬃ", "ffi"), ("ﬄ", "ffl"), ("ﬅ", "st"), ("ﬆ", "st")] {
         out = out.replace(pair.0, pair.1)
     }
+    out
+}
+
+/// Unicode form NFD: every accented letter as its base and its marks, the marks in one order.
+priv fn decomposed(text: str) -> str {
+    if std.text.is_ascii(text) { return text.clone() }
+    let chars: Vec<u32> = []
+    for c in text.chars() { push_decomposed(mut chars, c) }
+    // A mark moves in front of marks of a higher class. The order within a class shows, so it stays.
+    let classes = [mark_class(c) for c in chars]
+    for i in 1..chars.len() {
+        let at = i
+        while at > 0 && classes[at] > 0 && classes[at - 1] > classes[at] {
+            chars.swap(at, at - 1)
+            classes.swap(at, at - 1)
+            at -= 1
+        }
+    }
+    let out: str = ""
+    for c in chars { std.text.push_char(mut out, std.text.Char(c)) }
+    out
+}
+
+priv fn push_decomposed(mut out: Vec<u32>, c: u32) {
+    // Below the first record. Korean syllables are made of two or three letters by arithmetic.
+    if c < 0xC0 { out.push(c); return }
+    if c >= 0xAC00 && c <= 0xD7A3 {
+        let n = c - 0xAC00
+        out.push(0x1100 + n / 588)
+        out.push(0x1161 + n % 588 / 28)
+        if n % 28 > 0 { out.push(0x11A7 + n % 28) }
+        return
+    }
+    let .Some(at) = record_of(DECOMPOSED, 15, 0, c) else { out.push(c); return }
+    // The first part can be made of others. The table is finite and holds no loop.
+    push_decomposed(mut out, hex_at(DECOMPOSED, at + 5, 5))
+    let second = hex_at(DECOMPOSED, at + 10, 5)
+    if second > 0 { push_decomposed(mut out, second) }
+}
+
+/// The combining class of a mark, or 0 for any other character.
+priv fn mark_class(c: u32) -> u32 {
+    if c < 0x300 { return 0 }
+    let .Some(at) = record_of(MARKS, 12, 5, c) else { return 0 }
+    if hex_at(MARKS, at, 5) <= c { hex_at(MARKS, at + 10, 2) } else { 0 }
+}
+
+/// Where the first record starts whose number at `key` is `c`, or above it for a range.
+priv fn record_of(table: str, length: u64, key: u64, c: u32) -> Option<u64> {
+    let from: u64 = 0
+    // One separator follows each record.
+    let to = table.len() / (length + 1)
+    let end = to
+    while from < to {
+        let middle = (from + to) / 2
+        if hex_at(table, middle * (length + 1) + key, 5) < c { from = middle + 1 } else { to = middle }
+    }
+    if from == end { return .None }
+    let at = from * (length + 1)
+    if key == 0 && hex_at(table, at, 5) != c { .None } else { .Some(at) }
+}
+
+priv fn hex_at(table: str, at: u64, digits: u64) -> u32 {
+    let out: u32 = 0
+    for i in at..at + digits { out = out * 16 + (hex_value(table.byte(i)) ?? 0).to_u32() }
     out
 }
 

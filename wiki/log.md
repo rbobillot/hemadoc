@@ -102,3 +102,7 @@ A release attaches one archive and its SHA-256 for Linux x86-64, Linux arm64 and
 ## [2026-12-23] fix | Images of dot folders on GitHub Pages
 
 An image, logo or stylesheet below a dot name is published under `dot-` (#46), because the upload action of the Pages recipe leaves dot names out. The test removes what that action leaves out.
+
+## [2026-12-23] fix | Output names that differ only in Unicode form
+
+`é` as one character or as two is one name on every platform (#53). `folded` normalizes with generated tables.

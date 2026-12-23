@@ -193,7 +193,7 @@ priv fn choose_pages(files: Vec<str>, config: Config, mut checks: Vec<hemadoc.co
             let first: str = taken.get(key) ?? ""
             if !first.is_empty() {
                 let theirs = output_path(first)
-                let why: str = if theirs == output { "" } else { ", and some file systems ignore case" }
+                let why: str = if theirs == output { "" } else { ", and some file systems ignore case and Unicode form" }
                 checks.push(hemadoc.content.Check { severity: .Warning, code: "page-skipped", page: "", message: "`$path` is skipped: `$first` already becomes `$theirs`$why" })
                 continue
             }

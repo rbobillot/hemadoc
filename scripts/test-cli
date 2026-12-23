@@ -222,9 +222,9 @@ fails "larger than" build --root "$repo" --out "$work/site"
 [ -f "$work/site/index.html" ] || die "an oversized image destroyed the old site"; ok
 git -C "$repo" rm -q big.png docs/big.md && save small
 
-# Names that differ only in case are one file on some systems. The index holds both, whatever this
+# Names that differ only in case or in Unicode form are one file on some systems. The index holds both, whatever this
 # disk does, so the entry is added there.
-also() { git -C "$repo" update-index --add --cacheinfo "100644,$(git -C "$repo" hash-object "$repo/$1"),$2"; }
+also() { git -C "$repo" update-index --add --cacheinfo "100644,$(git -C "$repo" hash-object -w "$repo/$1"),$2"; }
 printf 'png' >"$repo/shot.png" && printf 'png' >"$repo/Shot.png"
 printf '# Shots\n\n![a](../shot.png) ![b](../Shot.png)\n' >"$repo/docs/shots.md"
 git -C "$repo" add shot.png docs/shots.md && also Shot.png Shot.png && commit images
@@ -237,6 +237,14 @@ git -C "$repo" add docs/Twin.md && also docs/twin.md docs/twin.md && commit twin
 has "$work/log" "\`docs/twin.md\` is skipped: \`docs/Twin.md\` already becomes \`docs/Twin.html\`"
 [ -f "$work/site/docs/Twin.html" ] && [ -f "$work/site/docs/Twin.md" ] || die "the first of two twins is missing"; ok
 git -C "$repo" rm -q --cached docs/Twin.md docs/twin.md && commit no-twins && rm -f "$repo"/docs/[Tt]win.md
+composed=$'docs/caf\303\251.md' decomposed=$'docs/cafe\314\201.md'
+# Git on macOS would compose both names.
+git -C "$repo" config core.precomposeunicode false
+printf '# Caf\n' >"$repo/$composed" && printf '# Caf\n' >"$repo/$decomposed" && also "$composed" "$composed" && also "$composed" "$decomposed" && commit forms
+"$hemadoc" build --root "$repo" --out "$work/site" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/log" "\`$composed\` is skipped: \`$decomposed\` already becomes"
+[ -f "$work/site/index.html" ] || die "two forms of a name left no site"; ok
+git -C "$repo" rm -q --cached "$composed" "$decomposed" && commit no-forms && rm -f "$repo/$composed" "$repo/$decomposed"
 
 # A tree that names itself many times over is not walked in full.
 git init -q "$work/bomb" && printf '# B\n' >"$work/bomb/README.md" && git -C "$work/bomb" add README.md

@@ -240,7 +240,7 @@ test "pages that differ only in case are one output, on every platform" {
     let site = site_of([("README.md", "# R"), ("docs/Guide.md", "# A"), ("docs/guide.md", "# B")], "", [])?
     assert site.pages.len() == 2 && site.pages[1].source == "docs/Guide.md"
     let messages = std.text.join([c.message.clone() for c in site.checks if c.code == "page-skipped"], "|")
-    assert messages == "`docs/guide.md` is skipped: `docs/Guide.md` already becomes `docs/Guide.html`, and some file systems ignore case"
+    assert messages == "`docs/guide.md` is skipped: `docs/Guide.md` already becomes `docs/Guide.html`, and some file systems ignore case and Unicode form"
 }
 
 /// A repository where `later` files changed after every page.

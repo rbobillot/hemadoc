@@ -32,7 +32,7 @@ The only code that writes the site, and `open_output` is the only code that dele
 - `create` opens files exclusively with mode 0644. `Fs.write` gives 0600, which GitHub Pages refuses. Exclusive also means it never writes through a link.
 - `check_paths` judges all paths together before anything is deleted. `Output.write` judges each one again. Keep both.
 - `check_paths` compares paths through `folded`, in `core/text.blood`, as `choose_pages` does, so that the answer is the same on every system. `Output.write` compares exact names.
-- `folded` follows the case folding of the macOS default, short of rare letters. It does not normalize Unicode: `é` in two forms passes, is one file on macOS, and fails there after the old site is gone.
+- `folded` follows the case folding of the macOS default, short of rare letters. It normalizes first (form NFD), with the tables in `core/unicode.blood`, because `std` cannot.
 - Folders that differ only in case (`docs/a.html`, `Docs/b.html`) are not refused. A system that ignores case puts both in one folder.
 - A path given to `Output.write` but not to `check_paths` can fail after the old site is gone.
 
