@@ -112,7 +112,7 @@ priv struct Writer {
 /// Render `markdown`, the text of the repository file `source`, for the output path `page`.
 pub fn render_article(markdown: str, source: str, page: str, links: Links, key: std.crypto.SipKey) -> Article {
     let front = front_matter(markdown)
-    let body = keep_footnotes(markdown[front.body..markdown.len()].clone())
+    let (body, _) = keep_footnotes(markdown[front.body..markdown.len()].clone())
     let w = Writer {
         source: source.clone(), page: page.clone()
         out: std.bytes.Bytes.with_capacity(body.len() * 2), text: std.bytes.Bytes.new()
@@ -139,9 +139,11 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, key: 
 
 /// CommonMark reads `[^1]: Text` as a link definition and would show nothing. Escaping the bracket
 /// keeps the author's words on the page. Lines stay where they were, for the report. A first parse
-/// tells which lines reach the page anyway: only the ones it drops are changed.
-priv fn keep_footnotes(markdown: str) -> str {
-    if !markdown.contains("[^") { return markdown.clone() }
+/// tells which lines reach the page anyway: only the ones it drops are changed. Also returns where
+/// the added bytes are.
+fn keep_footnotes(markdown: str) -> (str, Vec<u64>) {
+    let added: Vec<u64> = []
+    if !markdown.contains("[^") { return (markdown.clone(), added) }
     let shown: Vec<md.Span> = []
     md.parse_events(markdown, .Gfm) { batch, _inlines =>
         for i in 0..batch.events.len {
@@ -164,6 +166,7 @@ priv fn keep_footnotes(markdown: str) -> str {
         while start < end && (bytes[start] <= ' ' || is_digit(bytes[start]) || std.bytes.find_byte(b">-+*.)", 0, 6, bytes[start]) < 6) { start += 1 }
         if !is_shown && has_at(bytes, start, "[^") && std.bytes.find(bytes, start, end, b"]:") < end {
             out.push_bytes(bytes[at..start])
+            added.push(out.len())
             out.push_byte('\\')
             at = start
         }
@@ -171,17 +174,17 @@ priv fn keep_footnotes(markdown: str) -> str {
         out.push_bytes(bytes[at..next])
         at = next
     }
-    text_of(out)
+    (text_of(out), added)
 }
 
 // ---- Front matter -------------------------------------------------------------------------------
 
-priv struct FrontMatter { priv title: str = "", priv description: str = "", priv paths: Vec<str> = [], priv paths_line: u64 = 0, priv body: u64 = 0 }
+struct FrontMatter { priv title: str = "", priv description: str = "", priv paths: Vec<str> = [], priv paths_line: u64 = 0, body: u64 = 0 }
 
 /// The `title`, `description` and `paths` of a leading `---` block. Other keys are ignored; the
 /// block is never shown. This reads `key: value` lines, not full YAML: `paths` is `[a, b]` on one
 /// line, and only the graph reads it.
-priv fn front_matter(markdown: str) -> FrontMatter {
+fn front_matter(markdown: str) -> FrontMatter {
     let none = FrontMatter {}
     if !markdown.starts_with("---\n") && !markdown.starts_with("---\r\n") { return none }
     let at: u64 = (std.text.find(markdown, "\n") ?? 0) + 1

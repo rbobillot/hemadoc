@@ -100,7 +100,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Rand
             }
             .Content { root, config, repository, revision } => {
                 let loaded = load(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() }, false)?
-                std.sys.Stdio.write_out(plain_json(hemadoc.content.encode(loaded.site)))?
+                std.sys.Stdio.write_out(hemadoc.core.plain_json(hemadoc.content.encode(loaded.site)))?
             }
         }
         0
@@ -229,7 +229,7 @@ priv fn check(request: Request, format: str, strict: bool) needs { std.sys.Env, 
         for page in site.pages { sources.insert(page.id.clone(), page.source.clone()) }
         let lines: Vec<Line> = [Line { severity: item.severity, code: item.code.clone(), source: sources.get(item.page) ?? "", message: item.message.clone() } for item in site.checks]
         if format == "json" {
-            std.sys.Stdio.write_out("${plain_json(std.json.encode<Report>(Report { pages: site.pages.len(), warnings, checks: lines }))}\n")?
+            std.sys.Stdio.write_out("${hemadoc.core.plain_json(std.json.encode<Report>(Report { pages: site.pages.len(), warnings, checks: lines }))}\n")?
         } else {
             for line in lines { std.sys.Stdio.write_out(annotation(line))? }
             std.sys.Stdio.eprintln(summary)
@@ -263,25 +263,7 @@ priv fn report(site: hemadoc.content.Site) -> u64 needs { std.sys.Stdio } {
 /// Repository text must not send control sequences to a terminal or commands to a CI log.
 pub fn printable(text: str) -> str {
     let out: str = ""
-    for c in text.chars() { if is_hidden(c) { out.push(" ") } else { std.text.push_char(mut out, c) } }
-    out
-}
-
-priv fn is_hidden(c: u32) -> bool {
-    let control = c < 0x20 || (c >= 0x7F && c < 0xA0)
-    // Marks that reorder text or break lines could make a message read as another one.
-    let layout = c == 0x061C || c == 0x200E || c == 0x200F || (c >= 0x2028 && c <= 0x202E) || (c >= 0x2066 && c <= 0x2069)
-    control || layout
-}
-
-/// The same for JSON, where an escape keeps the text exact. JSON itself has escaped all below 0x20.
-priv fn plain_json(json: str) -> str {
-    let out: str = ""
-    for c in json.chars() {
-        if c < 0x20 || !is_hidden(c) { std.text.push_char(mut out, c); continue }
-        out.push("\\u")
-        for shift in [12u32, 8, 4, 0] { let digit = (c >> shift) & 0xF; out.push("0123456789abcdef"[digit.to_u64()..digit.to_u64() + 1]) }
-    }
+    for c in text.chars() { if hemadoc.core.is_hidden(c) { out.push(" ") } else { std.text.push_char(mut out, c) } }
     out
 }
 

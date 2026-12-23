@@ -32,8 +32,10 @@ test "repository text stays one line in llms.txt, and hidden text stays out of t
     let index = file_at(files, "llms.txt")
     assert index.contains("- [A\\]\\(javascript:x\\) \\<script\\>](docs/a%20b%281%29.md): - \\[x\\]\\(y\\)\n")
     let copy = file_at(files, "docs/a b(1).md")
-    assert copy == "Text  `<!--` stays.\n\n\n<div>``</div>\n\n```html\n<!-- shown -->\n```\n"
-    assert file_at(files, "docs/open.md") == "# Open\n\nok "
+    assert copy == "Text  `<!--` stays.\n\n\n\n<div>``</div>\n\n```html\n<!-- shown -->\n```\n"
+    // Inline, an unclosed comment is text of the page. At the start of a line it hides the rest.
+    assert file_at(files, "docs/open.md") == "# Open\n\nok <!-- never closed\nmore\n"
+    assert published_markdown("A\n\n<!-- never closed\nsecret\n") == "A\n\n"
     for file in files { assert !file.path.starts_with("wiki/") && !file.text.contains("Secret plan") && !file.text.contains("private note") && !file.text.contains("hunter2") }
 }
 
@@ -49,6 +51,63 @@ test "llms.txt follows the reading order" {
 }
 
 test "a committed site is not read again" {
-    let (site, _) = docs_of([("README.md", "# T\n"), ("docs/out/.hemadoc", ""), ("docs/out/README.md", "# T\n"), ("docs/out/docs/a.md", "# A\n")], "")?
+    let files: Vec<(str, str)> = [("README.md", "# T\n"), ("docs/out/.hemadoc", ""), ("docs/out/README.md", "# T\n"), ("docs/out/docs/a.md", "# A\n")]
+    let (site, _) = docs_of(files, "")?
     assert site.pages.len() == 1
+    assert site.checks.len() == 2 && site.checks[0].code == "page-skipped" && site.checks[0].severity is .Warning
+    assert site.checks[0].message.contains("`docs/out/.hemadoc`")
+    let (quiet, _) = docs_of(files, "exclude = [\"docs/out/**\"]\n")?
+    assert quiet.checks.len() == 1
+}
+
+test "the copy drops what the page hides" {
+    assert published_markdown("> [//]: # (secret)\n\nA") == "> \n\nA"
+    assert published_markdown("> [//]: # (secret)\n\n- [//]: # (secret)\n\nA") == "> \n\n- \n\nA"
+    assert published_markdown("- [//]: # (secret)\n\nA") == "- \n\nA"
+    assert published_markdown("[//]: <#> (secret)\n\nA") == "A"
+    assert published_markdown("<!--> secret -->\n\nA") == "A"
+    assert published_markdown("<div>\\<!-- secret --></div>\n") == "<div>\\</div>\n"
+    assert published_markdown("<p>`<!-- K -->`</p>\n\n`<!-- K -->`\n") == "<p>``</p>\n\n`<!-- K -->`\n"
+    assert published_markdown("a <!-- K --> `<!-- K -->` <!-- K --> b") == "a  `<!-- K -->`  b"
+    assert published_markdown("<?php secret ?>\n\n<!DOCTYPE secret>\n\n<![CDATA[secret]]>\n\n<script>secret</script>\n\nA") == "A"
+    assert published_markdown("A\n\n[x]: http://e.x \"secret\"\n[y]: /y\n  'secret'\n") == "A\n\n\n\n"
+    assert published_markdown("[x]: /u \"secret\"\nText") == "Text"
+    assert published_markdown("# T <!-- secret -->\n\n| a <!-- secret --> |\n|---|\n| b \\| <!-- s \\| s --> |\n") == "# T \n\n| a  |\n|---|\n| b \\|  |\n"
+    assert published_markdown("> a <!-- s\n> s --> b\n") == "> a  b\n"
+    assert !published_markdown("a\r\n\r\n<!-- secret -->\r\n\r\nb\r\n").contains("secret")
+}
+
+test "the copy keeps what the page shows" {
+    for same in [
+        "Type <!-- to start a comment.\n\n## Next\n\nMore.\n"
+        "> Write `<!--\n> x` to open.\n\nTAIL\n"
+        "<img alt=\"<!--\" src=\"x.png\">\n\ntext\n"
+        "[l](http://e.x/<!-- \"t\")\n\nTAIL\n"
+        "| a |\n|---|\n| `<!-- a \\| b -->` |\n"
+        "- [x] done\n- [ ] not [y]: inside\n"
+        "[a][one] ![b][two] [three]\n\n[one]: /1\n[two]: /2.png \"T\"\n[three]: <#> \"used\"\n"
+        "```\n<!-- shown -->\n[//]: # (shown)\n```\n\n    <!-- shown -->\n"
+        "A[^1]\n\n[^1]: A note.\n"
+        "a `<script>x</script>` b <span>c</span>\n"
+        "a <script>shown as text</script> b\n"
+    ] {
+        assert published_markdown(same) == same
+    }
+    assert published_markdown("[//]: # (c)\n\"Quoted words\" open this paragraph.\n") == "\"Quoted words\" open this paragraph.\n"
+    assert published_markdown("Type <!-- here.\n\n<img alt=\"<!--\" src=\"x.png\">\n\n<!-- c -->\n\nTAIL\n") == "Type <!-- here.\n\n<img alt=\"<!--\" src=\"x.png\">\n\n\n\nTAIL\n"
+}
+
+test "graph.json holds no control character and no heading that does not exist" {
+    let (_, files) = docs_of([("README.md", "# T\u{9b}\u{202E}\n\n[a](docs/a.md#nope) [b](docs/a.md#yes)\n"), ("docs/a.md", "# A\n\n## Yes\n")], "")?
+    let graph = file_at(files, "graph.json")
+    assert !graph.contains("\u{9b}") && !graph.contains("\u{202E}") && graph.contains("T\\u009b\\u202e")
+    assert !graph.contains("nope") && graph.contains("\"anchor\":\"yes\"")
+}
+
+test "a paragraph with very many comments still loses them all" {
+    let many: str = ""
+    for i in 0..200u64 { many.push("<!-- secret $i --> ") }
+    assert !published_markdown("a $many b").contains("secret")
+    assert !published_markdown("`code` $many b").contains("secret")
+    assert published_markdown("`code` $many b").starts_with("`code` ")
 }

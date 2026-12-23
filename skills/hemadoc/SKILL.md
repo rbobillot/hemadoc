@@ -41,7 +41,7 @@ Say which of those notes are on the list, and ask the user:
 - **Publish it:** nothing to do for what is on the list. To add notes that are not on it, set `include`. It replaces the default pages, so name all you keep: `include = ["README.md", "docs/**", "wiki/**"]`, plus the other pages of the list.
 - **Keep it private:** add it to `exclude`, for example `exclude = ["wiki/**", "AGENTS.md"]`.
 
-The site also holds the Markdown of each page and `graph.json`, which names the files the pages write about. HTML comments and front matter are left out of that Markdown.
+The site also holds the Markdown of each page and `graph.json`, which names the files the pages write about. Front matter, HTML comments and unused link definitions are left out of that Markdown; the rest of the file is there as written.
 
 Do not decide this yourself. Without configuration, only READMEs, `docs/` and a few root files become pages, but a README inside a notes folder is one of them.
 

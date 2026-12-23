@@ -136,3 +136,23 @@ pub fn title_from_name(name: str) -> str {
     out.push(if stem == std.text.upper(stem) { std.text.lower(rest) } else { rest })
     out
 }
+
+/// Characters that a terminal obeys, or that reorder or break a line of text.
+pub fn is_hidden(c: u32) -> bool {
+    let control = c < 0x20 || (c >= 0x7F && c < 0xA0)
+    // Marks that reorder text or break lines could make a message read as another one.
+    let layout = c == 0x061C || c == 0x200E || c == 0x200F || (c >= 0x2028 && c <= 0x202E) || (c >= 0x2066 && c <= 0x2069)
+    control || layout
+}
+
+/// JSON with those characters escaped, which keeps the text exact. JSON itself has escaped all
+/// below 0x20, so a line end between values stays.
+pub fn plain_json(json: str) -> str {
+    let out: str = ""
+    for c in json.chars() {
+        if c < 0x20 || !is_hidden(c) { std.text.push_char(mut out, c); continue }
+        out.push("\\u")
+        for shift in [12u32, 8, 4, 0] { let digit = (c >> shift) & 0xF; out.push("0123456789abcdef"[digit.to_u64()..digit.to_u64() + 1]) }
+    }
+    out
+}

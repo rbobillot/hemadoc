@@ -45,7 +45,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
             std.Malformed { .. } => fail SourceError { path: page.source.clone(), reason: "not UTF-8 text" }
         }
         let article = render_article(text, page.source, page.output, links, key)
-        copies.push(published_markdown(text, article.codes, key))
+        copies.push(published_markdown(text))
         articles.push(move article)
     }
 
@@ -152,13 +152,13 @@ priv fn matches_any(patterns: Vec<str>, path: str) -> bool {
     false
 }
 
-priv fn in_any(folders: std.OrderedMap<str, ()>, path: str) -> bool {
+priv fn marked_above(folders: std.OrderedMap<str, ()>, path: str) -> Option<str> {
     let dir = dir_of(path)
     while !dir.is_empty() {
-        if folders.contains(dir) { return true }
+        if folders.contains(dir) { return .Some(dir.clone()) }
         dir = dir_of(dir)
     }
-    false
+    .None
 }
 
 priv fn choose_pages(files: Vec<str>, config: Config, mut checks: Vec<hemadoc.content.Check>) -> Vec<Chosen> {
@@ -167,12 +167,21 @@ priv fn choose_pages(files: Vec<str>, config: Config, mut checks: Vec<hemadoc.co
     // A committed site holds a copy of every page's Markdown, which is not documentation.
     let outputs: std.OrderedMap<str, ()> = std.OrderedMap.new()
     for path in files { if base_of(path) == OUTPUT_MARKER && !dir_of(path).is_empty() { outputs.insert(dir_of(path), ()) } }
+    let told: std.OrderedMap<str, ()> = std.OrderedMap.new()
     // READMEs first: when a directory also has an `index.md`, the README is its index.
     for wanted_rank in 0..3 {
         for path in files {
             if !is_markdown(path) || index_rank(base_of(path)) != wanted_rank { continue }
             let wanted = if config.include.is_empty() { is_default_page(path) } else { matches_any(config.include, path) }
-            if !wanted || matches_any(config.exclude, path) || in_any(outputs, path) { continue }
+            if !wanted || matches_any(config.exclude, path) { continue }
+            if marked_above(outputs, path) is .Some(folder) {
+                // Said once, or a page could leave the site without a word.
+                if !told.contains(folder) {
+                    told.insert(folder.clone(), ())
+                    checks.push(hemadoc.content.Check { severity: .Warning, code: "page-skipped", page: "", message: "the Markdown in `$folder` is not read: `$folder/$OUTPUT_MARKER` marks it as a built site. Delete that file if it is not one, or add `$folder/**` to `exclude`" })
+                }
+                continue
+            }
             if !is_safe_path(path) {
                 checks.push(hemadoc.content.Check { severity: .Warning, code: "page-skipped", page: "", message: "`$path` can't be an output path" })
                 continue

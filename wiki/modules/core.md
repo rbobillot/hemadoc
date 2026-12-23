@@ -80,6 +80,9 @@ Tests: `core/site_tests.blood`.
 
 `core/graph.blood` ([decision 10](../decisions/0010-files-for-agents.md)). `render_article` records each link, file, inline code and snippet with its line and section; `agent_files` only turns that into records. What the page does not show must not be an edge.
 
+- `core/published.blood` must not read Markdown on its own. Inline HTML has no position in the parser's events, so `html_starts` asks the parser again when the same bytes occur elsewhere. A definition is what the parser gives no block for, and `unused` asks it which ones a link reaches.
+- A change to `markup_at` changes both the page and the copy.
+
 Tests: `core/graph_tests.blood`.
 
 ## Smaller files

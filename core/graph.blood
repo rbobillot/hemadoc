@@ -7,8 +7,6 @@ namespace hemadoc.core
 pub struct TextFile { pub path: str, pub text: str }
 
 priv const GRAPH_SCHEMA: u64 = 1
-/// A longer run between two backticks is not judged as inline code, so a comment in it is removed.
-priv const MAX_SPAN: u64 = 2_000
 
 @derive(std.Json)
 priv struct Node {
@@ -52,6 +50,12 @@ pub fn agent_files(config: Config, site: hemadoc.content.Site, articles: Vec<Art
 priv fn graph_of(config: Config, site: hemadoc.content.Site, articles: Vec<Article>, links: Links, key: std.crypto.SipKey) -> str {
     let sources: std.SecureMap<str, str> = std.SecureMap.with_key(key)
     for page in site.pages { sources.insert(page.path.clone(), page.source.clone()) }
+    // A space can't be in an id, so `path id` is a clear key.
+    let ids: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+    for i in 0..site.pages.len() {
+        for heading in site.pages[i].headings { ids.insert("${heading.id} ${site.pages[i].path}", ()) }
+        for id in articles[i].ids { ids.insert("$id ${site.pages[i].path}", ()) }
+    }
     let nodes: Vec<str> = []
     let edges: Vec<str> = []
     for i in 0..site.pages.len() {
@@ -75,7 +79,9 @@ priv fn graph_of(config: Config, site: hemadoc.content.Site, articles: Vec<Artic
         }
         for jump in articles[i].jumps {
             let to = sources.get_cloned_str(jump.page) ?? ""
-            if to != from { found.push(edge(from, "links", to, jump.anchor, "", jump.section, jump.line)) }
+            // A heading the page does not have is reported, and not repeated here.
+            let anchor: str = if ids.contains_str("${jump.anchor} ${jump.page}") { jump.anchor.clone() } else { "" }
+            if to != from { found.push(edge(from, "links", to, anchor, "", jump.section, jump.line)) }
         }
         for file in articles[i].files {
             if links.holds(file.text) && !file.text.is_empty() { found.push(edge(from, "links", file.text, "", "", file.section, file.line)) }
@@ -101,7 +107,8 @@ priv fn graph_of(config: Config, site: hemadoc.content.Site, articles: Vec<Artic
         }
     }
     // One node or edge a line, so that a search finds whole records.
-    "{\"schema\":$GRAPH_SCHEMA,\n\"pages\":[\n${std.text.join(nodes, ",\n")}\n],\n\"edges\":[\n${std.text.join(edges, ",\n")}\n]}\n"
+    let text = "{\"schema\":$GRAPH_SCHEMA,\n\"pages\":[\n${std.text.join(nodes, ",\n")}\n],\n\"edges\":[\n${std.text.join(edges, ",\n")}\n]}\n"
+    plain_json(text)
 }
 
 priv fn edge(from: str, kind: str, to: str, anchor: str, lines: str, section: str, line: u64) -> Edge {
@@ -159,111 +166,10 @@ priv fn list_section(mut out: str, site: hemadoc.content.Site, title: str, ids: 
 priv fn plain(text: str) -> str {
     let out: str = ""
     for c in text.chars() {
-        let hidden = c < 0x20 || (c >= 0x7F && c < 0xA0) || c == 0x061C || c == 0x200E || c == 0x200F
-            || (c >= 0x2028 && c <= 0x202E) || (c >= 0x2066 && c <= 0x2069)
-        if hidden { out.push(" "); continue }
+        if is_hidden(c) { out.push(" "); continue }
         if c == '\\' || c == '`' || c == '[' || c == ']' || c == '(' || c == ')' || c == '<' || c == '>' { out.push("\\") }
         std.text.push_char(mut out, c)
     }
     out.trim().clone()
 }
 
-// ---- Markdown --------------------------------------------------------------------------------------
-
-/// The Markdown of a page without what its author wrote for no reader: the front matter, HTML
-/// comments and `[//]: #` lines. `codes` is the page's inline code, where a comment is text.
-pub fn published_markdown(markdown: str, codes: Vec<Mention>, key: std.crypto.SipKey) -> str {
-    let body: str = markdown[front_matter(markdown).body..markdown.len()].clone()
-    let shown: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
-    for code in codes { shown.insert(code.text.trim().clone(), ()) }
-    let blocks: Vec<md.Span> = []
-    md.parse_events(body, .Gfm) { batch, _inlines =>
-        for i in 0..batch.events.len { if batch.events[i] is .Code { .. } { blocks.push(batch.sources[i]) } }
-    }
-    let out = std.bytes.Bytes.with_capacity(body.len())
-    let bytes: [u8] = body
-    let block: u64 = 0
-    let at: u64 = 0
-    while at < bytes.len {
-        while block < blocks.len() && blocks[block].end <= at { block += 1 }
-        if block < blocks.len() && blocks[block].start <= at {
-            out.push_bytes(bytes[at..blocks[block].end])
-            at = blocks[block].end
-            continue
-        }
-        if (at == 0 || bytes[at - 1] == '\n') && is_note(bytes, at) {
-            at = after_line(bytes, at)
-            // Its title can be on the next line.
-            let next = skip_blanks(bytes, at)
-            if next < bytes.len && (bytes[next] == '(' || bytes[next] == '"' || bytes[next] == '\'') { at = after_line(bytes, at) }
-            continue
-        }
-        if has_at(bytes, at, "<!--") {
-            let end = std.bytes.find(bytes, at + 2, bytes.len, b"-->")
-            // Unclosed, it can hide the rest of the page.
-            if end >= bytes.len { break }
-            at = end + 3
-            continue
-        }
-        let next = at + 1
-        if bytes[at] == '\\' && next < bytes.len { next += 1 }
-        else if bytes[at] == '`' {
-            next = ticks_end(bytes, at)
-            if closing_ticks(bytes, next, next - at) is .Some(close) {
-                let inside: str = text_of(bytes[next..close]).replace("\n", " ").trim().clone()
-                if shown.contains_str(inside) { next = close + (next - at) }
-            }
-        }
-        out.push_bytes(bytes[at..next])
-        at = next
-    }
-    let text = text_of(out)
-    let start: u64 = 0
-    while start < text.len() && (text.byte(start) == '\n' || text.byte(start) == '\r') { start += 1 }
-    text[start..text.len()].clone()
-}
-
-priv fn skip_blanks(bytes: [u8], from: u64) -> u64 {
-    let i = from
-    while i < bytes.len && (bytes[i] == ' ' || bytes[i] == '\t') { i += 1 }
-    i
-}
-
-priv fn after_line(bytes: [u8], at: u64) -> u64 {
-    let end = std.bytes.find_byte(bytes, at, bytes.len, '\n')
-    if end < bytes.len { end + 1 } else { end }
-}
-
-/// Whether the line at `at` is a definition that leads nowhere, such as `[//]: # (a note)`.
-priv fn is_note(bytes: [u8], at: u64) -> bool {
-    let start = skip_blanks(bytes, at)
-    if start >= bytes.len || bytes[start] != '[' { return false }
-    let end = std.bytes.find_byte(bytes, at, bytes.len, '\n')
-    let label = std.bytes.find(bytes, start, end, b"]:")
-    if label >= end { return false }
-    let to = skip_blanks(bytes, label + 2)
-    if has_at(bytes, to, "<>") { return true }
-    to < end && bytes[to] == '#' && (to + 1 == end || bytes[to + 1] <= ' ')
-}
-
-priv fn ticks_end(bytes: [u8], from: u64) -> u64 {
-    let i = from
-    while i < bytes.len && bytes[i] == '`' { i += 1 }
-    i
-}
-
-/// Where a run of exactly `count` backticks closes a span opened before `from`, within a paragraph.
-priv fn closing_ticks(bytes: [u8], from: u64, count: u64) -> Option<u64> {
-    let i = from
-    while i < bytes.len && i - from < MAX_SPAN {
-        if bytes[i] == '`' {
-            let end = ticks_end(bytes, i)
-            if end - i == count { return .Some(i) }
-            i = end
-            continue
-        }
-        if bytes[i] == '\n' && i + 1 < bytes.len && bytes[i + 1] == '\n' { break }
-        i += 1
-    }
-    .None
-}

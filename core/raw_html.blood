@@ -16,6 +16,36 @@ priv struct Attribute { priv name: str, priv value: str }
 
 priv fn listed(names: str, name: str) -> bool { !name.is_empty() && names.contains(" $name ") }
 
+/// What starts at a `<`. The page and the published Markdown both read HTML through this, so the
+/// copy hides what the page hides.
+priv enum Markup {
+    /// A comment, `<!DOCTYPE`, `<?xml` or CDATA, up to `end`: it shows nothing.
+    Unseen { end: u64 }
+    /// A `<` that is text.
+    Less
+    Tag { closing: bool, name: str, attributes: Vec<Attribute>, end: u64 }
+}
+
+priv fn markup_at(html: [u8], open: u64) -> Markup {
+    if has_at(html, open, "<!--") {
+        let close = std.bytes.find(html, open + 4, html.len, b"-->")
+        return .Unseen { end: if close == html.len { close } else { close + 3 } }
+    }
+    let closing = open + 1 < html.len && html[open + 1] == '/'
+    let name_at = if closing { open + 2 } else { open + 1 }
+    let name_end = name_at
+    while name_end < html.len && (is_letter(html[name_end]) || is_digit(html[name_end]) || html[name_end] == '-') { name_end += 1 }
+    if name_end == name_at {
+        // `<!DOCTYPE`, `<?xml` and a bare `<`.
+        let markup = name_at < html.len && (html[name_at] == '!' || html[name_at] == '?')
+        return if markup { .Unseen { end: after_byte(html, open, '>') } } else { .Less }
+    }
+    let written = text_of(html[name_at..name_end])
+    let attributes: Vec<Attribute> = []
+    let end = read_attributes(html, name_end, mut attributes)
+    .Tag { closing, name: lower(written, 0, written.len()), attributes: move attributes, end }
+}
+
 /// Copy raw HTML to the page through the allow-list.
 priv fn raw_html(mut w: Writer, links: Links, html: [u8]) {
     let i: u64 = 0
@@ -23,29 +53,40 @@ priv fn raw_html(mut w: Writer, links: Links, html: [u8]) {
         let open = std.bytes.find_byte(html, i, html.len, '<')
         raw_text(mut w, html[i..open])
         if open == html.len { return }
-        if has_at(html, open, "<!--") {
-            let close = std.bytes.find(html, open + 4, html.len, b"-->")
-            i = if close == html.len { close } else { close + 3 }
-            continue
+        match markup_at(html, open) {
+            .Unseen { end } => i = end
+            .Less => { w.out.push_str("&lt;"); i = open + 1 }
+            .Tag { closing, name, attributes, end } => {
+                i = end
+                if closing { if name == "a" { close_link(mut w) }; close_raw_tag(mut w, name); continue }
+                if listed(DROPPED_TAGS, name) { i = skip_element(html, i, name); continue }
+                if listed(ALLOWED_TAGS, name) { open_raw_tag(mut w, links, name, attributes) }
+            }
         }
-        let closing = open + 1 < html.len && html[open + 1] == '/'
-        let name_at = if closing { open + 2 } else { open + 1 }
-        let name_end = name_at
-        while name_end < html.len && (is_letter(html[name_end]) || is_digit(html[name_end]) || html[name_end] == '-') { name_end += 1 }
-        if name_end == name_at {
-            // `<!DOCTYPE`, `<?xml` and a bare `<`.
-            let markup = name_at < html.len && (html[name_at] == '!' || html[name_at] == '?')
-            if markup { i = after_byte(html, open, '>') } else { w.out.push_str("&lt;"); i = open + 1 }
-            continue
-        }
-        let written = text_of(html[name_at..name_end])
-        let name = lower(written, 0, written.len())
-        let attributes: Vec<Attribute> = []
-        i = read_attributes(html, name_end, mut attributes)
-        if closing { if name == "a" { close_link(mut w) }; close_raw_tag(mut w, name); continue }
-        if listed(DROPPED_TAGS, name) { i = skip_element(html, i, name); continue }
-        if listed(ALLOWED_TAGS, name) { open_raw_tag(mut w, links, name, attributes) }
     }
+}
+
+/// The parts of a piece of HTML that show nothing on the page: what is unseen, and, in a block of
+/// HTML, the elements that go with their content. Inside a paragraph their content stays.
+fn hidden_in_html(html: [u8], block: bool) -> Vec<md.Span> {
+    let out: Vec<md.Span> = []
+    let i: u64 = 0
+    while i < html.len {
+        let open = std.bytes.find_byte(html, i, html.len, '<')
+        if open == html.len { break }
+        match markup_at(html, open) {
+            .Unseen { end } => { out.push(md.Span { start: open, end }); i = end }
+            .Less => i = open + 1
+            .Tag { closing, name, end, .. } => {
+                i = end
+                if block && !closing && listed(DROPPED_TAGS, name) {
+                    i = skip_element(html, end, name)
+                    out.push(md.Span { start: open, end: i })
+                }
+            }
+        }
+    }
+    out
 }
 
 priv fn after_byte(text: [u8], from: u64, c: u8) -> u64 {

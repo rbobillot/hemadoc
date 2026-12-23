@@ -27,7 +27,14 @@ Every build also writes, beside the site:
 | `llms.txt` | One line per page, in the order of the sidebar, as [llms.txt](https://llmstxt.org/) describes |
 | `docs/install.md`, and so on | The Markdown of each page, at its path in the repository |
 
-Only the pages of the site are in them, so a file that is excluded or not tracked adds nothing. The Markdown is the author's, without the front matter, HTML comments and `[//]: #` lines, which the pages do not show either.
+Only the pages of the site are in them, so a file that is excluded or not tracked adds nothing. The Markdown is the author's, without what the pages hide:
+
+- the front matter;
+- HTML comments, `<!DOCTYPE …>`, `<?…?>` and CDATA;
+- in a block of HTML, the elements that go with their content, such as `<script>` and `<style>`;
+- link definitions that no link uses, such as `[//]: # (a note)`.
+
+Everything else stays, including what a page does not show but a reader of the source sees: the attributes of HTML tags, the words after the language of a code block, and table cells beyond the last column. Do not keep a secret in a published file.
 
 ### graph.json
 
@@ -35,7 +42,7 @@ Each node and each edge is on its own line, so a plain search answers most quest
 
 ```sh
 grep -F '"to":"src/load.rs"' _site/graph.json    # which pages describe it, or may need an update when it changes
-grep -F '"to":"src' _site/graph.json             # the same for a folder and all in it
+grep -E '"to":"src["/]' _site/graph.json         # the same for a folder and all in it
 grep -F '"from":"docs/use.md"' _site/graph.json  # what one page depends on
 ```
 
@@ -43,7 +50,7 @@ An edge is something a page writes, never a guess:
 
 | `kind` | The page | `to` |
 |---|---|---|
-| `links` | Has a link or an image | A page, with the heading in `anchor`, or a tracked file or folder |
+| `links` | Has a link or an image | A page, with the heading in `anchor` when that page has it, or a tracked file or folder |
 | `names` | Writes the exact path of a tracked file or folder in inline code. A folder needs a `/` | That path |
 | `quotes` | Has a snippet with a [source link](../README.md#snippets-that-point-at-real-code), or a mapped one | The file, with the `lines` |
 | `describes` | Lists the path in `paths: [a, b]`, on one line of its front matter | That path |
