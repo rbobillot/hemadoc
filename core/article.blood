@@ -72,6 +72,8 @@ priv struct Writer {
     priv images: Vec<str>
     priv problems: Vec<Problem>
     priv ids: Vec<str>
+    /// The same ids, to look one up.
+    priv written: std.SecureMap<str, ()>
     priv jumps: Vec<Jump>
     /// Depth of nested images: their text is alt text.
     priv image_depth: u64
@@ -91,7 +93,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, key: 
         out: std.bytes.Bytes.with_capacity(body.len() * 2), text: std.bytes.Bytes.new()
         open: [], raw_depth: 0, slugs: std.SecureMap.with_key(key)
         title: front.title.clone(), title_from: .None, titled: false, sections: false, description: front.description.clone()
-        headings: [], fences: [], images: [], problems: [], ids: [], jumps: []
+        headings: [], fences: [], images: [], problems: [], ids: [], written: std.SecureMap.with_key(key), jumps: []
         image_depth: 0, image_src: .None, image_title: "", alt: std.bytes.Bytes.new(), link_open: false
     }
     let lines = LineCounter { at: 0, line: 1 + newlines(markdown, 0, front.body) }
@@ -242,21 +244,32 @@ priv fn close_top(mut w: Writer) {
     if w.open[last].heading_from is .Some(from) {
         // Raw headings get GitHub's anchor too. Their text is only known here, at the end.
         let label = squeeze(text_of(w.text.view_of()[from..w.text.len()]))
-        if !label.is_empty() { put_anchor(mut w, unique_slug(mut w, label)) }
+        // Nobody links to a longer one, and nested headings would each repeat it.
+        if !label.is_empty() && label.len() <= 200 { put_anchor(mut w, unique_slug(mut w, label)) }
     }
     w.out.push_str("</${w.open[last].tag}>")
     if w.open[last].raw { w.raw_depth -= 1 }
     w.open.truncate(last)
 }
 
-/// An empty element that links can lead to.
+/// An empty element that links can lead to, unless the page already has that id.
 priv fn put_anchor(mut w: Writer, id: str) {
+    if w.written.contains_str(id) { return }
     w.out.push_str("<span id=\"${hemadoc.content.escape(id)}\"></span>")
-    w.ids.push(id.clone())
+    note_id(mut w, id)
 }
 
-/// Close the Markdown element `tag`, first closing whatever raw HTML left open inside it.
+priv fn note_id(mut w: Writer, id: str) {
+    w.ids.push(id.clone())
+    w.written.insert(id.clone(), ())
+}
+
+/// Close the Markdown element `tag`, first closing whatever is open inside it. Nothing happens when
+/// a raw end tag has closed it already.
 priv fn close_tag(mut w: Writer, tag: str) {
+    let at = w.open.len()
+    while at > 0 && (w.open[at - 1].raw || w.open[at - 1].tag != tag) { at -= 1 }
+    if at == 0 { return }
     while w.open.len() > 0 {
         let last = w.open.len() - 1
         let done = !w.open[last].raw && w.open[last].tag == tag
@@ -395,7 +408,7 @@ priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, co
         w.titled = true
         // Themes draw the title, so links to it land here.
         put_anchor(mut w, id)
-        keep_ids(mut w, mut inl, links, content)
+        keep_ids(mut w, mut inl, content)
         return
     }
     let tag: str = "h$level"
@@ -408,18 +421,31 @@ priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, co
 }
 
 /// Keep the ids written inside a lifted title, such as `<a name="top"></a>`, but not what it shows.
-priv fn keep_ids(mut w: Writer, mut inl: md.Inlines, links: Links, content: [u8]) {
-    let depth = w.open.len()
-    let known = w.ids.len()
-    let out = std.mem.replace(mut w.out, std.bytes.Bytes.new())
-    let text = std.mem.replace(mut w.text, std.bytes.Bytes.new())
-    inline_into(mut w, mut inl, links, content)
-    while w.open.len() > depth { close_top(mut w) }
-    w.out = move out
-    w.text = move text
-    let found: Vec<str> = [w.ids[i].clone() for i in known..w.ids.len()]
-    w.ids.truncate(known)
-    for id in found { put_anchor(mut w, id) }
+/// A tag that closes an element from before the title still does.
+priv fn keep_ids(mut w: Writer, mut inl: md.Inlines, content: [u8]) {
+    let opened: Vec<str> = []
+    inl.parse(content) { ev => if ev is .Html { text } { title_tag(mut w, mut opened, text) } }
+}
+
+priv fn title_tag(mut w: Writer, mut opened: Vec<str>, html: [u8]) {
+    let closing = has_at(html, 0, "</")
+    let start: u64 = if closing { 2 } else { 1 }
+    let end = start
+    while end < html.len && (is_letter(html[end]) || is_digit(html[end])) { end += 1 }
+    if end == start { return }
+    let written = text_of(html[start..end])
+    let name = lower(written, 0, written.len())
+    if !listed(ALLOWED_TAGS, name) || listed(VOID_TAGS, name) { return }
+    if closing {
+        let last = opened.len()
+        while last > 0 && opened[last - 1] != name { last -= 1 }
+        if last > 0 { opened.truncate(last - 1) } else { close_raw_tag(mut w, name) }
+        return
+    }
+    if opened.len() < MAX_RAW_DEPTH { opened.push(name) }
+    let attributes: Vec<Attribute> = []
+    let _ = read_attributes(html, end, mut attributes)
+    for a in attributes { if (a.name == "id" || a.name == "name") && is_anchor(a.value) { put_anchor(mut w, a.value) } }
 }
 
 /// GitHub numbers repeated anchors: `x`, `x-1`, `x-2`.
@@ -538,6 +564,8 @@ priv fn put_text(mut w: Writer, text: [u8]) {
     w.text.push_bytes(text)
 }
 
+priv fn emphasis(tag: md.Tag) -> str { match tag { .Em => "em", .Strong => "strong", .Del => "del" } }
+
 priv fn inline_event(mut w: Writer, links: Links, ev: md.Inline) {
     match ev {
         .Text { text } => put_text(mut w, text)
@@ -553,8 +581,8 @@ priv fn inline_event(mut w: Writer, links: Links, ev: md.Inline) {
             put_text(mut w, text)
             close_link(mut w)
         }
-        .Open { tag } => if w.image_depth == 0 { w.out.push_str(match tag { .Em => "<em>", .Strong => "<strong>", .Del => "<del>" }) }
-        .Close { tag } => if w.image_depth == 0 { w.out.push_str(match tag { .Em => "</em>", .Strong => "</strong>", .Del => "</del>" }) }
+        .Open { tag } => if w.image_depth == 0 { open_tag(mut w, emphasis(tag), "") }
+        .Close { tag } => if w.image_depth == 0 { close_tag(mut w, emphasis(tag)) }
         .Link { dest, title, .. } => if w.image_depth == 0 { open_link(mut w, links, text_of(dest), text_of(title ?? b"")) }
         .EndLink => if w.image_depth == 0 { close_link(mut w) }
         .Image { dest, title, .. } => {
@@ -606,11 +634,12 @@ priv fn open_link(mut w: Writer, links: Links, raw: str, title: str) {
     w.out.push_str("<a href=\"${hemadoc.content.escape(url)}\"")
     if !title.is_empty() { w.out.push_str(" title=\"${hemadoc.content.escape(title)}\"") }
     w.out.push_byte('>')
+    w.open.push(Open { tag: "a", raw: false })
     w.link_open = true
 }
 
 priv fn close_link(mut w: Writer) {
-    if w.link_open { w.out.push_str("</a>") }
+    if w.link_open { close_tag(mut w, "a") }
     w.link_open = false
 }
 

@@ -156,7 +156,7 @@ priv fn raw_text(mut w: Writer, text: [u8]) {
         i += 1
     }
     hemadoc.content.escape_into(mut w.out, text[from..text.len])
-    w.text.push_bytes(text)
+    w.text.push_str(decode_entities(text_of(text)))
 }
 
 priv fn is_length(value: str) -> bool {
@@ -232,7 +232,8 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
     if name == "center" { w.out.push_str(" align=\"center\"") }
     if name == "img" { push_attribute(mut w, "src", source); w.out.push_str(" loading=\"lazy\"") }
     if name == "source" { push_attribute(mut w, "srcset", source) }
-    let seen: str = " "
+    // `<center>` already wrote its `align`.
+    let seen: str = if name == "center" { " align " } else { " " }
     for a in attributes {
         if listed(seen, a.name) { continue }
         seen.push("${a.name} ")
@@ -242,7 +243,7 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
             "title" => push_attribute(mut w, "title", a.value)
             "id" | "name" => if is_anchor(a.value) && !listed(seen, "anchor") {
                 push_attribute(mut w, "id", a.value)
-                w.ids.push(a.value.clone())
+                note_id(mut w, a.value)
                 seen.push("anchor ")
             }
             "align" => if a.value == "center" || a.value == "left" || a.value == "right" { push_attribute(mut w, "align", a.value) }

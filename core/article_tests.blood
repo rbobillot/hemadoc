@@ -218,3 +218,27 @@ test "hostile repetition takes linear time" {
     attributes.push_str(">x</p>\n")
     assert article(text_of(attributes)).html.contains("x")
 }
+
+test "a title inside raw HTML leaves the page whole" {
+    let inside = article("Hi there this is a long introduction paragraph.\n\n<h1>\n\n# Title</h1>\n\nAfter\n")
+    assert inside.title == "Title" && inside.html.contains("After")
+    let centred = article("Intro.\n\n<div align=\"center\">\n\n# Title</div>\n\nAfter\n")
+    let close = std.text.find(centred.html, "</div>")?
+    assert close < std.text.find(centred.html, "After")?
+    // Tags the title opens itself close nothing outside it.
+    let nested = html("<div>\n\n# <b>Ti</b>tle <div>x</div>\n\nIn\n\n</div>\n")
+    assert std.text.find(nested, "In")? < std.text.find(nested, "</div>")?
+    assert article("# ![l](https://x.io/logo.png) Name\n").images.is_empty()
+}
+
+test "emphasis and links close the HTML they contain" {
+    assert html("**<kbd>a** b\n") == "<p><strong><kbd>a</kbd></strong> b</p>"
+    assert html("[<b>a](https://x.io/) b\n") == "<p><a href=\"https://x.io/\"><b>a</b></a> b</p>"
+    assert html("[**a</a>b**](https://x.io/) c\n") == "<p><a href=\"https://x.io/\"><strong>a</strong></a>b c</p>"
+}
+
+test "raw headings read character references and keep one id" {
+    let a = article("<h1>Q &amp; A</h1>\n\n<h2>It&#39;s <i>on</i></h2>\n\n<h2 id=\"usage\">Usage</h2>\n")
+    assert a.title == "Q & A" && a.html.contains("id=\"q--a\"") && a.html.contains("id=\"its-on\"")
+    assert std.text.count(a.html, "id=\"usage\"") == 1
+}
