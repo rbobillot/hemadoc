@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.0](https://github.com/rbobillot/hemadoc/compare/v0.1.0...v0.2.0) (2026-12-23)
+
+
+### Features
+
+* copy a page for your own agent ([#55](https://github.com/rbobillot/hemadoc/issues/55)) ([f95bca5](https://github.com/rbobillot/hemadoc/commit/f95bca58ff210d03b9fc6f97aa6c7b5bcb7413f2))
+* hint at pages older than the code they link to in hemadoc check ([#54](https://github.com/rbobillot/hemadoc/issues/54)) ([0fcd21f](https://github.com/rbobillot/hemadoc/commit/0fcd21f71c6514c7013247ced9cbe7975d2e64ce))
+* run your own theme in serve, with TypeScript and Blood examples ([#49](https://github.com/rbobillot/hemadoc/issues/49)) ([bf39219](https://github.com/rbobillot/hemadoc/commit/bf3921975a09c0672a61d7c060a3fe0f996d93f5))
+* write a knowledge graph of the docs for agents ([#47](https://github.com/rbobillot/hemadoc/issues/47)) ([4d4a49b](https://github.com/rbobillot/hemadoc/commit/4d4a49b5a141bfe8cbaf7e3ef475aed1b65290d9))
+
+
+### Bug Fixes
+
+* treat output paths that differ only in case as one path ([#52](https://github.com/rbobillot/hemadoc/issues/52)) ([924064d](https://github.com/rbobillot/hemadoc/commit/924064db08231abeaa05b02b1d61866d5e115bd3))
+
 ## [0.1.0](https://github.com/rbobillot/hemadoc/compare/v0.0.2...v0.1.0) (2026-12-23)
 
 
