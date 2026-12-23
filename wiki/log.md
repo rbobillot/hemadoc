@@ -58,3 +58,7 @@ False claims removed on SVG files, on what some tests prove and on which files a
 ## [2026-12-23] build | A published image
 
 The release workflow publishes `ghcr.io/rbobillot/hemadoc` for x86-64 and arm64, and the action uses it instead of compiling hemadoc on each run. A push to `main` publishes the tag `main` by the same path.
+
+## [2026-12-23] build | A skill for users' agents
+
+`skills/hemadoc/SKILL.md` teaches an agent to set up a site and CI. The gate builds its TOML blocks and checks every name in it against the binary and the sources.

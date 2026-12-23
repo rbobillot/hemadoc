@@ -1,0 +1,184 @@
+---
+name: hemadoc
+description: Add a documentation website to a repository with hemadoc, or fix one. Use when asked to add a docs site, publish the docs or READMEs as a website or on GitHub Pages, fix a hemadoc build report, or change how a hemadoc site looks.
+---
+
+# hemadoc
+
+hemadoc turns the READMEs, `docs/` and code of a git repository into a static site. It arranges what people wrote and generates no prose.
+
+**Ask before you turn on GitHub Pages, push, or publish anything.** A site can be public even when its repository is private. Writing files and building on this machine needs no question.
+
+## Run it
+
+Use the first that works:
+
+1. `hemadoc --version`.
+2. Docker, from the root of the repository. It writes the site to `_site`.
+
+   <!-- x-release-please-start-version -->
+
+   ```sh
+   docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.0.2 build
+   ```
+
+   <!-- x-release-please-end -->
+
+   For another command, replace `build`. `serve` does not work in Docker.
+3. [Build it from source](https://github.com/rbobillot/hemadoc/blob/main/CONTRIBUTING.md#set-up). Linux, or macOS with Apple silicon.
+
+## 1. Set up
+
+Build once, with no configuration:
+
+```sh
+hemadoc build
+```
+
+Add `_site/` to `.gitignore`. Tell the user the number of pages and every `warning` of the report. Then look at the site with `hemadoc serve`, at http://127.0.0.1:4000/, or open `_site/index.html`. If the report has `description-missing`, set `description`, in words the repository already uses.
+
+- Only files that git tracks are on the site: `git add` a new one.
+- The pages are the READMEs, the Markdown in `docs/`, and `CONTRIBUTING.md`, `CHANGELOG.md` and `index.md` at the root.
+- Source links need a GitHub repository. It is read from the `origin` remote; otherwise set `repository`.
+
+Add `hemadoc.toml` at the root only when something needs to change. Every key is optional and an unknown key is an error. Write only what differs:
+
+```toml
+title = "Pump"
+description = "Moves water without noise."
+repository = "owner/pump"
+include = ["README.md", "docs/**"]   # setting this replaces the default pages
+exclude = ["docs/drafts/**"]
+
+[[navigation]]                       # without any, folders make the sidebar
+title = "Guides"
+pages = ["docs/install.md"]
+
+[[feature]]                          # a card on the landing page
+title = "Quiet"
+text = "Less than 20 dB."
+page = "docs/install.md"
+```
+
+More: [configuration](https://github.com/rbobillot/hemadoc/blob/main/docs/configuration.md).
+
+## 2. Fix the report
+
+```sh
+hemadoc check
+```
+
+It reports and writes nothing. `--strict` makes it fail on a `warning`; other lines are information. The codes are [listed here](https://github.com/rbobillot/hemadoc/blob/main/docs/check.md).
+
+- `link-missing`, `anchor-missing`: correct the link in the Markdown. If you can't tell what it meant, ask.
+- `snippet-unlinked` is information, not an error. Short commands and examples of use need no link, so leave them. For a snippet that shows the project's own code, read the reason:
+  - "shorter than 3 lines": quote more, or leave it.
+  - "no tracked file holds these lines": compare with the code. If the docs are out of date, correct the snippet.
+  - "several places hold these lines": quote more lines.
+  - "differs from revision": the file is not committed.
+- `path-missing` is often a generated file or an example, and `page-unlinked` can be fine for a page the sidebar lists. Change them only when something is wrong.
+
+The report does not judge the links that were made. A snippet links to the only copy of its lines, and that copy can be an old or unused file. List each link's file and check that it is the code the page talks about:
+
+```sh
+hemadoc content | python3 -c 'import json,sys
+for page in json.load(sys.stdin)["pages"]:
+    for s in page["snippets"]:
+        if s["source"]: print(page["source"], "->", s["source"]["url"])'
+```
+
+If one is wrong, map the snippet to the right code, as below: a mapping wins over the search. No option leaves a code file out of the search.
+
+A snippet that was shortened on purpose can be mapped to its full code. The text in `contains` must be in that snippet and in the linked lines, and `from` and `to` must each be on one line of the file only:
+
+```toml
+[[example]]
+page = "README.md"
+contains = "pump.start()"
+file = "src/main.rs"
+from = "fn main() {"
+to = "} // main"
+```
+
+**Never add a mapping only to silence a message.** A mapping says that this code is what the snippet shows. If you are not sure, leave the snippet without a link.
+
+## 3. Look and feel
+
+Change it only when asked.
+
+```toml
+[theme]
+preset = "paper"                     # or grove, the default
+palette = "violet"                   # or green, ember, crimson
+landing = "readme"                   # or hero: title and cards first
+logo = "docs/logo.svg"
+css = "docs/site.css"
+```
+
+For a theme of the user's own, `preset = "none"` writes only `content.json` and the copied files: see [themes](https://github.com/rbobillot/hemadoc/blob/main/docs/themes.md).
+
+While editing, `hemadoc serve` reloads the page on each change, with the built-in presets.
+
+## 4. CI
+
+Use the repository's default branch in place of `main` (`git symbolic-ref --short refs/remotes/origin/HEAD` names it). First make `hemadoc check --strict` pass, or both workflows may start red.
+
+<!-- x-release-please-start-version -->
+
+A check on pull requests, in `.github/workflows/docs-check.yml`:
+
+```yaml
+name: Docs check
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: rbobillot/hemadoc@v0.0.2
+        with:
+          strict: true
+```
+
+GitHub Pages, in `.github/workflows/docs.yml`:
+
+```yaml
+name: Docs
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: rbobillot/hemadoc@v0.0.2
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v5
+```
+
+<!-- x-release-please-end -->
+
+Before the Pages workflow reaches the default branch, the user must choose **GitHub Actions** as the source under **Settings**, **Pages**, or its first run fails. Ask them; do not do it for them.
+
+The Pages upload leaves out every folder whose name starts with a dot, `.github` included. If `_site` has one that holds images, they are missing from the published site: tell the user, and propose to move them, for example to `docs/assets/`.
+
+Other hosts and every input of the action: [deploy](https://github.com/rbobillot/hemadoc/blob/main/docs/deploy.md).
+
+## 5. Keep it right
+
+After a change to code that the docs quote, run `hemadoc check`. A snippet that lost its link shows as `snippet-unlinked`: update it. A mapping in `[[example]]` that no longer holds stops the check and the build.
