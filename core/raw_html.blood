@@ -46,6 +46,21 @@ priv fn markup_at(html: [u8], open: u64) -> Markup {
     .Tag { closing, name: lower(written, 0, written.len()), attributes: move attributes, end }
 }
 
+/// Every unseen part of a text, wherever it starts: no tag, quote or code around it can keep one.
+fn all_unseen(text: [u8]) -> Vec<md.Span> {
+    let out: Vec<md.Span> = []
+    let i: u64 = 0
+    while i < text.len {
+        let open = std.bytes.find_byte(text, i, text.len, '<')
+        if open == text.len { break }
+        i = open + 1
+        if i < text.len && (text[i] == '!' || text[i] == '?') {
+            if markup_at(text, open) is .Unseen { end } { out.push(md.Span { start: open, end }); i = end }
+        }
+    }
+    out
+}
+
 /// Copy raw HTML to the page through the allow-list.
 priv fn raw_html(mut w: Writer, links: Links, html: [u8]) {
     let i: u64 = 0

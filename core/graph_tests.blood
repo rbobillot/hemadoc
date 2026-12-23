@@ -111,3 +111,19 @@ test "a paragraph with very many comments still loses them all" {
     assert !published_markdown("`code` $many b").contains("secret")
     assert published_markdown("`code` $many b").starts_with("`code` ")
 }
+
+test "an escaped comment is text, and the real one after it still goes" {
+    assert published_markdown("shown \\<!-- k --> hidden <!-- k --> end") == "shown \\<!-- k --> hidden  end"
+}
+
+test "a definition whose label holds an escaped bracket stays when a link uses it" {
+    let used = "[see][a\\]:b]\n\n[a\\]:b]: http://e.x/y\n"
+    assert published_markdown(used) == used
+    assert published_markdown("A\n\n[a\\]:b]: http://e.x/secret\n") == "A\n\n\n"
+}
+
+test "past the budget, a quote in code cannot keep a comment" {
+    let many: str = ""
+    for i in 0..70u64 { many.push("<!-- $i --> ") }
+    assert !published_markdown("a $many `<b x=\"` VIS <!-- secret -->").contains("secret")
+}

@@ -4,7 +4,7 @@
 namespace hemadoc.core
 
 /// How often a paragraph may be parsed again to tell its inline HTML from the same bytes in code.
-/// A paragraph that would need more loses every comment in it, code included.
+/// A paragraph that would need more loses everything in it that looks like a comment, code included.
 priv const MAX_ASKED: u64 = 64
 
 /// What the parser says about a document.
@@ -107,27 +107,31 @@ priv fn read_inline(mut found: Parsed, batch: md.Batch, mut inlines: md.Inlines,
             _ => ()
         }
     }
-    for start in html_starts(mut inlines, content, html) {
-        // Past the end of one piece there can be nothing of it: a comment ends where it ends.
-        for span in hidden_in_html(content[start.0..start.0 + start.1], false) {
-            let from = start.0 + span.start
-            let to = start.0 + span.end
-            let real = if places.is_empty() { md.Span { start: base + from, end: base + to } } else { md.Span { start: base + places[from], end: base + places[to - 1] + 1 } }
-            found.hidden.push(batch.source_span(real))
+    let spans: Vec<md.Span> = []
+    match html_starts(mut inlines, content, html) {
+        .Some(starts) => for start in starts {
+            // Past the end of one piece there can be nothing of it: a comment ends where it ends.
+            for span in hidden_in_html(content[start.0..start.0 + start.1], false) { spans.push(md.Span { start: start.0 + span.start, end: start.0 + span.end }) }
         }
+        .None => spans = all_unseen(content)
+    }
+    for span in spans {
+        let real = if places.is_empty() { md.Span { start: base + span.start, end: base + span.end } } else { md.Span { start: base + places[span.start], end: base + places[span.end - 1] + 1 } }
+        found.hidden.push(batch.source_span(real))
     }
 }
 
 /// Where the inline HTML that the parser found starts in `content`, and its length, for the pieces
-/// that show nothing. The same bytes can also be in inline code or in the address of a link, so
-/// when there are more copies than pieces, the parser is asked about each: without its `<`, is
-/// there one piece fewer?
-priv fn html_starts(mut inlines: md.Inlines, content: [u8], html: Vec<str>) -> Vec<(u64, u64)> {
+/// that show nothing. The same bytes can also be in inline code, in the address of a link or after
+/// a backslash, so when there are more copies than pieces, the parser is asked about each: without
+/// its `<`, is there one piece fewer? `None` when that would take too many questions.
+priv fn html_starts(mut inlines: md.Inlines, content: [u8], html: Vec<str>) -> Option<Vec<(u64, u64)>> {
     let out: Vec<(u64, u64)> = []
     let unseen: Vec<str> = [piece.clone() for piece in html if !hidden_in_html(piece, false).is_empty()]
-    if unseen.is_empty() { return out }
-    // Without code or a link, each piece is the next copy of its bytes.
-    if std.bytes.find_byte(content, 0, content.len, '`') == content.len && std.bytes.find_byte(content, 0, content.len, ']') == content.len {
+    if unseen.is_empty() { return .Some(out) }
+    // Without code, a link or an escape, each piece is the next copy of its bytes.
+    if std.bytes.find_byte(content, 0, content.len, '`') == content.len && std.bytes.find_byte(content, 0, content.len, ']') == content.len
+        && std.bytes.find_byte(content, 0, content.len, '\\') == content.len {
         let at: u64 = 0
         for piece in html {
             let hit = std.bytes.find(content, at, content.len, piece)
@@ -135,7 +139,7 @@ priv fn html_starts(mut inlines: md.Inlines, content: [u8], html: Vec<str>) -> V
             out.push((hit, piece.len()))
             at = hit + piece.len()
         }
-        return out
+        return .Some(out)
     }
     let asked: u64 = 0
     let done: Map<str, ()> = Map.new()
@@ -153,7 +157,7 @@ priv fn html_starts(mut inlines: md.Inlines, content: [u8], html: Vec<str>) -> V
         let count = times(html, piece)
         let sure = copies.len() == count && copies.len() <= MAX_ASKED
         asked += if sure { 1 } else { copies.len() }
-        if asked > MAX_ASKED { return [(0, content.len)] }
+        if asked > MAX_ASKED { return .None }
         for copy in copies {
             if sure { out.push((copy, piece.len())); continue }
             let probe = std.bytes.Bytes.with_capacity(content.len)
@@ -165,7 +169,7 @@ priv fn html_starts(mut inlines: md.Inlines, content: [u8], html: Vec<str>) -> V
             if times(left, piece) < count { out.push((copy, piece.len())) }
         }
     }
-    out
+    .Some(out)
 }
 
 priv fn times(all: Vec<str>, one: str) -> u64 {
@@ -225,6 +229,8 @@ priv fn gap_definitions(bytes: [u8], from: u64, to: u64, mut out: Vec<Definition
         let open = after_marks(bytes, line, next)
         if open < next && bytes[open] == '[' {
             let colon = std.bytes.find(bytes, open, end, b"]:")
+            // `\]:` is part of the label.
+            while colon < end && is_escaped(bytes, colon) { colon = std.bytes.find(bytes, colon + 1, end, b"]:") }
             if colon < end { starts.push((open, colon + 2)) }
         }
         line = next + 1
@@ -256,6 +262,13 @@ priv fn last_written(bytes: [u8], from: u64, to: u64) -> u64 {
         stop = line
     }
     stop
+}
+
+/// Whether an odd number of backslashes stands before `at`.
+priv fn is_escaped(bytes: [u8], at: u64) -> bool {
+    let i = at
+    while i > 0 && bytes[i - 1] == '\\' { i -= 1 }
+    (at - i) % 2 == 1
 }
 
 priv fn line_start(bytes: [u8], at: u64) -> u64 {
