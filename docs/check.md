@@ -13,7 +13,7 @@ It reads the repository the way a build does, and reports what the files can pro
 | `link-unsafe` | warning | An address of a kind that is not allowed, such as `javascript:`, or a file that is not a supported image |
 | `image-unsafe` | warning | An SVG that could run script |
 | `anchor-missing` | warning | The page exists, the heading does not |
-| `page-skipped` | warning | A document can't become a page |
+| `page-skipped` | warning | A document can't become a page, or a folder marked as a built site is not read |
 | `page-unlisted` | warning | A page is in no `[[navigation]]` section |
 | `snippet-unlinked` | info | A code block has no source link, and why |
 | `file-unsearched` | info | A file was not compared with the snippets |

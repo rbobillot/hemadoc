@@ -35,12 +35,24 @@ pub struct Article {
     /// The ids authors gave to raw HTML elements.
     pub ids: Vec<str>
     pub jumps: Vec<Jump>
-    /// Inline code, for the check of paths.
-    pub codes: Vec<str>
+    /// Inline code, for the check of paths and the graph.
+    pub codes: Vec<Mention>
+    /// Repository files and folders that links and images lead to.
+    pub files: Vec<Mention>
+    /// For each of `headings` its line, and for each of `fences` the id of its section.
+    pub heading_lines: Vec<u64>
+    pub fence_sections: Vec<str>
+    /// The `paths` list of the front matter, and its line.
+    pub paths: Vec<str>
+    pub paths_line: u64
 }
 
 /// A link to a page, checked once every page is read. An empty `anchor` is its top.
-pub struct Jump { pub page: str, pub anchor: str, pub written: str }
+pub struct Jump { pub page: str, pub anchor: str, pub written: str, pub line: u64, pub section: str }
+
+/// Something a page writes, and where: the line its block starts on, and the id of the section,
+/// which is empty before the first one.
+pub struct Mention { pub text: str, pub line: u64, pub section: str }
 
 /// An element that is open in the output. Raw ones came from HTML in the source.
 priv struct Open {
@@ -77,7 +89,13 @@ priv struct Writer {
     /// The same ids, to look one up.
     priv written: std.SecureMap<str, ()>
     priv jumps: Vec<Jump>
-    priv codes: Vec<str>
+    priv codes: Vec<Mention>
+    priv files: Vec<Mention>
+    priv heading_lines: Vec<u64>
+    priv fence_sections: Vec<str>
+    /// The line of the block being written, and the id of the last heading below the title.
+    priv line: u64
+    priv section: str
     /// Depth of nested images: their text is alt text.
     priv image_depth: u64
     priv image_src: Option<str>
@@ -94,13 +112,14 @@ priv struct Writer {
 /// Render `markdown`, the text of the repository file `source`, for the output path `page`.
 pub fn render_article(markdown: str, source: str, page: str, links: Links, key: std.crypto.SipKey) -> Article {
     let front = front_matter(markdown)
-    let body = keep_footnotes(markdown[front.body..markdown.len()].clone())
+    let (body, _) = keep_footnotes(markdown[front.body..markdown.len()].clone())
     let w = Writer {
         source: source.clone(), page: page.clone()
         out: std.bytes.Bytes.with_capacity(body.len() * 2), text: std.bytes.Bytes.new()
         open: [], raw_depth: 0, slugs: std.SecureMap.with_key(key)
         title: front.title.clone(), title_from: .None, titled: false, sections: false, description: front.description.clone()
         headings: [], fences: [], images: [], problems: [], ids: [], written: std.SecureMap.with_key(key), jumps: [], codes: []
+        files: [], heading_lines: [], fence_sections: [], line: 0, section: ""
         image_depth: 0, image_src: .None, image_title: "", alt: std.bytes.Bytes.new(), link_open: false, link_at: 0, emphases: []
     }
     let lines = LineCounter { at: 0, line: 1 + newlines(markdown, 0, front.body) }
@@ -110,7 +129,9 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, key: 
         title: w.title.clone(), description: w.description.clone(), html: text_of(w.out)
         headings: w.headings.clone(), fences: w.fences.clone(), text: squeeze(text_of(w.text))
         images: w.images.clone(), problems: w.problems.clone()
-        ids: w.ids.clone(), jumps: w.jumps.clone(), codes: w.codes.clone()
+        ids: w.ids.clone(), jumps: w.jumps.clone(), codes: w.codes.clone(), files: w.files.clone()
+        heading_lines: w.heading_lines.clone(), fence_sections: w.fence_sections.clone()
+        paths: front.paths.clone(), paths_line: front.paths_line
     }
 }
 
@@ -118,9 +139,11 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, key: 
 
 /// CommonMark reads `[^1]: Text` as a link definition and would show nothing. Escaping the bracket
 /// keeps the author's words on the page. Lines stay where they were, for the report. A first parse
-/// tells which lines reach the page anyway: only the ones it drops are changed.
-priv fn keep_footnotes(markdown: str) -> str {
-    if !markdown.contains("[^") { return markdown.clone() }
+/// tells which lines reach the page anyway: only the ones it drops are changed. Also returns where
+/// the added bytes are.
+fn keep_footnotes(markdown: str) -> (str, Vec<u64>) {
+    let added: Vec<u64> = []
+    if !markdown.contains("[^") { return (markdown.clone(), added) }
     let shown: Vec<md.Span> = []
     md.parse_events(markdown, .Gfm) { batch, _inlines =>
         for i in 0..batch.events.len {
@@ -143,6 +166,7 @@ priv fn keep_footnotes(markdown: str) -> str {
         while start < end && (bytes[start] <= ' ' || is_digit(bytes[start]) || std.bytes.find_byte(b">-+*.)", 0, 6, bytes[start]) < 6) { start += 1 }
         if !is_shown && has_at(bytes, start, "[^") && std.bytes.find(bytes, start, end, b"]:") < end {
             out.push_bytes(bytes[at..start])
+            added.push(out.len())
             out.push_byte('\\')
             at = start
         }
@@ -150,24 +174,27 @@ priv fn keep_footnotes(markdown: str) -> str {
         out.push_bytes(bytes[at..next])
         at = next
     }
-    text_of(out)
+    (text_of(out), added)
 }
 
 // ---- Front matter -------------------------------------------------------------------------------
 
-priv struct FrontMatter { priv title: str = "", priv description: str = "", priv body: u64 = 0 }
+struct FrontMatter { priv title: str = "", priv description: str = "", priv paths: Vec<str> = [], priv paths_line: u64 = 0, body: u64 = 0 }
 
-/// The `title` and `description` of a leading `---` block. Other keys are ignored; the block is
-/// never shown. This reads `key: value` lines, not full YAML.
-priv fn front_matter(markdown: str) -> FrontMatter {
+/// The `title`, `description` and `paths` of a leading `---` block. Other keys are ignored; the
+/// block is never shown. This reads `key: value` lines, not full YAML: `paths` is `[a, b]` on one
+/// line, and only the graph reads it.
+fn front_matter(markdown: str) -> FrontMatter {
     let none = FrontMatter {}
     if !markdown.starts_with("---\n") && !markdown.starts_with("---\r\n") { return none }
     let at: u64 = (std.text.find(markdown, "\n") ?? 0) + 1
     let found = FrontMatter {}
+    let number: u64 = 1
     while at < markdown.len() {
         let end = std.text.find_from(markdown, "\n", at) ?? markdown.len()
         let line = markdown[at..end].trim().clone()
         at = if end < markdown.len() { end + 1 } else { end }
+        number += 1
         if line == "---" || line == "..." {
             found.body = at
             return found
@@ -178,6 +205,10 @@ priv fn front_matter(markdown: str) -> FrontMatter {
         match line[0..colon] {
             "title" => found.title = value
             "description" => found.description = value
+            "paths" => if value.starts_with("[") && value.ends_with("]") {
+                found.paths = [unquote(part.trim()) for part in value[1..value.len() - 1].clone().split(",")]
+                found.paths_line = number
+            }
             _ => ()
         }
     }
@@ -308,6 +339,7 @@ priv fn list_tag(kind: md.ListKind) -> str { if kind is .Bullet { "ul" } else { 
 
 priv fn write_batch(mut w: Writer, batch: md.Batch, mut inl: md.Inlines, links: Links, body: str, mut lines: LineCounter) {
     for i in 0..batch.events.len {
+        w.line = line_at(mut lines, body, batch.sources[i].start)
         match batch.events[i] {
             .Quote { count } => {
                 let alert = if i + 1 < batch.events.len { alert_of(batch.events[i + 1], batch.text) } else { "" }
@@ -350,10 +382,7 @@ priv fn write_batch(mut w: Writer, batch: md.Batch, mut inl: md.Inlines, links: 
                 w.text.push_byte(' ')
             }
             .Rule => w.out.push_str("<hr>\n")
-            .Code { info, text } => {
-                let offset = batch.sources[i].start
-                fence(mut w, text_of(info.slice(batch.text)), text_of(text.slice(batch.text)), line_at(mut lines, body, offset))
-            }
+            .Code { info, text } => fence(mut w, text_of(info.slice(batch.text)), text_of(text.slice(batch.text)))
             .Raw { text } => raw_html(mut w, links, text.slice(batch.text))
             .Table { text, layout } => table(mut w, mut inl, links, text.slice(batch.text), batch.columns[layout.start..layout.end], layout.body)
         }
@@ -410,6 +439,7 @@ priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, co
     let label = plain_text(mut inl, content)
     let id = unique_slug(mut w, label)
     w.headings.push(hemadoc.content.Heading { level, id: id.clone(), text: label.clone() })
+    w.heading_lines.push(w.line)
     if level > 1 { w.sections = true }
     // A title from the front matter replaces the heading that opens the page.
     let names_page = level == 1 && !w.titled && (w.title.is_empty() || w.headings.len() == 1)
@@ -421,6 +451,7 @@ priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, co
         keep_ids(mut w, mut inl, content)
         return
     }
+    w.section = id.clone()
     let tag: str = "h$level"
     open_tag(mut w, tag, " id=\"${hemadoc.content.escape(id)}\"")
     inline_into(mut w, mut inl, links, content)
@@ -491,14 +522,15 @@ priv fn plain_text(mut inl: md.Inlines, content: [u8]) -> str {
 }
 
 /// A code block. The placeholder keeps readable code for a theme that doesn't replace it.
-priv fn fence(mut w: Writer, info: str, code: str, line: u64) {
+priv fn fence(mut w: Writer, info: str, code: str) {
     let words = std.text.split_whitespace(info)
     let language = if words.is_empty() { "" } else { language_of(words[0]) }
     let text = if code.ends_with("\n") { code[0..code.len() - 1].clone() } else { code.clone() }
     w.out.push_str("<hd-snippet data-id=\"s${w.fences.len() + 1}\"><pre><code>")
     hemadoc.content.escape_into(mut w.out, text)
     w.out.push_str("</code></pre></hd-snippet>\n")
-    w.fences.push(Fence { language, code: text, line })
+    w.fences.push(Fence { language, code: text, line: w.line })
+    w.fence_sections.push(w.section.clone())
 }
 
 /// The language in an info string: `rust,ignore`, `{.python}` and `scala mdoc:silent` name one.
@@ -583,7 +615,7 @@ priv fn inline_event(mut w: Writer, links: Links, ev: md.Inline) {
             if w.image_depth == 0 { w.out.push_str("<code>") }
             put_text(mut w, text)
             if w.image_depth == 0 { w.out.push_str("</code>") }
-            w.codes.push(text_of(text))
+            w.codes.push(mention(w, text_of(text)))
         }
         .Html { text } => if w.image_depth == 0 { raw_html(mut w, links, text) }
         .Autolink { kind, text, .. } => {
@@ -624,18 +656,28 @@ priv fn inline_event(mut w: Writer, links: Links, ev: md.Inline) {
     }
 }
 
+priv fn mention(w: Writer, text: str) -> Mention { Mention { text: text.clone(), line: w.line, section: w.section.clone() } }
+
 /// The URL for a link, or `None` after recording why there is none.
 priv fn link_url(mut w: Writer, links: Links, raw: str, how: Use) -> Option<str> {
     match links.resolve(w.source, w.page, raw, how) {
-        .Href(url) => .Some(url.clone())
+        .Href(url) => {
+            // A relative link that leads out of the site names a tracked file or folder.
+            if scheme_of(raw.trim().clone()).is_none() {
+                let cut = std.text.find(raw, "#") ?? std.text.find(raw, "?") ?? raw.len()
+                if resolve_in_repo(dir_of(w.source), decode_url_path(raw[0..cut].trim().clone())) is .Some(path) { w.files.push(mention(w, path)) }
+            }
+            .Some(url.clone())
+        }
         .Page { path, href, anchor } => {
             // Browsers cut a text fragment off first, then take `#` and `#top` as the top of any page.
             let anchor: str = anchor[0..std.text.find(anchor, ":~:") ?? anchor.len()].clone()
-            w.jumps.push(Jump { page: path.clone(), anchor: if lower(anchor, 0, anchor.len()) == "top" { "" } else { anchor.clone() }, written: raw.clone() })
+            w.jumps.push(Jump { page: path.clone(), anchor: if lower(anchor, 0, anchor.len()) == "top" { "" } else { anchor.clone() }, written: raw.clone(), line: w.line, section: w.section.clone() })
             .Some(href.clone())
         }
         .Asset { source, href } => {
             w.images.push(source.clone())
+            w.files.push(mention(w, source))
             .Some(href.clone())
         }
         .Refused { code, reason } => {

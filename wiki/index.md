@@ -20,6 +20,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | Change git, the disk, the command line or the output folder | [modules/app.md](modules/app.md) |
 | Change how a site looks, or search | [modules/theme.md](modules/theme.md) |
 | Change `content.json` | [modules/content.md](modules/content.md) |
+| Change the graph, `llms.txt` or the published Markdown | [decision 10](decisions/0010-files-for-agents.md) |
 | Know what a build may delete, and what stops it | [decision 8](decisions/0008-output-folder.md) |
 | Accept a new input, or loosen a rule about HTML, SVG, paths or symbolic links | [security.md](security.md) |
 | Understand a warning, a snippet without a link, a refused `--out`, or a failed build | [report.md](report.md) |
@@ -44,6 +45,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | [0007](decisions/0007-svg-doctype.md) | An SVG with a DOCTYPE is refused, without exception |
 | [0008](decisions/0008-output-folder.md) | An output folder that holds the site's sources is refused |
 | [0009](decisions/0009-theme-files.md) | The core publishes the logo and stylesheet, not the theme |
+| [0010](decisions/0010-files-for-agents.md) | The graph and the other files for agents |
 
 ## What we learned
 

@@ -1,0 +1,175 @@
+/// What a build writes for agents: the graph of the docs, `llms.txt`, and the Markdown of each
+/// page. Only pages of the site are in them. Every edge of the graph is something a page writes,
+/// with the file, line and section that write it. Nothing is guessed and no prose is added.
+namespace hemadoc.core
+
+/// A file of the site made of text.
+pub struct TextFile { pub path: str, pub text: str }
+
+priv const GRAPH_SCHEMA: u64 = 1
+
+@derive(std.Json)
+priv struct Node {
+    priv path: str
+    priv page: str
+    priv title: str
+    priv description: str
+    priv sections: Vec<Section>
+}
+
+@derive(std.Json)
+priv struct Section { priv id: str, priv level: u64, priv title: str, priv line: u64 }
+
+@derive(std.Json)
+priv struct Edge {
+    priv from: str
+    priv kind: str
+    priv to: str
+    priv anchor: str
+    priv lines: str
+    priv section: str
+    priv line: u64
+}
+
+/// The files for `site`, whose pages were rendered to `articles`; `copies` is their Markdown.
+pub fn agent_files(config: Config, site: hemadoc.content.Site, articles: Vec<Article>, move copies: Vec<str>, links: Links, key: std.crypto.SipKey) -> Vec<TextFile> {
+    let out: Vec<TextFile> = [
+        TextFile { path: "graph.json", text: graph_of(config, site, articles, links, key) }
+        TextFile { path: "llms.txt", text: index_of(site) }
+    ]
+    let i: u64 = 0
+    for text in move copies {
+        out.push(TextFile { path: site.pages[i].source.clone(), text: move text })
+        i += 1
+    }
+    out
+}
+
+// ---- The graph -------------------------------------------------------------------------------------
+
+priv fn graph_of(config: Config, site: hemadoc.content.Site, articles: Vec<Article>, links: Links, key: std.crypto.SipKey) -> str {
+    let sources: std.SecureMap<str, str> = std.SecureMap.with_key(key)
+    for page in site.pages { sources.insert(page.path.clone(), page.source.clone()) }
+    // A space can't be in an id, so `path id` is a clear key.
+    let ids: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+    for i in 0..site.pages.len() {
+        for heading in site.pages[i].headings { ids.insert("${heading.id} ${site.pages[i].path}", ()) }
+        for id in articles[i].ids { ids.insert("$id ${site.pages[i].path}", ()) }
+    }
+    let nodes: Vec<str> = []
+    let edges: Vec<str> = []
+    for i in 0..site.pages.len() {
+        let from: str = site.pages[i].source.clone()
+        let sections: Vec<Section> = []
+        for n in 0..site.pages[i].headings.len() {
+            let heading = site.pages[i].headings[n].clone()
+            sections.push(Section { id: heading.id.clone(), level: heading.level, title: heading.text.clone(), line: articles[i].heading_lines[n] })
+        }
+        nodes.push(std.json.encode<Node>(Node {
+            path: from.clone(), page: site.pages[i].path.clone(), title: site.pages[i].title.clone()
+            description: site.pages[i].description.clone(), sections: move sections
+        }))
+
+        let found: Vec<Edge> = []
+        for written in articles[i].paths {
+            let .Some(path) = resolve_in_repo("", written) else { continue }
+            // Front matter is not shown, so it must not tell of a page that the site leaves out.
+            if matches_any(config.exclude, path) || (is_markdown(path) && !links.pages.contains_str(path)) || !links.holds(path) { continue }
+            found.push(edge(from, "describes", path, "", "", "", articles[i].paths_line))
+        }
+        for jump in articles[i].jumps {
+            let to = sources.get_cloned_str(jump.page) ?? ""
+            // A heading the page does not have is reported, and not repeated here.
+            let anchor: str = if ids.contains_str("${jump.anchor} ${jump.page}") { jump.anchor.clone() } else { "" }
+            if to != from { found.push(edge(from, "links", to, anchor, "", jump.section, jump.line)) }
+        }
+        for file in articles[i].files {
+            if links.holds(file.text) && !file.text.is_empty() { found.push(edge(from, "links", file.text, "", "", file.section, file.line)) }
+        }
+        for code in articles[i].codes {
+            let path = named_path(links, from, code.text)
+            if !path.is_empty() && path != from { found.push(edge(from, "names", path, "", "", code.section, code.line)) }
+        }
+        for n in 0..site.pages[i].snippets.len() {
+            if site.pages[i].snippets[n].source is .Some(source) {
+                found.push(edge(from, "quotes", source.path, "", "${source.start}-${source.end}", articles[i].fence_sections[n], articles[i].fences[n].line))
+            }
+        }
+        // By line. The first of equal edges stays.
+        found.sort_by { a, b => a.line.cmp(b.line) }
+        let told: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+        for one in found {
+            // A newline can't be in a section id or a kind, so this is a clear key.
+            let same = "${one.kind}\n${one.section}\n${one.lines}\n${one.anchor}\n${one.to}"
+            if told.contains_str(same) { continue }
+            told.insert(same, ())
+            edges.push(std.json.encode<Edge>(one))
+        }
+    }
+    // One node or edge a line, so that a search finds whole records.
+    let text = "{\"schema\":$GRAPH_SCHEMA,\n\"pages\":[\n${std.text.join(nodes, ",\n")}\n],\n\"edges\":[\n${std.text.join(edges, ",\n")}\n]}\n"
+    plain_json(text)
+}
+
+priv fn edge(from: str, kind: str, to: str, anchor: str, lines: str, section: str, line: u64) -> Edge {
+    Edge { from: from.clone(), kind: kind.clone(), to: to.clone(), anchor: anchor.clone(), lines: lines.clone(), section: section.clone(), line }
+}
+
+/// The tracked file or folder that inline code names exactly, from the root of the repository or
+/// from beside the page, or empty. A folder needs a `/`: a word is not a path.
+priv fn named_path(links: Links, page: str, code: str) -> str {
+    let written: str = code[0..std.text.find(code, "#") ?? code.len()].clone()
+    if written.is_empty() { return "" }
+    let root: str = resolve_in_repo("", written) ?? ""
+    let beside: str = resolve_in_repo(dir_of(page), written) ?? ""
+    let order: Vec<str> = if written.contains("/") { [root, beside] } else { [beside, root] }
+    for path in order {
+        if path.is_empty() { continue }
+        if links.files.contains_str(path) || (written.contains("/") && links.directories.contains_str(path)) { return path.clone() }
+    }
+    ""
+}
+
+// ---- llms.txt --------------------------------------------------------------------------------------
+
+/// The index of https://llmstxt.org: every page once, in the order of the sidebar.
+priv fn index_of(site: hemadoc.content.Site) -> str {
+    let out = "# ${plain(site.title)}\n\n"
+    if !site.description.is_empty() { out.push("> ${plain(site.description)}\n\n") }
+    out.push("Each link is the Markdown of a page, in reading order. [graph.json](graph.json) says which page links to, names or quotes which file, and where.\n")
+    let listed_pages: Vec<bool> = [false for _page in site.pages]
+    list_section(mut out, site, "Start", [site.home.page.clone()], mut listed_pages)
+    for group in site.navigation {
+        list_section(mut out, site, group.title, [item.page.clone() for item in group.items], mut listed_pages)
+    }
+    let rest: Vec<str> = []
+    for i in 0..site.pages.len() { if !listed_pages[i] { rest.push(site.pages[i].id.clone()) } }
+    list_section(mut out, site, "Other pages", rest, mut listed_pages)
+    out
+}
+
+priv fn list_section(mut out: str, site: hemadoc.content.Site, title: str, ids: Vec<str>, mut listed_pages: Vec<bool>) {
+    let lines: str = ""
+    for id in ids {
+        for i in 0..site.pages.len() {
+            if listed_pages[i] || site.pages[i].id != id { continue }
+            listed_pages[i] = true
+            let about = plain(site.pages[i].description)
+            let tail: str = if about.is_empty() { "" } else { ": $about" }
+            lines.push("- [${plain(site.pages[i].title)}](${hemadoc.content.encode_url_path(site.pages[i].source)})$tail\n")
+        }
+    }
+    if !lines.is_empty() { out.push("\n## ${plain(title)}\n\n$lines") }
+}
+
+/// Repository text on one line, with no Markdown link or HTML of its own.
+priv fn plain(text: str) -> str {
+    let out: str = ""
+    for c in text.chars() {
+        if is_hidden(c) { out.push(" "); continue }
+        if c == '\\' || c == '`' || c == '[' || c == ']' || c == '(' || c == ')' || c == '<' || c == '>' { out.push("\\") }
+        std.text.push_char(mut out, c)
+    }
+    out.trim().clone()
+}
+

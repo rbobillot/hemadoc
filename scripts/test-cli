@@ -46,6 +46,12 @@ lacks "$work/site/docs/guide.html" "javascript:"
 ! grep -rq "TOP-SECRET" "$work/site" || die "a symbolic link leaked a file"; ok
 [ ! -e "$work/site/docs/leak.html" ] || die "a symbolic link became a page"; ok
 
+# For agents: the graph, the index, and the Markdown of each page and of nothing else.
+has "$work/site/graph.json" '{"from":"README.md","kind":"quotes","to":"src/one.rs","anchor":"","lines":"1-5","section":"","line":7}'
+has "$work/site/llms.txt" '- [Guide](docs/guide.md)'
+cmp -s "$repo/docs/guide.md" "$work/site/docs/guide.md" || die "the Markdown was not copied"; ok
+! grep -rq "leak" "$work/site/graph.json" "$work/site/llms.txt" || die "a symbolic link is in the files for agents"; ok
+
 unreadable=$(find "$work/site" ! -perm -a+r)
 [ -z "$unreadable" ] || die "a web server can't read: $unreadable"; ok
 
@@ -137,6 +143,8 @@ fails "not a tracked file" build --root "$repo" --out "$work/no"
 printf '[theme]\npreset = "none"\n' >"$repo/hemadoc.toml"
 "$hemadoc" build --root "$repo" --out "$work/bare" >/dev/null 2>&1
 [ -f "$work/bare/content.json" ] && [ ! -e "$work/bare/index.html" ] || die "preset none must write the content only"; ok
+# Jekyll would make pages, with raw HTML, out of the Markdown.
+[ -f "$work/bare/llms.txt" ] && [ -f "$work/bare/docs/guide.md" ] && [ -f "$work/bare/.nojekyll" ] || die "preset none lacks the files for agents"; ok
 printf 'title = "Named"\n' >"$repo/hemadoc.toml"
 
 # Output safety.

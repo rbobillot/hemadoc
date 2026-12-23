@@ -1,0 +1,129 @@
+namespace hemadoc.core
+
+priv fn docs_of(files: Vec<(str, str)>, config: str) -> (hemadoc.content.Site, Vec<TextFile>) fails { SourceError, ConfigError } {
+    let tree: Map<str, str> = Map.new()
+    for file in files { tree.insert(file.0.clone(), file.1.clone()) }
+    let none: Vec<str> = []
+    provide { Source.Memory(tree, none, none) } { build_docs(parse_config(config)?, github(), "test", test_key(), false)? }
+}
+
+priv fn file_at(files: Vec<TextFile>, path: str) -> str {
+    for file in files { if file.path == path { return file.text.clone() } }
+    ""
+}
+
+priv const LOADER: str = "fn load() {\n  open()\n  read()\n}\n"
+priv const GUIDE: str = "---\npaths: [src/load.rs, src, gone.rs, ../x]\n---\n# Guide\n\nSee `src/load.rs` and `src/`, not `src/nope.rs` or `src`.\n\n## Use\n\nThe [code](../src/load.rs), the [start](../README.md#tool), [here](#use)\nand [again](../src/load.rs).\n\n```rust\nfn load() {\n  open()\n  read()\n}\n```\n"
+
+test "every edge names what it found and where" {
+    let (_, files) = docs_of([("README.md", "# Tool\n\nDoes things.\n\n[guide](docs/g.md)\n"), ("docs/g.md", GUIDE), ("src/load.rs", LOADER)], "")?
+    let graph = file_at(files, "graph.json")
+    assert graph.starts_with("{\"schema\":1,\n\"pages\":[\n")
+    assert graph.contains("{\"path\":\"docs/g.md\",\"page\":\"docs/g.html\",\"title\":\"Guide\",\"description\":\"See src/load.rs and src/, not src/nope.rs or src.\",\"sections\":[{\"id\":\"guide\",\"level\":1,\"title\":\"Guide\",\"line\":4},{\"id\":\"use\",\"level\":2,\"title\":\"Use\",\"line\":8}]}")
+    let edges = graph[std.text.find(graph, "\"edges\"")?..graph.len()].clone()
+    assert edges == "\"edges\":[\n{\"from\":\"README.md\",\"kind\":\"links\",\"to\":\"docs/g.md\",\"anchor\":\"\",\"lines\":\"\",\"section\":\"\",\"line\":5},\n{\"from\":\"docs/g.md\",\"kind\":\"describes\",\"to\":\"src/load.rs\",\"anchor\":\"\",\"lines\":\"\",\"section\":\"\",\"line\":2},\n{\"from\":\"docs/g.md\",\"kind\":\"describes\",\"to\":\"src\",\"anchor\":\"\",\"lines\":\"\",\"section\":\"\",\"line\":2},\n{\"from\":\"docs/g.md\",\"kind\":\"names\",\"to\":\"src/load.rs\",\"anchor\":\"\",\"lines\":\"\",\"section\":\"\",\"line\":6},\n{\"from\":\"docs/g.md\",\"kind\":\"names\",\"to\":\"src\",\"anchor\":\"\",\"lines\":\"\",\"section\":\"\",\"line\":6},\n{\"from\":\"docs/g.md\",\"kind\":\"links\",\"to\":\"README.md\",\"anchor\":\"tool\",\"lines\":\"\",\"section\":\"use\",\"line\":10},\n{\"from\":\"docs/g.md\",\"kind\":\"links\",\"to\":\"src/load.rs\",\"anchor\":\"\",\"lines\":\"\",\"section\":\"use\",\"line\":10},\n{\"from\":\"docs/g.md\",\"kind\":\"quotes\",\"to\":\"src/load.rs\",\"anchor\":\"\",\"lines\":\"1-4\",\"section\":\"use\",\"line\":13}\n]}\n"
+}
+
+test "repository text stays one line in llms.txt, and hidden text stays out of the copies" {
+    let hostile = "---\ntitle: \"A](javascript:x) <script>\u{202E}\"\ndescription: \"- [x](y)\"\nsecret: hunter2\n---\n<!-- private note -->\nText <!-- inline\nnote --> `<!--` stays.\n\n[//]: # (hidden note)\n\n<div>`<!-- in raw html -->`</div>\n\n```html\n<!-- shown -->\n```\n"
+    let (_, files) = docs_of([
+        ("README.md", "# Tool\n"), ("docs/a b(1).md", hostile), ("wiki/plan.md", "# Secret plan\n"), ("docs/open.md", "# Open\n\nok <!-- never closed\nmore\n")
+    ], "exclude = [\"wiki/**\"]\n")?
+    let index = file_at(files, "llms.txt")
+    assert index.contains("- [A\\]\\(javascript:x\\) \\<script\\>](docs/a%20b%281%29.md): - \\[x\\]\\(y\\)\n")
+    let copy = file_at(files, "docs/a b(1).md")
+    assert copy == "Text  `<!--` stays.\n\n\n\n<div>``</div>\n\n```html\n<!-- shown -->\n```\n"
+    // Inline, an unclosed comment is text of the page. At the start of a line it hides the rest.
+    assert file_at(files, "docs/open.md") == "# Open\n\nok <!-- never closed\nmore\n"
+    assert published_markdown("A\n\n<!-- never closed\nsecret\n") == "A\n\n"
+    for file in files { assert !file.path.starts_with("wiki/") && !file.text.contains("Secret plan") && !file.text.contains("private note") && !file.text.contains("hunter2") }
+}
+
+test "a front matter path never names an excluded page" {
+    let (_, files) = docs_of([("README.md", "---\npaths: [wiki/plan.md, wiki, lib]\n---\n# T\n"), ("wiki/plan.md", "# P\n"), ("lib/a", "")], "exclude = [\"wiki/**\"]\n")?
+    let graph = file_at(files, "graph.json")
+    assert !graph.contains("wiki") && graph.contains("\"to\":\"lib\"")
+}
+
+test "llms.txt follows the reading order" {
+    let (_, files) = docs_of([("README.md", "# Tool\n\nDoes things.\n"), ("docs/use.md", "# Use it\n\nLike so."), ("CONTRIBUTING.md", "# Help")], "")?
+    assert file_at(files, "llms.txt") == "# Tool\n\n> Does things.\n\nEach link is the Markdown of a page, in reading order. [graph.json](graph.json) says which page links to, names or quotes which file, and where.\n\n## Start\n\n- [Tool](README.md): Does things.\n\n## Guides\n\n- [Use it](docs/use.md): Like so.\n\n## Project\n\n- [Help](CONTRIBUTING.md)\n"
+}
+
+test "a committed site is not read again" {
+    let files: Vec<(str, str)> = [("README.md", "# T\n"), ("docs/out/.hemadoc", ""), ("docs/out/README.md", "# T\n"), ("docs/out/docs/a.md", "# A\n")]
+    let (site, _) = docs_of(files, "")?
+    assert site.pages.len() == 1
+    assert site.checks.len() == 2 && site.checks[0].code == "page-skipped" && site.checks[0].severity is .Warning
+    assert site.checks[0].message.contains("`docs/out/.hemadoc`")
+    let (quiet, _) = docs_of(files, "exclude = [\"docs/out/**\"]\n")?
+    assert quiet.checks.len() == 1
+}
+
+test "the copy drops what the page hides" {
+    assert published_markdown("> [//]: # (secret)\n\nA") == "> \n\nA"
+    assert published_markdown("> [//]: # (secret)\n\n- [//]: # (secret)\n\nA") == "> \n\n- \n\nA"
+    assert published_markdown("- [//]: # (secret)\n\nA") == "- \n\nA"
+    assert published_markdown("[//]: <#> (secret)\n\nA") == "A"
+    assert published_markdown("<!--> secret -->\n\nA") == "A"
+    assert published_markdown("<div>\\<!-- secret --></div>\n") == "<div>\\</div>\n"
+    assert published_markdown("<p>`<!-- K -->`</p>\n\n`<!-- K -->`\n") == "<p>``</p>\n\n`<!-- K -->`\n"
+    assert published_markdown("a <!-- K --> `<!-- K -->` <!-- K --> b") == "a  `<!-- K -->`  b"
+    assert published_markdown("<?php secret ?>\n\n<!DOCTYPE secret>\n\n<![CDATA[secret]]>\n\n<script>secret</script>\n\nA") == "A"
+    assert published_markdown("A\n\n[x]: http://e.x \"secret\"\n[y]: /y\n  'secret'\n") == "A\n\n\n\n"
+    assert published_markdown("[x]: /u \"secret\"\nText") == "Text"
+    assert published_markdown("# T <!-- secret -->\n\n| a <!-- secret --> |\n|---|\n| b \\| <!-- s \\| s --> |\n") == "# T \n\n| a  |\n|---|\n| b \\|  |\n"
+    assert published_markdown("> a <!-- s\n> s --> b\n") == "> a  b\n"
+    assert !published_markdown("a\r\n\r\n<!-- secret -->\r\n\r\nb\r\n").contains("secret")
+}
+
+test "the copy keeps what the page shows" {
+    for same in [
+        "Type <!-- to start a comment.\n\n## Next\n\nMore.\n"
+        "> Write `<!--\n> x` to open.\n\nTAIL\n"
+        "<img alt=\"<!--\" src=\"x.png\">\n\ntext\n"
+        "[l](http://e.x/<!-- \"t\")\n\nTAIL\n"
+        "| a |\n|---|\n| `<!-- a \\| b -->` |\n"
+        "- [x] done\n- [ ] not [y]: inside\n"
+        "[a][one] ![b][two] [three]\n\n[one]: /1\n[two]: /2.png \"T\"\n[three]: <#> \"used\"\n"
+        "```\n<!-- shown -->\n[//]: # (shown)\n```\n\n    <!-- shown -->\n"
+        "A[^1]\n\n[^1]: A note.\n"
+        "a `<script>x</script>` b <span>c</span>\n"
+        "a <script>shown as text</script> b\n"
+    ] {
+        assert published_markdown(same) == same
+    }
+    assert published_markdown("[//]: # (c)\n\"Quoted words\" open this paragraph.\n") == "\"Quoted words\" open this paragraph.\n"
+    assert published_markdown("Type <!-- here.\n\n<img alt=\"<!--\" src=\"x.png\">\n\n<!-- c -->\n\nTAIL\n") == "Type <!-- here.\n\n<img alt=\"<!--\" src=\"x.png\">\n\n\n\nTAIL\n"
+}
+
+test "graph.json holds no control character and no heading that does not exist" {
+    let (_, files) = docs_of([("README.md", "# T\u{9b}\u{202E}\n\n[a](docs/a.md#nope) [b](docs/a.md#yes)\n"), ("docs/a.md", "# A\n\n## Yes\n")], "")?
+    let graph = file_at(files, "graph.json")
+    assert !graph.contains("\u{9b}") && !graph.contains("\u{202E}") && graph.contains("T\\u009b\\u202e")
+    assert !graph.contains("nope") && graph.contains("\"anchor\":\"yes\"")
+}
+
+test "a paragraph with very many comments still loses them all" {
+    let many: str = ""
+    for i in 0..200u64 { many.push("<!-- secret $i --> ") }
+    assert !published_markdown("a $many b").contains("secret")
+    assert !published_markdown("`code` $many b").contains("secret")
+    assert published_markdown("`code` $many b").starts_with("`code` ")
+}
+
+test "an escaped comment is text, and the real one after it still goes" {
+    assert published_markdown("shown \\<!-- k --> hidden <!-- k --> end") == "shown \\<!-- k --> hidden  end"
+}
+
+test "a definition whose label holds an escaped bracket stays when a link uses it" {
+    let used = "[see][a\\]:b]\n\n[a\\]:b]: http://e.x/y\n"
+    assert published_markdown(used) == used
+    assert published_markdown("A\n\n[a\\]:b]: http://e.x/secret\n") == "A\n\n\n"
+}
+
+test "past the budget, a quote in code cannot keep a comment" {
+    let many: str = ""
+    for i in 0..70u64 { many.push("<!-- $i --> ") }
+    assert !published_markdown("a $many `<b x=\"` VIS <!-- secret -->").contains("secret")
+}
