@@ -50,3 +50,7 @@ The report without a site, as text, JSON or annotations, with three more hints. 
 ## [2026-12-23] wiki | Corrections after two readers tried it
 
 False claims removed on SVG files, on what some tests prove and on which files a link needs. Added: who decides, what a link shows for a tag, the refusals of `--out`, more words.
+
+## [2026-12-23] build | Preview
+
+`hemadoc serve` for the built-in presets. Review found no way to the disk or for another website to read it. It found commits that were not noticed and a tab stuck on "Not found"; both are fixed.

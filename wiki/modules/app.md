@@ -2,7 +2,7 @@
 kind: module
 description: The side of hemadoc that touches git, the disk and the terminal, with its invariants, traps and tests.
 paths: [app, action.yml, Dockerfile]
-checked: a938613
+checked: 49c5781
 ---
 
 # app
@@ -25,9 +25,21 @@ The only code that writes the site, and `open_output` is the only code that dele
 - `check_paths` judges all paths together before anything is deleted. `Output.write` judges each one again. Keep both.
 - A path given to `Output.write` but not to `check_paths` can fail after the old site is gone.
 
+## Preview: `app/serve.blood`
+
+The only file that opens a socket. How to use it: [docs/preview.md](../../docs/preview.md).
+
+- **The site is a table in memory.** `file_of` turns a request into a key of that table, so no request reaches the disk. Do not add a fallback that reads a file.
+- **`is_local_host` is a wall, not a convenience.** A website can point its own name at 127.0.0.1; its requests still carry that name in `Host`. `Cross-Origin-Resource-Policy` stops the rest: another website loading the search index as a script.
+- The reload script is a file that loads itself again, because the page policy allows no inline script and no connection. Only `add_reload` adds it, so a build never has it.
+- `stamp` compares file times every 500 ms, and the HEAD commit too: `git commit --amend` can leave the index as it was. It is taken before a rebuild reads the files, so that an edit during the build is seen next time.
+- It uses `plan_site` and `each_file`, like `write_site`. A theme command is not run: that waits for [issue 21](https://github.com/rbobillot/hemadoc/issues/21).
+- `package.blood` and `workspace.blood` approve more for `http` than `serve` uses, because that package also holds a client, TLS and workers. Only `main` and `serve` declare `Net`, so the compiler refuses a socket in `build`.
+- Known gaps: [issue 16](https://github.com/rbobillot/hemadoc/issues/16).
+
 ## Command line: `app/main.blood`
 
-- `write_site` holds the order that protects the old site. Read [build.md](../build.md#what-holds) before moving a line in it.
+- `plan_site`, then `write_site`, hold the order that protects the old site. Read [build.md](../build.md#what-holds) before moving a line in it.
 - All repository text goes through `printable` before it reaches the terminal: in `main`, `report` and `command_text`. JSON goes through `plain_json`, which escapes the same characters instead of removing them.
 - With `--format json` or `github`, `check` keeps stdout for the report alone, so that a program can read it. The summary of `github` goes to stderr. The last line of a build prints only numbers and `--out`.
 - Only `check` calls `load` with `thorough`.
