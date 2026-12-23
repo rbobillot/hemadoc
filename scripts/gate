@@ -26,6 +26,7 @@ together "check: blood check"
 [ $failed = 0 ] || { echo "gate: red (logs in $logs)"; exit 1; }
 together \
   "embed: scripts/embed.mjs --check" \
+  "boundaries: scripts/test-boundaries.mjs" \
   "lint: blood lint" \
   "test: blood test" \
   "build: blood build hemadoc.app.main -o dist/hemadoc"
