@@ -9,7 +9,7 @@ checked: 49c5781
 
 Updated 2026-12-23, 04:30.
 
-**Works.** Every build also writes a graph of the docs, `llms.txt` and the Markdown of each page ([decision 10](decisions/0010-files-for-agents.md)). A repository becomes a themed site with search, navigation and links from snippets to source. There are two presets, theme examples in JavaScript, TypeScript and Blood, a Docker image, an action definition and a GitHub Pages recipe. A [skill](../docs/agents.md) teaches a user's agent to set up a site and CI. `hemadoc check` reports without building, and `hemadoc serve` previews a site and reloads it on each change. `serve --theme` runs a theme of the user's own after the preset. M0 to M3 and M5 are done, without the later ideas. M4 is done: `main` is tagged `v0.0.1`, and the action and the Pages recipe work on GitHub ([hemadoc-test](https://github.com/rbobillot/hemadoc-test)). release-please prepares the next releases; a maintainer merges its pull request.
+**Works.** Every build also writes a graph of the docs, `llms.txt` and the Markdown of each page ([decision 10](decisions/0010-files-for-agents.md)). A repository becomes a themed site with search, navigation and links from snippets to source. There are two presets, theme examples in JavaScript, TypeScript and Blood, a Docker image, an action definition and a GitHub Pages recipe. A [skill](../docs/agents.md) teaches a user's agent to set up a site and CI. `hemadoc check` reports without building, and `hemadoc serve` previews a site and reloads it on each change. `serve --theme` runs a theme of the user's own after the preset. Each page of the presets copies its Markdown for a reader's own agent ([decision 12](decisions/0012-copy-for-an-agent.md)). M0 to M3 and M5 are done, without the later ideas. M4 is done: `main` is tagged `v0.0.1`, and the action and the Pages recipe work on GitHub ([hemadoc-test](https://github.com/rbobillot/hemadoc-test)). release-please prepares the next releases; a maintainer merges its pull request.
 
 See it:
 
@@ -23,6 +23,7 @@ dist/hemadoc serve --root ../some-repository                  # http://127.0.0.1
 **Not verified:**
 
 - Safari, touch screens and older Firefox.
+- The button for an agent in Firefox, and on a published site.
 
 **Decisions to check:**
 

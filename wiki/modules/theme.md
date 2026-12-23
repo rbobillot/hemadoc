@@ -26,7 +26,8 @@ There are **no unit tests** here. `scripts/test-site.mjs` uses the result in Chr
 - `article` replaces placeholders in one forward pass. It relies on snippets being in the order of the page.
 - Links are relative, and `data-root` tells scripts the way to the root. The site must work below any address and from `file://`.
 - Over 300 pages the sidebar is shortened: [decision 6](../decisions/0006-large-site-sidebars.md). Anything that puts all pages on each page brings the old cost back.
-- `POLICY` forbids inline script and style. Keep it: it is the second wall behind the sanitiser ([its test](../security.md#walls)). It also allows images from `https:` only, while the core accepts `http:` ones, so such an image should not show (inferred, not tried).
+- `agent_button` gives `site.js` the address of the page's Markdown in `data-md` ([decision 12](../decisions/0012-copy-for-an-agent.md)).
+- `POLICY` forbids inline script and style, and lets scripts fetch from the site alone. Keep it: it is the second wall behind the sanitiser ([its test](../security.md#walls)). It also allows images from `https:` only, while the core accepts `http:` ones, so such an image should not show (inferred, not tried).
 
 ## Assets: `theme/assets/`
 
