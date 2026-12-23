@@ -82,3 +82,7 @@ The first step of [issue 23](https://github.com/rbobillot/hemadoc/issues/23): a 
 ## [2026-12-23] fix | Output names that differ only in case
 
 One name on every platform, so a build no longer stops on macOS after the old site is deleted.
+
+## [2026-12-23] fix | Escape closes the search in Safari
+
+The first run of the site test in Safari showed that a search field there keeps Escape, so the search box stayed open (#15). The test can now run in Safari.

@@ -20,7 +20,7 @@ It has three stages and stops after a red one: `check` alone, then five steps to
 | test | `blood test`, `blood test -k NAME` | The core, the contract and the output rules, in memory | Anything in `theme/`: it has no unit test. Real git and disk |
 | build | `blood build hemadoc.app.main -o dist/hemadoc` | The binary links | |
 | cli | `scripts/test-cli dist/hemadoc` | Real repositories: pinning, symbolic links, output safety, `--strict`, equal bytes twice | How a page looks |
-| site | `scripts/test-site.mjs dist/hemadoc` | In Chromium: links, layout at five widths, search, keyboard, phone menu, no JavaScript, contrast of every palette, a hostile page | Safari ([issue 15](https://github.com/rbobillot/hemadoc/issues/15)). Firefox, unless you [ask for it](#firefox). |
+| site | `scripts/test-site.mjs dist/hemadoc` | In Chromium: links, layout at five widths, search, keyboard, phone menu, no JavaScript, contrast of every palette, a hostile page | Firefox and Safari, unless you [ask for them](#firefox-and-safari). Safari on a phone ([issue 15](https://github.com/rbobillot/hemadoc/issues/15)). |
 | themes | `scripts/test-themes.mjs dist/hemadoc` | Every contract field is in `docs/content-json.md`, the JavaScript, TypeScript and Blood examples draw a site, sidebars of large sites | How those pages look. That the TypeScript types are right: Node removes them unread |
 | skill | `scripts/test-skill.mjs dist/hemadoc` | Every command, flag, TOML block, action input, version and documentation link in `skills/hemadoc/SKILL.md` exists, and so does a name in backticks | That the skill's advice is right, or that an agent can follow it |
 | serve | `scripts/test-serve.mjs dist/hemadoc` | The preview answers this machine only, serves only the site, reloads on a change and keeps the last good site | Firefox. On macOS, that other addresses are refused, when the machine has none to try |
@@ -42,9 +42,11 @@ It finds mistakes, not a name hidden on purpose. Known limits:
 - Missed: a name split over two lines, inside nested quotes in `${}`, or after a raw string with an odd number of quotes.
 - False alarm: a parameter called `syntax` in `theme/`. Give it another name.
 
-## Firefox
+## Firefox and Safari
 
 `HEMADOC_BROWSER=firefox scripts/test-site.mjs dist/hemadoc` runs the same checks in Firefox. `FIREFOX` names another binary. Neither the gate nor CI does it.
+
+With `safari`, on macOS, they run in Safari, after "Allow remote automation" is turned on in its Developer settings (`sudo safaridriver --enable` does it too). Quit Safari first: a session did not start while it was open. It cannot switch scripts off, report console errors or go narrower than 336 px, so those are skipped, and the run says how many checks or groups of checks, and the tabs run one after another.
 
 ## Traps when you run one part
 

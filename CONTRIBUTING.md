@@ -11,7 +11,7 @@ blood pkg fetch            # the packages in package.lock
 scripts/gate
 ```
 
-The gate uses Chromium. To run the site test in Firefox too, build the binary and run `HEMADOC_BROWSER=firefox scripts/test-site.mjs dist/hemadoc`.
+The gate uses Chromium. To run the site test in Firefox or Safari too, build the binary and run `HEMADOC_BROWSER=firefox scripts/test-site.mjs dist/hemadoc`, or `safari`.
 
 CI runs the gate on Linux x86-64, Linux arm64 and macOS with Apple silicon. On macOS, also install `lld` and `coreutils` with Homebrew. Blood has no build for Intel Macs.
 

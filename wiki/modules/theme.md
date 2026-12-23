@@ -9,7 +9,7 @@ checked: a938613
 
 Draws `content.json` and nothing else. It may import `content` only ([decision 1](../decisions/0001-four-packages.md)), so anything it does, a custom theme can do. [The gate checks it](../gate.md#package-boundaries). Recipes for options, palettes and presets: [changes.md](../changes.md#add-a-theme-option).
 
-There are **no unit tests** here. `scripts/test-site.mjs` uses the result in Chromium, [or Firefox](../gate.md#firefox), and `scripts/test-themes.mjs` covers large sites and the three examples in `examples/`. The TypeScript one must draw the same page as the JavaScript one, and the Blood one depends on `content` only.
+There are **no unit tests** here. `scripts/test-site.mjs` uses the result in Chromium, [or Firefox](../gate.md#firefox-and-safari), and `scripts/test-themes.mjs` covers large sites and the three examples in `examples/`. The TypeScript one must draw the same page as the JavaScript one, and the Blood one depends on `content` only.
 
 ## What a theme can read
 
