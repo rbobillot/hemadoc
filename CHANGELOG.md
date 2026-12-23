@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/rbobillot/hemadoc/compare/v0.2.1...v0.3.0) (2026-12-23)
+
+
+### Features
+
+* attach ready-made binaries to each release ([#65](https://github.com/rbobillot/hemadoc/issues/65)) ([808fd1b](https://github.com/rbobillot/hemadoc/commit/808fd1b3976f5a5d3faf759ab61be2901e969f6b)), refs [#63](https://github.com/rbobillot/hemadoc/issues/63)
+
 ## [0.2.1](https://github.com/rbobillot/hemadoc/compare/v0.2.0...v0.2.1) (2026-12-23)
 
 
