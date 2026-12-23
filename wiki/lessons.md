@@ -1,3 +1,10 @@
+---
+kind: record
+description: Mistakes made once, one line each, so that they are not made again.
+paths: []
+checked: 7bd4d5f
+---
+
 # Lessons
 
 - `blood test` checks only what the tests reach. A broken `main` passes, so the gate also runs `blood check` and a build.
@@ -16,3 +23,6 @@
 - Two reviewers and 91 tests missed what 2,000 random pages showed in half a second. Where inputs combine freely, add a fuzzer early: `scripts/test-fuzz.mjs`.
 - Run the whole gate before every commit, also for a two-line fix. Auto mode stopped one that skipped it.
 - See a new check fail before trusting it. The first phone menu check passed on the code it was written against.
+- Two pull requests can each be green and red together: `hemadoc check` (#25) and the macOS job (#26) were. Update a branch to its target and rerun CI before merging, and check the target after.
+- Delete a protection to see whether its test notices. Four did not.
+- A site test failed only on a busy machine, because the address changes before the new page has loaded. Wait for the page, and never rerun until green.

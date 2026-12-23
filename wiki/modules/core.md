@@ -1,11 +1,83 @@
+---
+kind: module
+description: Each file of the core with its invariants, who depends on it, its traps and the tests that prove it.
+paths: [core]
+checked: a938613
+---
+
 # core
 
-Pure functions, plus one service for reading files (`core/source.blood`).
+Turns repository files into a `Site`. It does no I/O, and [the gate checks it](../gate.md#package-boundaries): files come through the `Source` service in `core/source.blood`, answered from git by [app](app.md) and from memory by tests (`Source.Memory`). The order of the steps is in [build.md](../build.md#inside-build_site).
 
-- `article.blood` turns Markdown events into HTML. It keeps a stack of open elements, so unbalanced raw HTML cannot break out of the article.
-- `raw_html.blood` is the allow-list. Add to it only with a hostile test.
-- `links.blood` decides where every link goes. One function, `Links.resolve`, sees all of them.
-- `snippets.blood` scans one file at a time, so memory follows the largest file, not the repository.
-- `highlight.blood` uses `pkg/syntax` and a table for the languages it lacks. It must return the same text it was given, escaped.
+Everything is in one namespace, `hemadoc.core`. So tests can call `priv` functions, and small helpers are shared across files.
 
-Traps: maps with keys from the repository use `std.SecureMap`, so a hostile repository cannot force slow lookups. The key is a parameter, which keeps tests repeatable. Offsets are bytes: never cut text at one without checking the character boundary.
+## Everywhere
+
+- Offsets are bytes. Never cut text at one without checking the character boundary; `shorten` in `core/article.blood` shows how.
+- Maps keyed by repository text use `std.SecureMap` with the key passed in. Tests pass a fixed key.
+- `is_letter`, in `core/highlight.blood`, is true for `_` and for every byte of a non-ASCII character. `raw_html.blood`, `article.blood` and `config.blood` use it too. Add `c < 0x80` where only ASCII is right, as `is_repository_name` does.
+- `listed` finds a name in a list written as text. The list needs a space around every name.
+
+## Links
+
+`core/links.blood`. One function, `Links.resolve`, decides where each URL of an article leads. Its only caller is `link_url` in `core/article.blood`, which turns the answer into a URL, an image to publish, a jump to check, or a problem to report.
+
+- **`files` is not `committed`.** A tracked file may be absent from the pinned revision. A link to GitHub needs `committed`; a page or an image does not.
+- **Fill `pages` and `blocked` before rendering.** `Links.new` leaves both empty and `build_site` fills them. An empty `blocked` publishes unsafe SVG files.
+- An `Asset` answer publishes the file. A link (not an image) to an image file goes to GitHub instead.
+- The control-character check comes before the scheme check, because browsers drop those characters inside a URL.
+- A leading `/` means the repository root, as on GitHub.
+- A folder leads to its README or `index.md` when that is a page, else to GitHub (`page_at`).
+- `own_page` turns a full GitHub URL of this repository into a link to the page. Only links, only for the built revision, `main`, `master` or `HEAD`, and never for a line (`#L10`) or a URL with `?`. When in doubt the URL stays as written. The built revision is compared first, because a tag can be named `main/x`. Test: `GitHub links to the repository's own documents become links to pages`.
+
+Also here: `is_image`, `pinned_url` and `is_safe_svg`, used by `core/site.blood`. Tests: `core/links_tests.blood`; with a whole site, `a link never opens a file its revision does not hold` and `a link to a heading that does not exist is reported`.
+
+## Article
+
+`core/article.blood` turns the events of `pkg/md` into HTML.
+
+- **One stack, `open`, holds Markdown and raw elements.** `close_raw` stops at the first Markdown element, so a raw end tag cannot leave its container. Every element you write must be pushed on it, as `open_tag` does, or the page can end unbalanced. `close_all` closes the rest.
+- Emphasis and links remember their depth in the stack, because a raw tag may have closed them already (`close_inline`).
+- **Only one heading is lifted** as the title. The rules (front matter, raw `<h1>`, centred headers) are in `heading` and `close_raw_tag`. Test: `only one heading becomes the title, and no words are lost`.
+- Placeholders are numbered `s1`, `s2` in order, and `build_site` matches fences to snippets by that order. An author cannot write one, since `hd-snippet` is not an allowed tag.
+- `keep_footnotes` parses the document twice, on purpose. Scanning for fences instead broke code blocks ([lessons.md](../lessons.md)).
+- Fence lines count from the start of the file, front matter included. `LineCounter` only moves forward.
+
+Tests: `core/article_tests.blood` and `scripts/test-fuzz.mjs`.
+
+## Raw HTML
+
+`core/raw_html.blood` is the allow-list. It has no test file of its own; its tests are in `core/article_tests.blood`. Recipes: [changes.md](../changes.md#allow-an-html-attribute).
+
+- A tag that is not allowed vanishes and its text stays. A tag in `DROPPED_TAGS` takes its content with it, but only inside a block of HTML. Within a paragraph the parser hands over one tag at a time, so the content stays, escaped.
+- Attribute values are decoded before they are judged, and escaped again when written. Judge the decoded value.
+- `<h1>` and `<center>` are written as `<div>`. `close_raw_tag` must map the end tag the same way.
+- An image without a usable source shows its `alt` text.
+
+## Snippets
+
+`core/snippets.blood` finds copies; `link_snippets` in `core/site.blood` uses it and gives the reasons listed in [report.md](../report.md#why-did-my-snippet-get-no-link).
+
+- A link is a claim. Two places are no proof, so the matcher counts places instead of stopping at the first. A file that cannot be searched must be reported.
+- Files are scanned one at a time, so memory follows the documentation and not the repository.
+- A place found on disk counts only if `Source.is_pinned` says the file equals the committed one.
+- `[[example]]` mappings are checked in every build, even when no link is possible.
+
+Tests: `core/snippets_tests.blood`, and `no proof, no link, and the report says why`.
+
+## Site
+
+`core/site.blood` makes the decisions that need the whole repository: pages, sidebar, landing page, published files, checks.
+
+- Without `include`, `is_default_page` chooses: READMEs outside vendored, generated and test folders, everything under `docs/` or `doc/`, and a few root files. Hidden folders and `node_modules` never count. `include` replaces that choice, and `exclude` applies to both.
+- READMEs are chosen first, so they win an output path over `index.md` ([decision 5](../decisions/0005-output-paths.md)).
+- An asset is published only if a page uses it as an image or `logo` or `css` names it.
+- `page_id` cuts five bytes, because every page path ends in `.html`.
+
+Tests: `core/site_tests.blood`.
+
+## Smaller files
+
+- `core/config.blood`: `hemadoc.toml` and globs. An unknown key is an error, except under `[theme]`, which the theme judges. The glob matcher has one restart point, so a hostile pattern stays cheap.
+- `core/text.blood`: slugs and paths. `slug` must equal GitHub's anchors (`slugs match GitHub`). `is_safe_path` guards output paths and every disk read in `app/`.
+- `core/highlight.blood`: must return the text it was given, escaped, with only `tok-` spans added (`highlighting never changes the code`).
