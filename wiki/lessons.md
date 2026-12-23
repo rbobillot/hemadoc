@@ -26,3 +26,4 @@ checked: 7bd4d5f
 - Two pull requests can each be green and red together: `hemadoc check` (#25) and the macOS job (#26) were. Update a branch to its target and rerun CI before merging, and check the target after.
 - Delete a protection to see whether its test notices. Four did not.
 - A site test failed only on a busy machine, because the address changes before the new page has loaded. Wait for the page, and never rerun until green.
+- A program can exit before its last output is read. In Node, wait for `close`, not `exit`, before looking at the text: `scripts/test-serve.mjs` failed on macOS because of it.
