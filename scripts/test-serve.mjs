@@ -116,7 +116,7 @@ try {
   const elsewhere = process.platform === 'linux' ? '127.0.0.2' : Object.values(networkInterfaces()).flat().find(a => a.family === 'IPv4' && !a.internal)?.address
   if (elsewhere) check('only 127.0.0.1 is served', await send('GET / HTTP/1.1\r\n\r\n', elsewhere).then(() => false, () => true))
   else console.log('skipped: only 127.0.0.1 is served (this machine has no other IPv4 address)')
-  const second = await new Promise(done => { const child = spawn(binary, [...options, '--revision', 'v1', '--port', port], { stdio: 'pipe', env }); let text = ''; child.stderr.on('data', data => { text += data }); child.on('exit', exit => done({ exit, text })); process.on('exit', () => child.kill('SIGKILL')) })
+  const second = await new Promise(done => { const child = spawn(binary, [...options, '--revision', 'v1', '--port', port], { stdio: 'pipe', env }); let text = ''; child.stderr.on('data', data => { text += data }); child.on('close', exit => done({ exit, text })); process.on('exit', () => child.kill('SIGKILL')) })
   check('a taken port is an error that says so', second.exit === 1 && second.text.includes(`127.0.0.1:${port}`), second.text)
   // It built the site first. Nothing is uncommitted here: the code differs from the old tag.
   const note = 'Snippets have no source link when'
