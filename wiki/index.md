@@ -7,6 +7,7 @@ Working knowledge for contributors and agents. Code wins over anything written h
 - [backlog.md](backlog.md): work not started.
 - [lessons.md](lessons.md): mistakes not to repeat.
 - [blood-issues.md](blood-issues.md): problems in Blood and the workarounds.
+- [performance.md](performance.md): measurements and budgets.
 - [log.md](log.md): what happened, in order.
 
 ## Decisions

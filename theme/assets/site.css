@@ -191,7 +191,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 .tok-keyword, .tok-operator { color: var(--tok-keyword) }
 .tok-string, .tok-addition { color: var(--tok-string) }
 .tok-number, .tok-constant { color: var(--tok-number) }
-.tok-function { color: var(--tok-function) }
+.tok-function, .tok-property { color: var(--tok-function) }
 .tok-type { color: var(--tok-type) }
 .tok-deletion { color: #ffa1b4 }
 .tok-comment, .tok-info { color: var(--code-soft) }
