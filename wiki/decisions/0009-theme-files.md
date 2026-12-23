@@ -16,3 +16,5 @@ checked: 7bd4d5f
 **Evidence.** Pull request [10](https://github.com/rbobillot/hemadoc/pull/10) ("Both files are listed in `assets`, so custom themes get them too") and the test `a logo and a stylesheet are published for the theme`.
 
 **Correction, 2026-12-23.** "Cannot read the repository" is true of the built-in themes only. See [what a theme can read](../modules/theme.md#what-a-theme-can-read).
+
+**Correction, 2026-12-23.** The two options no longer pass untouched: in `content.json` they are paths in the site, which differ from the repository path when a name starts with a dot (`asset_path`).

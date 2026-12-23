@@ -77,7 +77,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     let navigation = navigation_of(config, chosen, pages, mut checks)?
     let home = home_of(config, pages, navigation, chosen)?
     add_theme_files(config.theme, links, mut images)?
-    let assets: Vec<hemadoc.content.Asset> = [hemadoc.content.Asset { source: path.clone(), path: path.clone() } for path in images.keys_view()]
+    let assets: Vec<hemadoc.content.Asset> = [hemadoc.content.Asset { source: path.clone(), path: asset_path(path) } for path in images.keys_view()]
     let title: str = if !config.title.is_empty() { config.title.clone() } else { page_text(pages, home.page).0 }
     let description: str = if !config.description.is_empty() { config.description.clone() } else { page_text(pages, home.page).1 }
     if description.is_empty() {
@@ -90,7 +90,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     }
     let site = hemadoc.content.Site {
         schema: hemadoc.content.SCHEMA, generator: generator.clone(), title, description
-        repository: move repository, home, navigation, pages, assets, checks, theme: config.theme.clone()
+        repository: move repository, home, navigation, pages, assets, checks, theme: placed(config.theme)
     }
     let files = agent_files(config, site, articles, move copies, links, key)
     (site, files)
@@ -235,6 +235,15 @@ priv fn add_theme_files(theme: hemadoc.content.Theme, links: Links, mut publishe
         if !problem.is_empty() { fail ConfigError { message: "`theme.${option.key}`: `$path` $problem" } }
         published.insert(path, ())
     }
+}
+
+/// The theme settings, with `logo` and `css` as paths in the site.
+priv fn placed(theme: hemadoc.content.Theme) -> hemadoc.content.Theme {
+    let out = theme.clone()
+    for i in 0..out.options.len() {
+        if out.options[i].key == "logo" || out.options[i].key == "css" { out.options[i].value = asset_path(out.options[i].value) }
+    }
+    out
 }
 
 /// Report links to a heading or id that their page does not have, once per page and target.

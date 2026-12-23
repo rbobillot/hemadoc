@@ -279,3 +279,13 @@ test "check names the code that changed after a page linked it or mapped a snipp
     let built = provide { Source.Dated(tree, later) } { build_site(parse_config(config)?, github(), "test", test_key(), false)? }
     assert !built.checks.any({ c => c.code == "code-changed" })
 }
+
+test "files below a dot name keep their source and get another place, for the theme too" {
+    let files: Vec<(str, str)> = [("README.md", "# T\n\n![l](.github/logo.svg)\n"), (".github/logo.svg", "<svg/>"), (".github/site.css", "a{}")]
+    let site = site_of(files, "[theme]\nlogo = \".github/logo.svg\"\ncss = \".github/site.css\"\naccent = \".github\"", [])?
+    let places = ["${a.source}>${a.path}" for a in site.assets]
+    places.sort()
+    assert std.text.join(places, " ") == ".github/logo.svg>dot-github/logo.svg .github/site.css>dot-github/site.css"
+    assert std.text.join([o.value.clone() for o in site.theme.options], " ") == "dot-github/logo.svg dot-github/site.css .github"
+    assert site.pages[0].html.contains("src=\"dot-github/logo.svg\"")
+}

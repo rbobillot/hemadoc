@@ -19,7 +19,7 @@ Use the first that works:
    <!-- x-release-please-start-version -->
 
    ```sh
-   docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.2.1 build
+   docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.3.1 build
    ```
 
    <!-- x-release-please-end -->
@@ -168,7 +168,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: rbobillot/hemadoc@v0.2.1
+      - uses: rbobillot/hemadoc@v0.3.1
         with:
           strict: true
 ```
@@ -194,7 +194,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - uses: rbobillot/hemadoc@v0.2.1
+      - uses: rbobillot/hemadoc@v0.3.1
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
@@ -206,7 +206,7 @@ jobs:
 
 Before the Pages workflow reaches the default branch, the user must choose **GitHub Actions** as the source under **Settings**, **Pages**, or its first run fails. Ask them; do not do it for them.
 
-The Pages upload leaves out every folder whose name starts with a dot, `.github` included. If `_site` has one that holds images, they are missing from the published site: tell the user, and propose to move them, for example to `docs/assets/`.
+The Pages upload leaves out every folder whose name starts with a dot. Images are safe: hemadoc publishes one in `.github/` under `dot-github/`. Pages are not: do not `include` Markdown from such a folder.
 
 Other hosts and every input of the action: [deploy](https://github.com/rbobillot/hemadoc/blob/main/docs/deploy.md).
 

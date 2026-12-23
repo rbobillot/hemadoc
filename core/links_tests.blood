@@ -66,6 +66,12 @@ test "images are published from tracked files only" {
     assert from_a("https://x.io/a.png", .Image) == Target.Href("https://x.io/a.png")
 }
 
+test "an image below a dot name is published under a name that hosts do not leave out" {
+    let links = Links.new(test_key(), ["README.md", ".github/logo.png", "docs/.art/.x.png"], [], hemadoc.content.Repository { url: "", revision: "" })
+    assert links.resolve("README.md", "index.html", ".github/logo.png", .Image) == Target.Asset { source: ".github/logo.png", href: "dot-github/logo.png" }
+    assert links.resolve("docs/a.md", "docs/a.html", ".art/.x.png", .Image) == Target.Asset { source: "docs/.art/.x.png", href: "dot-art/dot-x.png" }
+}
+
 test "missing and escaping targets are refused" {
     assert code_of(from_a("nope.md", .Link)) == "link-missing"
     assert code_of(from_a("../../../etc/passwd", .Link)) == "link-missing"

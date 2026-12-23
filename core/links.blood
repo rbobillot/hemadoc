@@ -105,7 +105,7 @@ pub fn Links.resolve(links: Links, source: str, page: str, raw: str, how: Use) -
         if !links.files.contains_str(path) { return .Refused { code: "link-missing", reason: "`$path` is not a tracked file" } }
         if !is_image(path) || !is_safe_path(path) { return .Refused { code: "link-unsafe", reason: "`$path` is not a supported image" } }
         if links.blocked.get_cloned_str(path) is .Some(why) { return .Refused { code: "image-unsafe", reason: "`$path` $why" } }
-        let href = hemadoc.content.relative_url(page, path)
+        let href = hemadoc.content.relative_url(page, asset_path(path))
         return .Asset { source: path, href }
     }
     if links.page_at(page, path, fragment) is .Some(target) { return target }

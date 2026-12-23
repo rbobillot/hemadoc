@@ -24,7 +24,7 @@ Copy `package.blood` and `main.blood`, and take the contract from a release, in 
 <!-- x-release-please-start-version -->
 
 ```blood
-deps: [Dep { name: "hemadoc.content", source: .Git { url: "https://github.com/rbobillot/hemadoc", tag: "v0.2.1", path: "content" } }]
+deps: [Dep { name: "hemadoc.content", source: .Git { url: "https://github.com/rbobillot/hemadoc", tag: "v0.3.1", path: "content" } }]
 ```
 
 <!-- x-release-please-end -->

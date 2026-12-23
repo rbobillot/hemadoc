@@ -27,7 +27,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - uses: rbobillot/hemadoc@v0.2.1
+      - uses: rbobillot/hemadoc@v0.3.1
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
@@ -40,12 +40,14 @@ The action runs the image of its own version, for x86-64 and arm64.
 To check pull requests without deploying, run the first two steps with `strict: true`:
 
 ```yaml
-      - uses: rbobillot/hemadoc@v0.2.1
+      - uses: rbobillot/hemadoc@v0.3.1
         with:
           strict: true
 ```
 
 <!-- x-release-please-end -->
+
+The upload action leaves out every file and folder whose name starts with a dot. So that images in `.github/` still show, hemadoc publishes them in `dot-github/`, and does the same for every image, `logo` or `css` with such a name in its path. A page that you `include` from such a folder keeps its path, so it is missing on GitHub Pages.
 
 | Input | Default | Meaning |
 |---|---|---|
@@ -60,7 +62,7 @@ To check pull requests without deploying, run the first two steps with `strict: 
 <!-- x-release-please-start-version -->
 
 ```sh
-docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.2.1
+docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.3.1
 ```
 
 <!-- x-release-please-end -->
