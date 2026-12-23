@@ -1,11 +1,36 @@
 # Status
 
-Updated 2026-12-23.
+Updated 2026-12-23, 01:35.
 
-**Works:** `scripts/gate`. `dist/hemadoc build --root DIR --out DIR` makes a themed site with search and source links. `scripts/shot.mjs` takes screenshots.
+**Works.** A repository becomes a themed site with search, navigation and links from snippets to source. There are two presets, a JavaScript theme example, a Docker image, an action definition and a GitHub Pages recipe. M0 to M5 are done, without the stretch items.
 
-**In progress:** review of the core and the first theme.
+See it:
 
-**Blocked:** nothing.
+```sh
+scripts/gate                                                  # every check
+dist/hemadoc build --root ../some-repository --out dist/site
+xdg-open dist/site/index.html
+```
 
-**Next:** M4 delivery, M5 second theme and JavaScript example, a landing page for READMEs with a banner.
+**Not verified:**
+
+- The action on GitHub itself. The image was run locally the way GitHub runs it.
+- arm64, macOS, Safari and Firefox.
+- Sites over 1,000 pages. Every page repeats the sidebar, so output grows with the square of the page count.
+
+**Decisions to check:**
+
+- Short, ambiguous or edited snippets get no link ([decision 3](decisions/0003-source-links.md)). In a 60-page documentation tree, 3 of 290 snippets were linked.
+- An SVG file that could run script is left out, with a warning. The standard W3C DOCTYPE is accepted.
+- Only `github.com` repositories get source links.
+- A checkout with CRLF line endings gets no snippet links.
+
+**Blocked:** nothing. Nothing was published: no release, tag, package, image or Pages site.
+
+**Next:**
+
+1. Run the action in a test repository, then decide on a first release.
+2. Share the sidebar between pages, so that large sites stay small.
+3. Report links to a `#heading` that does not exist.
+
+The rest is in the [backlog](backlog.md).

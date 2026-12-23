@@ -38,7 +38,8 @@
     const mark = () => {
       queued = false
       let at = heads.findLastIndex(h => h && h.getBoundingClientRect().top < 140)
-      if (innerHeight + scrollY >= root.scrollHeight - 4) at = links.length - 1
+      // At the end of a page that scrolls, the last heading may never reach the line.
+      if (scrollY > 0 && innerHeight + scrollY >= root.scrollHeight - 4) at = links.length - 1
       links.forEach((a, i) => i === at ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'))
     }
     addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(mark) } }, { passive: true })
@@ -104,8 +105,9 @@
       const item = document.createElement('li'), link = document.createElement('a'), title = document.createElement('b'), text = document.createElement('small')
       link.href = base + page.url + (head ? '#' + encodeURIComponent(head[0]) : '')
       marked(title, head ? page.title + ' › ' + head[1] : page.title, terms)
-      const at = Math.max(0, Math.min(...terms.map(t => page.body.indexOf(t)).filter(i => i >= 0), page.text.length) - 40)
-      marked(text, (at ? '…' : '') + page.text.slice(at === page.text.length - 40 ? 0 : at, at + 170), terms)
+      const hits = terms.map(t => page.body.indexOf(t)).filter(i => i >= 0)
+      const at = hits.length ? Math.max(0, Math.min(...hits) - 40) : 0
+      marked(text, (at ? '…' : '') + page.text.slice(at, at + 170), terms)
       link.append(title, text)
       item.append(link)
       list.append(item)

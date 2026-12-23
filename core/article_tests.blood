@@ -39,7 +39,7 @@ test "code blocks become snippets with exact text" {
 test "blocks render" {
     assert html("- a\n- b\n") == "<ul><li>a</li><li>b</li></ul>"
     assert html("3. a\n\n   b\n") == "<ol start=\"3\"><li><p>a</p><p>b</p></li></ol>"
-    assert html("- [x] a\n") == "<ul><li class=\"task\"><input type=\"checkbox\" disabled checked> a</li></ul>"
+    assert html("- [x] a\n") == "<ul><li class=\"task\"><input type=\"checkbox\" disabled checked aria-label=\"done\"> a</li></ul>"
     assert html("> > a\n") == "<blockquote><blockquote><p>a</p></blockquote></blockquote>"
     assert html("a  \nb\n***\n") == "<p>a<br>\nb</p><hr>"
 }
@@ -154,4 +154,67 @@ test "a description introduces the page" {
 test "a description does not end by announcing a block" {
     assert article("# T\n\nIt is fast. Try this:\n\n```\nx\n```\n").description == "It is fast."
     assert article("# T\n\nYou need Git:\n").description == "You need Git."
+}
+
+test "the lifted title keeps its anchor" {
+    assert html("# My project\n\n[top](#my-project)\n").starts_with("<span id=\"my-project\"></span>")
+    assert !html("No title\n").contains("<span")
+}
+
+test "a heading keeps its links" {
+    assert html("# T\n\n## See [x](https://x.io/)\n").contains("See <a href=\"https://x.io/\">x</a>")
+}
+
+test "a title after other headings is still the title" {
+    let article = render_article("## Intro\n\nHi.\n\n# Real title\n\n# Second\n", "x.md", "x.html", sample_links("https://github.com/o/r"), test_key())
+    assert article.title == "Real title"
+    assert !article.html.contains(">Real title<") && article.html.contains("Second")
+}
+
+test "footnotes keep their text" {
+    let out = html("# T\n\nA claim[^1].\n\n[^1]: Proof\n[^b]: More words\n\n```\n[^1]: code\n```\n")
+    assert out.contains("claim[^1].") && out.contains("[^1]: Proof") && out.contains("[^b]: More words")
+    assert !out.contains("\\[^1]")
+}
+
+test "footnote escapes stay out of code" {
+    let quoted = html("# T\n\n> [^6]: Word\n\n```a``` inline\n[^late]: kept\n")
+    assert quoted.contains("[^6]: Word") && quoted.contains("[^late]: kept")
+    assert html("- [^3]: InItem\n").contains("[^3]: InItem") && html("1. [^4]: Fourth\n").contains("[^4]: Fourth")
+    let inside = html("# T\n\nSee `a\n[^s]: span` end.\n\n<b title=\"x\n[^h]: y\">b</b>\n\n[^d]: Word\nand more\n")
+    assert inside.contains("<code>a [^s]: span</code>") && !inside.contains("\\") && inside.contains("[^d]: Word") && inside.contains("and more")
+    for code in ["\t[^t]: x\n\tb\n", "````\n```\n[^a]: x\n````\n", "<pre>\n[^p]: x\n</pre>\n", "- a\n\n  ```\n  [^l]: x\n  ```\n"] {
+        let out = html("# T\n\nUse:\n\n$code")
+        assert out.contains("]: x") && !out.contains("\\")
+    }
+}
+
+test "only one heading becomes the title, and no words are lost" {
+    let centred = article("<div align=\"center\">\n\n# Pump\n\n</div>\n\n## Install\n\n# Usage\n")
+    assert centred.title == "Pump" && centred.html.contains("Usage") && !centred.html.contains(">Pump")
+    let logo = article("<h1 align=\"center\">Logo Name</h1>\n\n# Introduction\n")
+    assert logo.title == "Logo Name" && logo.html.contains("Introduction")
+    let front = article("---\ntitle: Guide\n---\n<h1>Big</h1>\n\n# Start here\n")
+    assert front.title == "Guide" && front.html.contains("Start here")
+    let replaced = article("---\ntitle: Install\n---\n# Install Pump\n\nx\n\n# Install\n")
+    assert replaced.title == "Install" && !replaced.html.contains("Pump") && replaced.html.contains(">Install<")
+    let folded = article("Lead.\n\n<details><summary>More</summary>\n\n# Inside\n\n</details>\n\n# Real\n")
+    assert folded.title == "Real" && folded.html.contains("Inside")
+    let picture = article("<h1><img src=\"https://x.io/a.png\"></h1>\n\n# Tool\n")
+    assert picture.title == "Tool"
+}
+
+test "an alert marker may have trailing spaces" {
+    assert html("> [!NOTE]  \n> Text\n").contains("alert alert-note")
+}
+
+test "hostile repetition takes linear time" {
+    let headings = std.bytes.Bytes.new()
+    for _n in 0..100_000 { headings.push_str("# a\n\n![](x)\n\n") }
+    assert article(text_of(headings)).headings.len() == 100_000
+    let attributes = std.bytes.Bytes.new()
+    attributes.push_str("<p")
+    for n in 0..100_000 { attributes.push_str(" a$n") }
+    attributes.push_str(">x</p>\n")
+    assert article(text_of(attributes)).html.contains("x")
 }

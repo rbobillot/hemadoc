@@ -12,6 +12,46 @@ pub const MODE_JS: str = r##"// Runs before the first paint, so a saved dark mod
 })()
 "##
 
+pub const PAPER_CSS: str = r##"/* The paper preset: site.css with a book's manners. Serif text, one quiet column, light code. */
+:root[data-palette] {
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Source Serif 4", Georgia, serif;
+  --radius: 4px;
+  --code: light-dark(#f7f6f1, var(--tint));
+  --code-line: var(--border);
+  --code-ink: light-dark(#22282b, #e6e8ea);
+  --code-soft: light-dark(#5b6468, #a5afb5);
+  --tok-keyword: light-dark(#6b2fa8, #cbb4ff);
+  --tok-string: light-dark(#1b6b42, #9ce4bf);
+  --tok-number: light-dark(#8a4b00, #ffcf7e);
+  --tok-function: light-dark(#0b5a94, #8fd3ff);
+  --tok-type: light-dark(#9b3520, #ffb8a3);
+}
+.article, .hero h1 + p { font-family: var(--serif); font-size: 18px }
+.article { line-height: 1.7 }
+.article h1, .article h2, .article h3, .hero h1, .brand { font-family: var(--serif); font-weight: 600; letter-spacing: -.015em }
+.article h2 { padding-bottom: 8px; border-bottom: 1px solid var(--border) }
+.article table { font: 15px/1.6 var(--sans) }
+.brand i { display: none }
+.layout, .layout.no-outline { grid-template-columns: 210px minmax(0, 700px) }
+.outline { display: none }
+.outline-inline { display: block; border-radius: var(--radius) }
+.sidebar a[aria-current] { background: none; box-shadow: none; text-decoration: underline; text-underline-offset: 4px }
+.sidebar ul { margin-left: 0; border: 0 }
+.hero, .hero.alone { grid-template-columns: minmax(0, 760px); justify-content: start; gap: 36px; padding: 72px 0 40px; text-align: left }
+.hero.alone p { margin-inline: 0 }
+.hero.alone .actions { justify-content: flex-start }
+.hero h1 { font-size: clamp(40px, 5vw, 60px) }
+.action, .find, .source, .icon, .pager a, .features li > * { border-radius: var(--radius) }
+.features { padding: 28px 0 36px; border-block: 0; background: none }
+.features li > * { padding: 18px 0; border-width: 1px 0 0; border-radius: 0; background: none }
+.features a:hover { transform: none }
+.overview { max-width: 760px; margin-inline: max(5vw, calc((100vw - 1170px) / 2)) auto; padding-top: 12px }
+.code figcaption { background: none }
+.code :is(figcaption a, figcaption button):hover, .code button[aria-pressed=true] { background: var(--mint) }
+.tok-deletion { color: light-dark(#b3261e, #ffa1b4) }
+@media (max-width: 820px) { .layout, .layout.no-outline { display: block } .overview { margin-inline: 20px } }
+"##
+
 pub const SITE_CSS: str = r##"/* One declaration per role; light-dark() holds both modes. */
 :root {
   color-scheme: light dark;
@@ -132,6 +172,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 .sidebar :is(a, summary):hover { background: var(--tint); color: var(--accent) }
 .sidebar a[aria-current] { background: var(--mint); color: var(--accent); font-weight: 700; box-shadow: -8px 0 0 -5px var(--accent) }
 .sidebar :is(a, summary):focus-visible { outline-offset: -3px }
+.sidebar > a { margin-bottom: 4px; color: var(--ink); font-weight: 700 }
 .sidebar .close { display: none }
 .outline { font-size: 13px }
 .outline strong { display: block; margin: 8px 11px 10px; color: var(--accent); font: 650 12px var(--mono); letter-spacing: .08em; text-transform: uppercase }
@@ -139,6 +180,12 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 .outline a { display: block; padding: 6px 11px; border-left: 2px solid var(--border); color: var(--soft); font-weight: 560; line-height: 1.5; text-decoration: none; overflow-wrap: anywhere }
 .outline .sub a { padding-left: 24px }
 .outline a:hover, .outline a[aria-current] { border-color: var(--accent); color: var(--accent) }
+.outline-inline { display: none; margin: 0 0 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--tint); font-size: 15px; line-height: 1.45 }
+.outline-inline summary { padding: 11px 16px; min-height: 44px; cursor: pointer; font-weight: 700 }
+.article .outline-inline ul { margin: 0; padding: 0 8px 8px; list-style: none }
+.article .outline-inline li { margin: 0 }
+.outline-inline a { display: flex; align-items: center; min-height: 44px; padding: 4px 8px; color: var(--soft); text-decoration: none }
+.outline-inline .sub a { padding-left: 24px }
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 20px; color: var(--soft); font-size: 13px; font-weight: 600 }
 .crumbs a { text-decoration: none }
 .crumbs svg { width: 12px }
@@ -167,7 +214,8 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 .article :is(img, svg, video) { max-width: 100%; height: auto; vertical-align: middle }
 .article hr { margin: 40px 0; border: 0; border-top: 1px solid var(--border) }
 .article :not(pre) > code { padding: .1em .32em; border: 1px solid var(--border); border-radius: 6px; background: var(--tint); font: .87em var(--mono); overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone }
-.article td code { overflow-wrap: normal }
+.article td code { white-space: nowrap }
+.article > :is(p, ul, ol, blockquote):not([align]) { max-width: 64ch }
 .article blockquote { margin: 1.5em 0; padding: 2px 20px; border-left: 4px solid var(--border); color: var(--soft) }
 .article blockquote.alert { --tone: var(--accent); padding: 12px 20px; border-color: var(--tone); border-radius: 4px 14px 14px 4px; background: var(--tint); color: var(--ink) }
 .article .alert > :is(:first-child, :last-child) { margin-block: 4px }
@@ -175,7 +223,13 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 .article .alert-important { --tone: light-dark(#6c3fc5, #c4b0ff) }
 .article .alert-warning { --tone: light-dark(#8a5300, #ffcf7e) }
 .article .alert-caution { --tone: light-dark(#b3261e, #ffb0a8) }
-.article .hd-table { margin: 1.5em 0; overflow-x: auto }
+/* A shadow at an edge says there is more to scroll to; it hides at the end. */
+.article .hd-table {
+  margin: 1.5em 0; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+  background: linear-gradient(90deg, var(--paper) 40%, transparent) left / 36px 100% local, linear-gradient(270deg, var(--paper) 40%, transparent) right / 36px 100% local,
+    linear-gradient(90deg, light-dark(#0003, #0009), transparent) left / 12px 100% scroll, linear-gradient(270deg, light-dark(#0003, #0009), transparent) right / 12px 100% scroll;
+  background-repeat: no-repeat;
+}
 .article table { border-collapse: collapse; font-size: 14.5px; line-height: 1.6 }
 .article .hd-table table { min-width: 100% }
 .article :is(th, td) { padding: 10px 14px 10px 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top }
@@ -205,7 +259,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 .tok-keyword, .tok-operator { color: var(--tok-keyword) }
 .tok-string, .tok-addition { color: var(--tok-string) }
 .tok-number, .tok-constant { color: var(--tok-number) }
-.tok-function { color: var(--tok-function) }
+.tok-function, .tok-property { color: var(--tok-function) }
 .tok-type { color: var(--tok-type) }
 .tok-deletion { color: #ffa1b4 }
 .tok-comment, .tok-info { color: var(--code-soft) }
@@ -229,26 +283,29 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 @media (max-width: 1160px) {
   .layout, .layout.no-outline { grid-template-columns: 220px minmax(0, 1fr) }
   .outline { display: none }
+  .outline-inline { display: block }
 }
 @media (max-width: 820px) {
   :root { --bar: 62px }
   .menu { display: grid; margin-left: -10px }
   .main-nav, .find kbd, .find span { display: none }
   .find { justify-content: center; width: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; color: var(--ink) }
-  .layout, .layout.no-outline { display: block; padding-top: 24px }
+  .layout, .layout.no-outline { display: block; width: auto; padding: 16px 20px 56px }
+  .wrap { width: auto; margin-inline: 20px }
+  .source, .crumbs a { display: inline-flex; align-items: center; min-height: 44px }
   .hero { grid-template-columns: minmax(0, 1fr); gap: 40px; padding: 40px 0 52px }
   .sidebar { position: fixed; inset: 0 auto 0 0; width: min(330px, 88vw); max-height: none; height: 100dvh; margin: 0; padding: 12px 14px 32px; border: 0; border-right: 1px solid var(--border); background: var(--paper); color: var(--ink) }
   .sidebar::backdrop { background: #0a141499 }
   .sidebar .close { display: grid; margin-left: auto }
   .sidebar :is(a, summary) { min-height: 44px; font-size: 15px }
-  .code :is(figcaption a, figcaption button) { min-height: 40px; min-width: 40px; justify-content: center }
+  .code :is(figcaption a, figcaption button) { min-height: 44px; min-width: 44px; justify-content: center }
   .code button span { display: none }
   .article h2 { margin-top: 42px; font-size: 25px }
 }
-@media (min-width: 821px) { .layout .sidebar { display: block; width: auto; height: auto; inset: auto; top: calc(var(--bar) + 28px); margin: 0; padding: 0 4px 0 0; border: 0; background: none; color: inherit } .wrap ~ .sidebar { display: none } }
+@media (min-width: 821px) { .layout .sidebar { display: block; width: auto; height: auto; inset: auto; top: calc(var(--bar) + 28px); margin: 0; padding: 0 4px 28px 0; mask-image: linear-gradient(#000 calc(100% - 28px), transparent); border: 0; background: none; color: inherit } .wrap ~ .sidebar { display: none } }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
-@media (max-width: 480px) { .pager { grid-template-columns: 1fr } .pager [rel=next] { grid-column: 1 } .crumbs .source { margin-left: 0 } }
+@media (max-width: 480px) { .pager { grid-template-columns: 1fr } .pager [rel=next] { grid-column: 1 } }
 @media print { .bar, .sidebar, .outline, .pager, .foot, .code button { display: none !important } .layout { display: block } .code pre { white-space: pre-wrap } }
 "##
 
@@ -292,7 +349,8 @@ pub const SITE_JS: str = r##"// Enhancements only: every page reads and navigate
     const mark = () => {
       queued = false
       let at = heads.findLastIndex(h => h && h.getBoundingClientRect().top < 140)
-      if (innerHeight + scrollY >= root.scrollHeight - 4) at = links.length - 1
+      // At the end of a page that scrolls, the last heading may never reach the line.
+      if (scrollY > 0 && innerHeight + scrollY >= root.scrollHeight - 4) at = links.length - 1
       links.forEach((a, i) => i === at ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'))
     }
     addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(mark) } }, { passive: true })
@@ -358,8 +416,9 @@ pub const SITE_JS: str = r##"// Enhancements only: every page reads and navigate
       const item = document.createElement('li'), link = document.createElement('a'), title = document.createElement('b'), text = document.createElement('small')
       link.href = base + page.url + (head ? '#' + encodeURIComponent(head[0]) : '')
       marked(title, head ? page.title + ' › ' + head[1] : page.title, terms)
-      const at = Math.max(0, Math.min(...terms.map(t => page.body.indexOf(t)).filter(i => i >= 0), page.text.length) - 40)
-      marked(text, (at ? '…' : '') + page.text.slice(at === page.text.length - 40 ? 0 : at, at + 170), terms)
+      const hits = terms.map(t => page.body.indexOf(t)).filter(i => i >= 0)
+      const at = hits.length ? Math.max(0, Math.min(...hits) - 40) : 0
+      marked(text, (at ? '…' : '') + page.text.slice(at, at + 170), terms)
       link.append(title, text)
       item.append(link)
       list.append(item)

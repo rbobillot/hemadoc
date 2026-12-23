@@ -1,6 +1,9 @@
 namespace hemadoc.core
 
 test "slugs match GitHub" {
+    assert slug("❤️ Love") == "\u{FE0F}-love"
+    assert slug("何：？［a＿b］") == "何a＿b"
+    assert slug("ما هذا؟") == "ما-هذا"
     assert slug("Quick start") == "quick-start"
     assert slug("What's `new` in v1.2?") == "whats-new-in-v12"
     assert slug("Éléments & co") == "éléments--co"

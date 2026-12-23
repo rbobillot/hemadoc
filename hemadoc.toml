@@ -5,3 +5,4 @@ exclude = ["wiki/**", ".agents/**", ".claude/**", ".cursor/**", "AGENTS.md", "CL
 
 [theme]
 palette = "crimson"
+landing = "readme"

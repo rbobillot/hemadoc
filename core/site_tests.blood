@@ -8,7 +8,8 @@ priv fn github() -> hemadoc.content.Repository {
 priv fn site_of(files: Vec<(str, str)>, config: str, edited: Vec<str>) -> hemadoc.content.Site fails { SourceError, ConfigError } {
     let tree: Map<str, str> = Map.new()
     for file in files { tree.insert(file.0.clone(), file.1.clone()) }
-    provide { Source.Memory(tree, edited) } { build_site(parse_config(config)?, github(), "test", test_key())? }
+    let missing: Vec<str> = []
+    provide { Source.Memory(tree, edited, missing) } { build_site(parse_config(config)?, github(), "test", test_key())? }
 }
 
 priv fn error_of(files: Vec<(str, str)>, config: str) -> str {
@@ -91,7 +92,7 @@ test "a stale mapping fails the build" {
 }
 
 test "navigation can be written by hand" {
-    let files: Vec<(str, str)> = [("README.md", "# T"), ("docs/a.md", "# A"), ("docs/b.md", "# B")]
+    let files: Vec<(str, str)> = [("README.md", "# T\n\nHi."), ("docs/a.md", "# A"), ("docs/b.md", "# B")]
     let site = site_of(files, "[[navigation]]\ntitle = \"Learn\"\npages = [\"docs/b.md\"]\n", [])?
     assert nav_text(site) == "Learn[docs/b]"
     assert site.checks.len() == 1 && site.checks[0].code == "page-unlisted"
@@ -99,7 +100,7 @@ test "navigation can be written by hand" {
 }
 
 test "images are listed once, and unsafe SVG never" {
-    let site = site_of([("README.md", "# T\n\n![a](a.svg) ![b](b.svg) ![b](./b.svg)"), ("a.svg", "<svg onload=x>"), ("b.svg", "<svg/>")], "", [])?
+    let site = site_of([("README.md", "# T\n\nHi.\n\n![a](a.svg) ![b](b.svg) ![b](./b.svg)"), ("a.svg", "<svg onload=x>"), ("b.svg", "<svg/>")], "", [])?
     assert site.assets.len() == 1 && site.assets[0].source == "b.svg"
     assert site.checks.len() == 1 && site.checks[0].code == "image-unsafe"
 }
@@ -119,4 +120,57 @@ test "a file too large to search is reported" {
     let site = site_of([("README.md", QUOTE), ("a.rs", CODE), ("data.txt", big)], "", [])?
     assert site.pages[0].snippets[0].source.is_some()
     assert site.checks.len() == 1 && site.checks[0].code == "file-unsearched"
+}
+
+test "a site without an introduction is told so" {
+    let site = site_of([("README.md", "# T\n\n## Install\n\nRun it.\n")], "", [])?
+    assert site.description.is_empty()
+    assert site.checks.len() == 1 && site.checks[0].code == "description-missing"
+}
+
+test "a link never opens a file its revision does not hold" {
+    let tree: Map<str, str> = Map.new()
+    tree.insert("README.md", "# T\n\nHi. [old](src/old.rs) [new](src/new.rs) [dir](fresh)\n")
+    tree.insert("docs/new.md", "# New\n")
+    for path in ["src/old.rs", "src/new.rs", "fresh/a.rs"] { tree.insert(path.clone(), "x") }
+    let missing: Vec<str> = ["docs/new.md", "src/new.rs", "fresh/a.rs"]
+    let edited: Vec<str> = []
+    let site = provide { Source.Memory(tree, edited, missing) } { build_site(parse_config("")?, github(), "test", test_key())? }
+    let .Some(home) = site.page("index") else { fail ConfigError { message: "no home" } }
+    assert home.html.contains("blob/abc123/src/old.rs")
+    assert !home.html.contains("new.rs\"") && !home.html.contains("/fresh")
+    assert [c.message.clone() for c in site.checks if c.code == "link-missing"].len() == 2
+    let .Some(added) = site.page("docs/new") else { fail ConfigError { message: "no page" } }
+    assert added.source_url == "" && home.source_url != ""
+}
+
+test "docs folders may be named like build output" {
+    let site = site_of([("README.md", "# T"), ("docs/build/linux.md", "# Linux"), ("docs/node_modules/x.md", "# X"), ("build/README.md", "# B")], "", [])?
+    assert site.page("docs/build/linux").is_some() && site.pages.len() == 2
+}
+
+test "any spelling of README is an index" {
+    let site = site_of([("README.markdown", "# T\n\n[l](lib)\n"), ("lib/readme.md", "# Lib")], "", [])?
+    assert site.home.page == "index"
+    let .Some(home) = site.page("index") else { fail ConfigError { message: "no home" } }
+    assert home.html.contains("href=\"lib/index.html\"")
+}
+
+test "start leads to the page that holds the section" {
+    let site = site_of([("docs/a.md", "# A\n\n## Installation\n")], "", [])?
+    assert site.home.start == .Some(hemadoc.content.Link { label: "Installation", href: "docs/a.html#installation" })
+}
+
+test "README.md wins over README.markdown" {
+    let site = site_of([("README.markdown", "# Other"), ("README.md", "# Main")], "", [])?
+    assert site.title == "Main" && site.pages.len() == 1
+}
+
+test "a refused SVG says why" {
+    let big = std.bytes.Bytes.new()
+    big.push_str("<svg>")
+    for _n in 0..110_000 { big.push_str("<g></g><g/>") }
+    big.push_str("</svg>")
+    let site = site_of([("README.md", "# T\n\nHi.\n\n![a](a.svg) ![b](b.svg)"), ("a.svg", text_of(big)), ("b.svg", "<svg onload=x>")], "", [])?
+    assert site.checks[0].message.contains("larger than") && site.checks[1].message.contains("could run script")
 }

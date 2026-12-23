@@ -15,6 +15,10 @@
 > [!NOTE]
 > hemadoc is young and has no release yet. The table below says what works.
 
+<p align="center">
+  <img src="docs/assets/site.png" alt="A page made by hemadoc: sidebar, article, outline, and a code block that links to lines 1 to 24 of its source file" width="840">
+</p>
+
 ## Try it
 
 Build it once ([what you need](CONTRIBUTING.md#set-up)), then point it at any git repository:
@@ -36,7 +40,7 @@ flowchart LR
   D --> E[Static site]
 ```
 
-`content.json` holds pages, navigation, snippets and check results. A theme reads that and nothing else.
+`content.json` holds pages, navigation, snippets and check results. A [theme](docs/themes.md) reads that and nothing else.
 
 ## Snippets that point at real code
 
@@ -64,7 +68,7 @@ The build fails when the mapping no longer holds.
 | Hostile Markdown, HTML and paths kept out | Done |
 | First theme: search, light and dark, phone layout, four palettes | Done |
 | [GitHub Action, Dockerfile and Pages recipe](docs/deploy.md) | Done, not released |
-| Second theme, themes in JavaScript | Planned |
+| [Two presets, and themes in JavaScript](docs/themes.md) | Done |
 | API reference, versioned docs | Planned |
 
 ## Contributing

@@ -1,12 +1,16 @@
 /// The allow-list for HTML written inside Markdown. READMEs use it for centred logos, badges,
-/// `<details>` and `<kbd>`. Unknown tags vanish and their text stays; scripts, styles and
-/// embedded documents vanish with their content; no `style`, `class` or `on..` attribute passes.
+/// `<details>` and `<kbd>`. Unknown tags vanish and their text stays. In a block of HTML,
+/// scripts, styles and embedded documents vanish with their content; inside a paragraph their text
+/// stays, escaped; no `style`, `class` or `on..` attribute passes.
 namespace hemadoc.core
 
 const ALLOWED_TAGS: str = " a abbr b blockquote br center code dd del details div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p picture pre q s samp small source span strong sub summary sup table tbody td tfoot th thead tr u ul var wbr "
 const VOID_TAGS: str = " br hr img source wbr "
 /// Elements whose content is dropped too, up to their end tag.
 const DROPPED_TAGS: str = " script style iframe object embed template noscript svg math textarea select title xmp noembed noframes plaintext "
+
+/// More attributes than any real tag has; the rest are dropped.
+const MAX_ATTRIBUTES: u64 = 64
 
 priv struct Attribute { priv name: str, priv value: str }
 
@@ -73,7 +77,7 @@ priv fn read_attributes(html: [u8], from: u64, mut out: Vec<Attribute>) -> u64 {
         let raw = text_of(html[start..i])
         let name = lower(raw, 0, raw.len())
         while i < html.len && html[i] <= ' ' { i += 1 }
-        if i >= html.len || html[i] != '=' { out.push(Attribute { name, value: "" }); continue }
+        if i >= html.len || html[i] != '=' { if out.len() < MAX_ATTRIBUTES { out.push(Attribute { name, value: "" }) }; continue }
         i += 1
         while i < html.len && html[i] <= ' ' { i += 1 }
         if i >= html.len { break }
@@ -87,7 +91,7 @@ priv fn read_attributes(html: [u8], from: u64, mut out: Vec<Attribute>) -> u64 {
             while i < html.len && html[i] > ' ' && html[i] != '>' { i += 1 }
             to_value = i
         }
-        out.push(Attribute { name, value: decode_entities(text_of(html[from_value..to_value])) })
+        if out.len() < MAX_ATTRIBUTES { out.push(Attribute { name, value: decode_entities(text_of(html[from_value..to_value])) }) }
     }
     if i < html.len { i + 1 } else { i }
 }
@@ -243,12 +247,17 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
     if void { return }
     w.open.push(Open { tag, raw: true })
     w.raw_depth += 1
-    if is_title && w.title.is_empty() && w.title_from.is_none() { w.title_from = .Some(w.text.len()) }
+    if is_title && w.title_from.is_none() { w.title_from = .Some(w.text.len()) }
 }
 
 priv fn close_raw_tag(mut w: Writer, name: str) {
     if name == "h1" && w.title_from is .Some(from) {
-        w.title = squeeze(text_of(w.text.view_of()[from..w.text.len()]))
+        let name = squeeze(text_of(w.text.view_of()[from..w.text.len()]))
+        // A heading that is only a logo names nothing.
+        if !name.is_empty() {
+            if w.title.is_empty() { w.title = name }
+            w.titled = true
+        }
         w.title_from = .None
     }
     if listed(ALLOWED_TAGS, name) && !listed(VOID_TAGS, name) {

@@ -10,7 +10,7 @@ include = ["docs/**", "README.md"] # only these files
 exclude = ["docs/drafts/**"]       # never these
 
 [theme]
-palette = "violet"                 # green, violet, ember or crimson
+palette = "violet"                 # see the themes page
 ```
 
 In patterns, `*` stays inside a folder and `**` spans folders.
@@ -49,9 +49,13 @@ to = "} // main"            # the same, for the last line
 
 The build fails when one of these no longer holds.
 
+## Theme
+
+[Themes](themes.md) lists the presets and options.
+
 ## Page titles
 
-A page takes its title from its first heading. Front matter can replace the title and description:
+A page takes its title from its first top-level heading (`#`). Front matter can replace the title and description:
 
 ```yaml
 ---

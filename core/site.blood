@@ -21,7 +21,7 @@ pub fn build_site(config: Config, move repository: hemadoc.content.Repository, g
     if chosen.is_empty() { fail ConfigError { message: "no Markdown page found; add a README.md or set `include`" } }
     if chosen.len() > MAX_PAGES { fail ConfigError { message: "more than $MAX_PAGES pages; narrow `include`" } }
 
-    let links = Links.new(key, files, repository.clone())
+    let links = Links.new(key, files, Source.missing()?, repository.clone())
     for page in chosen { links.pages.insert(page.source.clone(), page.output.clone()) }
     block_unsafe_images(mut links, files)
 
@@ -52,7 +52,7 @@ pub fn build_site(config: Config, move repository: hemadoc.content.Repository, g
         }
         pages.push(hemadoc.content.Page {
             id, path: chosen[i].output.clone(), title, description: articles[i].description.clone()
-            source_url: pinned_url(repository, "blob", source) ?? "", source
+            source_url: if links.committed.contains_str(source) { pinned_url(repository, "blob", source) ?? "" } else { "" }, source
             html: articles[i].html.clone(), headings: articles[i].headings.clone()
             snippets: snippets[i].clone(), text: articles[i].text.clone()
         })
@@ -63,6 +63,9 @@ pub fn build_site(config: Config, move repository: hemadoc.content.Repository, g
     let assets: Vec<hemadoc.content.Asset> = [hemadoc.content.Asset { source: path.clone(), path: path.clone() } for path in images.keys_view()]
     let title: str = if !config.title.is_empty() { config.title.clone() } else { page_text(pages, home.page).0 }
     let description: str = if !config.description.is_empty() { config.description.clone() } else { page_text(pages, home.page).1 }
+    if description.is_empty() {
+        checks.push(hemadoc.content.Check { severity: .Info, code: "description-missing", page: "", message: "no introduction found for the landing page; set `description` in hemadoc.toml" })
+    }
     hemadoc.content.Site {
         schema: hemadoc.content.SCHEMA, generator: generator.clone(), title, description
         repository: move repository, home, navigation, pages, assets, checks, theme: config.theme.clone()
@@ -92,23 +95,31 @@ priv fn is_markdown(path: str) -> bool {
     kind == "md" || kind == "markdown"
 }
 
-priv fn is_readme(name: str) -> bool { std.text.ascii_lower_str(name) == "readme.md" }
+priv fn is_readme(name: str) -> bool {
+    let known = std.text.ascii_lower_str(name)
+    known == "readme.md" || known == "readme.markdown"
+}
+
+/// `README.md` comes before `README.markdown`, and both before other files.
+priv fn index_rank(name: str) -> u64 { if !is_readme(name) { 2 } else if extension_of(name) == "md" { 0 } else { 1 } }
 
 priv fn is_index(name: str) -> bool { is_readme(name) || std.text.ascii_lower_str(name) == "index.md" }
 
 /// Directories that hold copied, generated or test Markdown rather than documentation.
-const SKIPPED_DIRS: str = " node_modules vendor third_party third-party target dist build fixtures testdata test tests __tests__ "
+const SKIPPED_DIRS: str = " vendor third_party third-party target dist build fixtures testdata test tests __tests__ "
 
 /// The pages of an unconfigured repository: the README, `docs/`, the README of each package or
 /// example, and the two project files readers look for.
 priv fn is_default_page(path: str) -> bool {
     let parts = path.split("/")
+    // Under `docs/` a folder called `build` or `test` is a subject, not output.
+    let in_docs = parts[0] == "docs" || parts[0] == "doc"
     for i in 0..parts.len() {
-        if parts[i].starts_with(".") { return false }
-        if i + 1 < parts.len() && listed(SKIPPED_DIRS, parts[i]) { return false }
+        if parts[i].starts_with(".") || parts[i] == "node_modules" { return false }
+        if !in_docs && i + 1 < parts.len() && listed(SKIPPED_DIRS, parts[i]) { return false }
     }
     let name = parts[parts.len() - 1].clone()
-    if is_readme(name) || parts[0] == "docs" || parts[0] == "doc" { return true }
+    if is_readme(name) || in_docs { return true }
     let root = std.text.ascii_lower_str(name)
     parts.len() == 1 && (root == "contributing.md" || root == "changelog.md" || root == "index.md")
 }
@@ -122,9 +133,9 @@ priv fn choose_pages(files: Vec<str>, config: Config, mut checks: Vec<hemadoc.co
     let out: Vec<Chosen> = []
     let taken: std.OrderedMap<str, ()> = std.OrderedMap.new()
     // READMEs first: when a directory also has an `index.md`, the README is its index.
-    for readmes in [true, false] {
+    for wanted_rank in 0..3 {
         for path in files {
-            if !is_markdown(path) || is_readme(base_of(path)) != readmes { continue }
+            if !is_markdown(path) || index_rank(base_of(path)) != wanted_rank { continue }
             let wanted = if config.include.is_empty() { is_default_page(path) } else { matches_any(config.include, path) }
             if !wanted || matches_any(config.exclude, path) { continue }
             if !is_safe_path(path) {
@@ -155,8 +166,10 @@ priv fn output_path(source: str) -> str {
 priv fn block_unsafe_images(mut links: Links, files: Vec<str>) needs { Source } {
     for path in files {
         if extension_of(path) != "svg" { continue }
-        let safe = try { is_safe_svg(Source.read(path, MAX_CODE)?) } catch { SourceError { .. } => false }
-        if !safe { links.blocked.insert(path.clone(), ()) }
+        let why: str = try { if is_safe_svg(Source.read(path, MAX_CODE)?) { "" } else { "could run script when opened" } } catch {
+            SourceError { reason, .. } => "can't be checked: $reason"
+        }
+        if !why.is_empty() { links.blocked.insert(path.clone(), why) }
     }
 }
 
@@ -210,7 +223,12 @@ priv fn link_snippets(
                 }
             }
             if std.bytes.find_byte_opt(bytes, 0).is_some() { continue }
-            let text = try { std.bytes.to_str(bytes)? } catch { std.Malformed { .. } => continue }
+            let text = try { std.bytes.to_str(bytes)? } catch {
+                std.Malformed { .. } => {
+                    checks.push(hemadoc.content.Check { severity: .Info, code: "file-unsearched", page: "", message: "`$path` was not searched for snippets: not UTF-8 text" })
+                    continue
+                }
+            }
             matcher.scan(path, text)
         }
     }
@@ -406,7 +424,10 @@ priv fn start_link(pages: Vec<hemadoc.content.Page>, navigation: Vec<hemadoc.con
     for page in pages {
         if page.id != home { continue }
         for heading in page.headings {
-            if is_start(heading.id) { return .Some(hemadoc.content.Link { label: heading.text.clone(), href: "#${heading.id}" }) }
+            if !is_start(heading.id) { continue }
+            // Without a README the landing page is not the page that holds the section.
+            let place: str = if page.path == "index.html" { "" } else { hemadoc.content.relative_url("index.html", page.path) }
+            return .Some(hemadoc.content.Link { label: heading.text.clone(), href: "$place#${heading.id}" })
         }
     }
     if navigation.is_empty() { return .None }

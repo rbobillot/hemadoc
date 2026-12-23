@@ -12,6 +12,8 @@ export async function launch() {
     // Everything it writes stays in the temporary profile.
     env: { ...process.env, XDG_CONFIG_HOME: profile, XDG_CACHE_HOME: profile },
   })
+  // Also when the script fails half-way.
+  process.on('exit', () => child.kill())
   const address = await new Promise((done, fail) => {
     let log = ''
     child.stderr.on('data', data => { log += data; const m = log.match(/ws:\/\/\S+/); if (m) done(m[0]) })

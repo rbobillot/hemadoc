@@ -12,6 +12,8 @@ pub service Source {
     /// Tracked regular files as repository paths, sorted. Symbolic links and submodules are left
     /// out, so a page or image can't lead outside the repository.
     fn files() -> Vec<str> fails { SourceError };
+    /// The tracked files that the pinned revision does not hold, such as a file only just staged.
+    fn missing() -> Vec<str> fails { SourceError };
     /// The whole file. Fails when it is larger than `limit` bytes or isn't a regular file now.
     fn read(path: str, limit: u64) -> Vec<u8> fails { SourceError };
     /// Whether `bytes`, just read from `path`, are the file's content at the pinned revision.
@@ -19,13 +21,15 @@ pub service Source {
     fn is_pinned(path: str, bytes: [u8]) -> bool fails { SourceError };
 }
 
-/// A repository in memory. `edited` files differ from the pinned revision.
-pub layer Source.Memory(files: view Map<str, str>, edited: view Vec<str>): Source {
+/// A repository in memory. `edited` files differ from the pinned revision;
+/// `missing` ones are not in it.
+pub layer Source.Memory(files: view Map<str, str>, edited: view Vec<str>, missing: view Vec<str>): Source {
     fn files() -> Vec<str> {
         let out: Vec<str> = files.keys()
         out.sort()
         out
     }
+    fn missing() -> Vec<str> { missing.to_owned() }
     fn read(path: str, limit: u64) -> Vec<u8> fails { SourceError } {
         let .Some(text) = files.get_view(path) else { fail SourceError { path: path.clone(), reason: "no such file" } }
         if text.len() > limit { fail SourceError { path: path.clone(), reason: "larger than $limit bytes" } }
