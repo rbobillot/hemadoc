@@ -27,6 +27,22 @@ Use the first that works:
    For another command, replace `build`. `serve` does not work in Docker.
 3. [Build it from source](https://github.com/rbobillot/hemadoc/blob/main/CONTRIBUTING.md#set-up). Linux, or macOS with Apple silicon.
 
+## Before the first publication: a knowledge base
+
+Look for notes that were not written for the public: a `wiki/` folder, an Obsidian vault (it holds `.obsidian/`), notes kept by agents, `AGENTS.md`. If there is any, list the pages of the site:
+
+```sh
+hemadoc content | python3 -c 'import json,sys
+for page in json.load(sys.stdin)["pages"]: print(page["source"])'
+```
+
+Say which of those notes are on the list, and ask the user:
+
+- **Publish it:** nothing to do for what is on the list. Notes that are not on it need `include`.
+- **Keep it private:** add it to `exclude`, for example `exclude = ["wiki/**", "AGENTS.md"]`.
+
+Do not decide this yourself. Without configuration, only READMEs, `docs/` and a few root files become pages, but a README inside a notes folder is one of them.
+
 ## 1. Set up
 
 Build once, with no configuration:
