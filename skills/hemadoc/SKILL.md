@@ -38,7 +38,7 @@ for page in json.load(sys.stdin)["pages"]: print(page["source"])'
 
 Say which of those notes are on the list, and ask the user:
 
-- **Publish it:** nothing to do for what is on the list. Notes that are not on it need `include`.
+- **Publish it:** nothing to do for what is on the list. To add notes that are not on it, set `include`. It replaces the default pages, so name all you keep: `include = ["README.md", "docs/**", "wiki/**"]`, plus the other pages of the list.
 - **Keep it private:** add it to `exclude`, for example `exclude = ["wiki/**", "AGENTS.md"]`.
 
 Do not decide this yourself. Without configuration, only READMEs, `docs/` and a few root files become pages, but a README inside a notes folder is one of them.
