@@ -50,7 +50,7 @@ repository = "owner/pump"
 include = ["README.md", "docs/**"]   # setting this replaces the default pages
 exclude = ["docs/drafts/**"]
 
-[[navigation]]                       # without any, folders make the sidebar
+[[navigation]]                       # without any, folders make the sidebar; with one, list every page
 title = "Guides"
 pages = ["docs/install.md"]
 
@@ -89,7 +89,7 @@ for page in json.load(sys.stdin)["pages"]:
 
 If one is wrong, map the snippet to the right code, as below: a mapping wins over the search. No option leaves a code file out of the search.
 
-A snippet that was shortened on purpose can be mapped to its full code. The text in `contains` must be in that snippet and in the linked lines, and `from` and `to` must each be on one line of the file only:
+A snippet that was shortened on purpose can be mapped to its full code. The text in `contains` must be in one snippet of that page only, and in the linked lines, and `from` and `to` must each be on one line of the file only:
 
 ```toml
 [[example]]
@@ -117,11 +117,11 @@ css = "docs/site.css"
 
 For a theme of the user's own, `preset = "none"` writes only `content.json` and the copied files: see [themes](https://github.com/rbobillot/hemadoc/blob/main/docs/themes.md).
 
-While editing, `hemadoc serve` reloads the page on each change, with the built-in presets.
+While editing, `hemadoc serve` (it runs until stopped, so start it in the background) reloads the page on each change, with the built-in presets.
 
 ## 4. CI
 
-Use the repository's default branch in place of `main` (`git symbolic-ref --short refs/remotes/origin/HEAD` names it). First make `hemadoc check --strict` pass, or both workflows may start red.
+Use the repository's default branch in place of `main` (`git remote show origin` calls it the HEAD branch). First make `hemadoc check --strict` pass, or both workflows may start red.
 
 <!-- x-release-please-start-version -->
 
