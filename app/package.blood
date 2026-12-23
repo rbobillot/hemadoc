@@ -1,7 +1,7 @@
 /// `hemadoc.app`: the command line. It owns every side effect: git, the disk, the environment.
 Package {
     name: "hemadoc.app"
-    version: "0.1.0"
+    version: "0.0.1"
     src: "."
     entry: "hemadoc.app.main"
     deps: [
