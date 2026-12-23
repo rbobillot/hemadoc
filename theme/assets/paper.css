@@ -2,7 +2,7 @@
 :root[data-palette] {
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Source Serif 4", Georgia, serif;
   --radius: 4px;
-  --code: light-dark(#f7f6f1, var(--tint));
+  --code: var(--tint);
   --code-line: var(--border);
   --code-ink: light-dark(#22282b, #e6e8ea);
   --code-soft: light-dark(#5b6468, #a5afb5);

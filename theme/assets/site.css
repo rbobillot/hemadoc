@@ -117,6 +117,8 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 .sidebar a { color: var(--soft); font-weight: 560; text-decoration: none }
 .sidebar :is(a, summary):hover { background: var(--tint); color: var(--accent) }
 .sidebar a[aria-current] { background: var(--mint); color: var(--accent); font-weight: 700; box-shadow: -8px 0 0 -5px var(--accent) }
+/* The sidebar clips a shadow of its direct children. */
+.sidebar > a[aria-current] { box-shadow: none }
 .sidebar :is(a, summary):focus-visible { outline-offset: -3px }
 .sidebar > a { margin-bottom: 4px; color: var(--ink); font-weight: 700 }
 .sidebar .close { display: none }
@@ -164,6 +166,8 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 .article > :is(p, ul, ol, blockquote):not([align]) { max-width: 64ch }
 .article blockquote { margin: 1.5em 0; padding: 2px 20px; border-left: 4px solid var(--border); color: var(--soft) }
 .article blockquote.alert { --tone: var(--accent); padding: 12px 20px; border-color: var(--tone); border-radius: 4px 14px 14px 4px; background: var(--tint); color: var(--ink) }
+.article > blockquote.alert:not([align]) { max-width: none }
+.article .alert > p { max-width: 64ch }
 .article .alert > :is(:first-child, :last-child) { margin-block: 4px }
 .article .alert-title { color: var(--tone); font-weight: 750 }
 .article .alert-important { --tone: light-dark(#6c3fc5, #c4b0ff) }
@@ -196,7 +200,10 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 .code figcaption a small { color: var(--code-soft); font-size: 11px; white-space: nowrap }
 .code figcaption svg { width: 15px; height: 15px }
 .code :focus-visible { outline-color: var(--tok-string); outline-offset: -3px }
-.code pre { margin: 0; padding: 18px; overflow: auto; border-radius: 0 0 var(--radius) var(--radius); font: 13.5px/1.7 var(--mono); font-variant-ligatures: none; tab-size: 4; scrollbar-width: thin; scrollbar-color: var(--code-line) transparent }
+.code pre { margin: 0; padding: 18px; overflow: auto; border-radius: 0 0 var(--radius) var(--radius); font: 13.5px/1.7 var(--mono); font-variant-ligatures: none; tab-size: 4; scrollbar-width: thin; scrollbar-color: var(--code-line) transparent;
+  background: linear-gradient(90deg, var(--code) 40%, transparent) left / 36px 100% local, linear-gradient(270deg, var(--code) 40%, transparent) right / 36px 100% local,
+    linear-gradient(90deg, var(--code-line), transparent) left / 14px 100% scroll, linear-gradient(270deg, var(--code-line), transparent) right / 14px 100% scroll;
+  background-repeat: no-repeat }
 .code code { font: inherit }
 .code[data-wrap] pre { white-space: pre-wrap; overflow-wrap: anywhere }
 .code .done, .code [data-copied] .copy { display: none }
@@ -217,6 +224,8 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 .search::backdrop { background: #0a141499 }
 .search form { display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 18px; border-bottom: 1px solid var(--border) }
 .search input { flex: 1; min-width: 0; height: 48px; border: 0; background: none; font-size: 17px; outline: 0 }
+/* Escape and the close button are enough. */
+.search input::-webkit-search-cancel-button { display: none }
 .search ol { margin: 0; padding: 8px; overflow-y: auto; list-style: none }
 .search li a { display: block; padding: 11px 14px; border-radius: 12px; color: var(--ink); text-decoration: none }
 .search li a:is(:hover, :focus, [data-active]) { background: var(--mint); outline: 0 }
