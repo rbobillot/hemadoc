@@ -1,0 +1,140 @@
+/// Links from code blocks to the lines they were copied from. A link is a claim, so it exists
+/// only when it is proven: the same lines in exactly one place, or a reviewed mapping that still
+/// holds. Otherwise the reason is recorded.
+namespace hemadoc.core
+
+/// Shorter blocks match by accident.
+const MIN_LINES: u64 = 3
+/// Beyond this the answer is "several" whatever the exact number.
+const MAX_MATCHES: u64 = 4
+/// A mapping should point at an example, not at a whole module.
+const MAX_EXAMPLE_LINES: u64 = 200
+
+/// Lines `start` to `end`, one-based and inclusive.
+@derive(Eq, Show)
+pub struct Place {
+    pub path: str
+    pub start: u64
+    pub end: u64
+}
+
+priv struct Wanted {
+    priv lines: Vec<str>
+    priv places: Vec<Place>
+}
+
+/// Finds many blocks in many files. Files are scanned one at a time, so memory follows the
+/// documentation's size and not the repository's.
+pub struct Matcher {
+    priv wanted: Vec<Wanted>
+    /// Trimmed first line to the blocks that start with it.
+    priv starts: std.SecureMap<str, Vec<u64>>
+}
+
+pub fn Matcher.new(key: std.crypto.SipKey) -> Matcher { Matcher { wanted: [], starts: std.SecureMap.with_key(key) } }
+
+/// `text` as lines, without carriage returns and without blank lines at either end.
+priv fn block_lines(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in text.split("\n") {
+        if out.is_empty() && line.trim().is_empty() { continue }
+        out.push(if line.ends_with("\r") { line[0..line.len() - 1].clone() } else { line.clone() })
+    }
+    while out.len() > 0 && out[out.len() - 1].trim().is_empty() { out.truncate(out.len() - 1) }
+    out
+}
+
+/// Whether a block is long enough to be matched.
+pub fn is_matchable(code: str) -> bool {
+    let n: u64 = 0
+    for line in code.split("\n") { if !line.trim().is_empty() { n += 1 } }
+    n >= MIN_LINES
+}
+
+/// Ask for `code` and return its ticket.
+pub fn Matcher.want(mut m: Matcher, code: str) -> u64 {
+    let lines = block_lines(code)
+    let ticket = m.wanted.len()
+    if lines.len() > 0 {
+        let slot = m.starts.ensure_str(lines[0].trim(), [])
+        m.starts.push_at(slot, ticket)
+    }
+    m.wanted.push(Wanted { lines, places: [] })
+    ticket
+}
+
+/// Look for every wanted block in one file.
+pub fn Matcher.scan(mut m: Matcher, path: str, text: str) {
+    let lines = file_lines(text)
+    for at in 0..lines.len() {
+        let tickets = m.starts.get_cloned_str(lines[at].trim()) ?? []
+        for ticket in tickets {
+            if m.wanted[ticket].places.len() >= MAX_MATCHES { continue }
+            if lines_match(lines, at, m.wanted[ticket].lines) {
+                m.wanted[ticket].places.push(Place { path: path.clone(), start: at + 1, end: at + m.wanted[ticket].lines.len() })
+            }
+        }
+    }
+}
+
+/// Where the block was found, up to `MAX_MATCHES` places.
+pub fn Matcher.places(m: Matcher, ticket: u64) -> view Vec<Place> from { m } { m.wanted[ticket].places }
+
+priv fn file_lines(text: str) -> Vec<str> {
+    [if line.ends_with("\r") { line[0..line.len() - 1].clone() } else { line.clone() } for line in text.split("\n")]
+}
+
+priv fn indent_of(line: [u8]) -> u64 {
+    let i: u64 = 0
+    while i < line.len && (line[i] == ' ' || line[i] == '\t') { i += 1 }
+    i
+}
+
+/// Whether `block` stands at line `at`, allowing one common extra indentation in the file.
+priv fn lines_match(file: Vec<str>, at: u64, block: Vec<str>) -> bool {
+    if at + block.len() > file.len() { return false }
+    let outer = indent_of(file[at])
+    let inner = indent_of(block[0])
+    if outer < inner { return false }
+    let shift = outer - inner
+    let margin: [u8] = file[at]
+    for i in 0..block.len() {
+        let there: [u8] = file[at + i]
+        let here: [u8] = block[i]
+        if block[i].trim().is_empty() {
+            if !file[at + i].trim().is_empty() { return false }
+            continue
+        }
+        if there.len != here.len + shift { return false }
+        if !std.bytes.eq(there[0..shift], margin[0..shift]) || !std.bytes.eq(there[shift..there.len], here) { return false }
+    }
+    true
+}
+
+/// Check a configured mapping against the file it names. The message says what to fix.
+pub fn example_place(example: Example, text: str) -> Place fails { ConfigError } {
+    let lines = file_lines(text)
+    let start = only_line(example, lines, example.from, "from")?
+    let end = if example.to.is_empty() { start } else { only_line(example, lines, example.to, "to")? }
+    if end < start { fail stale(example, "`to` comes before `from` in `${example.file}`") }
+    if end - start >= MAX_EXAMPLE_LINES { fail stale(example, "`from` and `to` are more than $MAX_EXAMPLE_LINES lines apart") }
+    for i in start..end + 1 {
+        if lines[i].contains(example.contains) { return Place { path: example.file.clone(), start: start + 1, end: end + 1 } }
+    }
+    fail stale(example, "the linked lines of `${example.file}` no longer contain that text")
+}
+
+priv fn only_line(example: Example, lines: Vec<str>, text: str, key: str) -> u64 fails { ConfigError } {
+    let found: Option<u64> = .None
+    let n: u64 = 0
+    for i in 0..lines.len() {
+        if lines[i].contains(text) { n += 1; found = .Some(i) }
+    }
+    if n == 1 { if found is .Some(i) { return i } }
+    fail stale(example, "`$key` = \"$text\" is on $n lines of `${example.file}`; it must be on exactly one")
+}
+
+/// A mapping error, naming the mapping.
+priv fn stale(example: Example, reason: str) -> ConfigError {
+    ConfigError { message: "example for \"${example.contains}\" in `${example.page}`: $reason" }
+}

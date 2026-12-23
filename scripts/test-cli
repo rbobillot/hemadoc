@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Run the built binary against real git repositories. Usage: scripts/test-cli BINARY
+# Work happens in a new temporary directory, which is left there for inspection.
+set -euo pipefail
+hemadoc=$(realpath "$1")
+work=$(mktemp -d "${TMPDIR:-/tmp}/hemadoc-cli.XXXXXX")
+passed=0
+
+# Only the repositories below, never the caller's configuration or CI variables.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+unset GITHUB_REPOSITORY GITHUB_REF_TYPE GITHUB_REF_NAME
+
+die() { echo "test-cli: $1" >&2; echo "  in $work" >&2; exit 1; }
+ok() { passed=$((passed + 1)); }
+has() { grep -qF -- "$2" "$1" || die "$1 lacks: $2"; ok; }
+lacks() { ! grep -qF -- "$2" "$1" || die "$1 must not hold: $2"; ok; }
+# fails MESSAGE ARG... : the command fails and says why.
+fails() {
+  local want=$1; shift
+  if "$hemadoc" "$@" >"$work/log" 2>&1; then die "should fail: $*"; fi
+  has "$work/log" "$want"
+}
+save() { git -C "$repo" add -A && git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm "$1"; }
+
+repo=$work/repo
+mkdir -p "$repo/src" "$repo/docs"
+git -C "$repo" init -q -b main
+git -C "$repo" remote add origin https://github.com/owner/name.git
+printf 'fn one() {\n    a();\n    b();\n    c();\n}\n' >"$repo/src/one.rs"
+{ printf '# Demo\n\nA demo.\n\n[guide](docs/guide.md)\n\n```rust\n'; cat "$repo/src/one.rs"; printf '```\n'; } >"$repo/README.md"
+printf '# Guide\n\n[home](../README.md) <script>alert(1)</script> [x](javascript:alert(1))\n' >"$repo/docs/guide.md"
+echo "TOP-SECRET" >"$work/secret.md"
+ln -s "$work/secret.md" "$repo/docs/leak.md"
+ln -s "$work" "$repo/outside"
+save first
+first=$(git -C "$repo" rev-parse HEAD)
+
+# A build with no configuration, from a subdirectory, with the repository name read from origin.
+"$hemadoc" build --root "$repo/docs" --out "$work/site" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/log" "1 of 1 snippets link to source"
+has "$work/site/content.json" "https://github.com/owner/name/blob/$first/src/one.rs#L1-L5"
+[ -f "$work/site/index.html" ] && [ -f "$work/site/docs/guide.html" ] || die "pages are missing"; ok
+lacks "$work/site/docs/guide.html" "<script>alert"
+lacks "$work/site/docs/guide.html" "javascript:"
+! grep -rq "TOP-SECRET" "$work/site" || die "a symbolic link leaked a file"; ok
+[ ! -e "$work/site/docs/leak.html" ] || die "a symbolic link became a page"; ok
+
+# Packed objects and packed refs are read like loose ones.
+git -C "$repo" tag v1.0.0
+git -C "$repo" -c user.name=t -c user.email=t@example.com tag -a v1.0.1 -m annotated
+git -C "$repo" gc -q
+"$hemadoc" content --root "$repo" >"$work/packed.json" 2>"$work/log" || die "$(cat "$work/log")"
+has "$work/packed.json" "/blob/$first/src/one.rs#L1-L5"
+
+# Links are pinned to a tag or a commit, never to a branch.
+for tag in v1.0.0 v1.0.1; do
+  "$hemadoc" content --root "$repo" --revision "$tag" >"$work/tag.json" 2>/dev/null
+  has "$work/tag.json" "/blob/$tag/src/one.rs#L1-L5"
+done
+GITHUB_REF_TYPE=tag GITHUB_REF_NAME=v1.0.0 "$hemadoc" content --root "$repo" >"$work/tag.json" 2>/dev/null
+has "$work/tag.json" "/blob/v1.0.0/src/one.rs"
+GITHUB_REF_TYPE=branch GITHUB_REF_NAME=main "$hemadoc" content --root "$repo" >"$work/branch.json" 2>/dev/null
+has "$work/branch.json" "/blob/$first/src/one.rs"
+fails "is not a tag or full commit hash" build --root "$repo" --out "$work/no" --revision main
+fails "is not a tag or full commit hash" build --root "$repo" --out "$work/no" --revision "${first:0:8}"
+fails "is not a tag or full commit hash" build --root "$repo" --out "$work/no" --revision "0000000000000000000000000000000000000000"
+
+# An uncommitted edit moves the lines away from the commit, so there is no link.
+printf '// new\n%s\n' "$(cat "$repo/src/one.rs")" >"$repo/src/one.rs"
+"$hemadoc" content --root "$repo" >"$work/dirty.json" 2>"$work/log"
+has "$work/dirty.json" "differs from revision $first"
+lacks "$work/dirty.json" "one.rs#L"
+save second
+
+# The site of an old tag compares against that tag, not against HEAD.
+"$hemadoc" content --root "$repo" --revision v1.0.0 >"$work/old.json" 2>"$work/log"
+lacks "$work/old.json" "one.rs#L"
+
+# A tracked file replaced by a link after the commit is not followed.
+ln -sf "$work/secret.md" "$repo/docs/guide.md"
+fails "not a regular file inside the repository" build --root "$repo" --out "$work/no"
+git -C "$repo" checkout -q -- docs/guide.md
+mv "$repo/docs" "$work/moved" && ln -s "$work/moved" "$repo/docs"
+fails "not a regular file inside the repository" build --root "$repo" --out "$work/no"
+unlink "$repo/docs" && mv "$work/moved" "$repo/docs"
+
+# Configuration.
+printf 'titel = "x"\n' >"$repo/hemadoc.toml"
+fails "titel" build --root "$repo" --out "$work/no"
+printf 'title = "Named"\n' >"$repo/hemadoc.toml"
+"$hemadoc" content --root "$repo" 2>/dev/null >"$work/named.json"
+has "$work/named.json" '"title":"Named"'
+fails "not found" build --root "$repo" --out "$work/no" --config other.toml
+fails "unsafe path" build --root "$repo" --out "$work/no" --config ../secret.md
+mkdir -p "$work/safe"
+
+# Output safety.
+mkdir "$work/mine" && echo keep >"$work/mine/file"
+fails "not made by hemadoc" build --root "$repo" --out "$work/mine"
+[ -f "$work/mine/file" ] || die "a foreign file was removed"; ok
+ln -s "$work/mine" "$work/link"
+fails "is not a directory" build --root "$repo" --out "$work/link"
+[ ! -e "$work/no" ] || die "a failed build wrote output"; ok
+echo stale >"$work/site/stale.html"
+ln -s "$work/mine" "$work/site/away"
+"$hemadoc" build --root "$repo" --out "$work/site" >/dev/null 2>&1
+[ ! -e "$work/site/stale.html" ] || die "a stale page survived"; ok
+[ -f "$work/mine/file" ] || die "emptying the output followed a link"; ok
+
+# The same input gives the same bytes.
+"$hemadoc" build --root "$repo" --out "$work/again" >/dev/null 2>&1
+diff -r "$work/site" "$work/again" >"$work/log" || die "two builds differ"; ok
+
+fails "not in a readable git repository" build --root "$work/mine" --out "$work/no"
+echo "ok: test-cli ($passed checks)"

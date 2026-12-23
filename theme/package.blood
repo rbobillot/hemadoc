@@ -1,0 +1,9 @@
+/// `hemadoc.theme`: the built-in themes. It depends on the content contract and nothing else, so
+/// anything it can do, a custom theme can do too.
+Package {
+    name: "hemadoc.theme"
+    version: "0.1.0"
+    src: "."
+    deps: [Dep { name: "hemadoc.content" }]
+    caps: []
+}

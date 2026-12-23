@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" role="img" aria-labelledby="t d">
+  <title id="t">hemadoc</title>
+  <desc id="d">Docs sites from your READMEs and code. A page of documentation whose code block links to its source lines.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b0d14"/><stop offset="1" stop-color="#0f0f18"/></linearGradient>
+    <linearGradient id="drop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b7d"/><stop offset="1" stop-color="#c4162f"/></linearGradient>
+  </defs>
+  <rect width="1280" height="400" rx="20" fill="url(#bg)"/>
+
+  <!-- A drop holding a page -->
+  <path d="M116 84c30 42 50 70 50 100a50 50 0 0 1-100 0c0-30 20-58 50-100z" fill="url(#drop)"/>
+  <g stroke="#fff" stroke-width="7" stroke-linecap="round"><path d="M95 172h42"/><path d="M95 190h42"/><path d="M95 208h24"/></g>
+
+  <g font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="196" y="204" font-size="92" font-weight="750" letter-spacing="-3" fill="#fff">hemadoc</text>
+    <text x="68" y="292" font-size="29" fill="#e9dfe5">Docs sites from your READMEs and code.</text>
+    <text x="68" y="332" font-size="21" fill="#a99aa6">Every snippet can point at the lines it came from.</text>
+  </g>
+
+  <!-- A page of the site -->
+  <g transform="translate(730 56)">
+    <rect width="482" height="288" rx="14" fill="#fff"/>
+    <path d="M0 14A14 14 0 0 1 14 0h454a14 14 0 0 1 14 14v26H0z" fill="#f4eef1"/>
+    <circle cx="24" cy="20" r="6" fill="#d9203c"/><rect x="40" y="15" width="72" height="10" rx="5" fill="#3a2a33"/><rect x="356" y="12" width="104" height="16" rx="8" fill="#fff" stroke="#dccfd6"/>
+    <g fill="#d8ccd3"><rect x="22" y="66" width="46" height="7" rx="3.5"/><rect x="22" y="108" width="74" height="8" rx="4"/><rect x="22" y="130" width="60" height="8" rx="4"/><rect x="22" y="166" width="52" height="7" rx="3.5"/><rect x="22" y="188" width="78" height="8" rx="4"/><rect x="22" y="210" width="64" height="8" rx="4"/></g>
+    <rect x="14" y="80" width="98" height="20" rx="6" fill="#fde8eb"/><rect x="22" y="86" width="66" height="8" rx="4" fill="#d9203c"/>
+    <path d="M126 40v248" stroke="#eee4e9"/>
+    <rect x="150" y="64" width="172" height="15" rx="7.5" fill="#24171e"/>
+    <g fill="#d8ccd3"><rect x="150" y="94" width="296" height="8" rx="4"/><rect x="150" y="111" width="238" height="8" rx="4"/></g>
+    <rect x="150" y="138" width="308" height="126" rx="9" fill="#1d1621"/>
+    <path d="M150 147a9 9 0 0 1 9-9h290a9 9 0 0 1 9 9v19H150z" fill="#2b2130"/>
+    <text x="164" y="157" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#ff8e9c">src/pump.rs#L12-L15</text>
+    <path d="M436 156l8-8m0 0h-6m6 0v6" stroke="#ff8e9c" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <g stroke-width="8" stroke-linecap="round"><path d="M170 186h26" stroke="#c9a2ff"/><path d="M212 186h66" stroke="#8fd0ff"/><path d="M190 206h48" stroke="#ffd08a"/><path d="M254 206h92" stroke="#cfc4d6"/><path d="M190 226h76" stroke="#cfc4d6"/><path d="M282 226h40" stroke="#9be0a8"/><path d="M170 246h10" stroke="#cfc4d6"/></g>
+  </g>
+</svg>

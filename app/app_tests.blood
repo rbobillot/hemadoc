@@ -1,0 +1,77 @@
+/// The parts of the app that need no git repository. `scripts/test-cli` covers the rest with real
+/// repositories.
+namespace hemadoc.app.tests
+
+test "origin URLs name a GitHub repository" {
+    assert hemadoc.app.github_name("https://github.com/owner/name.git") == "owner/name"
+    assert hemadoc.app.github_name("https://github.com/owner/name/") == "owner/name"
+    assert hemadoc.app.github_name("git@github.com:owner/na.me.git") == "owner/na.me"
+    assert hemadoc.app.github_name("ssh://git@github.com/owner/name") == "owner/name"
+}
+
+test "other origins give no repository" {
+    for url in ["", "/srv/git/name.git", "https://gitlab.com/owner/name", "https://github.com.evil.example/owner/name", "https://github.com/owner", "https://github.com/a/b/c", "https://github.com/a/b\"onclick=x"] {
+        assert hemadoc.app.github_name(url) == ""
+    }
+}
+
+test "only a full lowercase hash is a commit" {
+    assert hemadoc.app.is_full_hash("0123456789abcdef0123456789abcdef01234567")
+    assert !hemadoc.app.is_full_hash("0123456")
+    assert !hemadoc.app.is_full_hash("0123456789ABCDEF0123456789abcdef01234567")
+}
+
+fn write_error(root: str, path: str) -> str needs { std.sys.Fs } {
+    try {
+        let out = hemadoc.app.open_output(root)?
+        out.write(path, b"x")?
+        ""
+    } catch { hemadoc.app.OutputError { message } => message.clone() }
+}
+
+test "output stays in its directory" {
+    provide { std.sys.MemFs } {
+        assert write_error("/site", "docs/a.html") == ""
+        assert std.sys.Fs.exists("/site/docs/a.html")?
+        for path in ["../a.html", "/a.html", "docs/../../a.html", "", ".hemadoc", "a\\b", "a//b", "./a"] {
+            assert write_error("/site", path).contains("refusing to write")
+        }
+        assert !std.sys.Fs.exists("/a.html")?
+    }
+}
+
+test "one path is written once" {
+    provide { std.sys.MemFs } {
+        let out = hemadoc.app.open_output("/site")?
+        out.write("a.html", b"1")?
+        let again = try { out.write("a.html", b"2")?; "" } catch { hemadoc.app.OutputError { message } => message.clone() }
+        assert again.contains("two files")
+    }
+}
+
+test "a rebuild removes stale files" {
+    provide { std.sys.MemFs } {
+        assert write_error("/site", "old.html") == ""
+        assert write_error("/site", "new.html") == ""
+        assert !std.sys.Fs.exists("/site/old.html")?
+        assert std.sys.Fs.exists("/site/new.html")?
+    }
+}
+
+test "a directory hemadoc did not make is left alone" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/home")?
+        std.sys.Fs.write("/home/thesis.txt", std.bytes.of_str("years"))?
+        assert write_error("/home", "a.html").contains("not made by hemadoc")
+        assert std.sys.Fs.exists("/home/thesis.txt")?
+    }
+}
+
+test "a git repository is never emptied, even with the marker" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/repo/.git")?
+        std.sys.Fs.write("/repo/.hemadoc", std.bytes.of_str(""))?
+        assert write_error("/repo", "a.html").contains("holds a git repository")
+        assert std.sys.Fs.exists("/repo/.git")?
+    }
+}

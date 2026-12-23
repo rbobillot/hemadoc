@@ -1,0 +1,55 @@
+namespace hemadoc.core
+
+priv fn config_error(text: str) -> str {
+    try { let _ = parse_config(text)?; "" } catch { ConfigError { message } => message }
+}
+
+test "an empty config is valid" {
+    let c = parse_config("")?
+    assert c.title.is_empty() && c.examples.is_empty() && c.theme.preset == "grove"
+}
+
+test "every key is read" {
+    let c = parse_config("""
+        title = "T"
+        repository = "o/r.x"
+        include = ["docs/**"]
+        exclude = ["docs/old/*"]
+        [[navigation]]
+        title = "Learn"
+        pages = ["docs/a.md"]
+        [[feature]]
+        title = "Fast"
+        text = "Very"
+        page = "docs/a.md"
+        [[example]]
+        page = "README.md"
+        contains = "x"
+        file = "a.rs"
+        from = "fn a"
+        [theme]
+        preset = "plain"
+        accent = "#123456"
+        wide = true
+        """)?
+    assert c.title == "T" && c.repository == "o/r.x" && c.include[0] == "docs/**"
+    assert c.navigation[0].pages[0] == "docs/a.md" && c.features[0].href == "docs/a.md"
+    assert c.examples[0].from == "fn a" && c.examples[0].to == ""
+    assert c.theme.preset == "plain" && c.theme.options[1].value == "true"
+}
+
+test "mistakes are named" {
+    assert config_error("titel = \"x\"").contains("unknown key `titel`")
+    assert config_error("[[example]]\npage = \"a\"").contains("`example.contains` is required")
+    assert config_error("title = 3").contains("`title` must be text")
+    assert config_error("title = ").contains("line 1")
+    assert config_error("repository = \"https://github.com/o/r\"").contains("owner/name")
+    assert config_error("[example]\npage = \"a\"").contains("[[example]]")
+}
+
+test "globs" {
+    assert glob_matches("docs/**", "docs/a/b.md") && glob_matches("**/README.md", "README.md")
+    assert glob_matches("docs/*.md", "docs/a.md") && !glob_matches("docs/*.md", "docs/a/b.md")
+    assert glob_matches("a/**/z", "a/z") && glob_matches("a/**/z", "a/b/c/z") && !glob_matches("a/**/z", "a/b")
+    assert glob_matches("*a*b?", "xxaxxbc") && !glob_matches("*.md", "a.mdx")
+}

@@ -1,0 +1,4 @@
+title = "hemadoc"
+description = "Docs sites from your READMEs and code."
+# Notes for contributors and agents stay in the repository.
+exclude = ["wiki/**", ".agents/**", ".claude/**", ".cursor/**", "AGENTS.md", "CLAUDE.md"]
