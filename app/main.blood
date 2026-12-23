@@ -1,10 +1,10 @@
 namespace hemadoc.app
 
-pub const VERSION: str = "0.0.2" // x-release-please-version
+pub const VERSION: str = "0.1.0" // x-release-please-version
 
 /// Turn a repository's READMEs, docs and code into a static documentation site.
 @derive(cli.Command)
-@cli.Command(name: "hemadoc", version: "0.0.2") // x-release-please-version
+@cli.Command(name: "hemadoc", version: "0.1.0") // x-release-please-version
 pub enum Cli {
     /// Build the site.
     Build {
