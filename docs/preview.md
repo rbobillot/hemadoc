@@ -9,7 +9,7 @@ It builds the site, serves it to this machine, and watches the repository. Save 
 
 - The build report is printed on each rebuild. When a build fails, the last good site stays and the error is printed.
 - Only files that git tracks are on the site. Run `git add` on a new page to see it.
-- A snippet loses its source link while its file has uncommitted changes, because the link would show other lines. It gets the link back with the commit.
+- A snippet has no source link while its file differs from the revision that links open, because the link would show other lines. After an edit, the commit brings the link back, unless `--revision` names another one.
 - The first build must succeed, and the preset `none` has no pages to preview.
 
 ## What it exposes

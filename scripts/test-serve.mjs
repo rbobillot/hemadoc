@@ -25,7 +25,7 @@ const config = '[theme]\nlogo = "art/a & b.svg"\n'
 mkdirSync(scratch)
 write('README.md', `# Demo\n\nFirst text. ![image](art/pixel.png)\n\n\`\`\`rust\n${code}\`\`\`\n\n[guide](docs/guide.md)\n`)
 write('docs/guide.md', '# Guide\n\nHow to.\n')
-write('src/one.rs', code)
+write('src/one.rs', `// old\n${code}`)
 write('src/other.rs', '// not quoted\n')
 write('art/a & b.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>')
 write('art/pixel.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'))
@@ -33,7 +33,9 @@ write('hemadoc.toml', config)
 writeFileSync(join(work, 'secret.md'), 'TOP-SECRET')
 symlinkSync(join(work, 'secret.md'), join(repo, 'docs/leak.md'))
 symlinkSync(work, join(repo, 'outside'))
-git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'x')
+git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'old'); git('tag', 'v1')
+write('src/one.rs', code)
+git('commit', '-qam', 'x')
 
 const env = { ...process.env, TMPDIR: scratch }
 for (const name of ['GITHUB_REPOSITORY', 'GITHUB_REF_TYPE', 'GITHUB_REF_NAME']) delete env[name]
@@ -96,8 +98,8 @@ try {
     const { status, head } = await ask('/', { method, more: 'Content-Length: 0\r\n' })
     check(`${method} is 405`, status === 405 && head.includes('allow: get, head'), `${status}`)
   }
-  for (const host of [`localhost:${port}`, `[::1]:${port}`]) check(`Host ${host} is served`, (await ask('/', { host })).status === 200)
-  for (const host of ['127.0.0.1', 'localhost:1', `evil.example:${port}`, `localhost.evil.example:${port}`, `127.0.0.1:${port}.evil.example`, '', null]) {
+  check('localhost is served', (await ask('/', { host: `localhost:${port}` })).status === 200)
+  for (const host of ['127.0.0.1', 'localhost:1', `[::1]:${port}`, `evil.example:${port}`, `localhost.evil.example:${port}`, `127.0.0.1:${port}.evil.example`, '', null]) {
     const { status, body } = await ask('/', { host })
     check(`Host ${host} is refused`, status >= 400 && !body.includes('First text'), status)
   }
@@ -110,11 +112,15 @@ try {
     check(`${path.slice(0, 40)} leads nowhere`, (status === 404 || status === 400) && !body.includes('TOP-SECRET'), status)
   }
   check('garbage is refused', (await send('\x00\x01\r\n\r\n')).status === 400)
-  for (const to of Object.values(networkInterfaces()).flat().filter(a => a.family === 'IPv4' && !a.internal).map(a => a.address).slice(0, 1)) {
-    check('other machines get no connection', await send('GET / HTTP/1.1\r\n\r\n', to).then(() => false, () => true))
-  }
-  const second = await new Promise(done => { const child = spawn(binary, [...options, '--port', port], { stdio: 'pipe', env }); let text = ''; child.stderr.on('data', data => { text += data }); child.on('exit', exit => done({ exit, text })); process.on('exit', () => child.kill('SIGKILL')) })
+  // Linux answers on all of 127.x, so a server on every address would answer here too.
+  const elsewhere = process.platform === 'linux' ? '127.0.0.2' : Object.values(networkInterfaces()).flat().find(a => a.family === 'IPv4' && !a.internal)?.address
+  if (elsewhere) check('only 127.0.0.1 is served', await send('GET / HTTP/1.1\r\n\r\n', elsewhere).then(() => false, () => true))
+  else console.log('skipped: only 127.0.0.1 is served (this machine has no other IPv4 address)')
+  const second = await new Promise(done => { const child = spawn(binary, [...options, '--revision', 'v1', '--port', port], { stdio: 'pipe', env }); let text = ''; child.stderr.on('data', data => { text += data }); child.on('exit', exit => done({ exit, text })); process.on('exit', () => child.kill('SIGKILL')) })
   check('a taken port is an error that says so', second.exit === 1 && second.text.includes(`127.0.0.1:${port}`), second.text)
+  // It built the site first. Nothing is uncommitted here: the code differs from the old tag.
+  const note = 'Snippets have no source link when'
+  check('the note is true for an old revision', second.text.includes(note) && second.text.includes('for example after an edit') && !second.text.includes('get it back'), second.text)
 
   // ---- Edit with the page open
   const browser = await launch()
@@ -148,7 +154,6 @@ try {
   // ---- Uncommitted code has no source link, and the preview says so once
   const source = `return !!document.querySelector('.code a[href*="/src/one.rs#L"]')`
   check('committed code has its source link', await tab.evaluate(source))
-  const note = 'have no source link'
   check('no note about uncommitted changes yet', !log.includes(note))
   edit('src/one.rs', text => `// moved\n${text}`)
   await until('the link to go', async () => !await tab.evaluate(source).catch(() => true))
@@ -163,7 +168,36 @@ try {
   await until('a page added to the index', async () => (await ask('/docs/new.html')).status === 200)
   git('commit', '-qam', 'y')
   await until('the link to return with the commit', () => tab.evaluate(source).catch(() => false))
+  // This moves HEAD and leaves the index as it is.
+  git('commit', '-q', '--amend', '-m', 'z')
+  const head = git('rev-parse', 'HEAD').toString().trim()
+  await until('links to the amended commit', () => tab.evaluate(`return document.querySelector('.code a[href*="/src/one.rs#L"]').href.includes('${head}')`).catch(() => false))
+  edit('docs/new.md', text => text.replace('Brand', 'Still'))
+  await until('an edit of a page added after the start', async () => (await ask('/docs/new.html')).body.includes('Still new'))
   check('the page policy allowed all of it', tab.problems.length === 0, tab.problems.join(' / '))
+
+  // ---- A page that goes away and comes back, and connections that never finish a request
+  const back = await browser.tab()
+  const reads = text => until(`the page to show ${text}`, () => back.evaluate(`return document.readyState === 'complete' && document.body.innerText.includes(${JSON.stringify(text)})`).catch(() => false))
+  await back.open(`${address}docs/new.html`)
+  git('rm', '-q', '--cached', 'docs/new.md')
+  await reads('Not found')
+  await back.evaluate('window.same = true')
+  const lost = await ask('/gone.html?gone')
+  check('a 404 is a guarded page that repeats nothing', lost.status === 404 && lost.head.includes('content-type: text/html') && lost.head.includes('cross-origin-resource-policy: same-origin') && !lost.body.includes('gone'), lost.head)
+  // In rounds: a connection that is just closing keeps its place for a moment, and the next round takes it.
+  const open = []
+  for (let round = 0; round < 3; round++) {
+    open.push(...await Promise.all(Array.from({ length: 64 }, () => new Promise(done => { const socket = connect(Number(port), '127.0.0.1', () => { socket.write('GET / HTTP/1.1\r\n'); done(socket) }); socket.on('error', () => done(socket)) }))))
+    await new Promise(done => setTimeout(done, 50))
+  }
+  const answers = () => ask('/').then(({ status }) => status === 200, () => false)
+  check('that many open connections do block', !await answers())
+  await until('an answer after half-open connections', answers)
+  for (const socket of open) socket.destroy()
+  check('Not found does not reload in a loop', await back.evaluate('return window.same'))
+  git('add', 'docs/new.md')
+  await reads('Still new')
 
   // ---- Another website open in the same browser
   const other = createServer((_, response) => { response.setHeader('content-type', 'text/html'); response.end('<!doctype html><title>other</title>') })
@@ -183,6 +217,7 @@ try {
   check('the port is free again', await send('GET / HTTP/1.1\r\n\r\n').then(() => false, () => true))
   await browser.close()
   check('nothing is left in the temporary folder', readdirSync(scratch).length === 0, readdirSync(scratch).join(' '))
+  git('commit', '-qm', 'done')
   const left = git('status', '--porcelain', '--ignored').toString()
   check('nothing was written to the repository', left === '', left)
   check('no traps', !/blood (trap|failure)/.test(log + out), log)

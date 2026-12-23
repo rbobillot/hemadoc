@@ -4,6 +4,12 @@ namespace hemadoc.app
 
 priv const CHECK_MS: u64 = 500
 
+/// How long a request may take to arrive. Connections that never finish one take the place of others.
+priv const IDLE_MS: u64 = 2000
+
+/// The page for every path the site lacks. `file_of` never ends in a slash, so no request names it.
+pub const NOT_FOUND: str = "/"
+
 /// What the preview adds to a page. It is a file of the site for the page policy, which allows no
 /// inline script and no connection: to ask again, it loads itself again.
 priv const RELOAD_PATH: str = "hemadoc-assets/preview.js"
@@ -27,8 +33,8 @@ pub struct Preview {
     pub files: std.SecureMap<str, Vec<u8>>
 }
 
-/// Add the reload script to every page. It is named after the content of the whole site, so a page
-/// reloads when, and only when, something in the site changed.
+/// Add the page for what is not found, and the reload script to every page. The script is named
+/// after the content of the whole site, so a page reloads when, and only when, something changed.
 pub fn add_reload(mut files: std.SecureMap<str, Vec<u8>>) {
     let hash = std.hash.Xxh64.new(0)
     files.for_each({ path, bytes =>
@@ -39,8 +45,9 @@ pub fn add_reload(mut files: std.SecureMap<str, Vec<u8>>) {
     })
     let id = "${hash.finish()}"
     let tag = std.bytes.of_str("<script src=\"/$RELOAD_PATH\" data-site=\"$id\"></script>")
+    files.insert(NOT_FOUND.clone(), std.bytes.of_str("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Not found</title></head><h1>Not found</h1><p>The site has no such file now.</p></html>"))
     for path in files.keys() {
-        if !path.ends_with(".html") { continue }
+        if !path.ends_with(".html") && path != NOT_FOUND { continue }
         let .Some(page) = files.get_cloned(path) else { continue }
         // The theme escapes all text, so the first one is its own.
         let end = std.bytes.find(page, 0, page.len(), b"</head>")
@@ -57,7 +64,7 @@ pub fn add_reload(mut files: std.SecureMap<str, Vec<u8>>) {
 /// what answers there, but its requests still carry that name.
 pub fn is_local_host(host: str, port: u16) -> bool {
     let name = std.text.ascii_lower_str(host.clone())
-    for local in ["127.0.0.1", "localhost", "[::1]"] {
+    for local in ["127.0.0.1", "localhost"] {
         // Browsers leave the default port out.
         if name == "$local:$port" || (port == 80 && name == local) { return true }
     }
@@ -95,28 +102,25 @@ impl http.Handler for Preview {
 
     fn handle(mut preview: Self, request: http.WireRequest, rx: [u8], date: [u8], close: bool, mut tx: std.bytes.Bytes) {
         let path = file_of(http.path(rx, request.head))
-        let response = if preview.files.get_cloned(path) is .Some(bytes) { http.Response.bytes(200, move bytes).with_content_type(type_of(path)) } else { http.Response.status(404) }
+        let response = if preview.files.get_cloned(path) is .Some(bytes) { http.Response.bytes(200, move bytes).with_content_type(type_of(path)) }
+            else { http.Response.bytes(404, preview.files.get_cloned(NOT_FOUND) ?? []).with_content_type("text/html; charset=utf-8") }
         http.write_response(mut tx, guarded(move response), date, close, .Full)
     }
 }
 
-/// Everything a build reads: the index, the configuration and the tracked files.
-priv fn watched(request: Request) -> Vec<str> needs { std.sys.Fs } fails { CheckoutError } {
-    let checkout = open_checkout(request.root)?
-    let out: Vec<str> = ["${checkout.repo.git_dir}/index", "${checkout.root}/${request.config}"]
-    for file in checkout.files { out.push("${checkout.root}/$file") }
-    out
-}
-
-/// Equal as long as no file was written, replaced, added or removed.
-pub fn stamp(paths: Vec<str>) -> Vec<Option<std.sys.Stat>> needs { std.sys.Fs } {
-    [(try std.sys.Fs.stat(path)).ok() for path in paths]
+/// Everything a build reads: the index, the configuration, the tracked files, and the commit that
+/// links are pinned to, which can move alone. Equal as long as none of it changed.
+pub fn stamp(checkout: Checkout, config: str) -> (str, Vec<Option<std.sys.Stat>>) needs { std.sys.Fs } {
+    let head = try { head_commit(checkout)? ?? "" } catch { CheckoutError { message } => message.clone() }
+    let paths: Vec<str> = ["${checkout.repo.git_dir}/index", "${checkout.root}/$config"]
+    for file in checkout.files { paths.push("${checkout.root}/$file") }
+    (head, [(try std.sys.Fs.stat(path)).ok() for path in paths])
 }
 
 /// Build the site, serve it, and build it again when its sources change, until the process is stopped.
 priv fn serve(request: Request, port: u16) needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Clock } fails { Failure, std.sys.IoError } {
-    let paths = try { watched(request)? } catch { CheckoutError { message } => fail Failure { message } }
-    let seen = stamp(paths)
+    let checkout = try { open_checkout(request.root)? } catch { CheckoutError { message } => fail Failure { message } }
+    let seen = stamp(checkout, request.config)
     let explained = false
     let preview = Preview { port, files: preview_site(request, mut explained)? }
     let listener = try { http.listen(port)? } catch {
@@ -129,7 +133,7 @@ priv fn serve(request: Request, port: u16) needs { std.sys.Env, std.sys.Stdio, s
 
     let raw = listener.borrow().raw_fd()
     let sockets = http.SocketTransport { listener: raw }
-    let reactor = http.Reactor.open(http.Config { max_body: 0 }, raw, 64)?
+    let reactor = http.Reactor.open(http.Config { max_body: 0, idle_ms: IDLE_MS }, raw, 64)?
     defer reactor.close_sockets(sockets)
     let dates = http.DateCache.new()
     let now = dates.now()
@@ -140,10 +144,10 @@ priv fn serve(request: Request, port: u16) needs { std.sys.Env, std.sys.Stdio, s
         reactor.dispatch_with_sockets(sockets, mut preview, now)?
         if now.ms < next { continue }
         next = now.ms + CHECK_MS
-        if stamp(paths) == seen { continue }
+        if stamp(checkout, request.config) == seen { continue }
         // Taken before the build reads the files, so an edit during the build is seen next time.
-        paths = watched(request) ?? paths
-        seen = stamp(paths)
+        checkout = open_checkout(request.root) ?? checkout
+        seen = stamp(checkout, request.config)
         try { preview.files = preview_site(request, mut explained)? } catch {
             Failure { message } => std.sys.Stdio.eprintln("hemadoc: ${printable(message)}\nStill serving the last good site.")
             _ => ?
@@ -169,7 +173,7 @@ priv fn preview_site(request: Request, mut explained: bool) -> std.SecureMap<str
     if !explained {
         for check in loaded.site.checks {
             if check.code != "snippet-unlinked" || !check.message.contains("differs from revision") { continue }
-            std.sys.Stdio.eprintln("Snippets of files with uncommitted changes have no source link. They get it back with the commit.")
+            std.sys.Stdio.eprintln("Snippets have no source link when their file differs from the revision that links open, for example after an edit that is not committed.")
             explained = true
             break
         }
