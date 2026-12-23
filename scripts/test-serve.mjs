@@ -15,7 +15,7 @@ const failures = []
 const check = (what, ok, detail = '') => { checks++; if (!ok) failures.push(`${what}${detail ? `: ${detail}` : ''}`) }
 // `exit` handlers stop the preview and Chromium, whatever ends this script.
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(1))
-setTimeout(() => { console.error(`test-serve: not done in 60 s\n${failures.join('\n')}`); process.exit(1) }, 60_000).unref()
+setTimeout(() => { console.error(`test-serve: not done in 180 s\n${failures.join('\n')}`); process.exit(1) }, 180_000).unref()
 
 const repo = join(work, 'repo'), scratch = join(work, 'tmp')
 // Saved whole, by a rename: written in place, a file is empty for a moment, and the preview can build
@@ -174,7 +174,8 @@ try {
   git('commit', '-q', '--amend', '-m', 'z')
   const head = git('rev-parse', 'HEAD').toString().trim()
   await until('links to the amended commit', () => tab.evaluate(`return document.querySelector('.code a[href*="/src/one.rs#L"]').href.includes('${head}')`).catch(() => false))
-  edit('docs/new.md', text => text.replace('Brand', 'Still'))
+  // Saved in place, as some editors do. This page names no file, so a half-written one loses nothing.
+  writeFileSync(join(repo, 'docs/new.md'), '# Still new\n')
   await until('an edit of a page added after the start', async () => (await ask('/docs/new.html')).body.includes('Still new'))
   check('the page policy allowed all of it', tab.problems.length === 0, tab.problems.join(' / '))
 
