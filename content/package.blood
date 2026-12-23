@@ -2,7 +2,7 @@
 /// codec only: no I/O, no Markdown, no HTML rendering.
 Package {
     name: "hemadoc.content"
-    version: "0.3.2" // x-release-please-version
+    version: "0.3.3" // x-release-please-version
     src: "."
     caps: []
 }
