@@ -41,6 +41,8 @@ Say which of those notes are on the list, and ask the user:
 - **Publish it:** nothing to do for what is on the list. To add notes that are not on it, set `include`. It replaces the default pages, so name all you keep: `include = ["README.md", "docs/**", "wiki/**"]`, plus the other pages of the list.
 - **Keep it private:** add it to `exclude`, for example `exclude = ["wiki/**", "AGENTS.md"]`.
 
+The site also holds the Markdown of each page and `graph.json`, which names the files the pages write about. Front matter, HTML comments and unused link definitions are left out of that Markdown; the rest of the file is there as written.
+
 Do not decide this yourself. Without configuration, only READMEs, `docs/` and a few root files become pages, but a README inside a notes folder is one of them.
 
 ## 1. Set up
@@ -131,7 +133,7 @@ logo = "docs/logo.svg"
 css = "docs/site.css"
 ```
 
-For a theme of the user's own, `preset = "none"` writes only `content.json` and the copied files: see [themes](https://github.com/rbobillot/hemadoc/blob/main/docs/themes.md).
+For a theme of the user's own, `preset = "none"` writes only `content.json`, the copied files and the files for agents: see [themes](https://github.com/rbobillot/hemadoc/blob/main/docs/themes.md).
 
 While editing, `hemadoc serve` (it runs until stopped, so start it in the background) reloads the page on each change.
 
@@ -206,3 +208,19 @@ Other hosts and every input of the action: [deploy](https://github.com/rbobillot
 ## 5. Keep it right
 
 After a change to code that the docs quote, run `hemadoc check`. A snippet that lost its link shows as `snippet-unlinked`: update it. A mapping in `[[example]]` that no longer holds stops the check and the build.
+
+## 6. Find the right page
+
+Every build writes `_site/llms.txt`, one line per page in reading order, and `_site/graph.json`, one line per link, path or quote that a page writes. Read them before many pages, and after a change to a file, find the pages to update:
+
+```sh
+grep -F '"to":"src/main.rs"' _site/graph.json
+```
+
+For notes that agents keep (an index, a status, a log, decisions), give them a folder such as `wiki/` with a configuration of their own, and say in each page which files it is about with `paths: [src/pump.rs]` in its front matter. You write the pages; hemadoc connects and checks them.
+
+```toml
+include = ["README.md", "wiki/**"]
+```
+
+With that in `wiki/hemadoc.toml`, `hemadoc check --config wiki/hemadoc.toml` checks the notes and `hemadoc build --config wiki/hemadoc.toml --out _notes` makes their graph. Add `_notes/` to `.gitignore` and do not publish it. More: [files an agent can read](https://github.com/rbobillot/hemadoc/blob/main/docs/agents.md#files-an-agent-can-read).

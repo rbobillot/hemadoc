@@ -1,2 +1,3 @@
-# Checks the working notes for agents, which are not part of the site.
-include = ["wiki/**", ".agents/**", "AGENTS.md"]
+# The working notes for agents, which are not part of the site, with the documentation they are
+# about. The gate checks them, and a build with this file makes the graph of both.
+include = ["wiki/**", ".agents/**", "AGENTS.md", "README.md", "CONTRIBUTING.md", "docs/**", "skills/**", "*/README.md", "examples/*/README.md"]

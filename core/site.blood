@@ -14,9 +14,19 @@ priv struct Chosen {
     priv output: str
 }
 
+/// The file a build leaves in its output folder.
+const OUTPUT_MARKER: str = ".hemadoc"
+
+
 /// `thorough` adds the checks of `hemadoc check`, which a build leaves out: it must not start to
 /// report more by itself.
 pub fn build_site(config: Config, move repository: hemadoc.content.Repository, generator: str, key: std.crypto.SipKey, thorough: bool) -> hemadoc.content.Site needs { Source } fails { SourceError, ConfigError } {
+    let (site, _) = build_docs(config, move repository, generator, key, thorough)?
+    site
+}
+
+/// The site, and the files that agents read beside it: see `agent_files`.
+pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, generator: str, key: std.crypto.SipKey, thorough: bool) -> (hemadoc.content.Site, Vec<TextFile>) needs { Source } fails { SourceError, ConfigError } {
     let files = Source.files()?
     let checks: Vec<hemadoc.content.Check> = []
     let chosen = choose_pages(files, config, mut checks)
@@ -28,12 +38,15 @@ pub fn build_site(config: Config, move repository: hemadoc.content.Repository, g
     block_unsafe_images(mut links, files)
 
     let articles: Vec<Article> = []
+    let copies: Vec<str> = []
     for page in chosen {
         let bytes = Source.read(page.source, MAX_MARKDOWN)?
         let text = try { std.bytes.to_str(bytes)? } catch {
             std.Malformed { .. } => fail SourceError { path: page.source.clone(), reason: "not UTF-8 text" }
         }
-        articles.push(render_article(text, page.source, page.output, links, key))
+        let article = render_article(text, page.source, page.output, links, key)
+        copies.push(published_markdown(text))
+        articles.push(move article)
     }
 
     check_anchors(chosen, articles, key, mut checks)
@@ -74,10 +87,12 @@ pub fn build_site(config: Config, move repository: hemadoc.content.Repository, g
         check_paths_in_text(chosen, articles, links, key, mut checks)
         check_reach(chosen, articles, pages, home.page, key, mut checks)
     }
-    hemadoc.content.Site {
+    let site = hemadoc.content.Site {
         schema: hemadoc.content.SCHEMA, generator: generator.clone(), title, description
         repository: move repository, home, navigation, pages, assets, checks, theme: config.theme.clone()
     }
+    let files = agent_files(config, site, articles, move copies, links, key)
+    (site, files)
 }
 
 priv fn page_text(pages: Vec<hemadoc.content.Page>, id: str) -> (str, str) {
@@ -137,15 +152,36 @@ priv fn matches_any(patterns: Vec<str>, path: str) -> bool {
     false
 }
 
+priv fn marked_above(folders: std.OrderedMap<str, ()>, path: str) -> Option<str> {
+    let dir = dir_of(path)
+    while !dir.is_empty() {
+        if folders.contains(dir) { return .Some(dir.clone()) }
+        dir = dir_of(dir)
+    }
+    .None
+}
+
 priv fn choose_pages(files: Vec<str>, config: Config, mut checks: Vec<hemadoc.content.Check>) -> Vec<Chosen> {
     let out: Vec<Chosen> = []
     let taken: std.OrderedMap<str, ()> = std.OrderedMap.new()
+    // A committed site holds a copy of every page's Markdown, which is not documentation.
+    let outputs: std.OrderedMap<str, ()> = std.OrderedMap.new()
+    for path in files { if base_of(path) == OUTPUT_MARKER && !dir_of(path).is_empty() { outputs.insert(dir_of(path), ()) } }
+    let told: std.OrderedMap<str, ()> = std.OrderedMap.new()
     // READMEs first: when a directory also has an `index.md`, the README is its index.
     for wanted_rank in 0..3 {
         for path in files {
             if !is_markdown(path) || index_rank(base_of(path)) != wanted_rank { continue }
             let wanted = if config.include.is_empty() { is_default_page(path) } else { matches_any(config.include, path) }
             if !wanted || matches_any(config.exclude, path) { continue }
+            if marked_above(outputs, path) is .Some(folder) {
+                // Said once, or a page could leave the site without a word.
+                if !told.contains(folder) {
+                    told.insert(folder.clone(), ())
+                    checks.push(hemadoc.content.Check { severity: .Warning, code: "page-skipped", page: "", message: "the Markdown in `$folder` is not read: `$folder/$OUTPUT_MARKER` marks it as a built site. Delete that file if it is not one, or add `$folder/**` to `exclude`" })
+                }
+                continue
+            }
             if !is_safe_path(path) {
                 checks.push(hemadoc.content.Check { severity: .Warning, code: "page-skipped", page: "", message: "`$path` can't be an output path" })
                 continue
@@ -233,7 +269,7 @@ priv fn check_paths_in_text(chosen: Vec<Chosen>, articles: Vec<Article>, links: 
     for i in 0..chosen.len() {
         let told: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
         for code in articles[i].codes {
-            let written: str = code[0..std.text.find(code, "#") ?? code.len()].clone()
+            let written: str = code.text[0..std.text.find(code.text, "#") ?? code.text.len()].clone()
             if !is_plain_path(written) || told.contains_str(written) { continue }
             let .Some(path) = resolve_in_repo("", written) else { continue }
             if !path.contains("/") || !links.directories.contains_str(path[0..std.text.find(path, "/") ?? path.len()].clone()) { continue }
@@ -245,7 +281,7 @@ priv fn check_paths_in_text(chosen: Vec<Chosen>, articles: Vec<Article>, links: 
     }
 }
 
-priv fn Links.holds(links: Links, path: str) -> bool { links.files.contains_str(path) || links.directories.contains_str(path) }
+fn Links.holds(links: Links, path: str) -> bool { links.files.contains_str(path) || links.directories.contains_str(path) }
 
 /// Say which pages no other page links to, and which share a title.
 priv fn check_reach(chosen: Vec<Chosen>, articles: Vec<Article>, pages: Vec<hemadoc.content.Page>, home: str, key: std.crypto.SipKey, mut checks: Vec<hemadoc.content.Check>) {

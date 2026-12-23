@@ -50,7 +50,7 @@ Why it works this way: [decision 11](../decisions/0011-theme-commands.md).
 ## Command line: `app/main.blood`
 
 - `plan_site`, then `write_site`, hold the order that protects the old site. Read [build.md](../build.md#what-holds) before moving a line in it.
-- All repository text goes through `printable` before it reaches the terminal: in `main`, `report` and `command_text`. JSON goes through `plain_json`, which escapes the same characters instead of removing them.
+- All repository text goes through `printable` before it reaches the terminal: in `main`, `report` and `command_text`. JSON goes through `plain_json` in `core/text.blood`, `graph.json` included, which escapes the same characters instead of removing them.
 - With `--format json` or `github`, `check` keeps stdout for the report alone, so that a program can read it. The summary of `github` goes to stderr. The last line of a build prints only numbers and `--out`.
 - Only `check` calls `load` with `thorough`.
 - `VERSION` is written twice in this file, in the constant and in the `cli.Command` attribute, and also in each `package.blood`.

@@ -2,7 +2,7 @@
 // `hemadoc serve --theme`: someone writing their own theme, and a theme that misbehaves.
 // Usage: scripts/test-theme-command.mjs BINARY
 import { execFileSync, spawn } from 'node:child_process'
-import { closeSync, existsSync, ftruncateSync, mkdirSync, openSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, ftruncateSync, mkdirSync, openSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -103,10 +103,10 @@ try {
   put(theme, 'label.txt', 'second label')
   await shows('', 'second label')
   check('a theme file reloads the page', await site() !== before)
-  const built = () => run.out.split('Built ').length
-  let seen = built()
+  const builds = () => run.out.split('Built ').length
+  let seen = builds()
   put(theme, 'parts/new.txt', '')
-  await until('a build after a new theme file', () => built() > seen)
+  await until('a build after a new theme file', () => builds() > seen)
 
   // ---- A theme that fails keeps the last good site
   put(theme, 'label.txt', 'broken label')
@@ -160,6 +160,30 @@ try {
   checks++
   // A theme that was interrupted leaves its folder behind.
   for (const name of readdirSync(scratch)) rmSync(join(scratch, name), { recursive: true })
+
+  // ---- The theme works on what a build writes, and on nothing that a build leaves out
+  put(repo, 'README.md', '# Demo\n\nShown.\n\n<!-- UNPUBLISHED comment -->\n\n[guide](docs/guide.md)\n')
+  put(repo, 'docs/guide.md', '---\nnote: UNPUBLISHED front matter\n---\n# Guide\n\nHow to.\n')
+  put(repo, 'docs/private.md', '# UNPUBLISHED excluded page\n')
+  put(repo, 'hemadoc.toml', 'exclude = ["docs/private.md"]\n')
+  git('add', '-A')
+  put(repo, 'docs/untracked.md', '# UNPUBLISHED untracked page\n')
+  const built = join(work, 'built')
+  execFileSync(binary, ['build', '--root', repo, '--repository', 'owner/name', '--out', built], { stdio: 'pipe', env })
+  const listed = readdirSync(built, { recursive: true }).filter(path => statSync(join(built, path)).isFile() && path !== '.hemadoc').sort()
+  run = start('--theme', 'f() { (cd "$1" && find . -type f > listing.txt); }; f')
+  const same = await serving()
+  const served = async path => Buffer.from(await (await fetch(same + encodeURI(path), { headers: { connection: 'close' } })).arrayBuffer()).toString()
+  const seenByTheme = (await served('listing.txt')).split('\n').map(line => line.slice(2)).filter(path => path && path !== '.hemadoc' && path !== 'listing.txt').sort()
+  check('the theme gets the files of a build', seenByTheme.join() === listed.join(), `${seenByTheme} / ${listed}`)
+  check('the files for agents are among them', ['graph.json', 'llms.txt', 'README.md', 'docs/guide.md'].every(path => listed.includes(path)), listed.join())
+  const script = /<script src="\/hemadoc-assets\/preview\.js" data-site="\d+"><\/script>/g
+  for (const path of listed) {
+    const text = await served(path), want = readFileSync(join(built, path), 'utf8')
+    check(`${path}: served as a build writes it`, (path.endsWith('.html') ? text.replace(script, '') : text) === want)
+    check(`${path}: holds nothing unpublished`, !text.includes('UNPUBLISHED'))
+  }
+  await stop()
 
   // ---- `--watch` on a link watches the file it points to
   put(theme, 'pointed.txt', 'before the edit')

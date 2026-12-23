@@ -1,0 +1,285 @@
+/// The Markdown of a page as hemadoc publishes it: without what its author wrote for no reader.
+/// The parser that renders the page says where that is. Nothing here reads Markdown on its own,
+/// except to find where the definitions are in the text that the parser gives no block for.
+namespace hemadoc.core
+
+/// How often a paragraph may be parsed again to tell its inline HTML from the same bytes in code.
+/// A paragraph that would need more loses everything in it that looks like a comment, code included.
+priv const MAX_ASKED: u64 = 64
+
+/// What the parser says about a document.
+priv struct Parsed {
+    /// The source of every block that shows something.
+    priv blocks: Vec<md.Span>
+    priv hidden: Vec<md.Span>
+    /// Where each link and image leads.
+    priv dests: Vec<str>
+}
+
+/// A link reference definition: its lines, and its destination.
+priv struct Definition { priv at: md.Span, priv dest: md.Span }
+
+/// Left out: the front matter; comments, `<!..>`, `<?..>` and CDATA; elements that a block of HTML
+/// loses with their content, such as `<script>`; and definitions that no link uses.
+pub fn published_markdown(markdown: str) -> str {
+    let (body, added) = keep_footnotes(markdown[front_matter(markdown).body..markdown.len()].clone())
+    let parsed = parsed_of(body)
+    let cut: Vec<md.Span> = parsed.hidden.clone()
+    for one in unused(body, parsed.blocks) { cut.push(one) }
+    for at in added { cut.push(md.Span { start: at, end: at + 1 }) }
+    cut.sort_by { a, b => a.start.cmp(b.start) }
+
+    let bytes: [u8] = body
+    let out = std.bytes.Bytes.with_capacity(bytes.len)
+    let at: u64 = 0
+    for span in cut {
+        if span.start > at { out.push_bytes(bytes[at..span.start]) }
+        if span.end > at { at = span.end }
+    }
+    if at < bytes.len { out.push_bytes(bytes[at..bytes.len]) }
+    let text = text_of(out)
+    let start: u64 = 0
+    while start < text.len() && (text.byte(start) == '\n' || text.byte(start) == '\r') { start += 1 }
+    text[start..text.len()].clone()
+}
+
+priv fn parsed_of(body: str) -> Parsed {
+    let found = Parsed { blocks: [], hidden: [], dests: [] }
+    md.parse_events(body, .Gfm) { batch, mut inlines =>
+        for i in 0..batch.events.len {
+            match batch.events[i] {
+                .Heading { text, .. } => {
+                    found.blocks.push(batch.sources[i])
+                    read_inline(mut found, batch, mut inlines, text.start, text.slice(batch.text), [])
+                }
+                // A paragraph's own source can begin with definitions, which are not part of it.
+                .Para { text, .. } => {
+                    if text.start < text.end { found.blocks.push(batch.source_span(text)) }
+                    read_inline(mut found, batch, mut inlines, text.start, text.slice(batch.text), [])
+                }
+                .Raw { text } => {
+                    found.blocks.push(batch.sources[i])
+                    for span in hidden_in_html(text.slice(batch.text), true) {
+                        found.hidden.push(batch.source_span(md.Span { start: text.start + span.start, end: text.start + span.end }))
+                    }
+                }
+                .Table { text, layout } => {
+                    found.blocks.push(batch.sources[i])
+                    let table = text.slice(batch.text)
+                    for column in batch.columns[layout.start..layout.end] { read_cell(mut found, batch, mut inlines, text.start, table, column.cell) }
+                    let at = layout.body
+                    let cells: Vec<md.Span> = []
+                    while at < table.len {
+                        let end = std.bytes.find_byte(table, at, table.len, '\n')
+                        md.split_table_row(table[at..end], mut cells)
+                        for cell in cells { read_cell(mut found, batch, mut inlines, text.start, table, md.Span { start: at + cell.start, end: at + cell.end }) }
+                        at = end + 1
+                    }
+                }
+                .Code { .. } | .Rule => found.blocks.push(batch.sources[i])
+                _ => ()
+            }
+        }
+    }
+    found
+}
+
+/// A table cell is parsed without the backslash of each `\|`, as `parse_cell` does.
+priv fn read_cell(mut found: Parsed, batch: md.Batch, mut inlines: md.Inlines, base: u64, table: [u8], cell: md.Span) {
+    let text = std.bytes.Bytes.new()
+    let places: Vec<u64> = []
+    for i in cell.start..cell.end {
+        if table[i] == '\\' && i + 1 < cell.end && table[i + 1] == '|' { continue }
+        text.push_byte(table[i])
+        places.push(i)
+    }
+    read_inline(mut found, batch, mut inlines, base, text.view_of(), places)
+}
+
+/// Note the links of `content`, and what its inline HTML hides. `content` is at `base` of the
+/// batch's text; `places` maps its bytes when some were left out, and is empty otherwise.
+priv fn read_inline(mut found: Parsed, batch: md.Batch, mut inlines: md.Inlines, base: u64, content: [u8], places: Vec<u64>) {
+    let html: Vec<str> = []
+    inlines.parse(content) { ev =>
+        match ev {
+            .Html { text } => html.push(text_of(text))
+            .Link { dest, .. } | .Image { dest, .. } => found.dests.push(text_of(dest))
+            _ => ()
+        }
+    }
+    let spans: Vec<md.Span> = []
+    match html_starts(mut inlines, content, html) {
+        .Some(starts) => for start in starts {
+            // Past the end of one piece there can be nothing of it: a comment ends where it ends.
+            for span in hidden_in_html(content[start.0..start.0 + start.1], false) { spans.push(md.Span { start: start.0 + span.start, end: start.0 + span.end }) }
+        }
+        .None => spans = all_unseen(content)
+    }
+    for span in spans {
+        let real = if places.is_empty() { md.Span { start: base + span.start, end: base + span.end } } else { md.Span { start: base + places[span.start], end: base + places[span.end - 1] + 1 } }
+        found.hidden.push(batch.source_span(real))
+    }
+}
+
+/// Where the inline HTML that the parser found starts in `content`, and its length, for the pieces
+/// that show nothing. The same bytes can also be in inline code, in the address of a link or after
+/// a backslash, so when there are more copies than pieces, the parser is asked about each: without
+/// its `<`, is there one piece fewer? `None` when that would take too many questions.
+priv fn html_starts(mut inlines: md.Inlines, content: [u8], html: Vec<str>) -> Option<Vec<(u64, u64)>> {
+    let out: Vec<(u64, u64)> = []
+    let unseen: Vec<str> = [piece.clone() for piece in html if !hidden_in_html(piece, false).is_empty()]
+    if unseen.is_empty() { return .Some(out) }
+    // Without code, a link or an escape, each piece is the next copy of its bytes.
+    if std.bytes.find_byte(content, 0, content.len, '`') == content.len && std.bytes.find_byte(content, 0, content.len, ']') == content.len
+        && std.bytes.find_byte(content, 0, content.len, '\\') == content.len {
+        let at: u64 = 0
+        for piece in html {
+            let hit = std.bytes.find(content, at, content.len, piece)
+            if hit == content.len { break }
+            out.push((hit, piece.len()))
+            at = hit + piece.len()
+        }
+        return .Some(out)
+    }
+    let asked: u64 = 0
+    let done: Map<str, ()> = Map.new()
+    for piece in unseen {
+        if done.contains(piece) { continue }
+        done.insert(piece.clone(), ())
+        let copies: Vec<u64> = []
+        let at: u64 = 0
+        while at < content.len && copies.len() <= MAX_ASKED {
+            let hit = std.bytes.find(content, at, content.len, piece)
+            if hit == content.len { break }
+            copies.push(hit)
+            at = hit + 1
+        }
+        let count = times(html, piece)
+        let sure = copies.len() == count && copies.len() <= MAX_ASKED
+        asked += if sure { 1 } else { copies.len() }
+        if asked > MAX_ASKED { return .None }
+        for copy in copies {
+            if sure { out.push((copy, piece.len())); continue }
+            let probe = std.bytes.Bytes.with_capacity(content.len)
+            probe.push_bytes(content[0..copy])
+            probe.push_byte('x')
+            probe.push_bytes(content[copy + 1..content.len])
+            let left: Vec<str> = []
+            inlines.parse(probe.view_of()) { ev => if ev is .Html { text } { left.push(text_of(text)) } }
+            if times(left, piece) < count { out.push((copy, piece.len())) }
+        }
+    }
+    .Some(out)
+}
+
+priv fn times(all: Vec<str>, one: str) -> u64 {
+    let n: u64 = 0
+    for other in all { if other == one { n += 1 } }
+    n
+}
+
+// ---- Definitions ----------------------------------------------------------------------------------
+
+/// The definitions that no link or image uses. Their destinations are replaced by numbers, and the
+/// parser says which numbers a link still reaches.
+priv fn unused(body: str, blocks: Vec<md.Span>) -> Vec<md.Span> {
+    let found = definitions(body, blocks)
+    let out: Vec<md.Span> = []
+    if found.is_empty() { return out }
+    let bytes: [u8] = body
+    let probe = std.bytes.Bytes.with_capacity(bytes.len + found.len() * 24)
+    let at: u64 = 0
+    for i in 0..found.len() {
+        probe.push_bytes(bytes[at..found[i].dest.start])
+        probe.push_str("hd-definition:$i")
+        at = found[i].dest.end
+    }
+    probe.push_bytes(bytes[at..bytes.len])
+    let used: Map<str, ()> = Map.new()
+    for dest in parsed_of(text_of(probe)).dests { used.insert(dest.clone(), ()) }
+    for i in 0..found.len() { if !used.contains("hd-definition:$i") { out.push(found[i].at) } }
+    out
+}
+
+/// Definitions are what the parser gives no block for and reads as `[label]: destination`.
+priv fn definitions(body: str, blocks: Vec<md.Span>) -> Vec<Definition> {
+    let bytes: [u8] = body
+    let spans = blocks.clone()
+    spans.sort_by { a, b => a.start.cmp(b.start) }
+    spans.push(md.Span { start: bytes.len, end: bytes.len })
+    let out: Vec<Definition> = []
+    let at: u64 = 0
+    for span in spans {
+        if span.start > at { gap_definitions(bytes, at, span.start, mut out) }
+        if span.end > at { at = span.end }
+    }
+    out
+}
+
+priv fn gap_definitions(bytes: [u8], from: u64, to: u64, mut out: Vec<Definition>) {
+    // What follows the last line end is the start of the next block, such as `> `.
+    let end = to
+    if to < bytes.len {
+        while end > from && bytes[end - 1] != '\n' { end -= 1 }
+    }
+    let starts: Vec<(u64, u64)> = []
+    let line = from
+    while line < end {
+        let next = std.bytes.find_byte(bytes, line, end, '\n')
+        let open = after_marks(bytes, line, next)
+        if open < next && bytes[open] == '[' {
+            let colon = std.bytes.find(bytes, open, end, b"]:")
+            // `\]:` is part of the label.
+            while colon < end && is_escaped(bytes, colon) { colon = std.bytes.find(bytes, colon + 1, end, b"]:") }
+            if colon < end { starts.push((open, colon + 2)) }
+        }
+        line = next + 1
+    }
+    for i in 0..starts.len() {
+        let (open, after) = starts[i]
+        let stop = last_written(bytes, open, if i + 1 < starts.len() { line_start(bytes, starts[i + 1].0) } else { end })
+        let dest = after
+        while dest < stop && (bytes[dest] <= ' ' || bytes[dest] == '>') { dest += 1 }
+        let close = dest
+        if dest < stop && bytes[dest] == '<' {
+            close = std.bytes.find_byte(bytes, dest, stop, '>')
+            if close < stop { close += 1 }
+        } else {
+            while close < stop && bytes[close] > ' ' { close += 1 }
+        }
+        out.push(Definition { at: md.Span { start: open, end: stop }, dest: md.Span { start: dest, end: close } })
+    }
+}
+
+/// The end of the last line between `from` and `to` that holds more than marks, without its line
+/// end: what follows stays, or the blocks around would join.
+priv fn last_written(bytes: [u8], from: u64, to: u64) -> u64 {
+    let stop = to
+    while stop > from {
+        if bytes[stop - 1] == '\n' || bytes[stop - 1] == '\r' { stop -= 1; continue }
+        let line = line_start(bytes, stop)
+        if line <= from || after_marks(bytes, line, stop) < stop { break }
+        stop = line
+    }
+    stop
+}
+
+/// Whether an odd number of backslashes stands before `at`.
+priv fn is_escaped(bytes: [u8], at: u64) -> bool {
+    let i = at
+    while i > 0 && bytes[i - 1] == '\\' { i -= 1 }
+    (at - i) % 2 == 1
+}
+
+priv fn line_start(bytes: [u8], at: u64) -> u64 {
+    let i = at
+    while i > 0 && bytes[i - 1] != '\n' { i -= 1 }
+    i
+}
+
+/// Past the marks of quotes and lists.
+priv fn after_marks(bytes: [u8], from: u64, to: u64) -> u64 {
+    let i = from
+    while i < to && (bytes[i] <= ' ' || is_digit(bytes[i]) || std.bytes.find_byte(b">-+*.)", 0, 6, bytes[i]) < 6) { i += 1 }
+    i
+}

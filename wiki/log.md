@@ -63,6 +63,10 @@ The release workflow publishes `ghcr.io/rbobillot/hemadoc` for x86-64 and arm64,
 
 `skills/hemadoc/SKILL.md` teaches an agent to set up a site and CI. The gate builds its TOML blocks and checks every name in it against the binary and the sources.
 
+## [2026-12-23] build | A graph of the docs for agents
+
+`graph.json`, `llms.txt` and the Markdown of each page. The wiki configuration now takes the docs too, so its graph covers both.
+
 ## [2026-12-23] build | Theme commands in the preview
 
 `hemadoc serve --theme` runs a theme of the user's own after the preset, on a throwaway copy of the site, with `--watch` for files git does not track. Examples in TypeScript and Blood are tested by the gate.

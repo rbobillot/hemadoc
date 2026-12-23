@@ -81,6 +81,8 @@ priv struct Loaded {
     priv checkout: Checkout
     priv config: str
     priv site: hemadoc.content.Site
+    /// The graph, `llms.txt` and the Markdown of each page.
+    priv agents: Vec<hemadoc.core.TextFile>
 }
 
 /// The sockets, the clock and processes are for `serve` alone: no other command declares them.
@@ -103,7 +105,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Rand
             }
             .Content { root, config, repository, revision } => {
                 let loaded = load(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() }, false)?
-                std.sys.Stdio.write_out(plain_json(hemadoc.content.encode(loaded.site)))?
+                std.sys.Stdio.write_out(hemadoc.core.plain_json(hemadoc.content.encode(loaded.site)))?
             }
         }
         0
@@ -137,10 +139,10 @@ pub fn load(request: Request, thorough: bool) -> Loaded needs { std.sys.Env, std
         let revision = pin(mut checkout, request.revision.clone() ?? "")?
         let repository = hemadoc.content.Repository { url: if name.is_empty() { "" } else { "https://github.com/$name" }, revision }
         let key = std.crypto.SipKey.random()?
-        let site = provide { hemadoc.core.Source.Git(checkout) } {
-            hemadoc.core.build_site(config, repository, "hemadoc $VERSION", key, thorough)?
+        let (site, agents) = provide { hemadoc.core.Source.Git(checkout) } {
+            hemadoc.core.build_docs(config, repository, "hemadoc $VERSION", key, thorough)?
         }
-        Loaded { checkout, config: request.config.clone(), site }
+        Loaded { checkout, config: request.config.clone(), site, agents }
     } catch {
         CheckoutError { message } => fail Failure { message }
         hemadoc.core.ConfigError { message } => fail Failure { message: "${request.config}: $message" }
@@ -239,7 +241,7 @@ priv fn check(request: Request, format: str, strict: bool) needs { std.sys.Env, 
         for page in site.pages { sources.insert(page.id.clone(), page.source.clone()) }
         let lines: Vec<Line> = [Line { severity: item.severity, code: item.code.clone(), source: sources.get(item.page) ?? "", message: item.message.clone() } for item in site.checks]
         if format == "json" {
-            std.sys.Stdio.write_out("${plain_json(std.json.encode<Report>(Report { pages: site.pages.len(), warnings, checks: lines }))}\n")?
+            std.sys.Stdio.write_out("${hemadoc.core.plain_json(std.json.encode<Report>(Report { pages: site.pages.len(), warnings, checks: lines }))}\n")?
         } else {
             for line in lines { std.sys.Stdio.write_out(annotation(line))? }
             std.sys.Stdio.eprintln(summary)
@@ -273,25 +275,7 @@ priv fn report(site: hemadoc.content.Site) -> u64 needs { std.sys.Stdio } {
 /// Repository text must not send control sequences to a terminal or commands to a CI log.
 pub fn printable(text: str) -> str {
     let out: str = ""
-    for c in text.chars() { if is_hidden(c) { out.push(" ") } else { std.text.push_char(mut out, c) } }
-    out
-}
-
-priv fn is_hidden(c: u32) -> bool {
-    let control = c < 0x20 || (c >= 0x7F && c < 0xA0)
-    // Marks that reorder text or break lines could make a message read as another one.
-    let layout = c == 0x061C || c == 0x200E || c == 0x200F || (c >= 0x2028 && c <= 0x202E) || (c >= 0x2066 && c <= 0x2069)
-    control || layout
-}
-
-/// The same for JSON, where an escape keeps the text exact. JSON itself has escaped all below 0x20.
-priv fn plain_json(json: str) -> str {
-    let out: str = ""
-    for c in json.chars() {
-        if c < 0x20 || !is_hidden(c) { std.text.push_char(mut out, c); continue }
-        out.push("\\u")
-        for shift in [12u32, 8, 4, 0] { let digit = (c >> shift) & 0xF; out.push("0123456789abcdef"[digit.to_u64()..digit.to_u64() + 1]) }
-    }
+    for c in text.chars() { if hemadoc.core.is_hidden(c) { out.push(" ") } else { std.text.push_char(mut out, c) } }
     out
 }
 
@@ -307,6 +291,8 @@ priv fn plan_site(loaded: Loaded) -> Plan needs { std.sys.Fs } fails { OutputErr
     let files: Vec<hemadoc.theme.File> = if theme is .Some(chosen) { chosen.files(loaded.site) } else { [] }
     let paths: Vec<str> = ["content.json"]
     for asset in loaded.site.assets { paths.push(asset.path.clone()) }
+    for file in loaded.agents { paths.push(file.path.clone()) }
+    if theme.is_none() { paths.push(".nojekyll") }
     if theme.is_some() { for page in loaded.site.pages { paths.push(page.path.clone()) } }
     for file in files { paths.push(file.path.clone()) }
     check_paths(paths)?
@@ -317,6 +303,9 @@ priv fn plan_site(loaded: Loaded) -> Plan needs { std.sys.Fs } fails { OutputErr
 /// Hand over the files of the site one at a time, because images can be large.
 priv fn each_file<E>(loaded: Loaded, plan: Plan, each: |str, [u8]| -> () fails E) needs { std.sys.Fs } fails { hemadoc.core.SourceError, E } {
     each("content.json", hemadoc.content.encode(loaded.site))?
+    for file in loaded.agents { each(file.path, file.text)? }
+    // Without it GitHub Pages can turn the Markdown into pages, raw HTML included. A theme writes its own.
+    if plan.theme.is_none() { each(".nojekyll", "")? }
     for asset in loaded.site.assets { each(asset.path, read_tracked(loaded.checkout.root, asset.source, hemadoc.core.MAX_IMAGE)?)? }
     if plan.theme is .Some(chosen) {
         for i in 0..loaded.site.pages.len() { each(loaded.site.pages[i].path, chosen.page(loaded.site, i))? }
