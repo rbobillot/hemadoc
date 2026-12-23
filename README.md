@@ -16,7 +16,7 @@
 > hemadoc is young: expect changes between versions. The table below says what works.
 
 <p align="center">
-  <img src="docs/assets/site.png" alt="A page made by hemadoc: sidebar, article, outline, and a code block that links to lines 1 to 24 of its source file" width="840">
+  <img src="docs/assets/site.png" alt="A page made by hemadoc: sidebar, article, outline, and a code block that links to lines 2 to 25 of its source file" width="840">
 </p>
 
 ## Try it

@@ -14,6 +14,7 @@
         "core/package.blood",
         "theme/package.blood",
         "docs/deploy.md",
+        { "type": "generic", "path": "docs/examples/pages.yml" },
         "examples/blood-theme/README.md",
         "skills/hemadoc/SKILL.md",
         { "type": "generic", "path": "action.yml" }
