@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Use a built site like a reader would, in Chromium. Usage: scripts/test-site.mjs BINARY
-// Set CHROMIUM to use another binary than `chromium`.
+// Use a built site like a reader would, in Chromium or Firefox. Usage: scripts/test-site.mjs BINARY
+// Set CHROMIUM to use another binary than `chromium`; HEMADOC_BROWSER=firefox to run in Firefox (FIREFOX: binary).
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -81,7 +81,14 @@ const browser = await launch()
 const parts = []
 const part = run => parts.push(run().catch(error => { failures.push(error.stack) }))
 
-const wait = (tab, condition) => tab.evaluate(`for (let i = 0; i < 60; i++) { if (${condition}) return true; await new Promise(d => setTimeout(d, 50)) } return false`)
+// Asked from here, not by a loop in the page: a page that is left takes its loop with it.
+const wait = async (tab, condition) => {
+  for (let i = 0; i < 60; i++) {
+    if (await tab.evaluate(`return !!(${condition})`).catch(() => false)) return true
+    await new Promise(done => setTimeout(done, 50))
+  }
+  return false
+}
 
 for (const look of ['grove-green', 'paper-green']) for (const width of [320, 390, 768, 1024, 1440]) part(async () => {
   const tab = await browser.tab({ width, height: 800, phone: width < 700 })
@@ -101,6 +108,12 @@ part(async () => {
   check('hostile page: the frame survives', await tab.evaluate(`return document.body.innerText.includes('End of the hostile page.') && !!document.querySelector('main .pager') && document.querySelector('#hd\\\\:search').tagName === 'DIALOG'`))
 
   await tab.open(base + 'index.html')
+  const paper = 'return getComputedStyle(document.body).backgroundColor'
+  const before = await tab.evaluate(paper)
+  await tab.evaluate(`document.getElementById('hd:mode').click()`)
+  check('mode: the button changes the colours', await tab.evaluate(paper) !== before)
+  await tab.evaluate(`document.getElementById('hd:mode').click()`)
+  check('mode: the button changes them back', await tab.evaluate(paper) === before)
   check('landing: the linked snippet is in the hero', await tab.evaluate(`return /^https:\\/\\/github\\.com\\/owner\\/pump\\/blob\\/[0-9a-f]{40}\\/src\\/pump\\.rs#L2-L6$/.test(document.querySelector('.hero .code a')?.href)`))
 
   // Search with the keyboard only.
@@ -115,6 +128,16 @@ part(async () => {
   await tab.type('deep')
   check('search: a hit in the title shows the start of the page', await wait(tab, `document.querySelector('.search li small')?.textContent.startsWith('Back to the')`), await tab.evaluate(`return document.querySelector('.search li small')?.textContent.slice(0, 40)`))
   await clear()
+  await tab.type('pump')
+  await wait(tab, `document.querySelectorAll('.search li a').length > 1`)
+  const active = () => tab.evaluate(`return [...document.querySelectorAll('.search li a')].findIndex(a => a.hasAttribute('data-active'))`)
+  // The arrows wrap around, so this holds with any number of results.
+  const results = await tab.evaluate(`return document.querySelectorAll('.search li a').length`)
+  await tab.key('ArrowUp', 'ArrowUp', 38)
+  check('search: arrow up goes to the last result', results > 1 && await active() === results - 1, `${await active()} of ${results}`)
+  await tab.key('ArrowDown', 'ArrowDown', 40)
+  check('search: arrow down goes back to the first', await active() === 0)
+  await clear()
   await tab.type('valve')
   await wait(tab, `document.querySelector('.search li a[data-active]')`)
   await tab.key('Enter', 'Enter', 13, '\r')
@@ -123,6 +146,13 @@ part(async () => {
   await wait(tab, `document.querySelector('dialog').open`)
   await tab.key('Escape', 'Escape', 27)
   check('search: Escape closes it', await wait(tab, `!document.querySelector('dialog').open`))
+  await tab.open(base + 'index.html')
+  await tab.click('[id="hd:find"]')
+  await wait(tab, 'window.hemadocSearch')
+  await tab.type('zanzibar')
+  await wait(tab, `document.querySelector('.search li a')`)
+  await tab.click('.search li a')
+  check('search: the mouse opens a result', await wait(tab, `location.href.includes('docs/guide.html')`), await tab.evaluate('return location.href'))
 
   // Code blocks.
   await tab.send('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] }).catch(() => {})
@@ -145,6 +175,7 @@ part(async () => {
   await tab.open(base + 'docs/guide.html')
   await tab.evaluate('scrollTo(0, 99999)')
   check('outline: marks a section', await wait(tab, `document.querySelector('.outline [aria-current]')`))
+  check('no browser errors while using the page', tab.problems.length === 0, tab.problems.join(' / '))
   check('names: every control has one', await tab.evaluate(`return [...document.querySelectorAll('a, button, input')].filter(e => !e.closest('[aria-hidden]') && !e.matches('[aria-hidden]') && !(e.innerText || e.textContent).trim() && !e.getAttribute('aria-label')).length`) === 0)
   await tab.close()
 })
@@ -158,6 +189,8 @@ part(async () => {
   check('phone: the menu opens', await wait(tab, shown))
   check('phone: the outline is there', await tab.evaluate(`return document.querySelector('.outline-inline').checkVisibility()`))
   check('phone: targets are 44 px high', await tab.evaluate(`return [...document.querySelectorAll('.sidebar a, .sidebar summary, .bar button, .crumbs a, .code button, .outline-inline summary')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).length`) === 0)
+  await tab.click('.sidebar .close')
+  check('phone: the menu closes', await wait(tab, `!${shown}`))
   await tab.close()
 })
 
@@ -169,7 +202,7 @@ part(async () => {
   await tab.close()
 })
 part(async () => {
-  const tab = await browser.tab({ width: 1280 })
+  const tab = await browser.tab({ width: 1280, scripts: false })
   await tab.send('Emulation.setScriptExecutionDisabled', { value: true })
   await tab.open(base + 'docs/guide.html', { settle: false })
   await tab.send('Emulation.setScriptExecutionDisabled', { value: false })
@@ -184,6 +217,7 @@ part(async () => {
   await tab.evaluate(`document.getElementById('hd:find').click()`)
   check('from the disk: search loads', await wait(tab, 'window.hemadocSearch'))
   check('from the disk: styles load', await tab.evaluate(`return getComputedStyle(document.querySelector('.bar')).position`) === 'sticky')
+  check('from the disk: no browser errors', tab.problems.length === 0, tab.problems.join(' / '))
   await tab.close()
 })
 
