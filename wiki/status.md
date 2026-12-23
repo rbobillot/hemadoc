@@ -22,7 +22,7 @@ dist/hemadoc serve --root ../some-repository                  # http://127.0.0.1
 
 **Not verified:**
 
-- Safari, touch screens and older Firefox. The Docker image on arm64.
+- Safari, touch screens and older Firefox.
 
 **Decisions to check:**
 
@@ -38,6 +38,6 @@ dist/hemadoc serve --root ../some-repository                  # http://127.0.0.1
 
 1. The skill (#17), then theme commands in `serve` (#16) and the graph (#19). Their design is confirmed (#21). The agent (#23) builds on them.
 2. Report pages older than the code they quote (#18).
-3. A prebuilt image, if a maintainer wants one: building the action takes 43 of its seconds on each run (#13). Compress or split the search index of large sites.
+3. Compress or split the search index of large sites.
 
 The rest is in the [backlog](backlog.md).

@@ -1,7 +1,7 @@
 ---
 kind: module
 description: The side of hemadoc that touches git, the disk and the terminal, with its invariants, traps and tests.
-paths: [app, action.yml, Dockerfile]
+paths: [app, action.yml, Dockerfile, scripts/test-image]
 checked: 49c5781
 ---
 

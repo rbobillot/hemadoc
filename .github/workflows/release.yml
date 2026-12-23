@@ -1,21 +1,70 @@
 name: Release
 # After a feature or a fix, keeps one pull request open with the next version and its changelog.
-# Merging it makes the release.
+# Merging it makes the release and publishes its image. Every other push to main replaces the image
+# `main`, so that a release takes a path that already worked.
 on:
   push:
     branches: [main]
-permissions:
-  contents: write
-  issues: write
-  pull-requests: write
+permissions: {}
 concurrency:
   group: release
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
 jobs:
   release-please:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      tag: ${{ steps.release.outputs.release_created == 'true' && steps.release.outputs.version || 'main' }}
+      sha: ${{ steps.release.outputs.release_created == 'true' && steps.release.outputs.sha || github.sha }}
     steps:
-      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+      - id: release
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           config-file: .github/release-please-config.json
           manifest-file: .github/release-please-manifest.json
+  image:
+    needs: release-please
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-24.04, arch: amd64 }
+          - { os: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+      - run: docker build -t "$IMAGE:$TAG" .
+      - run: scripts/test-image "$IMAGE:$TAG"
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - run: docker push "$IMAGE:$TAG"
+  # One name for both processors.
+  publish:
+    needs: [release-please, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - run: docker buildx imagetools create -t "$IMAGE:$TAG" "$IMAGE:$TAG-amd64" "$IMAGE:$TAG-arm64"
+      - if: env.TAG != 'main'
+        run: docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:$TAG"

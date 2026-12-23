@@ -31,8 +31,8 @@ Status of each: [status.md](status.md).
 |---|---|
 | Merging into `main` | A branch and a pull request, with a green gate |
 | Tags, releases, images, Pages: anything published | Preparing one, with the [release-check skill](../.agents/skills/release-check/SKILL.md) |
-| The open choices in [issue 21](https://github.com/rbobillot/hemadoc/issues/21) | Work that does not depend on them |
-| Confirming a decision, such as those in [issue 20](https://github.com/rbobillot/hemadoc/issues/20) | Writing a decision, with its evidence |
+| Changing a choice confirmed in [issue 21](https://github.com/rbobillot/hemadoc/issues/21) | Building what it confirms |
+| Confirming a decision, such as the "Decisions to check" in [status.md](status.md) | Writing a decision, with its evidence |
 
 An agent also follows what its own user allowed. No answer is not a yes.
 

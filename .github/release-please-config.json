@@ -13,7 +13,8 @@
         "content/package.blood",
         "core/package.blood",
         "theme/package.blood",
-        "docs/deploy.md"
+        "docs/deploy.md",
+        { "type": "generic", "path": "action.yml" }
       ]
     }
   }

@@ -16,6 +16,9 @@ RUN blood pkg fetch && blood build hemadoc.app.main -o /hemadoc
 
 FROM gcr.io/distroless/base-debian13@sha256:923cd61432dc06a56a66d41059814c462411d341c2e5aec92f3f281667a6dd69
 COPY --from=build /hemadoc /usr/local/bin/hemadoc
+# Links the package to the repository on GitHub.
+LABEL org.opencontainers.image.source=https://github.com/rbobillot/hemadoc
+LABEL org.opencontainers.image.licenses=MIT
 WORKDIR /repo
 ENTRYPOINT ["/usr/local/bin/hemadoc"]
 CMD ["build"]
