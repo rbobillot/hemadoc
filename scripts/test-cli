@@ -228,11 +228,11 @@ git -C "$repo" rm -q --cached docs/Twin.md docs/twin.md && commit no-twins && rm
 composed=$'docs/caf\303\251.md' decomposed=$'docs/cafe\314\201.md'
 # Git on macOS would compose both names.
 git -C "$repo" config core.precomposeunicode false
-printf '# Caf\n' >"$repo/$composed" && also "$composed" "$composed" && also "$composed" "$decomposed" && commit forms
+printf '# Caf\n' >"$repo/$composed" && printf '# Caf\n' >"$repo/$decomposed" && also "$composed" "$composed" && also "$composed" "$decomposed" && commit forms
 "$hemadoc" build --root "$repo" --out "$work/site" >"$work/log" 2>&1 || die "$(cat "$work/log")"
 has "$work/log" "\`$composed\` is skipped: \`$decomposed\` already becomes"
 [ -f "$work/site/index.html" ] || die "two forms of a name left no site"; ok
-git -C "$repo" rm -q --cached "$composed" "$decomposed" && commit no-forms && rm -f "$repo/$composed"
+git -C "$repo" rm -q --cached "$composed" "$decomposed" && commit no-forms && rm -f "$repo/$composed" "$repo/$decomposed"
 
 # A tree that names itself many times over is not walked in full.
 git init -q "$work/bomb" && printf '# B\n' >"$work/bomb/README.md" && git -C "$work/bomb" add README.md

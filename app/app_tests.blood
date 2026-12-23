@@ -133,6 +133,10 @@ test "output paths that differ only in Unicode form collide on every platform" {
     }
     // The order of two marks in the same place shows, so it counts.
     assert plan_error(["a\u{301}\u{300}.png", "a\u{300}\u{301}.png"]) == ""
+    // A mark stays with its own letter.
+    assert plan_error(["\u{E9}a.png", "e\u{E1}.png"]) == ""
+    assert plan_error(["\u{628}\u{64E}\u{628}.png", "\u{628}\u{628}\u{64E}.png"]) == ""
+    assert plan_error(["\u{E9}\u{DF}.png", "E\u{301}SS.PNG/x/a.md"]) == "`\u{E9}\u{DF}.png` would be a file and `E\u{301}SS.PNG` a folder, and some file systems ignore case and Unicode form"
     // Another accent, a ligature or a wide letter is another name.
     assert plan_error(["\u{E9}.png", "\u{E8}.png", "e.png", "\u{FF25}.png"]) == ""
 }
