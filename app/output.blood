@@ -70,20 +70,23 @@ pub fn check_paths(paths: Vec<str>) fails { OutputError } {
 
 /// Refuse an output directory that holds the repository or a file the site is made from: emptying it
 /// would delete them. Directories are compared by identity, so another spelling of the path makes no difference.
-pub fn check_sources(root: str, sources: Vec<str>, out: str) needs { std.sys.Fs } fails { OutputError } {
+/// `history` is the git directory, which a linked worktree has outside `root`.
+pub fn check_sources(root: str, history: str, sources: Vec<str>, out: str) needs { std.sys.Fs } fails { OutputError } {
     try {
         if !std.sys.Fs.exists(out)? { return }
         let target = std.sys.Fs.stat(out)?.file_id()
         if target.is_none() { return }
-        let above: str = root.clone()
-        let id = std.sys.Fs.stat(above)?.file_id()
-        while true {
-            if id == target { fail OutputError { message: "`$out` holds the repository; choose another --out" } }
-            above = "$above/.."
-            let next = std.sys.Fs.stat(above)?.file_id()
-            // The top directory is its own parent.
-            if next == id { break }
-            id = next
+        for start in [root.clone(), history.clone()] {
+            let above: str = start.clone()
+            let id = std.sys.Fs.stat(above)?.file_id()
+            while true {
+                if id == target { fail OutputError { message: "`$out` holds the repository; choose another --out" } }
+                above = "$above/.."
+                let next = std.sys.Fs.stat(above)?.file_id()
+                // The top directory is its own parent.
+                if next == id { break }
+                id = next
+            }
         }
         let seen: Map<str, ()> = Map.new()
         for source in sources {

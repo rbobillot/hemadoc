@@ -33,6 +33,6 @@ xdg-open dist/site/index.html
 
 1. Run the action in a test repository, then decide on a first release.
 2. Decide on the parked branch, then fix and merge it.
-3. Refuse an output folder above the main repository of a linked git worktree ([backlog](backlog.md)).
+3. Compress or split the search index of large sites.
 
 The rest is in the [backlog](backlog.md).

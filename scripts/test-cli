@@ -181,6 +181,11 @@ for out in "$work/above" "$work/above/in" "$work/above/in/repo"; do
   fails "holds the repository" build --root "$work/above/in/repo" --out "$out"
   [ -d "$work/above/in/repo/.git" ] || die "a build deleted the repository"; ok
 done
+# A linked worktree keeps its history in the main repository.
+git -C "$work/above/in/repo" worktree add -q "$work/linked" && printf 'title = "Linked"\n' >"$work/linked/hemadoc.toml"
+fails "holds the repository" build --root "$work/linked" --out "$work/above"
+[ -d "$work/above/in/repo/.git" ] || die "a build deleted the main repository"; ok
+"$hemadoc" build --root "$work/linked" --out "$work/linked/_site" >"$work/log" 2>&1 || die "$(cat "$work/log")"; ok
 # Committed output is not a source: it is replaced as usual.
 git -C "$repo" add -f docs/out/index.html
 "$hemadoc" build --root "$repo" --out "$repo/docs/out" >"$work/log" 2>&1 || die "$(cat "$work/log")"; ok
