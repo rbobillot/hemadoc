@@ -23,6 +23,8 @@ pub enum Use { Link, Image }
 pub enum Target {
     /// Use this URL.
     Href(str)
+    /// Use this URL, which leads to an element of a page of the site. An empty `anchor` is its top.
+    Page { path: str, href: str, anchor: str }
     /// Publish this repository file, then use the URL.
     Asset { source: str, href: str }
     /// Show the text without a link, and report why.
@@ -87,7 +89,7 @@ pub fn Links.resolve(links: Links, source: str, page: str, raw: str, how: Use) -
     }
     if url.starts_with("//") || url.starts_with("\\") { return .Refused { code: "link-unsafe", reason: "the URL has no scheme" } }
     if url.is_empty() { return .Refused { code: "link-missing", reason: "the URL is empty" } }
-    if url.starts_with("#") { return .Href(url) }
+    if url.starts_with("#") { return .Page { path: page.clone(), href: url.clone(), anchor: decode_url_path(url[1..url.len()]) } }
 
     let cut = min_of(std.text.find(url, "#") ?? url.len(), std.text.find(url, "?") ?? url.len())
     let hash = std.text.find(url, "#") ?? url.len()
@@ -103,12 +105,13 @@ pub fn Links.resolve(links: Links, source: str, page: str, raw: str, how: Use) -
         let href = hemadoc.content.relative_url(page, path)
         return .Asset { source: path, href }
     }
-    if links.pages.get_view_str(path) is .Some(output) { return .Href("${hemadoc.content.relative_url(page, output)}$fragment") }
+    let anchor = if fragment.is_empty() { "" } else { decode_url_path(fragment[1..fragment.len()]) }
+    if links.pages.get_cloned_str(path) is .Some(output) { return .Page { href: "${hemadoc.content.relative_url(page, output)}$fragment", path: output, anchor } }
     let is_directory = links.directories.contains_str(path)
     if is_directory {
         for index in ["README.md", "readme.md", "Readme.md", "README.markdown", "readme.markdown", "index.md"] {
             let inside = if path.is_empty() { index.clone() } else { "$path/$index" }
-            if links.pages.get_view_str(inside) is .Some(output) { return .Href("${hemadoc.content.relative_url(page, output)}$fragment") }
+            if links.pages.get_cloned_str(inside) is .Some(output) { return .Page { href: "${hemadoc.content.relative_url(page, output)}$fragment", path: output, anchor } }
         }
     }
     if !is_directory && !links.files.contains_str(path) {

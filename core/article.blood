@@ -32,7 +32,13 @@ pub struct Article {
     /// Repository paths of the images the article shows.
     pub images: Vec<str>
     pub problems: Vec<Problem>
+    /// The ids authors gave to raw HTML elements.
+    pub ids: Vec<str>
+    pub jumps: Vec<Jump>
 }
+
+/// A link to an element of a page, checked once every page is read.
+pub struct Jump { pub page: str, pub anchor: str, pub written: str }
 
 /// An element that is open in the output. Raw ones came from HTML in the source.
 priv struct Open {
@@ -63,6 +69,8 @@ priv struct Writer {
     priv fences: Vec<Fence>
     priv images: Vec<str>
     priv problems: Vec<Problem>
+    priv ids: Vec<str>
+    priv jumps: Vec<Jump>
     /// Depth of nested images: their text is alt text.
     priv image_depth: u64
     priv image_src: Option<str>
@@ -81,7 +89,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, key: 
         out: std.bytes.Bytes.with_capacity(body.len() * 2), text: std.bytes.Bytes.new()
         open: [], raw_depth: 0, slugs: std.SecureMap.with_key(key)
         title: front.title.clone(), title_from: .None, titled: false, sections: false, description: front.description.clone()
-        headings: [], fences: [], images: [], problems: []
+        headings: [], fences: [], images: [], problems: [], ids: [], jumps: []
         image_depth: 0, image_src: .None, image_title: "", alt: std.bytes.Bytes.new(), link_open: false
     }
     let lines = LineCounter { at: 0, line: 1 + newlines(markdown, 0, front.body) }
@@ -91,6 +99,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, key: 
         title: w.title.clone(), description: w.description.clone(), html: text_of(w.out)
         headings: w.headings.clone(), fences: w.fences.clone(), text: squeeze(text_of(w.text))
         images: w.images.clone(), problems: w.problems.clone()
+        ids: w.ids.clone(), jumps: w.jumps.clone()
     }
 }
 
@@ -536,6 +545,11 @@ priv fn inline_event(mut w: Writer, links: Links, ev: md.Inline) {
 priv fn link_url(mut w: Writer, links: Links, raw: str, how: Use) -> Option<str> {
     match links.resolve(w.source, w.page, raw, how) {
         .Href(url) => .Some(url.clone())
+        .Page { path, href, anchor } => {
+            // Browsers take `#` and `#top` as the top of any page.
+            if !anchor.is_empty() && anchor != "top" { w.jumps.push(Jump { page: path.clone(), anchor: anchor.clone(), written: raw.clone() }) }
+            .Some(href.clone())
+        }
         .Asset { source, href } => {
             w.images.push(source.clone())
             .Some(href.clone())

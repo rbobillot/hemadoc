@@ -21,11 +21,11 @@ priv fn code_of(target: Target) -> str {
 }
 
 test "links to Markdown become links to pages" {
-    assert from_a("b%20c.md#top", .Link) == Target.Href("b%20c.html#top")
-    assert from_a("../README.md", .Link) == Target.Href("../index.html")
-    assert from_a("/docs/a.md", .Link) == Target.Href("a.html")
-    assert from_a("../lib", .Link) == Target.Href("../lib/index.html")
-    assert from_a("#here", .Link) == Target.Href("#here")
+    assert from_a("b%20c.md#top", .Link) == Target.Page { path: "docs/b c.html", href: "b%20c.html#top", anchor: "top" }
+    assert from_a("../README.md", .Link) == Target.Page { path: "index.html", href: "../index.html", anchor: "" }
+    assert from_a("/docs/a.md", .Link) == Target.Page { path: "docs/a.html", href: "a.html", anchor: "" }
+    assert from_a("../lib", .Link) == Target.Page { path: "lib/index.html", href: "../lib/index.html", anchor: "" }
+    assert from_a("#here", .Link) == Target.Page { path: "docs/a.html", href: "#here", anchor: "here" }
 }
 
 test "other repository files link to the pinned revision" {

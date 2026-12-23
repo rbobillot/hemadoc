@@ -174,3 +174,14 @@ test "a refused SVG says why" {
     let site = site_of([("README.md", "# T\n\nHi.\n\n![a](a.svg) ![b](b.svg)"), ("a.svg", text_of(big)), ("b.svg", "<svg onload=x>")], "", [])?
     assert site.checks[0].message.contains("larger than") && site.checks[1].message.contains("could run script")
 }
+
+test "a link to a heading that does not exist is reported" {
+    let site = site_of([
+        ("README.md", "# T\n\nHi. [1](#t) [2](#gone) [3](docs/a.md#caf%C3%A9) [4](docs/a.md#nope) [5](docs/a.md#mine) [6](#top) [7](docs/a.md#) [8](https://x.io/#any) [9](docs/a.md#nope)\n")
+        ("docs/a.md", "# A\n\n## Café\n\n<a name=\"mine\"></a>\n\n[back](../README.md#t)\n")
+    ], "", [])?
+    let missing: Vec<str> = [c.message.clone() for c in site.checks if c.code == "anchor-missing"]
+    assert missing.len() == 2
+    assert missing[0].contains("#gone") && missing[1].contains("docs/a.md#nope")
+    for check in site.checks { if check.code == "anchor-missing" { assert check.page == "index" && check.severity is .Warning } }
+}
