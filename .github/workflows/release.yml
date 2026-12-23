@@ -47,6 +47,7 @@ jobs:
   image:
     needs: release-please
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { os: ubuntu-24.04, arch: amd64 }
@@ -68,7 +69,13 @@ jobs:
       - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
         env:
           TOKEN: ${{ github.token }}
-      - run: docker push "$IMAGE:$TAG"
+      # ghcr often refuses a good image with "unknown blob" or "denied", and takes it later.
+      - run: |
+          for wait in 10 20 40 60; do
+            if docker push "$IMAGE:$TAG"; then exit 0; fi
+            sleep "$wait"
+          done
+          docker push "$IMAGE:$TAG"
   # One name for both processors.
   publish:
     needs: [release-please, image]
