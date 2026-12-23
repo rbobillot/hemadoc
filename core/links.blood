@@ -137,24 +137,6 @@ priv fn declares_utf8(text: str) -> bool {
     !declaration.contains("encoding") || declaration.contains("encoding=\"utf-8\"")
 }
 
-/// The DOCTYPE lines that drawing tools write, in lower case. They name a W3C document, which
-/// browsers don't load, and declare nothing of their own.
-const PLAIN_DOCTYPES: Vec<str> = [
-    "<!doctype svg public \"-//w3c//dtd svg 1.1//en\" \"http://www.w3.org/graphics/svg/1.1/dtd/svg11.dtd\">"
-    "<!doctype svg public \"-//w3c//dtd svg 1.0//en\" \"http://www.w3.org/tr/2001/rec-svg-20010904/dtd/svg10.dtd\">"
-]
-
-/// Whether `text` has no DOCTYPE, or exactly one of the plain ones. Reading a DOCTYPE any looser is
-/// how an attribute list with a script gets in.
-priv fn has_plain_doctype(text: str) -> bool {
-    let .Some(at) = (try std.text.find(text, "<!doctype")).ok() else { return true }
-    if (try std.text.find_from(text, "<!doctype", at + 1)).ok().is_some() { return false }
-    let end = std.text.find_from(text, ">", at) ?? return false
-    let line = std.text.join(std.text.split_whitespace(text[at..end + 1]), " ")
-    for plain in PLAIN_DOCTYPES { if line == plain { return true } }
-    false
-}
-
 /// Whether an SVG file is inert when opened on its own. An `<img>` never runs its scripts, but a
 /// visitor can open the file directly on the site's origin. Doubtful files are refused.
 pub fn is_safe_svg(bytes: [u8]) -> bool {
@@ -164,8 +146,7 @@ pub fn is_safe_svg(bytes: [u8]) -> bool {
     let text = std.text.ascii_lower_str(raw)
     if !declares_utf8(text) { return false }
     // Without the XHTML namespace no prefix can make an HTML element.
-    if !has_plain_doctype(text) { return false }
-    for word in ["1999/xhtml", "javascript", "&#", "<!entity", "<!attlist", "foreignobject", "<?xml-stylesheet", "<iframe", "<embed", "<object", "data:text", "data:application"] {
+    for word in ["1999/xhtml", "javascript", "&#", "<!doctype", "foreignobject", "<?xml-stylesheet", "<iframe", "<embed", "<object", "data:text", "data:application"] {
         if text.contains(word) { return false }
     }
     let at: u64 = 0

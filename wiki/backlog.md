@@ -11,5 +11,6 @@
 - A wasm island in a preset.
 - Versioned docs.
 - Render footnotes. Today their text stays on the page as written.
-- Give raw HTML headings such as `<h2>` an anchor, as GitHub does.
+- Keep both ids of `<a name="x" id="y">`, and the query of `page.md?plain=1#L3`.
+- Publish SVG files with a DOCTYPE by writing a cleaned copy. Graphviz and Inkscape add that line; today such an image is refused, and deleting the line fixes it.
 - Link snippets in a checkout with CRLF line endings. Today the file differs from its commit, so there is no link.

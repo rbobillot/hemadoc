@@ -167,7 +167,7 @@ priv fn output_path(source: str) -> str {
 priv fn block_unsafe_images(mut links: Links, files: Vec<str>) needs { Source } {
     for path in files {
         if extension_of(path) != "svg" { continue }
-        let why: str = try { if is_safe_svg(Source.read(path, MAX_CODE)?) { "" } else { "could run script when opened" } } catch {
+        let why: str = try { if is_safe_svg(Source.read(path, MAX_CODE)?) { "" } else { "could run script when opened: it holds a script, a DOCTYPE line, embedded HTML or an unusual encoding" } } catch {
             SourceError { reason, .. } => "can't be checked: $reason"
         }
         if !why.is_empty() { links.blocked.insert(path.clone(), why) }

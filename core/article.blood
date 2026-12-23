@@ -44,6 +44,8 @@ pub struct Jump { pub page: str, pub anchor: str, pub written: str }
 priv struct Open {
     priv tag: str
     priv raw: bool
+    /// For a raw heading, where its text starts.
+    priv heading_from: Option<u64> = .None
 }
 
 /// Raw HTML may nest this deep; further tags are dropped and their text kept.
@@ -237,9 +239,20 @@ priv fn open_tag(mut w: Writer, tag: str, attributes: str) {
 
 priv fn close_top(mut w: Writer) {
     let last = w.open.len() - 1
+    if w.open[last].heading_from is .Some(from) {
+        // Raw headings get GitHub's anchor too. Their text is only known here, at the end.
+        let label = squeeze(text_of(w.text.view_of()[from..w.text.len()]))
+        if !label.is_empty() { put_anchor(mut w, unique_slug(mut w, label)) }
+    }
     w.out.push_str("</${w.open[last].tag}>")
     if w.open[last].raw { w.raw_depth -= 1 }
     w.open.truncate(last)
+}
+
+/// An empty element that links can lead to.
+priv fn put_anchor(mut w: Writer, id: str) {
+    w.out.push_str("<span id=\"${hemadoc.content.escape(id)}\"></span>")
+    w.ids.push(id.clone())
 }
 
 /// Close the Markdown element `tag`, first closing whatever raw HTML left open inside it.
@@ -381,7 +394,8 @@ priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, co
         if w.title.is_empty() { w.title = label }
         w.titled = true
         // Themes draw the title, so links to it land here.
-        w.out.push_str("<span id=\"${hemadoc.content.escape(id)}\"></span>")
+        put_anchor(mut w, id)
+        keep_ids(mut w, mut inl, links, content)
         return
     }
     let tag: str = "h$level"
@@ -391,6 +405,21 @@ priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, co
     close_tag(mut w, tag)
     w.out.push_byte('\n')
     w.text.push_byte(' ')
+}
+
+/// Keep the ids written inside a lifted title, such as `<a name="top"></a>`, but not what it shows.
+priv fn keep_ids(mut w: Writer, mut inl: md.Inlines, links: Links, content: [u8]) {
+    let depth = w.open.len()
+    let known = w.ids.len()
+    let out = std.mem.replace(mut w.out, std.bytes.Bytes.new())
+    let text = std.mem.replace(mut w.text, std.bytes.Bytes.new())
+    inline_into(mut w, mut inl, links, content)
+    while w.open.len() > depth { close_top(mut w) }
+    w.out = move out
+    w.text = move text
+    let found: Vec<str> = [w.ids[i].clone() for i in known..w.ids.len()]
+    w.ids.truncate(known)
+    for id in found { put_anchor(mut w, id) }
 }
 
 /// GitHub numbers repeated anchors: `x`, `x-1`, `x-2`.
@@ -553,8 +582,9 @@ priv fn link_url(mut w: Writer, links: Links, raw: str, how: Use) -> Option<str>
     match links.resolve(w.source, w.page, raw, how) {
         .Href(url) => .Some(url.clone())
         .Page { path, href, anchor } => {
-            // Browsers take `#` and `#top` as the top of any page.
-            if !anchor.is_empty() && anchor != "top" { w.jumps.push(Jump { page: path.clone(), anchor: anchor.clone(), written: raw.clone() }) }
+            // Browsers cut a text fragment off first, then take `#` and `#top` as the top of any page.
+            let anchor: str = anchor[0..std.text.find(anchor, ":~:") ?? anchor.len()].clone()
+            if !anchor.is_empty() && lower(anchor, 0, anchor.len()) != "top" { w.jumps.push(Jump { page: path.clone(), anchor: anchor.clone(), written: raw.clone() }) }
             .Some(href.clone())
         }
         .Asset { source, href } => {

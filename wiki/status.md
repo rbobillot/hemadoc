@@ -21,7 +21,7 @@ xdg-open dist/site/index.html
 **Decisions to check:**
 
 - Short, ambiguous or edited snippets get no link ([decision 3](decisions/0003-source-links.md)). In a 60-page documentation tree, 3 of 290 snippets were linked.
-- An SVG file that could run script is left out, with a warning. The standard W3C DOCTYPE is accepted.
+- An SVG file that could run script is left out, with a warning. So is any SVG with a DOCTYPE line, which Graphviz and Inkscape write. Deleting that line fixes it.
 - Only `github.com` repositories get source links.
 - A checkout with CRLF line endings gets no snippet links.
 
