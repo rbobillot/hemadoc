@@ -90,3 +90,7 @@ The first run of the site test in Safari showed that a search field there keeps 
 ## [2026-12-23] docs | A way in
 
 The README starts with the Action and Docker before a source build, the sidebar has a reading order, and an image replaces a Mermaid block the site showed as code.
+
+## [2026-12-23] fix | Output names that differ only in Unicode form
+
+`é` as one character or as two is one name on every platform (#53). `folded` normalizes with generated tables.

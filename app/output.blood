@@ -48,7 +48,7 @@ pub fn open_output(root: str) -> Output needs { std.sys.Fs } fails { OutputError
 }
 
 /// Check every path of a site together, before the old one is emptied. Names are compared without
-/// case, so that a site which builds on one system builds on all of them.
+/// case or Unicode form, so that a site which builds on one system builds on all of them.
 pub fn check_paths(paths: Vec<str>) fails { OutputError } {
     let files: Map<str, str> = Map.new()
     files.insert(hemadoc.core.folded(MARKER), MARKER.clone())
@@ -59,7 +59,7 @@ pub fn check_paths(paths: Vec<str>) fails { OutputError } {
         let first: str = files.get(key) ?? ""
         if !first.is_empty() {
             if first == path { fail OutputError { message: "two files would be written to `$path`" } }
-            fail OutputError { message: "`$first` and `$path` differ only in case, and some file systems ignore case" }
+            fail OutputError { message: "`$first` and `$path` differ only in case or in Unicode form, and some file systems ignore both" }
         }
         // The longest name common file systems accept.
         for part in path.split("/") { if part.len() > 255 { fail OutputError { message: "`$path` has a name that is too long" } } }
@@ -73,7 +73,7 @@ pub fn check_paths(paths: Vec<str>) fails { OutputError } {
             let file: str = files.get(hemadoc.core.folded(folder)) ?? ""
             if !file.is_empty() {
                 if file == folder { fail OutputError { message: "`$folder` would be both a file and a folder" } }
-                fail OutputError { message: "`$file` would be a file and `$folder` a folder, and some file systems ignore case" }
+                fail OutputError { message: "`$file` would be a file and `$folder` a folder, and some file systems ignore case and Unicode form" }
             }
         }
     }

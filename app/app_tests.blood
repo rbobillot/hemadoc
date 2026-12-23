@@ -106,7 +106,7 @@ test "colliding output paths are found before anything is written" {
 }
 
 test "output paths that differ only in case collide on every platform" {
-    assert plan_error(["docs/Logo.png", "docs/logo.png"]) == "`docs/Logo.png` and `docs/logo.png` differ only in case, and some file systems ignore case"
+    assert plan_error(["docs/Logo.png", "docs/logo.png"]) == "`docs/Logo.png` and `docs/logo.png` differ only in case or in Unicode form, and some file systems ignore both"
     // What Unicode folds together, not only ASCII.
     for pair in [("É.md", "é.md"), ("straße.png", "STRASSE.png"), ("ﬁ.png", "FI.png"), ("ς.png", "Σ.png")] {
         assert plan_error([pair.0.clone(), pair.1.clone()]).contains("differ only in case")
@@ -114,7 +114,25 @@ test "output paths that differ only in case collide on every platform" {
     // The dotless i and the dotted capital are letters of their own.
     assert plan_error(["ılık.png", "ilik.png"]) == ""
     assert plan_error(["İ.png", "i.png", "I.md", "ı.md"]) == ""
-    assert plan_error(["llms.txt", "LLMS.TXT/a.md"]) == "`llms.txt` would be a file and `LLMS.TXT` a folder, and some file systems ignore case"
-    assert plan_error([".HEMADOC/a.png"]).contains("some file systems ignore case")
+    assert plan_error(["llms.txt", "LLMS.TXT/a.md"]) == "`llms.txt` would be a file and `LLMS.TXT` a folder, and some file systems ignore case and Unicode form"
+    assert plan_error([".HEMADOC/a.png"]).contains("some file systems ignore")
     assert plan_error([".Hemadoc"]).contains("differ only in case")
+}
+
+test "output paths that differ only in Unicode form collide on every platform" {
+    for pair in [
+        ("caf\u{E9}.png", "cafe\u{301}.png")
+        // Two marks, one of them composed, and marks written in the other order.
+        ("\u{1EAD}.png", "\u{E2}\u{323}.png"), ("a\u{302}\u{323}.png", "a\u{323}\u{302}.png")
+        // Korean, with and without a final consonant, and one sign that stands for another.
+        ("\u{D55C}.png", "\u{1112}\u{1161}\u{11AB}.png"), ("\u{AC00}.png", "\u{1100}\u{1161}.png"), ("\u{212B}.png", "\u{C5}.png")
+        // With another case as well.
+        ("CAF\u{C9}.png", "cafe\u{301}.png"), ("\u{130}.png", "I\u{307}.png")
+    ] {
+        assert plan_error([pair.0.clone(), pair.1.clone()]).contains("differ only in case or in Unicode form")
+    }
+    // The order of two marks in the same place shows, so it counts.
+    assert plan_error(["a\u{301}\u{300}.png", "a\u{300}\u{301}.png"]) == ""
+    // Another accent, a ligature or a wide letter is another name.
+    assert plan_error(["\u{E9}.png", "\u{E8}.png", "e.png", "\u{FF25}.png"]) == ""
 }
