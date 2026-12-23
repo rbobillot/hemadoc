@@ -217,7 +217,7 @@ priv fn extra_checks(files: Vec<(str, str)>) -> Vec<str> fails { SourceError, Co
 
 test "check reports a path in the text that does not exist, once per page" {
     let found = extra_checks([("README.md", "# T\n\n`src/a.rs`, `src`, `src/`, `./src/a.rs`, `src/gone.rs`, `src/gone.rs`, `src/old/`, `src/a.rs#L3`.\n"), ("src/a.rs", "x")])?
-    assert std.text.join(found, "|") == "path-missing index `src/gone.rs` is not in the repository|path-missing index `src/old/` is not in the repository"
+    assert std.text.join(found, "|") == "path-missing index `src/gone.rs` is not a tracked file or folder|path-missing index `src/old/` is not a tracked file or folder"
 }
 
 test "check does not take other code for a path" {
@@ -227,7 +227,7 @@ test "check does not take other code for a path" {
 
 test "a path can start from the folder of its page" {
     let files: Vec<(str, str)> = [("README.md", "# T\n\n[a](docs/a.md)\n"), ("docs/a.md", "# A\n\n`src/a.rs` `src/b.rs` `src/c.rs`\n"), ("src/a.rs", "x"), ("docs/src/b.rs", "x")]
-    assert std.text.join(extra_checks(files)?, "|") == "path-missing docs/a `src/c.rs` is not in the repository"
+    assert std.text.join(extra_checks(files)?, "|") == "path-missing docs/a `src/c.rs` is not a tracked file or folder"
 }
 
 test "check names pages nobody links to, and titles used twice" {

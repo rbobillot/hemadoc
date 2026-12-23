@@ -161,11 +161,13 @@ priv fn Links.own_page(links: Links, page: str, url: str) -> Option<Target> {
     let refs: Vec<str> = if links.repository.revision.is_empty() { [] } else { [links.repository.revision.clone()] }
     // A tag can hold a slash, so refs are compared as text, the built one first: it can be `main/x`.
     for ref in CURRENT_REFS { refs.push(ref.clone()) }
-    let written: str = ""
-    for ref in refs { if written.is_empty() && rest.starts_with("$ref/") { written = rest[ref.len() + 1..rest.len()].clone() } }
-    let .Some(path) = resolve_in_repo("", decode_url_path(written)) else { return .None }
-    if path.is_empty() { return .None }
-    links.page_at(page, path, fragment)
+    for ref in refs {
+        if !rest.starts_with("$ref/") { continue }
+        let .Some(path) = resolve_in_repo("", decode_url_path(rest[ref.len() + 1..rest.len()])) else { continue }
+        if path.is_empty() { continue }
+        if links.page_at(page, path, fragment) is .Some(target) { return .Some(target) }
+    }
+    .None
 }
 
 @inline

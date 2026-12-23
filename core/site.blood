@@ -240,7 +240,7 @@ priv fn check_paths_in_text(chosen: Vec<Chosen>, articles: Vec<Article>, links: 
             let beside = resolve_in_repo(dir_of(chosen[i].source), written) ?? path.clone()
             if links.holds(path) || links.holds(beside) { continue }
             told.insert(written.clone(), ())
-            checks.push(hemadoc.content.Check { severity: .Info, code: "path-missing", page: page_id(chosen[i].output), message: "`${shorten(written, 120)}` is not in the repository" })
+            checks.push(hemadoc.content.Check { severity: .Info, code: "path-missing", page: page_id(chosen[i].output), message: "`${shorten(written, 120)}` is not a tracked file or folder" })
         }
     }
 }

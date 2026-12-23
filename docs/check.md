@@ -9,8 +9,8 @@ It reads the repository the way a build does, and reports what the files can pro
 
 | Code | Level | Meaning |
 |---|---|---|
-| `link-missing` | warning | A link or image leads to nothing in the repository or the pinned revision |
-| `link-unsafe` | warning | An address of a kind that is not allowed, such as `javascript:` |
+| `link-missing` | warning | A link or image leads to nothing in the repository or the pinned revision, or no GitHub repository is known for it |
+| `link-unsafe` | warning | An address of a kind that is not allowed, such as `javascript:`, or a file that is not a supported image |
 | `image-unsafe` | warning | An SVG that could run script |
 | `anchor-missing` | warning | The page exists, the heading does not |
 | `page-skipped` | warning | A document can't become a page |
@@ -18,7 +18,7 @@ It reads the repository the way a build does, and reports what the files can pro
 | `snippet-unlinked` | info | A code block has no source link, and why |
 | `file-unsearched` | info | A file was not compared with the snippets |
 | `description-missing` | info | The site has no introduction |
-| `path-missing` | info, check only | Inline code names a path that is not in the repository. It can be a mistake, a generated file or an example |
+| `path-missing` | info, check only | Inline code names a path that is not tracked. It can be a mistake, or a generated file, a symbolic link, a submodule or an example |
 | `page-unlinked` | info, check only | No other page links to this one |
 | `title-repeated` | info, check only | Another page has the same title |
 
@@ -38,4 +38,4 @@ hemadoc check --config wiki/hemadoc.toml
 
 ## In CI
 
-`--format github` shows each line next to its file in a pull request, and `--format json` is for other tools: `pages`, `warnings` and `checks`, each with `severity`, `code`, `source` and `message`.
+`--format github` writes annotations for a pull request, next to the document when the line is about one. GitHub limits how many it shows. `--format json` is for other tools: `pages`, `warnings` and `checks`, each with `severity`, `code`, `source` and `message`.
