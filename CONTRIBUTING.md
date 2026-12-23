@@ -13,6 +13,8 @@ scripts/gate
 
 The gate uses Chromium. To run the site test in Firefox too, build the binary and run `HEMADOC_BROWSER=firefox scripts/test-site.mjs dist/hemadoc`.
 
+CI runs the gate on Linux x86-64, Linux arm64 and macOS with Apple silicon. On macOS, also install `lld` and `coreutils` with Homebrew. Blood has no build for Intel Macs.
+
 If a link step reports `TLS definition ... mismatches`, set `BLOOD_CPU=generic`.
 
 ## Layout
@@ -26,7 +28,7 @@ If a link step reports `TLS definition ... mismatches`, set `BLOOD_CPU=generic`.
 | `scripts/` | The gate and its parts | |
 | `wiki/` | Decisions, lessons, status | |
 
-The compiler enforces the third column through each folder's `package.blood`.
+Each folder declares the third column in its `package.blood`. Blood does not enforce it yet, so `scripts/test-boundaries.mjs` does.
 
 ## Work on a change
 
