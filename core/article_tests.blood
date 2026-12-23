@@ -85,7 +85,7 @@ test "raw HTML can't break out of its container" {
 /// Whether `markup` holds a tag or attribute that could run script.
 priv fn is_inert(markup: str) -> bool {
     let low = std.text.ascii_lower_str(markup)
-    for word in ["<script", "<style", "<iframe", "<object", "<embed", "<svg", "<math", "<form", "<base", "<meta", "<link", " onerror", " onload", " onclick", " style=", "href=\"javascript", "href=\"data", "src=\"data", "src=\"javascript", "href=\"vbscript"] {
+    for word in ["<script", "<style", "<iframe", "<object", "<embed", "<svg", "<math", "<form", "<base", "<meta", "<link", " onerror", " onload", " onclick", " style=", "=\"javascript", "=\"data", "=\"vbscript"] {
         if low.contains(word) { return false }
     }
     true
@@ -103,6 +103,7 @@ test "script injection fails in every form" {
         "<form action=x><button>go</button></form>", "<link rel=stylesheet href=x>", "<style>*{}</style>", "<!--><script>alert(1)</script>-->"
         "<details ontoggle=alert(1) open>", "<source srcset=\"javascript:x 1x\">", "```\"><script>\nx\n```", "`</code><script>`"
         "[x]: javascript:alert(1)\n\n[x]", "<https://x.io/\"onclick=alert(1)>", "[a](https://x.io \"\\\" onclick=alert(1) \\\"\")"
+        "<q cite=\"javascript:alert(1)\">x</q>", "<ins cite=\"data:text/html,x\">x</ins>"
         "<img alt=\"\"onerror=\"x\" src=\"img/x.png\">", "<scr<script>ipt>alert(1)</script>", "<textarea></textarea><script>x</script>"
     ]
     for markdown in hostile {
@@ -222,6 +223,13 @@ test "hostile repetition takes linear time" {
     for n in 0..100_000 { attributes.push_str(" a$n") }
     attributes.push_str(">x</p>\n")
     assert article(text_of(attributes)).html.contains("x")
+}
+
+test "a tag keeps its first 64 attributes" {
+    let filler = std.bytes.Bytes.new()
+    for n in 0..63 { filler.push_str(" a$n") }
+    assert html("<p${text_of(filler)} align=\"center\">x</p>").contains("align")
+    assert !html("<p${text_of(filler)} b align=\"center\">x</p>").contains("align")
 }
 
 test "a title inside raw HTML leaves the page whole" {

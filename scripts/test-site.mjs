@@ -102,6 +102,15 @@ for (const look of ['grove-green', 'paper-green']) for (const width of [320, 390
   await tab.close()
 })
 
+// The page's policy is a second wall: script that got into the markup anyway must not run.
+// It has its own tab, because the browser reports what it blocks as an error.
+part(async () => {
+  const tab = await browser.tab({ width: 1280, height: 800 })
+  await tab.open(base + 'index.html')
+  check('policy: an injected script does not run', await tab.evaluate(`const s = document.createElement('script'); s.textContent = 'window.injected = 1'; document.body.append(s); const b = document.createElement('button'); b.setAttribute('onclick', 'window.injected = 1'); document.body.append(b); b.click(); return typeof window.injected`) === 'undefined')
+  await tab.close()
+})
+
 part(async () => {
   const tab = await browser.tab({ width: 1280, height: 800 })
   await tab.open(base + 'docs/hostile.html')
@@ -141,7 +150,7 @@ part(async () => {
   await tab.type('valve')
   await wait(tab, `document.querySelector('.search li a[data-active]')`)
   await tab.key('Enter', 'Enter', 13, '\r')
-  check('search: Enter opens the result at its heading', await wait(tab, `location.href.endsWith('docs/guide.html#the-valve')`), await tab.evaluate('return location.href'))
+  check('search: Enter opens the result at its heading', await wait(tab, `location.href.endsWith('docs/guide.html#the-valve') && document.readyState === 'complete'`), await tab.evaluate('return location.href'))
   await tab.evaluate(`document.getElementById('hd:find').click()`)
   await wait(tab, `document.querySelector('dialog').open`)
   await tab.key('Escape', 'Escape', 27)

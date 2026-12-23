@@ -72,6 +72,14 @@ test "missing and escaping targets are refused" {
     assert code_of(from_a("%2e%2e/%2e%2e/etc/passwd", .Link)) == "link-missing"
 }
 
+test "a control character spoils an allowed URL" {
+    assert from_a("https://x.io/ab", .Link) == Target.Href("https://x.io/ab")
+    for raw in ["https://x.io/a\u{1}b", "https://x.io/a\nb", "https://x.io/a\u{7F}b", "b%20c.md#a\tb"] {
+        assert code_of(from_a(raw, .Link)) == "link-unsafe"
+        assert code_of(from_a(raw, .Image)) == "link-unsafe"
+    }
+}
+
 test "script-carrying URLs are refused in every spelling" {
     for raw in ["javascript:alert(1)", " JaVaScRiPt:alert(1)", "java\nscript:alert(1)", "java\tscript:x", "data:text/html,x", "vbscript:x", "//evil.example", "\\\\evil", "file:///etc/passwd", "\u{1}javascript:x"] {
         assert code_of(from_a(raw, .Link)) == "link-unsafe"
