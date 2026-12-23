@@ -31,3 +31,7 @@ Links to missing headings are reported. Sites over 300 pages have a short sideba
 ## [2026-12-23] build | Full GitHub links to own documents open the page
 
 Only for refs that mean the current version. A tag, a line or a file that is not a page stays on GitHub.
+
+## [2026-12-23] build | `hemadoc check`
+
+The report without a site, as text, JSON or annotations, with three more hints. In the Blood repository none of the 13 missing paths was a wrong document, so that check is only a hint. The gate checks this wiki with `wiki/hemadoc.toml`.

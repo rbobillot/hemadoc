@@ -36,7 +36,7 @@ page = "docs/noise.md"
 
 ## Links between documents
 
-A link to a document that is on the site opens its page. So does its full GitHub address on `main`, `master`, `HEAD`, or the tag or commit being built. Links to another version, to a line or to other files open GitHub.
+A link to a document that is on the site opens its page. So does its full GitHub address on `main`, `master`, `HEAD`, or the tag or commit being built. Full addresses with another version or a line open GitHub, and so do links to other files.
 
 ## Source links
 
