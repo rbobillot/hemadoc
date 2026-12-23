@@ -21,11 +21,11 @@ priv fn code_of(target: Target) -> str {
 }
 
 test "links to Markdown become links to pages" {
-    assert from_a("b%20c.md#top", .Link) == Target.Href("b%20c.html#top")
-    assert from_a("../README.md", .Link) == Target.Href("../index.html")
-    assert from_a("/docs/a.md", .Link) == Target.Href("a.html")
-    assert from_a("../lib", .Link) == Target.Href("../lib/index.html")
-    assert from_a("#here", .Link) == Target.Href("#here")
+    assert from_a("b%20c.md#top", .Link) == Target.Page { path: "docs/b c.html", href: "b%20c.html#top", anchor: "top" }
+    assert from_a("../README.md", .Link) == Target.Page { path: "index.html", href: "../index.html", anchor: "" }
+    assert from_a("/docs/a.md", .Link) == Target.Page { path: "docs/a.html", href: "a.html", anchor: "" }
+    assert from_a("../lib", .Link) == Target.Page { path: "lib/index.html", href: "../lib/index.html", anchor: "" }
+    assert from_a("#here", .Link) == Target.Page { path: "docs/a.html", href: "#here", anchor: "here" }
 }
 
 test "other repository files link to the pinned revision" {
@@ -65,15 +65,11 @@ test "only inert SVG is published" {
         assert !is_safe_svg(bad)
     }
     assert !is_safe_svg(b"\xff\xfe<\x00s\x00")
-    // Graphviz and Inkscape write this line. Anything else about a DOCTYPE stays refused.
-    assert is_safe_svg("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\"\n \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n<svg/>")
-    assert !is_safe_svg("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"x\" [<!ATTLIST svg a CDATA \"b\">]><svg/>")
-    assert !is_safe_svg("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"https://evil.example/a.dtd\"><svg/>")
-    assert !is_safe_svg("<!DOCTYPE html><svg/>")
-    // A `>` inside a quoted name once hid an attribute list that adds `onload`.
-    assert !is_safe_svg("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" '\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">' [<!ATTLIST svg onload CDATA \"x\">]><svg/>")
-    assert !is_safe_svg("<!DOCTYPE svg [<!ATTLIST svg onload CDATA \"x\">]><svg/>")
-    assert is_safe_svg("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.0//EN\" \"http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd\"><svg/>")
+    // Even the standard DOCTYPE: with it, browsers skip unknown entities instead of failing, so
+    // `java&z;script:` becomes a working URL. It can also hide an attribute list.
+    for rest in ["><svg/>", "><svg><a href=\"java&z;script:x\"/></svg>", " [<!ATTLIST svg onload CDATA \"x\">]><svg/>"] {
+        assert !is_safe_svg("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\"$rest")
+    }
     // HTML elements under any prefix need the XHTML namespace.
     assert !is_safe_svg("<svg xmlns:h=\"http://www.w3.org/1999/xhtml\"><h:iframe srcdoc=\"x\"/></svg>")
     // Encodings in which other bytes spell a tag: UTF-16 without a mark, and ISO-2022-JP.

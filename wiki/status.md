@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-23, 01:35.
+Updated 2026-12-23, 01:38.
 
 **Works.** A repository becomes a themed site with search, navigation and links from snippets to source. There are two presets, a JavaScript theme example, a Docker image, an action definition and a GitHub Pages recipe. M0 to M5 are done, without the stretch items.
 
@@ -21,7 +21,7 @@ xdg-open dist/site/index.html
 **Decisions to check:**
 
 - Short, ambiguous or edited snippets get no link ([decision 3](decisions/0003-source-links.md)). In a 60-page documentation tree, 3 of 290 snippets were linked.
-- An SVG file that could run script is left out, with a warning. The standard W3C DOCTYPE is accepted.
+- An SVG file that could run script is left out, with a warning. So is any SVG with a DOCTYPE line, which Graphviz and Inkscape write. Deleting that line fixes it.
 - Only `github.com` repositories get source links.
 - A checkout with CRLF line endings gets no snippet links.
 
@@ -31,6 +31,6 @@ xdg-open dist/site/index.html
 
 1. Run the action in a test repository, then decide on a first release.
 2. Share the sidebar between pages, so that large sites stay small.
-3. Report links to a `#heading` that does not exist.
+3. A logo and custom CSS for the built-in presets.
 
 The rest is in the [backlog](backlog.md).

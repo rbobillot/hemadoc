@@ -174,3 +174,22 @@ test "a refused SVG says why" {
     let site = site_of([("README.md", "# T\n\nHi.\n\n![a](a.svg) ![b](b.svg)"), ("a.svg", text_of(big)), ("b.svg", "<svg onload=x>")], "", [])?
     assert site.checks[0].message.contains("larger than") && site.checks[1].message.contains("could run script")
 }
+
+test "a link to a heading that does not exist is reported" {
+    let site = site_of([
+        ("README.md", "# T\n\nHi. [1](#t) [2](#gone) [3](docs/a.md#caf%C3%A9) [4](docs/a.md#nope) [5](docs/a.md#mine) [6](#top) [7](docs/a.md#) [8](https://x.io/#any) [9](docs/a.md#nope)\n")
+        ("docs/a.md", "# A\n\n## Café\n\n<a name=\"mine\"></a>\n\n[back](../README.md#t)\n")
+    ], "", [])?
+    let missing: Vec<str> = [c.message.clone() for c in site.checks if c.code == "anchor-missing"]
+    assert missing.len() == 2
+    assert missing[0].contains("#gone") && missing[1].contains("docs/a.md#nope")
+    for check in site.checks { if check.code == "anchor-missing" { assert check.page == "index" && check.severity is .Warning } }
+}
+
+test "ids an author can link to reach the page" {
+    let site = site_of([("README.md", "# <a name=\"readme-top\"></a>My <b>Pump</b>\n\nHi.\n\n<h2 align=\"center\">Raw Name</h2>\n\n## Raw name\n\n<a id=\"c++\"></a><a id=\"ns:fn\"></a><a id=\"hd:search\"></a>\n\n[1](#readme-top) [2](#raw-name) [3](#raw-name-1) [4](#c++) [5](#ns:fn) [6](#TOP) [7](#raw-name:~:text=hello) [8](#:~:text=x)\n")], "", [])?
+    let missing: Vec<str> = [c.message.clone() for c in site.checks if c.code == "anchor-missing"]
+    assert missing.is_empty()
+    assert site.title == "My Pump" && !site.pages[0].html.contains("Pump") && !site.pages[0].html.contains("hd:search")
+    assert site.pages[0].html.contains("Raw Name<span id=\"raw-name\"></span></h2>")
+}

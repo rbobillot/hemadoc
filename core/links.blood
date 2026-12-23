@@ -23,6 +23,8 @@ pub enum Use { Link, Image }
 pub enum Target {
     /// Use this URL.
     Href(str)
+    /// Use this URL, which leads to an element of a page of the site. An empty `anchor` is its top.
+    Page { path: str, href: str, anchor: str }
     /// Publish this repository file, then use the URL.
     Asset { source: str, href: str }
     /// Show the text without a link, and report why.
@@ -87,7 +89,7 @@ pub fn Links.resolve(links: Links, source: str, page: str, raw: str, how: Use) -
     }
     if url.starts_with("//") || url.starts_with("\\") { return .Refused { code: "link-unsafe", reason: "the URL has no scheme" } }
     if url.is_empty() { return .Refused { code: "link-missing", reason: "the URL is empty" } }
-    if url.starts_with("#") { return .Href(url) }
+    if url.starts_with("#") { return .Page { path: page.clone(), href: url.clone(), anchor: decode_url_path(url[1..url.len()]) } }
 
     let cut = min_of(std.text.find(url, "#") ?? url.len(), std.text.find(url, "?") ?? url.len())
     let hash = std.text.find(url, "#") ?? url.len()
@@ -103,12 +105,13 @@ pub fn Links.resolve(links: Links, source: str, page: str, raw: str, how: Use) -
         let href = hemadoc.content.relative_url(page, path)
         return .Asset { source: path, href }
     }
-    if links.pages.get_view_str(path) is .Some(output) { return .Href("${hemadoc.content.relative_url(page, output)}$fragment") }
+    let anchor = if fragment.is_empty() { "" } else { decode_url_path(fragment[1..fragment.len()]) }
+    if links.pages.get_cloned_str(path) is .Some(output) { return .Page { href: "${hemadoc.content.relative_url(page, output)}$fragment", path: output, anchor } }
     let is_directory = links.directories.contains_str(path)
     if is_directory {
         for index in ["README.md", "readme.md", "Readme.md", "README.markdown", "readme.markdown", "index.md"] {
             let inside = if path.is_empty() { index.clone() } else { "$path/$index" }
-            if links.pages.get_view_str(inside) is .Some(output) { return .Href("${hemadoc.content.relative_url(page, output)}$fragment") }
+            if links.pages.get_cloned_str(inside) is .Some(output) { return .Page { href: "${hemadoc.content.relative_url(page, output)}$fragment", path: output, anchor } }
         }
     }
     if !is_directory && !links.files.contains_str(path) {
@@ -134,24 +137,6 @@ priv fn declares_utf8(text: str) -> bool {
     !declaration.contains("encoding") || declaration.contains("encoding=\"utf-8\"")
 }
 
-/// The DOCTYPE lines that drawing tools write, in lower case. They name a W3C document, which
-/// browsers don't load, and declare nothing of their own.
-const PLAIN_DOCTYPES: Vec<str> = [
-    "<!doctype svg public \"-//w3c//dtd svg 1.1//en\" \"http://www.w3.org/graphics/svg/1.1/dtd/svg11.dtd\">"
-    "<!doctype svg public \"-//w3c//dtd svg 1.0//en\" \"http://www.w3.org/tr/2001/rec-svg-20010904/dtd/svg10.dtd\">"
-]
-
-/// Whether `text` has no DOCTYPE, or exactly one of the plain ones. Reading a DOCTYPE any looser is
-/// how an attribute list with a script gets in.
-priv fn has_plain_doctype(text: str) -> bool {
-    let .Some(at) = (try std.text.find(text, "<!doctype")).ok() else { return true }
-    if (try std.text.find_from(text, "<!doctype", at + 1)).ok().is_some() { return false }
-    let end = std.text.find_from(text, ">", at) ?? return false
-    let line = std.text.join(std.text.split_whitespace(text[at..end + 1]), " ")
-    for plain in PLAIN_DOCTYPES { if line == plain { return true } }
-    false
-}
-
 /// Whether an SVG file is inert when opened on its own. An `<img>` never runs its scripts, but a
 /// visitor can open the file directly on the site's origin. Doubtful files are refused.
 pub fn is_safe_svg(bytes: [u8]) -> bool {
@@ -161,8 +146,7 @@ pub fn is_safe_svg(bytes: [u8]) -> bool {
     let text = std.text.ascii_lower_str(raw)
     if !declares_utf8(text) { return false }
     // Without the XHTML namespace no prefix can make an HTML element.
-    if !has_plain_doctype(text) { return false }
-    for word in ["1999/xhtml", "javascript", "&#", "<!entity", "<!attlist", "foreignobject", "<?xml-stylesheet", "<iframe", "<embed", "<object", "data:text", "data:application"] {
+    for word in ["1999/xhtml", "javascript", "&#", "<!doctype", "foreignobject", "<?xml-stylesheet", "<iframe", "<embed", "<object", "data:text", "data:application"] {
         if text.contains(word) { return false }
     }
     let at: u64 = 0

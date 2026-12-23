@@ -34,6 +34,7 @@ pub fn build_site(config: Config, move repository: hemadoc.content.Repository, g
         articles.push(render_article(text, page.source, page.output, links, key))
     }
 
+    check_anchors(chosen, articles, key, mut checks)
     let snippets = link_snippets(config, repository, files, chosen, articles, key, mut checks)?
     let pages: Vec<hemadoc.content.Page> = []
     let images: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
@@ -166,10 +167,29 @@ priv fn output_path(source: str) -> str {
 priv fn block_unsafe_images(mut links: Links, files: Vec<str>) needs { Source } {
     for path in files {
         if extension_of(path) != "svg" { continue }
-        let why: str = try { if is_safe_svg(Source.read(path, MAX_CODE)?) { "" } else { "could run script when opened" } } catch {
+        let why: str = try { if is_safe_svg(Source.read(path, MAX_CODE)?) { "" } else { "could run script when opened: it holds a script, a DOCTYPE line, embedded HTML or an unusual encoding" } } catch {
             SourceError { reason, .. } => "can't be checked: $reason"
         }
         if !why.is_empty() { links.blocked.insert(path.clone(), why) }
+    }
+}
+
+/// Report links to a heading or id that their page does not have, once per page and target.
+priv fn check_anchors(chosen: Vec<Chosen>, articles: Vec<Article>, key: std.crypto.SipKey, mut checks: Vec<hemadoc.content.Check>) {
+    // A space can't be in an id, so `path id` is a clear key.
+    let known: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+    for i in 0..chosen.len() {
+        for heading in articles[i].headings { known.insert("${heading.id} ${chosen[i].output}", ()) }
+        for id in articles[i].ids { known.insert("$id ${chosen[i].output}", ()) }
+    }
+    for i in 0..chosen.len() {
+        let told: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+        for jump in articles[i].jumps {
+            let target = "${jump.anchor} ${jump.page}"
+            if known.contains_str(target) || told.contains_str(target) { continue }
+            told.insert(target, ())
+            checks.push(hemadoc.content.Check { severity: .Warning, code: "anchor-missing", page: page_id(chosen[i].output), message: "`${shorten(jump.written, 120)}`: that page has no such heading" })
+        }
     }
 }
 
