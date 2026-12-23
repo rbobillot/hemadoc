@@ -21,4 +21,4 @@ checked: 7bd4d5f
 - Read every named character reference in raw HTML headings (`&mdash;`, `&nbsp;`), for the anchor and for search.
 - Write an id once when an author puts `<a name="x">` above a heading with the same name.
 - Links inside links: `<a href="x">p [q](y) r</a>` writes one link inside another, and an autolink in bold text inside a link drops the bold and the link after it. Rare, and the tags stay balanced.
-- An image under `.github/` or another dot folder is missing on GitHub Pages. hemadoc copies it to the same path, and `actions/upload-pages-artifact` v5 always leaves out `.github`, and other dot names unless `include-hidden-files` is set (read in its `action.yml`; not tried with a deployment). The skill warns. A fix would publish such files under another name.
+- A page that `include` takes from a dot folder is missing on GitHub Pages, whose upload action leaves such names out. Images are published under `dot-` instead (`asset_path`). Pages would need the same for their Markdown copy, whose path is the source path in the contract.

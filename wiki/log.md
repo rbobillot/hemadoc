@@ -90,3 +90,7 @@ The first run of the site test in Safari showed that a search field there keeps 
 ## [2026-12-23] docs | A way in
 
 The README starts with the Action and Docker before a source build, the sidebar has a reading order, and an image replaces a Mermaid block the site showed as code.
+
+## [2026-12-23] fix | Images of dot folders on GitHub Pages
+
+An image, logo or stylesheet below a dot name is published under `dot-` (#46), because the upload action of the Pages recipe leaves dot names out. The test removes what that action leaves out.
