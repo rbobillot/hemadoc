@@ -111,7 +111,8 @@ for (const span of spans) {
 }
 
 // Why a snippet has no link, quoted from the report.
-const reasons = read('wiki/report.md')
+const core = read('core/site.blood') + read('core/snippets.blood')
+const reasons = core.replaceAll('$MIN_LINES', core.match(/const MIN_LINES: \w+ = (\d+)/)[1])
 for (const [, reason] of skill.matchAll(/^ +- "([^"]+)":/gm)) if (!reasons.includes(reason)) problems.push(`the report has no reason "${reason}"`)
 
 // The documentation it sends the reader to, headings included.
