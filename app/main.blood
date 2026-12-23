@@ -47,6 +47,7 @@ pub struct Request {
 
 priv struct Loaded {
     priv checkout: Checkout
+    priv config: str
     priv site: hemadoc.content.Site
 }
 
@@ -88,7 +89,7 @@ pub fn load(request: Request) -> Loaded needs { std.sys.Env, std.sys.Fs, std.sys
         let site = provide { hemadoc.core.Source.Git(checkout) } {
             hemadoc.core.build_site(config, repository, "hemadoc $VERSION", key)?
         }
-        Loaded { checkout, site }
+        Loaded { checkout, config: request.config.clone(), site }
     } catch {
         CheckoutError { message } => fail Failure { message }
         hemadoc.core.ConfigError { message } => fail Failure { message: "${request.config}: $message" }
@@ -192,7 +193,11 @@ priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails 
     check_paths(paths)?
     for asset in loaded.site.assets { let _ = check_tracked(loaded.checkout.root, asset.source, hemadoc.core.MAX_IMAGE)? }
     let sources: Vec<str> = [asset.source.clone() for asset in loaded.site.assets]
-    for page in loaded.site.pages { sources.push(page.source.clone()) }
+    sources.push(loaded.config.clone())
+    for page in loaded.site.pages {
+        sources.push(page.source.clone())
+        for snippet in page.snippets { if snippet.source is .Some(source) { sources.push(source.path.clone()) } }
+    }
     check_sources(loaded.checkout.root, sources, root)?
     let out = open_output(root)?
     out.write("content.json", hemadoc.content.encode(loaded.site))?

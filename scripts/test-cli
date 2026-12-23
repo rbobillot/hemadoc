@@ -20,7 +20,8 @@ fails() {
   if "$hemadoc" "$@" >"$work/log" 2>&1; then die "should fail: $*"; fi
   has "$work/log" "$want"
 }
-save() { git -C "$repo" add -A && git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm "$1"; }
+commit() { git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm "$1"; }
+save() { git -C "$repo" add -A && commit "$1"; }
 
 repo=$work/repo
 mkdir -p "$repo/src" "$repo/docs"
@@ -151,6 +152,10 @@ ln -s "$work/mine" "$work/site/away"
 [ ! -e "$work/site/stale.html" ] || die "a stale page survived"; ok
 [ -f "$work/mine/file" ] || die "emptying the output followed a link"; ok
 
+# The same input gives the same bytes.
+"$hemadoc" build --root "$repo" --out "$work/again" >/dev/null 2>&1
+diff -r "$work/site" "$work/again" >"$work/log" || die "two builds differ"; ok
+
 # A file the site is made from is never emptied with the old output, however the folder is named.
 "$hemadoc" build --root "$repo" --out "$repo/docs/out" >/dev/null 2>&1
 printf 'a{}' >"$repo/docs/out/own.css" && printf '# In\n' >"$repo/docs/out/in.md"
@@ -161,14 +166,25 @@ fails "holds \`docs/out/own.css\`" build --root "$repo" --out "$work/alias/../do
 git -C "$repo" rm -q --cached docs/out/own.css && git -C "$repo" add -f docs/out/in.md && printf 'title = "Named"\n' >"$repo/hemadoc.toml"
 fails "holds \`docs/out/in.md\`" build --root "$repo" --out "$repo/docs/out"
 [ -f "$repo/docs/out/in.md" ] || die "a build deleted a page"; ok
+git -C "$repo" rm -q --cached docs/out/in.md
+# Nor is the configuration, a linked code file, or the repository itself.
+printf 'title = "Out"\n' >"$repo/docs/out/own.toml" && git -C "$repo" add -f docs/out/own.toml
+fails "holds \`docs/out/own.toml\`" build --root "$repo" --out "$repo/docs/out" --config docs/out/own.toml
+git -C "$repo" rm -q --cached docs/out/own.toml
+printf 'x1();\nx2();\nx3();\n' >"$repo/docs/out/x.js" && printf '# Q\n\n```js\nx1();\nx2();\nx3();\n```\n' >"$repo/docs/q.md"
+git -C "$repo" add -f docs/out/x.js docs/q.md && commit quote
+fails "holds \`docs/out/x.js\`" build --root "$repo" --out "$repo/docs/out"
+git -C "$repo" rm -q --cached docs/out/x.js && git -C "$repo" rm -q docs/q.md && commit unquote
+mkdir -p "$work/above/in" && git clone -q "$repo" "$work/above/in/repo" && touch "$work/above/.hemadoc" "$work/above/in/.hemadoc" "$work/above/in/repo/.hemadoc"
+printf 'title = "Above"\n' >"$work/above/in/repo/hemadoc.toml"
+for out in "$work/above" "$work/above/in" "$work/above/in/repo"; do
+  fails "holds the repository" build --root "$work/above/in/repo" --out "$out"
+  [ -d "$work/above/in/repo/.git" ] || die "a build deleted the repository"; ok
+done
 # Committed output is not a source: it is replaced as usual.
-git -C "$repo" rm -q --cached docs/out/in.md && git -C "$repo" add -f docs/out/index.html
+git -C "$repo" add -f docs/out/index.html
 "$hemadoc" build --root "$repo" --out "$repo/docs/out" >"$work/log" 2>&1 || die "$(cat "$work/log")"; ok
-git -C "$repo" rm -rq --cached docs/out && mv "$repo/docs/out" "$work/moved"
-
-# The same input gives the same bytes.
-"$hemadoc" build --root "$repo" --out "$work/again" >/dev/null 2>&1
-diff -r "$work/site" "$work/again" >"$work/log" || die "two builds differ"; ok
+git -C "$repo" rm -rq --cached --force docs/out && mv "$repo/docs/out" "$work/moved"
 
 # A collision is found before the old site is emptied, and messages stay on one line.
 mkdir "$repo/docs/x.html" && printf '# X\n' >"$repo/docs/x.md" && printf '# Y\n' >"$repo/docs/x.html/y.md"
