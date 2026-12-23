@@ -35,7 +35,7 @@ A mapping in `hemadoc.toml` that no longer holds is an error, here and in a buil
 - History is read along the first parent: a merged branch is one change, made at the merge.
 - A page that differs from the commit is being written, so nothing is said about it.
 
-`history-unchecked` counts the pages that got no answer: the clone is shallow or partial, or the page's last change is more than 2,000 commits back. In GitHub Actions, give `actions/checkout` the history with `fetch-depth: 0`.
+`history-unchecked` counts the pages that got no answer, and says why: the clone is shallow or partial, a git object is damaged or can't be read, or the page's last change is out of reach. One run goes back 2,000 commits at most, and stops earlier after 100 MB of folder listings. In GitHub Actions, give `actions/checkout` the history with `fetch-depth: 0`.
 
 ## Folders outside the site
 

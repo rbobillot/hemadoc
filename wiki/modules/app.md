@@ -22,7 +22,7 @@ Owns every side effect. `app/app_tests.blood` tests what works in memory; `scrip
 Answers `history` of the `Source` service, for `hemadoc check` alone.
 
 - It walks first parents from the pinned commit until it finds the last change of each page that uses code, then compares that commit's blobs with the pinned ones. Changed and changed back is no change.
-- **A page whose last change it does not reach gets no hint**, only a count: a shallow or partial clone, or more than `MAX_COMMITS`. An error here never fails the check, unlike the reading above, because a hint is not worth it.
+- **A page whose last change it does not reach gets no hint**, only a count: a shallow or partial clone, more than `MAX_COMMITS`, or more than `MAX_TREE_BYTES` of tree entries. The second matters when old trees are far larger than today's files. An error here never fails the check, unlike the reading above, because a hint is not worth it.
 - It opens only the folders of wanted files, and keeps them between commits. Do not replace this with `diff_trees`, which walks everything a tree names: a small repository can name a huge one.
 
 ## Writing: `app/output.blood`

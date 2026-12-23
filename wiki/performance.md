@@ -32,3 +32,5 @@ Measured 2026-12-23 on an Apple silicon Mac, `/usr/bin/time`, three runs, with `
 | hemadoc | 10 | 0.03 s |
 | rust-analyzer, 37 pages | 13,180 | 0.59 s |
 | rust-analyzer, one page last changed 3,736 commits back, so the walk stops at 2,000 | 13,180 | 0.50 to 0.53 s |
+
+A limit on commits does not bound their size. With root trees of 200,000 entries in 2,000 old commits, one run took 0.37 s and 297 MB (one measurement), stopped by `MAX_TREE_BYTES`. A reviewer measured 21 s and 620 MB on the same shape before that limit.

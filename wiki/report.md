@@ -26,7 +26,7 @@ The list, with levels and meanings, is in [docs/check.md](../docs/check.md). Wha
 | `file-unsearched` | `link_snippets` | Over 1 MB, not UTF-8, or unreadable. A binary file (with a NUL byte) is skipped without a word |
 | `path-missing` | `check_paths_in_text` | Only with `hemadoc check`. Often not a mistake, so it is a hint |
 | `page-unlinked`, `title-repeated` | `check_reach` | Only with `hemadoc check` |
-| `code-changed`, `history-unchecked` | `check_history`, with `history_of` in `app/history.blood` | Only with `hemadoc check`. One `code-changed` per page. The limits are `MAX_COMMITS` and `MAX_TREES` |
+| `code-changed`, `history-unchecked` | `check_history`, with `history_of` in `app/history.blood` | Only with `hemadoc check`. One `code-changed` per page. The limits are `MAX_COMMITS` and `MAX_TREE_BYTES` |
 
 A refused link or image keeps its text on the page. Theme code raises no check, and `hemadoc check` does not call the theme, so it does not judge theme options.
 

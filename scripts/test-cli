@@ -300,6 +300,26 @@ age && lacks "$work/log" 'code-changed] docs/guide'
 git -C "$repo" checkout -q -b side && printf 'x4\n' >"$repo/src/linked.rs" && save six && git -C "$repo" checkout -q main
 git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false merge -q --no-ff side -m merge
 age && has "$work/log" 'info[code-changed] docs/guide: `src/linked.rs` changed after this page did'
+# Only first parents are walked: the page came in with the merge, after the code had changed on main.
+git -C "$repo" checkout -q -b later && printf '\nLater.\n' >>"$repo/docs/guide.md" && save seven && git -C "$repo" checkout -q main
+printf 'x5\n' >"$repo/src/linked.rs" && save eight
+git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false merge -q --no-ff later -m merge-later
+age && lacks "$work/log" 'code-changed] docs/guide'
+# Old trees can be far larger than the files of today: one run reads only so much of them.
+repo=$work/wide
+git init -q -b main "$repo" && git -C "$repo" remote add origin https://github.com/owner/name.git
+printf '# W\n\n[a](a.rs)\n' >"$repo/README.md" && printf 'a1\n' >"$repo/a.rs" && git -C "$repo" add -A
+page=$(git -C "$repo" rev-parse :README.md) && code=$(git -C "$repo" rev-parse :a.rs)
+name=$(printf '%0200d' 0) && parent=
+for n in $(seq 30); do
+  tree=$({ printf '100644 blob %s\tREADME.md\n100644 blob %s\ta.rs\n' "$page" "$code"
+    awk -v code="$code" -v name="$name" -v n="$n" 'BEGIN { for (i = 0; i < 20000; i++) printf "100644 blob %s\t%s-%d-%d\n", code, name, i, i ? 0 : n }'
+  } | git -C "$repo" mktree)
+  parent=$(git -C "$repo" -c user.name=t -c user.email=t@example.com commit-tree "$tree" ${parent:+-p $parent} -m "$n")
+done
+git -C "$repo" update-ref refs/heads/main "$parent" && printf 'a2\n' >"$repo/a.rs" && save now
+"$hemadoc" check --root "$repo" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+lacks "$work/log" code-changed && has "$work/log" 'the history is longer than one run reads'
 
 fails "not in a readable git repository" build --root "$work/mine" --out "$work/no"
 cd / && rm -r -- "$work" </dev/null
