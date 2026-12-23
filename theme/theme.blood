@@ -24,7 +24,7 @@ const SMALL_SITE: u64 = 30
 /// More pages than this and a page lists only its own section. All sections on all pages would make
 /// the site grow with the square of its page count.
 const LARGE_SITE: u64 = 300
-/// In a large site, how many neighbours a page lists on each side.
+/// In a large site, how many neighbours a page lists on each side: pages, and also sections.
 const NEIGHBOURS: u64 = 50
 
 /// Read the theme settings. An unknown preset, option or value is refused by name.
@@ -195,11 +195,18 @@ priv fn sidebar(mut out: std.bytes.Bytes, theme: Theme, site: hemadoc.content.Si
     out.push_str("<nav class=\"sidebar\" id=\"hd:nav\" popover aria-label=\"Pages\"><button class=\"icon close\" popovertarget=\"hd:nav\" popovertargetaction=\"hide\" aria-label=\"Close the menu\">${use_icon("close")}</button>")
     let home: str = if path == "index.html" { " aria-current=\"page\"" } else { "" }
     out.push_str("<a href=\"${esc(hemadoc.content.relative_url(path, "index.html"))}\"$home>Overview</a>")
-    for group in site.navigation {
+    let large = site.pages.len() > LARGE_SITE
+    let current = place_of(site, id)
+    let near: u64 = if current is .Some((g, _)) { g } else { 0 }
+    let skipped: u64 = 0
+    for g in 0..site.navigation.len() {
+        if large && g > 0 && (g + NEIGHBOURS < near || g > near + NEIGHBOURS) { skipped += 1; continue }
+        push_skipped(mut out, mut skipped)
+        let group = site.navigation[g]
         let at = group.items.len()
-        for i in 0..group.items.len() { if group.items[i].page == id { at = i } }
+        if large { if current is .Some((mine, i)) { if mine == g { at = i } } }
+        else { for i in 0..group.items.len() { if group.items[i].page == id { at = i } } }
         let here = at < group.items.len()
-        let large = site.pages.len() > LARGE_SITE
         if large && !here {
             out.push_str("<a href=\"${esc(hemadoc.content.relative_url(path, path_of(group.items[0].page)))}\">${esc(group.title)}${use_icon("next")}</a>")
             continue
@@ -213,7 +220,22 @@ priv fn sidebar(mut out: std.bytes.Bytes, theme: Theme, site: hemadoc.content.Si
         if to < group.items.len() { out.push_str("<li class=\"more\">${group.items.len() - to} more</li>") }
         out.push_str("</ul></details>")
     }
+    push_skipped(mut out, mut skipped)
     out.push_str("</nav>")
+}
+
+/// Section and position of the first entry for a page.
+priv fn place_of(site: hemadoc.content.Site, id: str) -> Option<(u64, u64)> {
+    for g in 0..site.navigation.len() {
+        for i in 0..site.navigation[g].items.len() { if site.navigation[g].items[i].page == id { return .Some((g, i)) } }
+    }
+    .None
+}
+
+/// Say how many sections were left out here, if any.
+priv fn push_skipped(mut out: std.bytes.Bytes, mut count: u64) {
+    if count > 0 { out.push_str("<p class=\"more\">$count more</p>") }
+    count = 0
 }
 
 priv fn sidebar_link(path: str, item: hemadoc.content.Item, id: str) -> str {

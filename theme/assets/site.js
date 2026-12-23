@@ -45,7 +45,9 @@
     addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(mark) } }, { passive: true })
     mark()
   }
-  document.querySelector('.sidebar [aria-current]')?.scrollIntoView({ block: 'nearest' })
+  // Bring the current page into view in the sidebar. `scrollIntoView` could move the document too.
+  const here = document.querySelector('.sidebar [aria-current]'), bar = here?.closest('.sidebar')
+  if (here && here.getBoundingClientRect().bottom > bar.getBoundingClientRect().bottom - 40) bar.scrollTop += here.getBoundingClientRect().top - bar.getBoundingClientRect().top - bar.clientHeight / 2
 
   // Search. The index loads on first use, as a script so it also works from file://.
   const dialog = $('search'), input = dialog.querySelector('input'), list = dialog.querySelector('ol'), status = dialog.querySelector('[role=status]')

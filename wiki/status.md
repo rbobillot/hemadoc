@@ -23,7 +23,7 @@ xdg-open dist/site/index.html
 - Short, ambiguous or edited snippets get no link ([decision 3](decisions/0003-source-links.md)). In a 60-page documentation tree, 3 of 290 snippets were linked.
 - An SVG file that could run script is left out, with a warning. So is any SVG with a DOCTYPE line, which Graphviz and Inkscape write. Deleting that line fixes it.
 - Only `github.com` repositories get source links.
-- On sites over 300 pages, a page lists its own section and links to the others.
+- On sites over 300 pages, the sidebar lists the current section and its neighbours, not every page.
 - A checkout with CRLF line endings gets no snippet links.
 
 **Blocked:** nothing. Nothing was published: no release, tag, package, image or Pages site.

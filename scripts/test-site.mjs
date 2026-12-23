@@ -128,6 +128,11 @@ part(async () => {
   await tab.open(base + 'docs/deep/er/page.html')
   check('mode: remembered', await tab.evaluate(`return document.documentElement.dataset.mode`) === 'dark')
   check('outline: a page too short to scroll marks nothing below the line', await tab.evaluate(`return document.documentElement.scrollHeight > innerHeight || !document.querySelector('.outline li:last-child [aria-current], .outline a:last-child[aria-current]')`))
+  // A low window: the last sidebar entry is out of sight until the page brings it in.
+  await tab.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 300, deviceScaleFactor: 1, mobile: false })
+  await tab.open(base + 'docs/hostile.html')
+  check('sidebar: shows the current page and leaves the document at its top', await tab.evaluate(`const bar = document.querySelector('.sidebar').getBoundingClientRect(), here = document.querySelector('.sidebar [aria-current]').getBoundingClientRect(); return scrollY === 0 && here.top >= bar.top && here.bottom <= bar.bottom`))
+  await tab.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false })
   await tab.open(base + 'docs/guide.html')
   await tab.evaluate('scrollTo(0, 99999)')
   check('outline: marks a section', await wait(tab, `document.querySelector('.outline [aria-current]')`))

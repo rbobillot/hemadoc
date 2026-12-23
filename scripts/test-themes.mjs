@@ -30,25 +30,28 @@ const html = readFileSync(join(site, 'index.html'), 'utf8')
 assert.match(html, /<h1>A &amp; B<\/h1>/)
 assert.match(html, /<figcaption>js <a href="https:\/\/github\.com\/o\/r\/blob\/[0-9a-f]{40}\/a\.js#L1-L3">a\.js:1<\/a>/)
 assert(!html.includes('hd-snippet') && html.includes('href="docs/other.html"') && existsSync(join(site, 'docs/other.html')))
-// A large site: every page reaches every section, but lists only its own part of one.
-const large = join(work, 'large')
-execFileSync('git', ['init', '-q', large])
-writeFileSync(join(work, 'large/README.md'), '# Large\n\nHi.\n')
-for (let i = 0; i < 400; i++) {
-  const folder = join(large, 'docs', i < 200 ? 'one' : 'two')
-  mkdirSync(folder, { recursive: true })
-  writeFileSync(join(folder, `p${i + 1000}.md`), `# Page ${i + 1000}\n`)
+// Large sites. `sidebarOf` builds a site with one page per path and reads one page's sidebar.
+let builds = 0
+const sidebarOf = (paths, page) => {
+  const from = join(work, `large-${builds++}`)
+  execFileSync('git', ['init', '-q', from])
+  for (const path of ['README', ...paths]) { mkdirSync(join(from, path, '..'), { recursive: true }); writeFileSync(join(from, path + '.md'), `# ${path.split('/').pop()}\n`) }
+  execFileSync('git', ['-C', from, 'add', '-A'])
+  execFileSync(resolve(process.argv[2]), ['build', '--root', from, '--out', from + '-site'], { stdio: 'pipe' })
+  const html = readFileSync(join(from + '-site', page + '.html'), 'utf8')
+  return { html, bar: html.slice(html.indexOf('<nav class="sidebar"')).split('</nav>')[0] }
 }
-execFileSync('git', ['-C', large, 'add', '-A'])
-execFileSync(resolve(process.argv[2]), ['build', '--root', large, '--out', join(work, 'large-site')], { stdio: 'pipe' })
-const middle = readFileSync(join(work, 'large-site/docs/one/p1100.html'), 'utf8')
-const sidebar = middle.slice(middle.indexOf('<nav class="sidebar"')).split('</nav>')[0]
-assert.match(sidebar, /<a href="p1100.html" aria-current="page">/)
-assert.match(sidebar, /<a href="p1000.html">/)
-assert.match(sidebar, /<li class="more">49 more<\/li>/)
-assert.match(sidebar, /<a href="..\/two\/p1200.html">Two/)
-assert.equal(sidebar.match(/<li><a /g).length, 102)
-assert.match(middle, /<a rel="prev" href="p1099.html">.*<a rel="next" href="p1101.html">/)
-const edge = readFileSync(join(work, 'large-site/docs/two/p1200.html'), 'utf8')
-assert.match(edge, /<a rel="prev" href="..\/one\/p1199.html">/)
+const count = (text, pattern) => (text.match(pattern) ?? []).length
+const pagesOf = (folder, n) => Array.from({ length: n }, (_, i) => `docs/${folder}/p${1000 + i}`)
+// 300 pages with the README keep the full sidebar; one more page shortens it.
+assert.equal(count(sidebarOf([...pagesOf('one', 200), ...pagesOf('two', 99)], 'docs/one/p1100').bar, /<li><a /g), 299)
+const long = sidebarOf([...pagesOf('one', 200), ...pagesOf('two', 100)], 'docs/one/p1070')
+assert.equal(count(long.bar, /<li><a /g), 102)
+assert.match(long.bar, /p1000<\/a><\/li><li class="more">19 more<\/li>.*"p1070.html" aria-current="page".*<li class="more">79 more<\/li>/)
+assert.match(long.bar, /<a href="..\/two\/p1000.html">Two/)
+assert.match(long.html, /<a rel="prev" href="p1069.html">.*<a rel="next" href="p1071.html">/)
+// Many small sections are limited in the same way.
+const wide = sidebarOf(Array.from({ length: 400 }, (_, i) => `docs/s${1000 + i}/a`), 'docs/s1070/a')
+assert.equal(count(wide.bar, /<svg/g) - 1, 102)
+assert.match(wide.bar, /S1000<.*<p class="more">19 more<\/p>.*<p class="more">279 more<\/p>/)
 console.log('ok: test-themes')
