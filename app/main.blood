@@ -191,6 +191,9 @@ priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails 
     for file in files { paths.push(file.path.clone()) }
     check_paths(paths)?
     for asset in loaded.site.assets { let _ = check_tracked(loaded.checkout.root, asset.source, hemadoc.core.MAX_IMAGE)? }
+    let sources: Vec<str> = [asset.source.clone() for asset in loaded.site.assets]
+    for page in loaded.site.pages { sources.push(page.source.clone()) }
+    check_sources(loaded.checkout.root, sources, root)?
     let out = open_output(root)?
     out.write("content.json", hemadoc.content.encode(loaded.site))?
     for asset in loaded.site.assets {

@@ -151,6 +151,21 @@ ln -s "$work/mine" "$work/site/away"
 [ ! -e "$work/site/stale.html" ] || die "a stale page survived"; ok
 [ -f "$work/mine/file" ] || die "emptying the output followed a link"; ok
 
+# A file the site is made from is never emptied with the old output, however the folder is named.
+"$hemadoc" build --root "$repo" --out "$repo/docs/out" >/dev/null 2>&1
+printf 'a{}' >"$repo/docs/out/own.css" && printf '# In\n' >"$repo/docs/out/in.md"
+ln -s "$repo/docs" "$work/alias"
+git -C "$repo" add -f docs/out/own.css && printf '[theme]\ncss = "docs/out/own.css"\n' >"$repo/hemadoc.toml"
+fails "holds \`docs/out/own.css\`" build --root "$repo" --out "$work/alias/../docs/out"
+[ -f "$repo/docs/out/own.css" ] && [ -f "$repo/docs/out/index.html" ] || die "a build deleted its own source"; ok
+git -C "$repo" rm -q --cached docs/out/own.css && git -C "$repo" add -f docs/out/in.md && printf 'title = "Named"\n' >"$repo/hemadoc.toml"
+fails "holds \`docs/out/in.md\`" build --root "$repo" --out "$repo/docs/out"
+[ -f "$repo/docs/out/in.md" ] || die "a build deleted a page"; ok
+# Committed output is not a source: it is replaced as usual.
+git -C "$repo" rm -q --cached docs/out/in.md && git -C "$repo" add -f docs/out/index.html
+"$hemadoc" build --root "$repo" --out "$repo/docs/out" >"$work/log" 2>&1 || die "$(cat "$work/log")"; ok
+git -C "$repo" rm -rq --cached docs/out && mv "$repo/docs/out" "$work/moved"
+
 # The same input gives the same bytes.
 "$hemadoc" build --root "$repo" --out "$work/again" >/dev/null 2>&1
 diff -r "$work/site" "$work/again" >"$work/log" || die "two builds differ"; ok

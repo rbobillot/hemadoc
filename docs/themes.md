@@ -13,7 +13,7 @@ palette = "violet"
 | `preset` | `grove`: cards and dark code. `paper`: serif text, one quiet column. `none`: only `content.json` and the copied files | `grove` |
 | `palette` | `green`, `violet`, `ember`, `crimson` | `green` |
 | `landing` | `hero`: title, cards, then the README. `readme`: the README alone, good when it opens with a banner | `hero` |
-| `logo` | An image in the repository, for the header and the browser tab | The first letter of the title |
+| `logo` | An image in the repository, for the header and the browser tab | The first letter of the title; `paper` shows it in the tab only |
 | `css` | A `.css` file in the repository, loaded after the preset's own | None |
 
 Each palette has a light and a dark side. The reader's system decides, and a button in the header overrides it.
@@ -32,7 +32,7 @@ Colours are custom properties, listed at the top of [site.css](../theme/assets/s
 :root[data-palette] { --accent: light-dark(#04506d, #7ed0e6) }
 ```
 
-Class names can change between versions. Images and fonts that your CSS names are not copied to the site, and fonts from other hosts are blocked.
+Class names can change between versions. Only this one file is copied: images, fonts and other stylesheets it names are not, and web fonts do not load.
 
 ## Write your own
 
