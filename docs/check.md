@@ -26,6 +26,15 @@ It reads the repository the way a build does, and reports what the files can pro
 
 A mapping in `hemadoc.toml` that no longer holds is an error, here and in a build.
 
+## Names that differ only in case
+
+Some file systems, the default one of macOS among them, take `Guide.md` and `guide.md` for one file. hemadoc does so too, on every system:
+
+- Of two documents that would become one page, the second is skipped, with `page-skipped`.
+- Two images or other files whose paths differ only in case stop the build, which names both. The old site stays. Rename one.
+
+Accented letters written in two Unicode forms are not compared yet.
+
 ## Pages older than their code
 
 `code-changed` names files that differ from what they were at the last commit that changed the page. It says that a person may want to look, not that the page is wrong.

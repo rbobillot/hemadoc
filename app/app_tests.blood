@@ -104,3 +104,17 @@ test "colliding output paths are found before anything is written" {
     for _n in 0..252 { long.push("x") }
     assert plan_error(["docs/$long.html"]).contains("too long")
 }
+
+test "output paths that differ only in case collide on every platform" {
+    assert plan_error(["docs/Logo.png", "docs/logo.png"]) == "`docs/Logo.png` and `docs/logo.png` differ only in case, and some file systems ignore case"
+    // What Unicode folds together, not only ASCII.
+    for pair in [("É.md", "é.md"), ("straße.png", "STRASSE.png"), ("ﬁ.png", "FI.png"), ("ς.png", "Σ.png")] {
+        assert plan_error([pair.0.clone(), pair.1.clone()]).contains("differ only in case")
+    }
+    // The dotless i and the dotted capital are letters of their own.
+    assert plan_error(["ılık.png", "ilik.png"]) == ""
+    assert plan_error(["İ.png", "i.png", "I.md", "ı.md"]) == ""
+    assert plan_error(["llms.txt", "LLMS.TXT/a.md"]) == "`llms.txt` would be a file and `LLMS.TXT` a folder, and some file systems ignore case"
+    assert plan_error([".HEMADOC/a.png"]).contains("some file systems ignore case")
+    assert plan_error([".Hemadoc"]).contains("differ only in case")
+}

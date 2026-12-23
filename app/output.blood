@@ -47,23 +47,34 @@ pub fn open_output(root: str) -> Output needs { std.sys.Fs } fails { OutputError
     Output { root: root.clone(), written: Map.new() }
 }
 
-/// Check every path of a site together, before the old one is emptied.
+/// Check every path of a site together, before the old one is emptied. Names are compared without
+/// case, so that a site which builds on one system builds on all of them.
 pub fn check_paths(paths: Vec<str>) fails { OutputError } {
-    let files: Map<str, ()> = Map.new()
-    files.insert(MARKER.clone(), ())
+    let files: Map<str, str> = Map.new()
+    files.insert(hemadoc.core.folded(MARKER), MARKER.clone())
     for path in paths {
         if !hemadoc.core.is_safe_path(path) || path == MARKER { fail OutputError { message: "refusing to write `$path`" } }
-        if files.contains(path) { fail OutputError { message: "two files would be written to `$path`" } }
+        let key = hemadoc.core.folded(path)
+        // No path is empty, so an empty text means that none had this key.
+        let first: str = files.get(key) ?? ""
+        if !first.is_empty() {
+            if first == path { fail OutputError { message: "two files would be written to `$path`" } }
+            fail OutputError { message: "`$first` and `$path` differ only in case, and some file systems ignore case" }
+        }
         // The longest name common file systems accept.
         for part in path.split("/") { if part.len() > 255 { fail OutputError { message: "`$path` has a name that is too long" } } }
-        files.insert(path.clone(), ())
+        files.insert(key, path.clone())
     }
     for path in paths {
         let bytes: [u8] = path
         for i in 0..bytes.len {
             if bytes[i] != '/' { continue }
             let folder: str = path[0..i]
-            if files.contains(folder) { fail OutputError { message: "`$folder` would be both a file and a folder" } }
+            let file: str = files.get(hemadoc.core.folded(folder)) ?? ""
+            if !file.is_empty() {
+                if file == folder { fail OutputError { message: "`$folder` would be both a file and a folder" } }
+                fail OutputError { message: "`$file` would be a file and `$folder` a folder, and some file systems ignore case" }
+            }
         }
     }
 }

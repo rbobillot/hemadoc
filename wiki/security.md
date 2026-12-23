@@ -28,7 +28,7 @@ Tests in `*_tests.blood` are named by title. `scripts/test-cli` has no titles, s
 | Which files exist | `open_checkout` keeps regular files of the index only | `not a regular file inside the repository`: without this wall, the next one stops the build |
 | Symbolic links made after the commit | `check_tracked` in `app/repository.blood` looks at each part of the path before a read | `not a regular file inside the repository` |
 | Relative paths | `resolve_in_repo` gives nothing for a path that climbs out | `repository paths resolve like GitHub and never climb out` |
-| Output paths | `is_safe_path`, `check_paths`, and `Output.write`, which creates files exclusively | `output stays in its directory`, `colliding output paths are found before anything is written` |
+| Output paths | `is_safe_path`, `check_paths`, and `Output.write`, which creates files exclusively | `output stays in its directory`, `colliding output paths are found before anything is written`, `output paths that differ only in case collide on every platform` |
 | The output folder | Marker, `.git` check and `check_sources`. [Decision 8](decisions/0008-output-folder.md) | `a git repository is never emptied, even with the marker`, `a build deleted its own source` |
 | `hemadoc.toml` | Unknown keys refused, repository name checked, `logo` and `css` must be tracked | `mistakes are named`, `a logo and a stylesheet are published for the theme` |
 | The `origin` URL | `github_name` accepts github.com only and drops the user part, which can hold a token | `a user, a default port and www do not change the origin` |
@@ -53,6 +53,7 @@ Behind all this, the built-in themes set a content security policy (`POLICY` in 
 
 - **`tracked` in `read_tracked` and `check_tracked` is only a name.** They check the path, links and size, not the index. Callers must pass paths that came from `Checkout.files`. The one exception is the configuration file, which may be untracked.
 - `app/` uses plain `Map` with repository paths as keys (`Checkout.pin`, `check_paths`, `Output`). Only the core uses `std.SecureMap`.
+- Two output paths that differ only in Unicode form pass `check_paths` and are one file on macOS, so a build there stops after the old site is gone.
 - A `[[feature]]` link that starts with `https://` skips `Links.resolve`. The theme escapes it, and no other scheme is accepted (`home_of` in `core/site.blood`).
 - `check_tracked` looks, then `read_tracked` opens by path. Someone who can change the checkout during the build could swap a file in between (inferred, not tried).
 

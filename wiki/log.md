@@ -78,3 +78,7 @@ The first step of [issue 23](https://github.com/rbobillot/hemadoc/issues/23): a 
 ## [2026-12-23] build | Pages older than their code
 
 `hemadoc check` says which linked or mapped code changed after a page (#18). The first version also counted snippets linked by their exact lines: in the trial, the three hints this caused were all on pages whose quotes were still true, so they no longer count.
+
+## [2026-12-23] fix | Output names that differ only in case
+
+One name on every platform, so a build no longer stops on macOS after the old site is deleted.

@@ -20,7 +20,7 @@ The list, with levels and meanings, is in [docs/check.md](../docs/check.md). Wha
 | `link-missing`, `link-unsafe` | `Links.resolve` | A link to a file that is no page needs a known GitHub repository and the file in the pinned revision |
 | `image-unsafe` | `Links.resolve`, from the list `block_unsafe_images` makes | Also for an SVG that could not be read |
 | `anchor-missing` | `check_anchors` | Once per page and target |
-| `page-skipped` | `choose_pages` | Two files want the same output path, the path is unsafe, or a folder holds the `.hemadoc` marker |
+| `page-skipped` | `choose_pages` | Two files want the same output path, also when they differ only in case (`folded` in `core/text.blood`), the path is unsafe, or a folder holds the `.hemadoc` marker |
 | `page-unlisted` | `navigation_of` | Only when `[[navigation]]` is written by hand |
 | `snippet-unlinked`, `description-missing` | `build_site` | |
 | `file-unsearched` | `link_snippets` | Over 1 MB, not UTF-8, or unreadable. A binary file (with a NUL byte) is skipped without a word |
