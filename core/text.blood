@@ -77,8 +77,12 @@ pub fn resolve_in_repo(dir: str, target: str) -> Option<str> {
 /// The same text for two names that a file system which ignores case takes for one, as macOS does
 /// by default. Unicode form is not judged: `std` cannot normalize.
 pub fn folded(path: str) -> str {
-    // The dotless i is a letter of its own, which upper case would turn into `i`.
-    let parts: Vec<str> = [std.text.lower(std.text.upper(part)) for part in path.split("ı")]
+    // The dotless i and the dotted capital are letters of their own, which a change of case would
+    // turn into `i`.
+    let parts: Vec<str> = []
+    for part in path.split("ı") {
+        parts.push(std.text.join([std.text.lower(std.text.upper(piece)) for piece in part.split("İ")], "İ"))
+    }
     let out = std.text.join(parts, "ı")
     // Letters that fold to more than one, which `std` leaves as they are.
     for pair in [("ß", "ss"), ("ﬀ", "ff"), ("ﬁ", "fi"), ("ﬂ", "fl"), ("ﬃ", "ffi"), ("ﬄ", "ffl"), ("ﬅ", "st"), ("ﬆ", "st")] {

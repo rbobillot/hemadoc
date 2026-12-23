@@ -111,8 +111,9 @@ test "output paths that differ only in case collide on every platform" {
     for pair in [("É.md", "é.md"), ("straße.png", "STRASSE.png"), ("ﬁ.png", "FI.png"), ("ς.png", "Σ.png")] {
         assert plan_error([pair.0.clone(), pair.1.clone()]).contains("differ only in case")
     }
-    // The dotless i is a letter of its own.
+    // The dotless i and the dotted capital are letters of their own.
     assert plan_error(["ılık.png", "ilik.png"]) == ""
+    assert plan_error(["İ.png", "i.png", "I.md", "ı.md"]) == ""
     assert plan_error(["llms.txt", "LLMS.TXT/a.md"]) == "`llms.txt` would be a file and `LLMS.TXT` a folder, and some file systems ignore case"
     assert plan_error([".HEMADOC/a.png"]).contains("some file systems ignore case")
     assert plan_error([".Hemadoc"]).contains("differ only in case")
