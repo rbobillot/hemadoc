@@ -163,7 +163,8 @@ priv fn marked_above(folders: std.OrderedMap<str, ()>, path: str) -> Option<str>
 
 priv fn choose_pages(files: Vec<str>, config: Config, mut checks: Vec<hemadoc.content.Check>) -> Vec<Chosen> {
     let out: Vec<Chosen> = []
-    let taken: std.OrderedMap<str, ()> = std.OrderedMap.new()
+    // The folded output of each page, and the file it comes from.
+    let taken: std.OrderedMap<str, str> = std.OrderedMap.new()
     // A committed site holds a copy of every page's Markdown, which is not documentation.
     let outputs: std.OrderedMap<str, ()> = std.OrderedMap.new()
     for path in files { if base_of(path) == OUTPUT_MARKER && !dir_of(path).is_empty() { outputs.insert(dir_of(path), ()) } }
@@ -187,11 +188,15 @@ priv fn choose_pages(files: Vec<str>, config: Config, mut checks: Vec<hemadoc.co
                 continue
             }
             let output = output_path(path)
-            if taken.contains(output) {
-                checks.push(hemadoc.content.Check { severity: .Warning, code: "page-skipped", page: "", message: "`$path` and another file both become `$output`" })
+            let key = folded(output)
+            let first: str = taken.get(key) ?? ""
+            if !first.is_empty() {
+                let theirs = output_path(first)
+                let why: str = if theirs == output { "" } else { ", and some file systems ignore case" }
+                checks.push(hemadoc.content.Check { severity: .Warning, code: "page-skipped", page: "", message: "`$path` is skipped: `$first` already becomes `$theirs`$why" })
                 continue
             }
-            taken.insert(output.clone(), ())
+            taken.insert(key, path.clone())
             out.push(Chosen { source: path.clone(), output })
         }
     }

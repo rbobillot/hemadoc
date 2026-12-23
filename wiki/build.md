@@ -49,7 +49,7 @@ The order matters:
 
 ## What holds
 
-- **Nothing is deleted before step 9.** Every failure that can be known earlier must be found earlier. If you add a check that can fail, put it in step 8 or before. `scripts/test-cli` proves it for a wrong setting, a path collision and an oversized image.
+- **Nothing is deleted before step 9.** Every failure that can be known earlier must be found earlier. If you add a check that can fail, put it in step 8 or before. `scripts/test-cli` proves it for a wrong setting, a path collision, also by case, and an oversized image.
 - **After step 9 the old site is gone.** A full disk, or a file that changes during the build, leaves a partial site.
 - **Same input, same bytes.** The hash key made in `load` is random, so nothing may depend on it. `scripts/test-cli` compares two builds.
 - With `preset = "none"`, step 8 makes no theme and step 10 writes `content.json`, the files for agents, `.nojekyll` and the assets.

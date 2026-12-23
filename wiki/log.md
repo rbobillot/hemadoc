@@ -66,3 +66,7 @@ The release workflow publishes `ghcr.io/rbobillot/hemadoc` for x86-64 and arm64,
 ## [2026-12-23] build | A graph of the docs for agents
 
 `graph.json`, `llms.txt` and the Markdown of each page. The wiki configuration now takes the docs too, so its graph covers both.
+
+## [2026-12-23] fix | Output names that differ only in case
+
+One name on every platform, so a build no longer stops on macOS after the old site is deleted.
