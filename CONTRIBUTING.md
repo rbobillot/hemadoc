@@ -11,6 +11,8 @@ blood pkg fetch            # the packages in package.lock
 scripts/gate
 ```
 
+The gate uses Chromium. To run the site test in Firefox too, build the binary and run `HEMADOC_BROWSER=firefox scripts/test-site.mjs dist/hemadoc`.
+
 If a link step reports `TLS definition ... mismatches`, set `BLOOD_CPU=generic`.
 
 ## Layout
