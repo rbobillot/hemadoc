@@ -27,9 +27,9 @@ It has three stages and stops after a red one: `check` alone, then five steps to
 | self | `dist/hemadoc build --strict --out dist/site` | This repository's own docs have no warning | The wiki: `hemadoc.toml` excludes it |
 | wiki | `dist/hemadoc check --strict --config wiki/hemadoc.toml` | No dead link or heading in the wiki, the skills and `AGENTS.md` | That a sentence is true, or that a page [is up to date](../.agents/skills/wiki-maintain/SKILL.md#check) |
 
-Not covered by any step: the action on GitHub ([issue 13](https://github.com/rbobillot/hemadoc/issues/13)), the [performance budgets](performance.md), the Docker image.
+Not covered by any step: the action on GitHub ([issue 13](https://github.com/rbobillot/hemadoc/issues/13)), the [performance budgets](performance.md), the Docker image. CI builds the image on both Linux processors and runs it with `scripts/test-image`.
 
-CI runs the gate on Linux x86-64, Linux arm64 and macOS on Apple silicon. Not covered there: the Docker image on arm64, and on macOS, file names that differ only in case or accents.
+CI runs the gate on Linux x86-64, Linux arm64 and macOS on Apple silicon. Not covered there: on macOS, file names that differ only in case or accents.
 
 ## Package boundaries
 

@@ -35,7 +35,7 @@ jobs:
         uses: actions/deploy-pages@v5
 ```
 
-The action compiles hemadoc on each run.
+The action runs the image of its own version, for x86-64 and arm64.
 
 To check pull requests without deploying, run the first two steps with `strict: true`:
 
@@ -57,12 +57,17 @@ To check pull requests without deploying, run the first two steps with `strict: 
 
 ## Docker
 
+<!-- x-release-please-start-version -->
+
 ```sh
-docker build -t hemadoc https://github.com/rbobillot/hemadoc.git
-docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" hemadoc
+docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.0.1
 ```
 
-The site is in `_site`.
+<!-- x-release-please-end -->
+
+The site is in `_site`. The tag `latest` is the last release, and `main` is for trying changes before a release.
+
+The other commands work the same way: add `check` at the end, for example. `serve` does not, because it answers only its own machine, which here is the container.
 
 ## Netlify, Cloudflare Pages and others
 

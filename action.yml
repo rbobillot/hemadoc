@@ -22,7 +22,7 @@ inputs:
     default: "false"
 runs:
   using: docker
-  image: Dockerfile
+  image: docker://ghcr.io/rbobillot/hemadoc:0.0.1 # x-release-please-version
   env:
     HEMADOC_STRICT: ${{ inputs.strict }}
   args:

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Run the Docker image the way people do: as the caller, on this repository. Usage: scripts/test-image IMAGE
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version=$(sed -n 's/^pub const VERSION: str = "\(.*\)".*/\1/p' app/main.blood)
+[ "$(docker run --rm "$1" --version)" = "$version" ] || { echo "test-image: the image is not version $version" >&2; exit 1; }
+mkdir -p dist
+docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" "$1" build --strict --out dist/image-site
+[ -O dist/image-site/index.html ] || { echo "test-image: no page, or not owned by the caller" >&2; exit 1; }
+echo "ok: test-image ($version, $(uname -m))"
