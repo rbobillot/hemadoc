@@ -30,7 +30,7 @@ xdg-open dist/site/index.html
 **Next:**
 
 1. Run the action in a test repository, then decide on a first release.
-2. A logo and custom CSS for the built-in presets.
+2. Turn absolute GitHub links to this repository's own documents into page links.
 3. Compress or split the search index of large sites.
 
 The rest is in the [backlog](backlog.md).

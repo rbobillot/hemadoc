@@ -61,6 +61,7 @@ pub fn build_site(config: Config, move repository: hemadoc.content.Repository, g
 
     let navigation = navigation_of(config, chosen, pages, mut checks)?
     let home = home_of(config, pages, navigation, chosen)?
+    add_theme_files(config.theme, links, mut images)?
     let assets: Vec<hemadoc.content.Asset> = [hemadoc.content.Asset { source: path.clone(), path: path.clone() } for path in images.keys_view()]
     let title: str = if !config.title.is_empty() { config.title.clone() } else { page_text(pages, home.page).0 }
     let description: str = if !config.description.is_empty() { config.description.clone() } else { page_text(pages, home.page).1 }
@@ -171,6 +172,20 @@ priv fn block_unsafe_images(mut links: Links, files: Vec<str>) needs { Source } 
             SourceError { reason, .. } => "can't be checked: $reason"
         }
         if !why.is_empty() { links.blocked.insert(path.clone(), why) }
+    }
+}
+
+/// Publish the files that the `logo` and `css` theme options name, whatever the theme.
+priv fn add_theme_files(theme: hemadoc.content.Theme, links: Links, mut published: std.SecureMap<str, ()>) fails { ConfigError } {
+    for option in theme.options {
+        if option.key != "logo" && option.key != "css" { continue }
+        let path: str = option.value.clone()
+        let problem: str = if !links.files.contains_str(path) || !is_safe_path(path) { "is not a tracked file" }
+            else if option.key == "css" { if extension_of(path) == "css" { "" } else { "is not a .css file" } }
+            else if !is_image(path) { "is not a supported image" }
+            else { links.blocked.get_cloned_str(path) ?? "" }
+        if !problem.is_empty() { fail ConfigError { message: "`theme.${option.key}`: `$path` $problem" } }
+        published.insert(path, ())
     }
 }
 

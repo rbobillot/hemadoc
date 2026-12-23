@@ -7,6 +7,9 @@ pub struct File { pub path: str, pub text: str }
 pub struct Theme {
     priv preset: str
     priv palette: str
+    /// An image and a stylesheet in the site, or empty.
+    priv logo: str = ""
+    priv css: str = ""
     /// Whether the landing page is a hero and cards above the README, or the README alone.
     priv hero: bool
     /// Whether every sidebar section starts open.
@@ -43,7 +46,9 @@ pub fn Theme.new(site: hemadoc.content.Site) -> Theme fails { ThemeError } {
                 if option.value != "hero" && option.value != "readme" { fail ThemeError { message: "unknown landing `${option.value}`; use hero or readme" } }
                 theme.hero = option.value == "hero"
             }
-            _ => fail ThemeError { message: "unknown theme option `${option.key}`; the options are `palette` and `landing`" }
+            "logo" => theme.logo = option.value.clone()
+            "css" => theme.css = option.value.clone()
+            _ => fail ThemeError { message: "unknown theme option `${option.key}`; the options are `palette`, `landing`, `logo` and `css`" }
         }
     }
     theme
@@ -75,7 +80,7 @@ priv fn esc(text: str) -> str { hemadoc.content.escape(text) }
 
 priv fn landing(theme: Theme, site: hemadoc.content.Site, readme: Option<u64>) -> str {
     let out = head(theme, site, "index.html", site.title, site.description)
-    header(mut out, site, "index.html", "")
+    header(mut out, theme, site, "index.html", "")
     out.push_str("<main id=\"hd:main\">")
     // The first linked snippet shows what the site is about better than any drawing.
     let sample: str = ""
@@ -123,7 +128,7 @@ priv fn document(theme: Theme, site: hemadoc.content.Site, i: u64) -> str {
     let path: str = page[0].path.clone()
     let title: str = page[0].title.clone()
     let out = head(theme, site, path, "$title · ${site.title}", if page[0].description.is_empty() { site.description } else { page[0].description })
-    header(mut out, site, path, id)
+    header(mut out, theme, site, path, id)
     let outline = outline_of(page[0])
     out.push_str("<div class=\"layout${if outline.is_empty() { " no-outline" } else { "" }}\">")
     sidebar(mut out, theme, site, path, id)
@@ -158,7 +163,11 @@ priv fn head(theme: Theme, site: hemadoc.content.Site, path: str, title: str, de
     out.push_str("<!doctype html>\n<html lang=\"en\" data-palette=\"${theme.palette}\" data-root=\"$root\"><head><meta charset=\"utf-8\">")
     out.push_str("<meta http-equiv=\"Content-Security-Policy\" content=\"$POLICY\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
     out.push_str("<title>${esc(title)}</title><meta name=\"description\" content=\"${esc(description)}\"><meta name=\"generator\" content=\"${esc(site.generator)}\">")
-    out.push_str("<link rel=\"icon\" type=\"image/svg+xml\" href=\"$root$ASSETS/icon.svg\"><link rel=\"stylesheet\" href=\"$root$ASSETS/site.css\"><script src=\"$root$ASSETS/mode.js\"></script><script defer src=\"$root$ASSETS/site.js\"></script></head>")
+    let icon: str = if theme.logo.is_empty() { "<link rel=\"icon\" type=\"image/svg+xml\" href=\"$root$ASSETS/icon.svg\">" }
+        else { "<link rel=\"icon\" href=\"${esc(hemadoc.content.relative_url(path, theme.logo))}\">" }
+    // Last, so it wins over the built-in rules.
+    let own: str = if theme.css.is_empty() { "" } else { "<link rel=\"stylesheet\" href=\"${esc(hemadoc.content.relative_url(path, theme.css))}\">" }
+    out.push_str("$icon<link rel=\"stylesheet\" href=\"$root$ASSETS/site.css\">$own<script src=\"$root$ASSETS/mode.js\"></script><script defer src=\"$root$ASSETS/site.js\"></script></head>")
     out.push_str("<body><a class=\"skip\" href=\"#hd:main\">Skip to content</a>$SPRITE")
     out
 }
@@ -170,10 +179,12 @@ priv fn root_of(path: str) -> str {
     out
 }
 
-priv fn header(mut out: std.bytes.Bytes, site: hemadoc.content.Site, path: str, id: str) {
+priv fn header(mut out: std.bytes.Bytes, theme: Theme, site: hemadoc.content.Site, path: str, id: str) {
     out.push_str("<header class=\"bar\"><div>")
     out.push_str("<button class=\"icon menu\" popovertarget=\"hd:nav\" aria-label=\"Open the menu\">${use_icon("menu")}</button>")
-    out.push_str("<a class=\"brand\" href=\"${esc(hemadoc.content.relative_url(path, "index.html"))}\"><i aria-hidden=\"true\">${esc(initial(site.title))}</i><span>${esc(site.title)}</span></a>")
+    let mark: str = if theme.logo.is_empty() { "<i aria-hidden=\"true\">${esc(initial(site.title))}</i>" }
+        else { "<img src=\"${esc(hemadoc.content.relative_url(path, theme.logo))}\" alt=\"\">" }
+    out.push_str("<a class=\"brand\" href=\"${esc(hemadoc.content.relative_url(path, "index.html"))}\">$mark<span>${esc(site.title)}</span></a>")
     out.push_str("<nav class=\"main-nav\" aria-label=\"Sections\">")
     let current = group_of(site, id)
     for i in 0..site.navigation.len() {

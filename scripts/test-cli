@@ -121,6 +121,18 @@ mkdir -p "$work/safe"
 printf '[theme]\npalette = "mauve"\n' >"$repo/hemadoc.toml"
 fails "unknown palette" build --root "$repo" --out "$work/site"
 [ -f "$work/site/index.html" ] || die "a wrong setting destroyed the old site"; ok
+# A logo and a stylesheet: copied, and used on every page. A symbolic link is not followed.
+mkdir "$repo/art" && printf '<svg xmlns="http://www.w3.org/2000/svg"/>' >"$repo/art/a & b.svg" && printf '.brand{color:red}' >"$repo/art/my.css"
+echo "TOP-SECRET{}" >"$work/secret.css" && ln -s "$work/secret.css" "$repo/art/leak.css"
+save art
+printf '[theme]\nlogo = "art/a & b.svg"\ncss = "art/my.css"\n' >"$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --out "$work/branded" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/branded/docs/guide.html" '<img src="../art/a%20%26%20b.svg" alt="">'
+has "$work/branded/docs/guide.html" '<link rel="icon" href="../art/a%20%26%20b.svg">'
+has "$work/branded/index.html" '<link rel="stylesheet" href="hemadoc-assets/site.css"><link rel="stylesheet" href="art/my.css">'
+cmp -s "$repo/art/my.css" "$work/branded/art/my.css" || die "the stylesheet was not copied"; ok
+printf '[theme]\ncss = "art/leak.css"\n' >"$repo/hemadoc.toml"
+fails "not a tracked file" build --root "$repo" --out "$work/no"
 printf '[theme]\npreset = "none"\n' >"$repo/hemadoc.toml"
 "$hemadoc" build --root "$repo" --out "$work/bare" >/dev/null 2>&1
 [ -f "$work/bare/content.json" ] && [ ! -e "$work/bare/index.html" ] || die "preset none must write the content only"; ok

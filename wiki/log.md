@@ -23,3 +23,7 @@ Several rounds by reviewers who did not write the code. Fixed: script in SVG fil
 ## [2026-12-23] build | Anchor checks and large sites
 
 Links to missing headings are reported. Sites over 300 pages have a short sidebar.
+
+## [2026-12-23] build | A logo and custom CSS
+
+`logo` and `css` under `[theme]` name files of the repository. The core checks and copies them, so every theme can use them.
