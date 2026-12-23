@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/rbobillot/hemadoc/compare/v0.2.0...v0.2.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* close the search with Escape in Safari, and run the site test there ([#60](https://github.com/rbobillot/hemadoc/issues/60)) ([26538d7](https://github.com/rbobillot/hemadoc/commit/26538d714a6a79b17a64cb746d066dcc6c2a7abf))
+
 ## [0.2.0](https://github.com/rbobillot/hemadoc/compare/v0.1.0...v0.2.0) (2026-12-23)
 
 
