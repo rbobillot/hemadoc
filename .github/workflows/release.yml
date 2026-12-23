@@ -1,5 +1,6 @@
 name: Release
-# Keeps one pull request open with the next version and its changelog. Merging it makes the release.
+# After a feature or a fix, keeps one pull request open with the next version and its changelog.
+# Merging it makes the release.
 on:
   push:
     branches: [main]

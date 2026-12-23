@@ -7,9 +7,9 @@ checked: 49c5781
 
 # Status
 
-Updated 2026-12-23, 03:30.
+Updated 2026-12-23, 04:30.
 
-**Works.** A repository becomes a themed site with search, navigation and links from snippets to source. There are two presets, a JavaScript theme example, a Docker image, an action definition and a GitHub Pages recipe. `hemadoc check` reports without building, and `hemadoc serve` previews a site and reloads it on each change, for the built-in presets. M0 to M3 and M5 are done, without the later ideas. M4 is built and tested locally, and waits for a maintainer to publish it.
+**Works.** A repository becomes a themed site with search, navigation and links from snippets to source. There are two presets, a JavaScript theme example, a Docker image, an action definition and a GitHub Pages recipe. `hemadoc check` reports without building, and `hemadoc serve` previews a site and reloads it on each change, for the built-in presets. M0 to M3 and M5 are done, without the later ideas. M4 is done: `main` is tagged `v0.0.1`, and the action and the Pages recipe work on GitHub ([hemadoc-test](https://github.com/rbobillot/hemadoc-test)). release-please prepares the next releases; a maintainer merges its pull request.
 
 See it:
 
@@ -22,7 +22,6 @@ dist/hemadoc serve --root ../some-repository                  # http://127.0.0.1
 
 **Not verified:**
 
-- The action on GitHub itself. The image was run locally the way GitHub runs it.
 - Safari, touch screens and older Firefox. The Docker image on arm64.
 
 **Decisions to check:**
@@ -33,12 +32,12 @@ dist/hemadoc serve --root ../some-repository                  # http://127.0.0.1
 - On sites over 300 pages, the sidebar lists the current section and its neighbours, not every page.
 - A checkout where git converted line endings to CRLF gets no snippet links.
 
-**Blocked:** one call, by auto mode, with the reason "Undermining Oversight". It would have committed and pushed a change without the full gate, and edited the links to own documents. It was not retried. The maintainer approved that work later, and it was done with the gate. Nothing was published: no release, tag, package, image or Pages site.
+**Blocked:** one call, by auto mode, with the reason "Undermining Oversight". It would have committed and pushed a change without the full gate, and edited the links to own documents. It was not retried. The maintainer approved that work later, and it was done with the gate.
 
 **Next:**
 
-1. Run the action in a test repository, then decide on a first release.
-2. Report pages older than the code they quote (#18). Theme commands in `serve` (#16), the skill (#17), the graph (#19) and the agent (#23) wait for choices of a maintainer (#21): [who decides](goals.md#who-decides).
-3. Compress or split the search index of large sites.
+1. The skill (#17), then theme commands in `serve` (#16) and the graph (#19). Their design is confirmed (#21). The agent (#23) builds on them.
+2. Report pages older than the code they quote (#18).
+3. A prebuilt image, if a maintainer wants one: building the action takes 43 of its seconds on each run (#13). Compress or split the search index of large sites.
 
 The rest is in the [backlog](backlog.md).
