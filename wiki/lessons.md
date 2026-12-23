@@ -14,4 +14,5 @@
 - A fix made in a hurry is new code. Escaping footnotes by scanning for fences broke code blocks in four ways; asking the parser where the code is broke none.
 - Run a page check on the page with the most features. The accessible-name check ran on a plain page and missed unnamed task checkboxes.
 - Two reviewers and 91 tests missed what 2,000 random pages showed in half a second. Where inputs combine freely, add a fuzzer early: `scripts/test-fuzz.mjs`.
+- Run the whole gate before every commit, also for a two-line fix. Auto mode stopped one that skipped it.
 - See a new check fail before trusting it. The first phone menu check passed on the code it was written against.
