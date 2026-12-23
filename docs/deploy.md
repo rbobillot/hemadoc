@@ -27,7 +27,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - uses: rbobillot/hemadoc@v0.3.0
+      - uses: rbobillot/hemadoc@v0.3.1
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
@@ -40,7 +40,7 @@ The action runs the image of its own version, for x86-64 and arm64.
 To check pull requests without deploying, run the first two steps with `strict: true`:
 
 ```yaml
-      - uses: rbobillot/hemadoc@v0.3.0
+      - uses: rbobillot/hemadoc@v0.3.1
         with:
           strict: true
 ```
@@ -60,7 +60,7 @@ To check pull requests without deploying, run the first two steps with `strict: 
 <!-- x-release-please-start-version -->
 
 ```sh
-docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.3.0
+docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.3.1
 ```
 
 <!-- x-release-please-end -->
