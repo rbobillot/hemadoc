@@ -2,7 +2,7 @@
 
 `hemadoc serve` shows a repository's site on your machine and reloads it as you edit.
 
-It needs the program [built from source](../README.md#from-source): it does not work in Docker.
+It needs the program itself, [downloaded](../README.md#download-the-program) or built: it does not work in Docker.
 
 ```sh
 hemadoc serve              # http://127.0.0.1:4000/

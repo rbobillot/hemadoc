@@ -66,6 +66,16 @@ jobs:
           persist-credentials: false
       - run: docker build -t "$IMAGE:$TAG" .
       - run: scripts/test-image "$IMAGE:$TAG"
+      # The released Linux binary is the one of the image, which needs only the C library.
+      - run: |
+          docker create --name packed "$IMAGE:$TAG"
+          docker cp packed:/usr/local/bin/hemadoc dist/hemadoc
+          scripts/package dist/hemadoc "linux-${{ matrix.arch }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-linux-${{ matrix.arch }}
+          path: dist/release/
+          if-no-files-found: error
       - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
         env:
           TOKEN: ${{ github.token }}
@@ -76,6 +86,46 @@ jobs:
             sleep "$wait"
           done
           docker push "$IMAGE:$TAG"
+  # Built on every push, like the image, so that a release takes a path that already worked.
+  macos:
+    needs: release-please
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      BLOOD_CPU: generic
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+      - run: brew install --quiet lld
+      - run: scripts/install-blood && echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: blood pkg fetch
+      - run: blood build hemadoc.app.main -o dist/hemadoc
+      - run: scripts/package dist/hemadoc macos-arm64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos-arm64
+          path: dist/release/
+          if-no-files-found: error
+  # The archives and their checksums on the GitHub release.
+  binaries:
+    needs: [release-please, image, macos]
+    if: needs.release-please.outputs.tag != 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release
+      - run: gh release upload "v$TAG" release/* --repo "$GITHUB_REPOSITORY" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag }}
   # One name for both processors.
   publish:
     needs: [release-please, image]
