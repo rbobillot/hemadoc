@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-23, 01:35.
+Updated 2026-12-23, 01:31.
 
 **Works.** A repository becomes a themed site with search, navigation and links from snippets to source. There are two presets, a JavaScript theme example, a Docker image, an action definition and a GitHub Pages recipe. M0 to M5 are done, without the stretch items.
 
@@ -31,6 +31,6 @@ xdg-open dist/site/index.html
 
 1. Run the action in a test repository, then decide on a first release.
 2. Share the sidebar between pages, so that large sites stay small.
-3. Report links to a `#heading` that does not exist.
+3. A logo and custom CSS for the built-in presets.
 
 The rest is in the [backlog](backlog.md).
