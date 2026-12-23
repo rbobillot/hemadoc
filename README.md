@@ -15,32 +15,59 @@
 > [!NOTE]
 > hemadoc is young: expect changes between versions. The table below says what works.
 
+hemadoc turns the READMEs, `docs/` and code of a git repository into a static site. It arranges what people wrote and generates no prose.
+
 <p align="center">
   <img src="docs/assets/site.png" alt="A page made by hemadoc: sidebar, article, outline, and a code block that links to lines 2 to 25 of its source file" width="840">
 </p>
 
 hemadoc's own docs, built by hemadoc: <https://rbobillot.github.io/hemadoc/>
 
-## Try it
+## Get started
 
-Build it once ([what you need](CONTRIBUTING.md#set-up)), then point it at any git repository:
+There is nothing to [configure](docs/configuration.md). READMEs and `docs/` become pages, folders become the sidebar. Pick one way to run it.
+
+### GitHub Action
+
+These two steps write the site to `_site`. [Deploy](docs/deploy.md#github-pages) has the whole workflow for GitHub Pages.
+
+<!-- x-release-please-start-version -->
+
+```yaml
+      - uses: actions/checkout@v7
+      - uses: rbobillot/hemadoc@v0.2.1
+```
+
+<!-- x-release-please-end -->
+
+### Docker
+
+From the root of your repository. The site is in `_site`.
+
+<!-- x-release-please-start-version -->
+
+```sh
+docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.2.1
+```
+
+<!-- x-release-please-end -->
+
+### From source
+
+This gives you the program, which [`serve`](docs/preview.md) needs. Build it once ([what you need](CONTRIBUTING.md#set-up)), then point it at any git repository:
 
 ```sh
 blood build hemadoc.app.main -o dist/hemadoc
 dist/hemadoc build --root ../my-project --out site
 ```
 
-There is nothing to [configure](docs/configuration.md). READMEs and `docs/` become pages, folders become the sidebar.
+The other pages write `hemadoc` for this program. With Docker, put `check` or `content` after the image name instead; `serve` does not work there.
 
 ## How it works
 
-```mermaid
-flowchart LR
-  A[Your repository] --> B[hemadoc core]
-  B --> C[content.json]
-  C --> D[Theme]
-  D --> E[Static site]
-```
+<p align="center">
+  <img src="docs/assets/how-it-works.svg" alt="Your repository goes into the hemadoc core, which writes content.json. A theme reads it and writes the static site." width="760">
+</p>
 
 `content.json` holds pages, navigation, snippets and check results. A [theme](docs/themes.md) reads that and nothing else.
 

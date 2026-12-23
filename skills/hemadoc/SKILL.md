@@ -53,6 +53,10 @@ Build once, with no configuration:
 hemadoc build
 ```
 
+A Mermaid block shows as its source, because hemadoc does not draw diagrams: if a page relies on one, tell the user and propose an image.
+
+The first paragraph of a page is its description, in `llms.txt` among others. If it makes no sense on its own ("It reads…"), propose a better one, or a `description` in the page's front matter.
+
 Add `_site/` to `.gitignore`. Tell the user the number of pages and every `warning` of the report. Then look at the site with `hemadoc serve`, at http://127.0.0.1:4000/, or open `_site/index.html`. If the report has `description-missing`, set `description`, in words the repository already uses.
 
 - Only files that git tracks are on the site: `git add` a new one.
@@ -68,7 +72,7 @@ repository = "owner/pump"
 include = ["README.md", "docs/**"]   # setting this replaces the default pages
 exclude = ["docs/drafts/**"]
 
-[[navigation]]                       # without any, folders make the sidebar; with one, list every page
+[[navigation]]                       # for a reading order; without any, folders make the sidebar. With one, list every page
 title = "Guides"
 pages = ["docs/install.md"]
 
