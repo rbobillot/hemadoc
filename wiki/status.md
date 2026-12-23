@@ -7,9 +7,9 @@ checked: 49c5781
 
 # Status
 
-Updated 2026-12-23, 04:30.
+Updated 2026-12-23, after 0.3.2.
 
-**Works.** hemadoc publishes its own docs at <https://rbobillot.github.io/hemadoc/>, with the released action, after each push to `main`. Every build also writes a graph of the docs, `llms.txt` and the Markdown of each page ([decision 10](decisions/0010-files-for-agents.md)). A repository becomes a themed site with search, navigation and links from snippets to source. There are two presets, theme examples in JavaScript, TypeScript and Blood, a Docker image, an action definition and a GitHub Pages recipe. A [skill](../docs/agents.md) teaches a user's agent to set up a site and CI. `hemadoc check` reports without building, hints at pages older than their code, and `hemadoc serve` previews a site and reloads it on each change. `serve --theme` runs a theme of the user's own after the preset. Each page of the presets copies its Markdown for a reader's own agent ([decision 12](decisions/0012-copy-for-an-agent.md)). M0 to M3 and M5 are done, without the later ideas. M4 is done: releases are tagged `v*`, and the action and the Pages recipe work on GitHub ([hemadoc-test](https://github.com/rbobillot/hemadoc-test)). release-please prepares the next releases; a maintainer merges its pull request.
+**Works.** hemadoc publishes its own docs at <https://rbobillot.github.io/hemadoc/>, with the released action, after each push to `main`. A release holds binaries for Linux x86-64 and arm64 (glibc 2.34 or newer) and macOS arm64, beside the images. Every build also writes a graph of the docs, `llms.txt` and the Markdown of each page ([decision 10](decisions/0010-files-for-agents.md)). A repository becomes a themed site with search, navigation and links from snippets to source. There are two presets, theme examples in JavaScript, TypeScript and Blood, a Docker image, an action definition and a GitHub Pages recipe. A [skill](../docs/agents.md) teaches a user's agent to set up a site and CI. `hemadoc check` reports without building, hints at pages older than their code, and `hemadoc serve` previews a site and reloads it on each change. `serve --theme` runs a theme of the user's own after the preset. Each page of the presets copies its Markdown for a reader's own agent ([decision 12](decisions/0012-copy-for-an-agent.md)). M0 to M3 and M5 are done, without the later ideas. M4 is done: releases are tagged `v*`, and the action and the Pages recipe work on GitHub ([hemadoc-test](https://github.com/rbobillot/hemadoc-test)). release-please prepares the next releases; a maintainer merges its pull request.
 
 See it:
 
@@ -23,6 +23,8 @@ dist/hemadoc serve --root ../some-repository                  # http://127.0.0.1
 **Not verified:**
 
 - That `code-changed` is useful: in a trial on eight public repositories it spoke twice, and neither page needed a change.
+- A real GitHub Pages deployment of an image from a dot folder: the test imitates what the upload action leaves out.
+- The macOS binary on a macOS 15 older than the one that builds it, and one downloaded by a browser (its signature is ad hoc only, and it is not notarised).
 - Safari on a phone, touch screens, and older Firefox and Safari. Safari 27.3 on a Mac passes what it can run.
 - The button for an agent with a real clipboard in Firefox and Safari (the test replaces it), and on a published site.
 
@@ -39,6 +41,7 @@ dist/hemadoc serve --root ../some-repository                  # http://127.0.0.1
 **Next:**
 
 1. The agent (#23): the button that copies a page is built. How a built-in agent would reach a model is the maintainer's choice, asked on the issue.
-2. Compress or split the search index of large sites.
+2. The site test can fail on a heavily loaded machine (#71).
+3. Compress or split the search index of large sites.
 
 The rest is in the [backlog](backlog.md).
