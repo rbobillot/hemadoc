@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Run `hemadoc serve` like someone editing their docs. Usage: scripts/test-serve.mjs BINARY
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { connect } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
@@ -18,7 +18,9 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => p
 setTimeout(() => { console.error(`test-serve: not done in 60 s\n${failures.join('\n')}`); process.exit(1) }, 60_000).unref()
 
 const repo = join(work, 'repo'), scratch = join(work, 'tmp')
-const write = (path, text) => { mkdirSync(join(repo, path, '..'), { recursive: true }); writeFileSync(join(repo, path), text) }
+// Saved whole, by a rename: written in place, a file is empty for a moment, and the preview can build
+// that. The site then lacks the images it names, and an open page gets 404 for one.
+const write = (path, text) => { mkdirSync(join(repo, path, '..'), { recursive: true }); writeFileSync(join(work, 'saving'), text); renameSync(join(work, 'saving'), join(repo, path)) }
 const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } })
 const code = 'fn one() {\n    a();\n    b();\n    c();\n}\n'
 const config = '[theme]\nlogo = "art/a & b.svg"\n'
