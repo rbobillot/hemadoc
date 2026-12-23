@@ -68,7 +68,7 @@ The build fails when the mapping no longer holds.
 | Hostile Markdown, HTML and paths kept out | Done |
 | First theme: search, light and dark, phone layout, four palettes | Done |
 | [GitHub Action, Docker image and Pages recipe](docs/deploy.md) | Done |
-| [Two presets, and themes in JavaScript](docs/themes.md) | Done |
+| [Two presets, and your own theme in JavaScript, TypeScript or Blood](docs/themes.md) | Done |
 | [Check the docs against the code](docs/check.md), on their own or in CI | Done |
 | [Preview on your machine](docs/preview.md) that reloads while you edit | Done |
 | [A skill](docs/agents.md) that teaches your agent to set up a site | Done |

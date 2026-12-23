@@ -46,6 +46,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | [0008](decisions/0008-output-folder.md) | An output folder that holds the site's sources is refused |
 | [0009](decisions/0009-theme-files.md) | The core publishes the logo and stylesheet, not the theme |
 | [0010](decisions/0010-files-for-agents.md) | The graph and the other files for agents |
+| [0011](decisions/0011-theme-commands.md) | A theme command runs on a throwaway copy of the site |
 
 ## What we learned
 
