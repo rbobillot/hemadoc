@@ -68,6 +68,40 @@ pub fn check_paths(paths: Vec<str>) fails { OutputError } {
     }
 }
 
+/// Refuse an output directory that holds the repository or a file the site is made from: emptying it
+/// would delete them. Directories are compared by identity, so another spelling of the path makes no difference.
+pub fn check_sources(root: str, sources: Vec<str>, out: str) needs { std.sys.Fs } fails { OutputError } {
+    try {
+        if !std.sys.Fs.exists(out)? { return }
+        let target = std.sys.Fs.stat(out)?.file_id()
+        if target.is_none() { return }
+        let above: str = root.clone()
+        let id = std.sys.Fs.stat(above)?.file_id()
+        while true {
+            if id == target { fail OutputError { message: "`$out` holds the repository; choose another --out" } }
+            above = "$above/.."
+            let next = std.sys.Fs.stat(above)?.file_id()
+            // The top directory is its own parent.
+            if next == id { break }
+            id = next
+        }
+        let seen: Map<str, ()> = Map.new()
+        for source in sources {
+            let dir = hemadoc.core.dir_of(source)
+            while !dir.is_empty() && !seen.contains(dir) {
+                if std.sys.Fs.stat("$root/$dir")?.file_id() == target {
+                    fail OutputError { message: "`$out` holds `$source`, which this site is made from; choose another --out" }
+                }
+                seen.insert(dir.clone(), ())
+                dir = hemadoc.core.dir_of(dir)
+            }
+        }
+    } catch {
+        std.sys.IoError { kind, .. } => fail io_error(out, kind)
+        OutputError { message } => fail OutputError { message }
+    }
+}
+
 /// Write one file below the root. Unsafe and repeated paths are refused.
 pub fn Output.write(mut out: Output, path: str, bytes: [u8]) needs { std.sys.Fs } fails { OutputError } {
     if !hemadoc.core.is_safe_path(path) || path == MARKER { fail OutputError { message: "refusing to write `$path`" } }

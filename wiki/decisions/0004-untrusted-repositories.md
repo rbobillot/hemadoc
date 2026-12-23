@@ -10,4 +10,4 @@
 - Output paths are checked, and a path is written once. A directory is emptied only when it carries the `.hemadoc` marker and holds no `.git`.
 - Text from the repository loses its control characters before it reaches a terminal or CI log.
 
-**Consequences.** Some legitimate HTML (iframes, inline styles) is dropped.
+**Consequences.** Some legitimate HTML (iframes, inline styles) is dropped. A stylesheet named in the configuration can restyle or cover any page and load images from other hosts. That is accepted: it can't run script, and the pages hold no secret.

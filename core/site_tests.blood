@@ -193,3 +193,15 @@ test "ids an author can link to reach the page" {
     assert site.title == "My Pump" && !site.pages[0].html.contains("Pump") && !site.pages[0].html.contains("hd:search")
     assert site.pages[0].html.contains("Raw Name<span id=\"raw-name\"></span></h2>")
 }
+
+test "a logo and a stylesheet are published for the theme" {
+    let files: Vec<(str, str)> = [("README.md", "# T\n"), ("art/logo.svg", "<svg/>"), ("art/run.svg", "<svg><script/></svg>"), ("art/site.css", "a{}")]
+    let site = site_of(files, "[theme]\nlogo = \"art/logo.svg\"\ncss = \"art/site.css\"", [])?
+    assert std.text.join([a.path.clone() for a in site.assets], " ") == "art/logo.svg art/site.css" || std.text.join([a.path.clone() for a in site.assets], " ") == "art/site.css art/logo.svg"
+    assert error_of(files, "[theme]\nlogo = \"no.svg\"") == "`theme.logo`: `no.svg` is not a tracked file"
+    assert error_of(files, "[theme]\nlogo = \"../logo.svg\"").contains("not a tracked file")
+    assert error_of(files, "[theme]\nlogo = \"https://example.com/a.png\"").contains("not a tracked file")
+    assert error_of(files, "[theme]\nlogo = \"README.md\"").contains("not a supported image")
+    assert error_of(files, "[theme]\nlogo = \"art/run.svg\"").contains("could run script")
+    assert error_of(files, "[theme]\ncss = \"README.md\"").contains("not a .css file")
+}

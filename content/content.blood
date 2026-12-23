@@ -148,7 +148,8 @@ pub struct Check {
     pub message: str
 }
 
-/// Theme settings from the config, passed through untouched.
+/// Theme settings from the config, passed through untouched. The files that `logo` and `css` name
+/// are among the assets.
 @derive(std.Json, Eq)
 pub struct Theme {
     pub preset: str = "grove"

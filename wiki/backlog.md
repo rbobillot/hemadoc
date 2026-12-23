@@ -2,7 +2,6 @@
 
 - Check the performance budgets in CI.
 - Compress or split the search index of large sites.
-- A logo and custom CSS for the built-in presets.
 - Turn absolute GitHub links to this repository's own documents into page links.
 - Render Mermaid blocks at build time with `pkg/mermaid`.
 - Print warnings as GitHub Actions annotations.

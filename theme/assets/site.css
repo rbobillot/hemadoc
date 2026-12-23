@@ -64,6 +64,7 @@ svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; s
 .bar > div { display: flex; align-items: center; gap: 6px; width: min(1470px, 94%); height: var(--bar); margin: auto }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--ink); font-size: 20px; font-weight: 800; letter-spacing: -.04em; text-decoration: none }
 .brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.brand img { flex: none; height: 32px; max-width: min(160px, 22vw); object-fit: contain }
 .brand i { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font: 800 17px/1 var(--sans) }
 .main-nav { display: flex; gap: 28px; margin: 0 auto 0 clamp(14px, 4vw, 60px) }
 .main-nav a { color: var(--ink); font-size: 14px; font-weight: 650; text-decoration: none; white-space: nowrap }

@@ -20,7 +20,8 @@ fails() {
   if "$hemadoc" "$@" >"$work/log" 2>&1; then die "should fail: $*"; fi
   has "$work/log" "$want"
 }
-save() { git -C "$repo" add -A && git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm "$1"; }
+commit() { git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm "$1"; }
+save() { git -C "$repo" add -A && commit "$1"; }
 
 repo=$work/repo
 mkdir -p "$repo/src" "$repo/docs"
@@ -121,6 +122,18 @@ mkdir -p "$work/safe"
 printf '[theme]\npalette = "mauve"\n' >"$repo/hemadoc.toml"
 fails "unknown palette" build --root "$repo" --out "$work/site"
 [ -f "$work/site/index.html" ] || die "a wrong setting destroyed the old site"; ok
+# A logo and a stylesheet: copied, and used on every page. A symbolic link is not followed.
+mkdir "$repo/art" && printf '<svg xmlns="http://www.w3.org/2000/svg"/>' >"$repo/art/a & b.svg" && printf '.brand{color:red}' >"$repo/art/my.css"
+echo "TOP-SECRET{}" >"$work/secret.css" && ln -s "$work/secret.css" "$repo/art/leak.css"
+save art
+printf '[theme]\nlogo = "art/a & b.svg"\ncss = "art/my.css"\n' >"$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --out "$work/branded" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/branded/docs/guide.html" '<img src="../art/a%20%26%20b.svg" alt="">'
+has "$work/branded/docs/guide.html" '<link rel="icon" href="../art/a%20%26%20b.svg">'
+has "$work/branded/index.html" '<link rel="stylesheet" href="hemadoc-assets/site.css"><link rel="stylesheet" href="art/my.css">'
+cmp -s "$repo/art/my.css" "$work/branded/art/my.css" || die "the stylesheet was not copied"; ok
+printf '[theme]\ncss = "art/leak.css"\n' >"$repo/hemadoc.toml"
+fails "not a tracked file" build --root "$repo" --out "$work/no"
 printf '[theme]\npreset = "none"\n' >"$repo/hemadoc.toml"
 "$hemadoc" build --root "$repo" --out "$work/bare" >/dev/null 2>&1
 [ -f "$work/bare/content.json" ] && [ ! -e "$work/bare/index.html" ] || die "preset none must write the content only"; ok
@@ -142,6 +155,36 @@ ln -s "$work/mine" "$work/site/away"
 # The same input gives the same bytes.
 "$hemadoc" build --root "$repo" --out "$work/again" >/dev/null 2>&1
 diff -r "$work/site" "$work/again" >"$work/log" || die "two builds differ"; ok
+
+# A file the site is made from is never emptied with the old output, however the folder is named.
+"$hemadoc" build --root "$repo" --out "$repo/docs/out" >/dev/null 2>&1
+printf 'a{}' >"$repo/docs/out/own.css" && printf '# In\n' >"$repo/docs/out/in.md"
+ln -s "$repo/docs" "$work/alias"
+git -C "$repo" add -f docs/out/own.css && printf '[theme]\ncss = "docs/out/own.css"\n' >"$repo/hemadoc.toml"
+fails "holds \`docs/out/own.css\`" build --root "$repo" --out "$work/alias/../docs/out"
+[ -f "$repo/docs/out/own.css" ] && [ -f "$repo/docs/out/index.html" ] || die "a build deleted its own source"; ok
+git -C "$repo" rm -q --cached docs/out/own.css && git -C "$repo" add -f docs/out/in.md && printf 'title = "Named"\n' >"$repo/hemadoc.toml"
+fails "holds \`docs/out/in.md\`" build --root "$repo" --out "$repo/docs/out"
+[ -f "$repo/docs/out/in.md" ] || die "a build deleted a page"; ok
+git -C "$repo" rm -q --cached docs/out/in.md
+# Nor is the configuration, a linked code file, or the repository itself.
+printf 'title = "Out"\n' >"$repo/docs/out/own.toml" && git -C "$repo" add -f docs/out/own.toml
+fails "holds \`docs/out/own.toml\`" build --root "$repo" --out "$repo/docs/out" --config docs/out/own.toml
+git -C "$repo" rm -q --cached docs/out/own.toml
+printf 'x1();\nx2();\nx3();\n' >"$repo/docs/out/x.js" && printf '# Q\n\n```js\nx1();\nx2();\nx3();\n```\n' >"$repo/docs/q.md"
+git -C "$repo" add -f docs/out/x.js docs/q.md && commit quote
+fails "holds \`docs/out/x.js\`" build --root "$repo" --out "$repo/docs/out"
+git -C "$repo" rm -q --cached docs/out/x.js && git -C "$repo" rm -q docs/q.md && commit unquote
+mkdir -p "$work/above/in" && git clone -q "$repo" "$work/above/in/repo" && touch "$work/above/.hemadoc" "$work/above/in/.hemadoc" "$work/above/in/repo/.hemadoc"
+printf 'title = "Above"\n' >"$work/above/in/repo/hemadoc.toml"
+for out in "$work/above" "$work/above/in" "$work/above/in/repo"; do
+  fails "holds the repository" build --root "$work/above/in/repo" --out "$out"
+  [ -d "$work/above/in/repo/.git" ] || die "a build deleted the repository"; ok
+done
+# Committed output is not a source: it is replaced as usual.
+git -C "$repo" add -f docs/out/index.html
+"$hemadoc" build --root "$repo" --out "$repo/docs/out" >"$work/log" 2>&1 || die "$(cat "$work/log")"; ok
+git -C "$repo" rm -rq --cached --force docs/out && mv "$repo/docs/out" "$work/moved"
 
 # A collision is found before the old site is emptied, and messages stay on one line.
 mkdir "$repo/docs/x.html" && printf '# X\n' >"$repo/docs/x.md" && printf '# Y\n' >"$repo/docs/x.html/y.md"

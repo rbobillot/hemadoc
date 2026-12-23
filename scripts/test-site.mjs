@@ -37,6 +37,15 @@ const build = look => {
 }
 const looks = ['grove', 'paper'].flatMap(preset => ['green', 'violet', 'ember', 'crimson'].map(palette => `${preset}-${palette}`))
 const [site] = looks.map(build)
+// The same repository with its own logo and stylesheet. A wide logo is the hard case on a phone.
+writeFileSync(join(repo, 'docs/logo.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 60"><rect width="600" height="60" fill="#04506d"/></svg>`)
+writeFileSync(join(repo, 'docs/own.css'), ':root[data-palette] { --accent: light-dark(#04506d, #7ed0e6) }')
+git('add', 'docs/logo.svg', 'docs/own.css')
+const branded = ['grove', 'paper'].map(preset => {
+  writeFileSync(join(repo, 'hemadoc.toml'), `title = "A pump with quite a long name"\n[theme]\npreset = "${preset}"\npalette = "violet"\nlogo = "docs/logo.svg"\ncss = "docs/own.css"\n`)
+  execFileSync(binary, ['build', '--root', repo, '--out', join(work, 'www', preset + '-own'), '--repository', 'owner/pump'], { stdio: 'pipe' })
+  return preset + '-own'
+})
 const pages = readdirSync(site, { recursive: true }).filter(p => p.endsWith('.html')).sort()
 
 // ---- Every link leads somewhere
@@ -204,6 +213,21 @@ for (const look of looks) {
       const low = await tab.evaluate(contrast)
       check(`contrast: ${look} ${mode} ${page}`, !low, low)
     }
+    await tab.close()
+  })
+}
+
+// ---- A logo and a stylesheet of the repository
+for (const look of branded) {
+  for (const width of [1440, 390, 320]) part(async () => {
+    const tab = await browser.tab({ width, mode: 'light', phone: width < 500 })
+    await tab.open(host + look + '/docs/guide.html')
+    const seen = await tab.evaluate(`const logo = document.querySelector('.brand img'), box = logo.getBoundingClientRect()
+      return { title: document.querySelector('.brand span').clientWidth, loaded: logo.naturalWidth > 0, width: box.width, height: box.height, wide: document.documentElement.scrollWidth, accent: getComputedStyle(document.querySelector('.article a, .brand')).getPropertyValue('--accent') }`)
+    check(`${look} ${width}: the logo shows`, seen.loaded && seen.width > 0 && seen.width <= 160 && seen.height <= 32, JSON.stringify(seen))
+    check(`${look} ${width}: the logo leaves room for the title`, seen.title >= (width < 350 ? 40 : 90), JSON.stringify(seen))
+    check(`${look} ${width}: nothing is wider than the screen`, seen.wide <= width, JSON.stringify(seen))
+    check(`${look} ${width}: the stylesheet wins`, seen.accent.includes('04506d'), JSON.stringify(seen))
     await tab.close()
   })
 }
