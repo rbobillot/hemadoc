@@ -52,16 +52,28 @@ docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc
 
 <!-- x-release-please-end -->
 
+### Download the program
+
+For Linux (x86-64 or arm64, with glibc 2.34 or newer) and macOS 15 or newer on Apple silicon. It needs `git`, and it is what [`serve`](docs/preview.md) needs.
+
+```sh
+os=linux-amd64   # or linux-arm64, macos-arm64
+url=https://github.com/rbobillot/hemadoc/releases/latest/download/hemadoc-$os.tar.gz
+curl -fsSLO "$url" && curl -fsSLO "$url.sha256"
+shasum -a 256 -c "hemadoc-$os.tar.gz.sha256" && tar -xzf "hemadoc-$os.tar.gz" hemadoc
+./hemadoc build --root ../my-project --out site
+```
+
+The other pages write `hemadoc` for this program: move it to a folder in your `PATH`.
+
 ### From source
 
-This gives you the program, which [`serve`](docs/preview.md) needs. Build it once ([what you need](CONTRIBUTING.md#set-up)), then point it at any git repository:
+Build it once ([what you need](CONTRIBUTING.md#set-up)), then point it at any git repository:
 
 ```sh
 blood build hemadoc.app.main -o dist/hemadoc
 dist/hemadoc build --root ../my-project --out site
 ```
-
-The other pages write `hemadoc` for this program.
 
 ## How it works
 

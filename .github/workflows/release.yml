@@ -76,6 +76,86 @@ jobs:
             sleep "$wait"
           done
           docker push "$IMAGE:$TAG"
+  # The released Linux binary is the one of the pushed image, which needs only the C library. A job of
+  # its own, so that a failure to pack can't hold the image back.
+  linux:
+    needs: [release-please, image]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, arch: amd64 }
+          - { os: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - run: |
+          docker create --name packed "$IMAGE:$TAG"
+          mkdir -p dist
+          docker cp packed:/usr/local/bin/hemadoc dist/hemadoc
+          scripts/package dist/hemadoc "linux-${{ matrix.arch }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-linux-${{ matrix.arch }}
+          path: dist/release/
+          if-no-files-found: error
+          # A rerun of the job finds the artifact of the first try.
+          overwrite: true
+  # Built on every push, like the image, so that a release takes a path that already worked.
+  macos:
+    needs: release-please
+    runs-on: macos-15
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      BLOOD_CPU: generic
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+      - run: brew install --quiet lld
+      - run: scripts/install-blood && echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: blood pkg fetch
+      - run: blood build hemadoc.app.main -o dist/hemadoc
+      - run: scripts/package dist/hemadoc macos-arm64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos-arm64
+          path: dist/release/
+          if-no-files-found: error
+          overwrite: true
+  # The archives and their checksums on the GitHub release.
+  binaries:
+    needs: [release-please, linux, macos]
+    if: needs.release-please.outputs.tag != 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release
+      - run: gh release upload "v$TAG" release/* --repo "$GITHUB_REPOSITORY" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag }}
   # One name for both processors.
   publish:
     needs: [release-please, image]
