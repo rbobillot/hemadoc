@@ -13,7 +13,7 @@ test "a user, a default port and www do not change the origin" {
     for url in ["https://user@github.com/o/n", "https://user:secret@github.com/o/n.git", "https://github.com:443/o/n", "ssh://git@github.com:22/o/n", "https://www.github.com/o/n", "org-1@github.com:o/n.git", "github.com:o/n", "HTTPS://GitHub.com/o/n"] {
         assert hemadoc.app.github_name(url) == "o/n"
     }
-    for url in ["https://github.com@evil.example/o/n", "https://github.com:8443/o/n", "https://evil.example/github.com/o/n", "evil.example:github.com/o"] {
+    for url in ["https://github.com@evil.example/o/n", "https://evil.example?@github.com/o/n", "https://evil.example#@github.com/o/n", "https://evil.example\\@github.com/o/n", "https://github.com:8443/o/n", "https://evil.example/github.com/o/n", "evil.example:github.com/o"] {
         assert hemadoc.app.github_name(url) == ""
     }
 }

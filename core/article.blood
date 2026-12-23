@@ -107,13 +107,16 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, key: 
 
 /// CommonMark reads `[^1]: Text` as a link definition and would show nothing. Escaping the bracket
 /// keeps the author's words on the page. Lines stay where they were, for the report. A first parse
-/// tells where the code and raw HTML are, which must not change.
+/// tells which lines reach the page anyway: only the ones it drops are changed.
 priv fn keep_footnotes(markdown: str) -> str {
     if !markdown.contains("[^") { return markdown.clone() }
-    let literal: Vec<md.Span> = []
+    let shown: Vec<md.Span> = []
     md.parse_events(markdown, .Gfm) { batch, _inlines =>
         for i in 0..batch.events.len {
-            if batch.events[i] is .Code { .. } || batch.events[i] is .Raw { .. } { literal.push(batch.sources[i]) }
+            match batch.events[i] {
+                .Para { .. } | .Heading { .. } | .Code { .. } | .Raw { .. } | .Table { .. } => shown.push(batch.sources[i])
+                _ => ()
+            }
         }
     }
     let out = std.bytes.Bytes.with_capacity(markdown.len() + 64)
@@ -122,11 +125,12 @@ priv fn keep_footnotes(markdown: str) -> str {
     let at: u64 = 0
     while at < bytes.len {
         let end = std.bytes.find_byte(bytes, at, bytes.len, '\n')
-        while block < literal.len() && literal[block].end <= at { block += 1 }
-        let is_literal = block < literal.len() && literal[block].start < end
+        while block < shown.len() && shown[block].end <= at { block += 1 }
+        let is_shown = block < shown.len() && shown[block].start < end
         let start = at
-        while start < end && (bytes[start] <= ' ' || bytes[start] == '>') { start += 1 }
-        if !is_literal && has_at(bytes, start, "[^") && std.bytes.find(bytes, start, end, b"]:") < end {
+        // Past quote and list marks, where a definition also counts.
+        while start < end && (bytes[start] <= ' ' || is_digit(bytes[start]) || std.bytes.find_byte(b">-+*.)", 0, 6, bytes[start]) < 6) { start += 1 }
+        if !is_shown && has_at(bytes, start, "[^") && std.bytes.find(bytes, start, end, b"]:") < end {
             out.push_bytes(bytes[at..start])
             out.push_byte('\\')
             at = start
@@ -320,12 +324,15 @@ priv fn write_batch(mut w: Writer, batch: md.Batch, mut inl: md.Inlines, links: 
     }
 }
 
-/// Whether a paragraph written now introduces the page: before any section, and in nothing but the
-/// `<div align="center">` that READMEs use for their header.
-priv fn is_intro(w: Writer) -> bool {
-    if w.sections || !w.description.is_empty() { return false }
+/// Whether the writer is in nothing but the `<div align="center">` that READMEs use for their header.
+priv fn in_header(w: Writer) -> bool {
     for element in w.open { if element.tag != "div" { return false } }
     true
+}
+
+/// Whether a paragraph written now introduces the page: before any section, in the header or below.
+priv fn is_intro(w: Writer) -> bool {
+    !w.sections && w.description.is_empty() && in_header(w)
 }
 
 /// "Fast. Try this:" announces a block that a description doesn't show, so it becomes "Fast."
@@ -368,10 +375,10 @@ priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, co
     let id = unique_slug(mut w, label)
     w.headings.push(hemadoc.content.Heading { level, id: id.clone(), text: label.clone() })
     if level > 1 { w.sections = true }
-    // A heading that says something else than the front matter stays, so no words are lost.
-    let names_page = level == 1 && !w.titled && (w.title.is_empty() || w.title == label)
-    if names_page && w.raw_depth == w.open.len() {
-        w.title = label
+    // A title from the front matter replaces the heading that opens the page.
+    let names_page = level == 1 && !w.titled && (w.title.is_empty() || w.headings.len() == 1)
+    if names_page && in_header(w) {
+        if w.title.is_empty() { w.title = label }
         w.titled = true
         // Themes draw the title, so links to it land here.
         w.out.push_str("<span id=\"${hemadoc.content.escape(id)}\"></span>")
