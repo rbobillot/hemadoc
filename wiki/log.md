@@ -70,3 +70,7 @@ The release workflow publishes `ghcr.io/rbobillot/hemadoc` for x86-64 and arm64,
 ## [2026-12-23] build | Theme commands in the preview
 
 `hemadoc serve --theme` runs a theme of the user's own after the preset, on a throwaway copy of the site, with `--watch` for files git does not track. Examples in TypeScript and Blood are tested by the gate.
+
+## [2026-12-23] build | Pages older than their code
+
+`hemadoc check` says which linked or mapped code changed after a page (#18). The first version also counted snippets linked by their exact lines: in the trial, the three hints this caused were all on pages whose quotes were still true, so they no longer count.

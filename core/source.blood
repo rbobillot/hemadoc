@@ -8,6 +8,20 @@ pub struct SourceError {
     pub reason: str
 }
 
+/// A page and the code files it links to or quotes.
+pub struct CodeUse {
+    pub page: str
+    pub code: Vec<str>
+}
+
+/// What the history of the pinned revision proves about pages and their code.
+pub struct History {
+    /// A page and a file that changed after the page did.
+    pub outdated: Vec<(str, str)>
+    /// What could not be compared, and why.
+    pub unchecked: Vec<str>
+}
+
 pub service Source {
     /// Tracked regular files as repository paths, sorted. Symbolic links and submodules are left
     /// out, so a page or image can't lead outside the repository.
@@ -19,6 +33,8 @@ pub service Source {
     /// Whether `bytes`, just read from `path`, are the file's content at the pinned revision.
     /// Fails when the repository can't tell.
     fn is_pinned(path: str, bytes: [u8]) -> bool fails { SourceError };
+    /// Which code changed after the page that uses it. Only what is proven.
+    fn history(uses: Vec<CodeUse>) -> History fails { SourceError };
 }
 
 /// A repository in memory. `edited` files differ from the pinned revision;
@@ -36,4 +52,5 @@ pub layer Source.Memory(files: view Map<str, str>, edited: view Vec<str>, missin
         std.bytes.of_str(text)
     }
     fn is_pinned(path: str, _bytes: [u8]) -> bool fails { SourceError } { !edited.contains(path) }
+    fn history(_uses: Vec<CodeUse>) -> History fails { SourceError } { History { outdated: [], unchecked: [] } }
 }

@@ -22,3 +22,13 @@ Its search index is 4.3 MB before compression, loaded on the first search. That 
 Commit `9e44eac` is on the branch `feat/themes`, not in the history of the integration branch: pull requests are squashed.
 
 The budgets are goals. Nothing enforces them yet.
+
+## History of `hemadoc check`
+
+Measured 2026-12-23 on an Apple silicon Mac, `/usr/bin/time`, three runs, with `hemadoc check --root REPO`.
+
+| Repository | First-parent commits | Time, whole check |
+|---|---|---|
+| hemadoc | 10 | 0.03 s |
+| rust-analyzer, 37 pages | 13,180 | 0.59 s |
+| rust-analyzer, one page last changed 3,736 commits back, so the walk stops at 2,000 | 13,180 | 0.50 to 0.53 s |

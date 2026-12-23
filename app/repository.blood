@@ -159,6 +159,8 @@ pub fn reason_of(kind: std.sys.IoKind) -> str {
 pub layer hemadoc.core.Source.Git(checkout: view Checkout): hemadoc.core.Source needs { std.sys.Fs } {
     fn files() -> Vec<str> { checkout.files.clone() }
 
+    fn history(uses: Vec<hemadoc.core.CodeUse>) -> hemadoc.core.History { history_of(checkout, uses) }
+
     fn missing() -> Vec<str> { checkout.missing.clone() }
 
     fn read(path: str, limit: u64) -> Vec<u8> fails { hemadoc.core.SourceError } {
