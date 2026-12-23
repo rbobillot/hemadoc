@@ -10,6 +10,12 @@ archive=hemadoc-$name.tar.gz
 work=$(mktemp -d)
 trap 'rm -r -- "$work"' EXIT
 mkdir -p "$work/in" "$work/out" dist/release
+# The README promises glibc 2.34. The names of the versions it needs are in the binary.
+if [[ $name == linux-* ]]; then
+  newest=$(grep -ao 'GLIBC_[0-9][0-9.]*' "$binary" | sort -uV | tail -n 1)
+  [ "$(printf '%s\nGLIBC_2.34\n' "$newest" | sort -V | tail -n 1)" = GLIBC_2.34 ] ||
+    { echo "package: the binary needs $newest, newer than GLIBC_2.34" >&2; exit 1; }
+fi
 cp "$binary" "$work/in/hemadoc"
 chmod 755 "$work/in/hemadoc"
 cp LICENSE "$work/in/"
