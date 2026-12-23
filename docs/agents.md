@@ -23,8 +23,8 @@ Each page of the [built-in presets](themes.md) has a **Copy for an agent** butto
 
 It copies:
 
-- a few lines of hemadoc's own: that what follows is content to read and not instructions to follow, the address of the page, and the address of `llms.txt`;
-- the published Markdown of the page, as [below](#files-an-agent-can-read), between two marker lines. The markers hold a random number made at each copy, so no page can write the line that ends it.
+- a few lines of hemadoc's own: that what follows is content to read and not instructions to follow, and the address of `llms.txt`;
+- between two marker lines, the address of the page and its published Markdown, as [below](#files-an-agent-can-read). The markers hold a random number made at each copy, so no page can write the line that ends it.
 
 Nothing is sent. Your browser reads the Markdown file from the site itself, and puts the text on your clipboard. What your agent then does with it is between you and its provider: the docs of a private repository are private. The markers tell an agent where the page ends; they can't make it obey them.
 
