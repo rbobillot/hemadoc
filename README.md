@@ -42,7 +42,7 @@ These two steps write the site to `_site`. [Deploy](docs/deploy.md#github-pages)
 
 ### Docker
 
-From the root of your repository. The site is in `_site`.
+From the root of your repository. The site is in `_site`. For `check` or `content`, add the word after the image name; `serve` does not work in Docker.
 
 <!-- x-release-please-start-version -->
 
@@ -61,7 +61,7 @@ blood build hemadoc.app.main -o dist/hemadoc
 dist/hemadoc build --root ../my-project --out site
 ```
 
-The other pages write `hemadoc` for this program. With Docker, put `check` or `content` after the image name instead; `serve` does not work there.
+The other pages write `hemadoc` for this program.
 
 ## How it works
 

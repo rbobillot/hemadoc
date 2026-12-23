@@ -64,7 +64,7 @@ Edit `theme/assets/`, then run `scripts/embed.mjs`, then build. Never edit `them
 
 ## Add a page to the docs
 
-List it under `[[navigation]]` in `hemadoc.toml`, in reading order, or the `self` step of the gate fails with `page-unlisted`. Its first paragraph is its description in `llms.txt`: write one that stands alone.
+List it under `[[navigation]]` in `hemadoc.toml`, in reading order, or the `self` step of the gate fails with `page-unlisted`. Its first paragraph before the first `##` heading is its description in `llms.txt`: write one that stands alone.
 
 ## Change what users type
 
