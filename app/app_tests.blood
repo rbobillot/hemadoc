@@ -75,3 +75,19 @@ test "a git repository is never emptied, even with the marker" {
         assert std.sys.Fs.exists("/repo/.git")?
     }
 }
+
+test "repository text cannot command a terminal or a CI log" {
+    assert hemadoc.app.printable("a\n::error::b\u{1B}[2Jc\u{9B}d\u{202E}e\u{2028}f") == "a ::error::b [2Jc d e f"
+    assert hemadoc.app.printable("déjà vu ❤") == "déjà vu ❤"
+}
+
+fn plan_error(paths: Vec<str>) -> str {
+    try { hemadoc.app.check_paths(paths)?; "" } catch { hemadoc.app.OutputError { message } => message.clone() }
+}
+
+test "colliding output paths are found before anything is written" {
+    assert plan_error(["index.html", "docs/a.html", "docs/b.html"]) == ""
+    assert plan_error(["a.html", "a.html"]).contains("two files")
+    assert plan_error(["docs/a.html/b.html", "docs/a.html"]).contains("both a file and a folder")
+    assert plan_error(["../a.html"]).contains("refusing to write")
+}

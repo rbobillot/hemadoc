@@ -10,3 +10,6 @@
 - API outline from `blood map` and other tools, as a new `content.json` section.
 - A wasm island in a preset.
 - Versioned docs.
+- Render footnotes. Today their text stays on the page as written.
+- Give raw HTML headings such as `<h2>` an anchor, as GitHub does.
+- Link snippets in a checkout with CRLF line endings. Today the file differs from its commit, so there is no link.

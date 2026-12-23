@@ -4,7 +4,7 @@ priv fn test_key() -> std.crypto.SipKey { std.crypto.SipKey.from_bytes(b"0123456
 
 priv fn sample_links(url: str) -> Links {
     let files: Vec<str> = ["README.md", "docs/a.md", "docs/b c.md", "docs/img/x.png", "src/main.rs", "lib/README.md"]
-    let links = Links.new(test_key(), files, hemadoc.content.Repository { url: url.clone(), revision: "abc123" })
+    let links = Links.new(test_key(), files, [], hemadoc.content.Repository { url: url.clone(), revision: "abc123" })
     links.pages.insert("README.md", "index.html")
     links.pages.insert("docs/a.md", "docs/a.html")
     links.pages.insert("docs/b c.md", "docs/b c.html")
@@ -65,4 +65,12 @@ test "only inert SVG is published" {
         assert !is_safe_svg(bad)
     }
     assert !is_safe_svg(b"\xff\xfe<\x00s\x00")
+    // HTML elements under any prefix need the XHTML namespace.
+    assert !is_safe_svg("<svg xmlns:h=\"http://www.w3.org/1999/xhtml\"><h:iframe srcdoc=\"x\"/></svg>")
+    // Encodings in which other bytes spell a tag: UTF-16 without a mark, and ISO-2022-JP.
+    assert !is_safe_svg(b"<\x00s\x00v\x00g\x00>\x00")
+    assert !is_safe_svg(b"<svg>\x1b(J<\x1b(Bscr\x1b(Bipt></svg>")
+    assert !is_safe_svg("<?xml version=\"1.0\" encoding=\"iso-2022-jp\"?><svg/>")
+    assert !is_safe_svg("<?xml version='1.0' encoding = 'UTF-7'?><svg/>")
+    assert is_safe_svg("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg/>")
 }

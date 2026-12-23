@@ -71,7 +71,7 @@ priv struct Writer {
 /// Render `markdown`, the text of the repository file `source`, for the output path `page`.
 pub fn render_article(markdown: str, source: str, page: str, links: Links, key: std.crypto.SipKey) -> Article {
     let front = front_matter(markdown)
-    let body: str = markdown[front.body..markdown.len()].clone()
+    let body = keep_footnotes(markdown[front.body..markdown.len()].clone())
     let w = Writer {
         source: source.clone(), page: page.clone()
         out: std.bytes.Bytes.with_capacity(body.len() * 2), text: std.bytes.Bytes.new()
@@ -88,6 +88,37 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, key: 
         headings: w.headings.clone(), fences: w.fences.clone(), text: squeeze(text_of(w.text))
         images: w.images.clone(), problems: w.problems.clone()
     }
+}
+
+// ---- Footnotes ----------------------------------------------------------------------------------
+
+/// CommonMark reads `[^1]: Text` as a link definition and would show nothing. Escaping the bracket
+/// keeps the author's words on the page. Lines stay where they were, for the report.
+priv fn keep_footnotes(markdown: str) -> str {
+    if !markdown.contains("[^") { return markdown.clone() }
+    let out: str = ""
+    let fence: str = ""
+    let at: u64 = 0
+    while at < markdown.len() {
+        let end = std.text.find_from(markdown, "\n", at) ?? markdown.len()
+        let next = if end < markdown.len() { end + 1 } else { end }
+        let line = markdown[at..end].trim().clone()
+        if !fence.is_empty() {
+            if line.starts_with(fence) { fence = "" }
+        } else if line.starts_with("```") { fence = "```" }
+        else if line.starts_with("~~~") { fence = "~~~" }
+        else if line.starts_with("[^") && line.contains("]:") {
+            let start = std.text.find_from(markdown, "[", at) ?? at
+            if start - at <= 3 {
+                out.push(markdown[at..start])
+                out.push("\\")
+                at = start
+            }
+        }
+        out.push(markdown[at..next])
+        at = next
+    }
+    out
 }
 
 // ---- Front matter -------------------------------------------------------------------------------
@@ -254,7 +285,7 @@ priv fn write_batch(mut w: Writer, batch: md.Batch, mut inl: md.Inlines, links: 
                 let intro = is_intro(w)
                 if !tight { open_tag(mut w, "p", "") }
                 let from = w.text.len()
-                inline_into(mut w, mut inl, links, content, false)
+                inline_into(mut w, mut inl, links, content)
                 if !tight { close_tag(mut w, "p") }
                 if intro && w.description.is_empty() {
                     w.description = shorten(without_announcement(squeeze(text_of(w.text.view_of()[from..w.text.len()]))), MAX_DESCRIPTION)
@@ -313,13 +344,15 @@ priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, co
     let label = plain_text(mut inl, content)
     let id = unique_slug(mut w, label)
     w.headings.push(hemadoc.content.Heading { level, id: id.clone(), text: label.clone() })
-    if level == 1 && w.headings.len() == 1 && w.open.is_empty() {
+    if level == 1 && (w.headings.len() == 1 || w.title.is_empty()) && w.open.is_empty() {
         if w.title.is_empty() { w.title = label }
+        // Themes draw the title, so links to it land here.
+        w.out.push_str("<span id=\"${hemadoc.content.escape(id)}\"></span>")
         return
     }
     let tag: str = "h$level"
     open_tag(mut w, tag, " id=\"${hemadoc.content.escape(id)}\"")
-    inline_into(mut w, mut inl, links, content, true)
+    inline_into(mut w, mut inl, links, content)
     w.out.push_str("<a class=\"hd-anchor\" href=\"#${hemadoc.content.encode_url_path(id)}\" aria-hidden=\"true\" tabindex=\"-1\"></a>")
     close_tag(mut w, tag)
     w.out.push_byte('\n')
@@ -422,15 +455,15 @@ priv fn table(mut w: Writer, mut inl: md.Inlines, links: Links, text: [u8], colu
 
 priv fn cell(mut w: Writer, mut inl: md.Inlines, links: Links, tag: str, align: md.Align, content: [u8]) {
     open_tag(mut w, tag, cell_attributes(align))
-    inl.parse_cell(content) { ev => inline_event(mut w, links, ev, false) }
+    inl.parse_cell(content) { ev => inline_event(mut w, links, ev) }
     close_tag(mut w, tag)
     w.text.push_byte(' ')
 }
 
 // ---- Inlines --------------------------------------------------------------------------------------
 
-priv fn inline_into(mut w: Writer, mut inl: md.Inlines, links: Links, content: [u8], in_heading: bool) {
-    inl.parse(content) { ev => inline_event(mut w, links, ev, in_heading) }
+priv fn inline_into(mut w: Writer, mut inl: md.Inlines, links: Links, content: [u8]) {
+    inl.parse(content) { ev => inline_event(mut w, links, ev) }
 }
 
 priv fn put_text(mut w: Writer, text: [u8]) {
@@ -442,7 +475,7 @@ priv fn put_text(mut w: Writer, text: [u8]) {
     w.text.push_bytes(text)
 }
 
-priv fn inline_event(mut w: Writer, links: Links, ev: md.Inline, in_heading: bool) {
+priv fn inline_event(mut w: Writer, links: Links, ev: md.Inline) {
     match ev {
         .Text { text } => put_text(mut w, text)
         .Code { text } => {
@@ -459,7 +492,7 @@ priv fn inline_event(mut w: Writer, links: Links, ev: md.Inline, in_heading: boo
         }
         .Open { tag } => if w.image_depth == 0 { w.out.push_str(match tag { .Em => "<em>", .Strong => "<strong>", .Del => "<del>" }) }
         .Close { tag } => if w.image_depth == 0 { w.out.push_str(match tag { .Em => "</em>", .Strong => "</strong>", .Del => "</del>" }) }
-        .Link { dest, title, .. } => if w.image_depth == 0 && !in_heading { open_link(mut w, links, text_of(dest), text_of(title ?? b"")) }
+        .Link { dest, title, .. } => if w.image_depth == 0 { open_link(mut w, links, text_of(dest), text_of(title ?? b"")) }
         .EndLink => if w.image_depth == 0 { close_link(mut w) }
         .Image { dest, title, .. } => {
             if w.image_depth == 0 {

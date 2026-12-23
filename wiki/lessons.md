@@ -8,3 +8,5 @@
 - Browser tests need a deadline on every call. The first version hung for minutes on a page with scripts disabled, where timers never fire.
 - A test suite that passes at once proves nothing yet. Breaking the theme on purpose showed that the phone overflow check could not fail.
 - `Fs.write` creates files with mode 0600. GitHub Pages refuses those, so output files are created explicitly.
+- A list of forbidden words did not keep script out of an SVG: a namespace prefix and two odd encodings got past it. Refuse what makes the trick possible (foreign namespaces, other encodings), not each spelling of it.
+- `/tmp` can be a RAM disk with a quota. Copies of the repository for experiments go under `.claude/worktrees/tmp`, which git ignores.

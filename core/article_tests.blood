@@ -155,3 +155,24 @@ test "a description does not end by announcing a block" {
     assert article("# T\n\nIt is fast. Try this:\n\n```\nx\n```\n").description == "It is fast."
     assert article("# T\n\nYou need Git:\n").description == "You need Git."
 }
+
+test "the lifted title keeps its anchor" {
+    assert html("# My project\n\n[top](#my-project)\n").starts_with("<span id=\"my-project\"></span>")
+    assert !html("No title\n").contains("<span")
+}
+
+test "a heading keeps its links" {
+    assert html("# T\n\n## See [x](https://x.io/)\n").contains("See <a href=\"https://x.io/\">x</a>")
+}
+
+test "a title after other headings is still the title" {
+    let article = render_article("## Intro\n\nHi.\n\n# Real title\n\n# Second\n", "x.md", "x.html", sample_links("https://github.com/o/r"), test_key())
+    assert article.title == "Real title"
+    assert !article.html.contains(">Real title<") && article.html.contains("Second")
+}
+
+test "footnotes keep their text" {
+    let out = html("# T\n\nA claim[^1].\n\n[^1]: Proof\n[^b]: More words\n\n```\n[^1]: code\n```\n")
+    assert out.contains("claim[^1].") && out.contains("[^1]: Proof") && out.contains("[^b]: More words")
+    assert !out.contains("\\[^1]")
+}

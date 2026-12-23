@@ -68,6 +68,18 @@ fails "is not a tag or full commit hash" build --root "$repo" --out "$work/no" -
 fails "is not a tag or full commit hash" build --root "$repo" --out "$work/no" --revision "${first:0:8}"
 fails "is not a tag or full commit hash" build --root "$repo" --out "$work/no" --revision "0000000000000000000000000000000000000000"
 
+# A tag object's own hash opens nothing on GitHub, so the link uses its commit.
+"$hemadoc" content --root "$repo" --revision "$(git -C "$repo" rev-parse v1.0.1)" >"$work/tag.json" 2>/dev/null
+has "$work/tag.json" "/blob/$first/src/one.rs"
+
+# A staged file is in no commit, so nothing links to it.
+printf 'new\n' >"$repo/src/staged.rs" && printf '\n[staged](src/staged.rs)\n' >>"$repo/README.md"
+git -C "$repo" add src/staged.rs
+"$hemadoc" content --root "$repo" >"$work/staged.json" 2>"$work/log"
+has "$work/staged.json" 'staged.rs` is not in revision'
+lacks "$work/staged.json" "blob/$first/src/staged.rs"
+git -C "$repo" rm -q --cached src/staged.rs && unlink "$repo/src/staged.rs" && git -C "$repo" checkout -q -- README.md
+
 # An uncommitted edit moves the lines away from the commit, so there is no link.
 printf '// new\n%s\n' "$(cat "$repo/src/one.rs")" >"$repo/src/one.rs"
 "$hemadoc" content --root "$repo" >"$work/dirty.json" 2>"$work/log"
@@ -122,6 +134,17 @@ ln -s "$work/mine" "$work/site/away"
 # The same input gives the same bytes.
 "$hemadoc" build --root "$repo" --out "$work/again" >/dev/null 2>&1
 diff -r "$work/site" "$work/again" >"$work/log" || die "two builds differ"; ok
+
+# A collision is found before the old site is emptied, and messages stay on one line.
+mkdir "$repo/docs/x.html" && printf '# X\n' >"$repo/docs/x.md" && printf '# Y\n' >"$repo/docs/x.html/y.md"
+save clash
+fails "both a file and a folder" build --root "$repo" --out "$work/site"
+[ -f "$work/site/index.html" ] || die "a collision destroyed the old site"; ok
+git -C "$repo" rm -q -r docs/x.html docs/x.md && save unclash
+printf 'title = "a"\nrepository = "x\\n::error::y"\n' >"$repo/hemadoc.toml"
+fails "hemadoc: " build --root "$repo" --out "$work/no"
+! grep -q "^::error" "$work/log" || die "the configuration wrote a CI command"; ok
+printf 'title = "Named"\n' >"$repo/hemadoc.toml"
 
 # Strict builds fail on a warning, by flag or by the variable the action sets.
 printf '\n[gone](missing.md)\n' >>"$repo/README.md"

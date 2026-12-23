@@ -64,7 +64,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Rand
         0
     } catch {
         Failure { message } => {
-            std.sys.Stdio.eprintln("hemadoc: $message")
+            std.sys.Stdio.eprintln("hemadoc: ${printable(message)}")
             1
         }
         std.sys.IoError { .. } => 1
@@ -121,11 +121,12 @@ priv fn pin(mut checkout: Checkout, asked: str) -> str needs { std.sys.Env, std.
         let .Some(commit) = resolve_pin(checkout, asked)? else {
             fail Failure { message: "--revision `$asked` is not a tag or full commit hash in this repository; a branch would move under the links" }
         }
-        checkout.commit = commit
-        return asked.clone()
+        checkout.pin(commit)?
+        // The hash of a tag object opens nothing on GitHub; its commit does.
+        return if is_full_hash(asked) { commit } else { asked.clone() }
     }
     let .Some(head) = head_commit(checkout)? else { return "" }
-    checkout.commit = head.clone()
+    checkout.pin(head)?
     if (std.sys.Env.var("GITHUB_REF_TYPE") ?? "") == "tag" {
         let tag = std.sys.Env.var("GITHUB_REF_NAME") ?? ""
         if resolve_pin(checkout, tag)? is .Some(commit) { if commit == head { return tag } }
@@ -161,22 +162,34 @@ priv fn report(site: hemadoc.content.Site) -> u64 needs { std.sys.Stdio } {
     for check in site.checks {
         let label = if check.severity is .Warning { "warning" } else { "info" }
         if check.severity is .Warning { warnings += 1 }
-        let place = if check.page.is_empty() { "" } else { " ${check.page}:" }
+        let place = if check.page.is_empty() { "" } else { " ${printable(check.page)}:" }
         std.sys.Stdio.eprintln("$label[${check.code}]$place ${printable(check.message)}")
     }
     warnings
 }
 
 /// Repository text must not send control sequences to a terminal or commands to a CI log.
-priv fn printable(text: str) -> str {
+pub fn printable(text: str) -> str {
     let out: str = ""
-    for c in text.chars() { if c < 0x20 || (c >= 0x7F && c < 0xA0) { out.push(" ") } else { std.text.push_char(mut out, c) } }
+    for c in text.chars() {
+        let control = c < 0x20 || (c >= 0x7F && c < 0xA0)
+        // Marks that reorder text or break lines could make a message read as another one.
+        let layout = c == 0x061C || c == 0x200E || c == 0x200F || (c >= 0x2028 && c <= 0x202E) || (c >= 0x2066 && c <= 0x2069)
+        if control || layout { out.push(" ") } else { std.text.push_char(mut out, c) }
+    }
     out
 }
 
 priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails { OutputError, hemadoc.core.SourceError, hemadoc.theme.ThemeError } {
     // A wrong theme setting must fail before the old site is emptied.
     let theme: Option<hemadoc.theme.Theme> = if loaded.site.theme.preset == "none" { .None } else { .Some(hemadoc.theme.Theme.new(loaded.site)?) }
+    // So must two files that need the same place.
+    let files: Vec<hemadoc.theme.File> = if theme is .Some(chosen) { chosen.files(loaded.site) } else { [] }
+    let paths: Vec<str> = ["content.json"]
+    for asset in loaded.site.assets { paths.push(asset.path.clone()) }
+    if theme.is_some() { for page in loaded.site.pages { paths.push(page.path.clone()) } }
+    for file in files { paths.push(file.path.clone()) }
+    check_paths(paths)?
     let out = open_output(root)?
     out.write("content.json", hemadoc.content.encode(loaded.site))?
     for asset in loaded.site.assets {
@@ -184,7 +197,7 @@ priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails 
     }
     if theme is .Some(chosen) {
         for i in 0..loaded.site.pages.len() { out.write(loaded.site.pages[i].path, chosen.page(loaded.site, i))? }
-        for file in chosen.files(loaded.site) { out.write(file.path, file.text)? }
     }
+    for file in files { out.write(file.path, file.text)? }
     out.count()
 }

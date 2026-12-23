@@ -8,7 +8,8 @@ priv fn github() -> hemadoc.content.Repository {
 priv fn site_of(files: Vec<(str, str)>, config: str, edited: Vec<str>) -> hemadoc.content.Site fails { SourceError, ConfigError } {
     let tree: Map<str, str> = Map.new()
     for file in files { tree.insert(file.0.clone(), file.1.clone()) }
-    provide { Source.Memory(tree, edited) } { build_site(parse_config(config)?, github(), "test", test_key())? }
+    let missing: Vec<str> = []
+    provide { Source.Memory(tree, edited, missing) } { build_site(parse_config(config)?, github(), "test", test_key())? }
 }
 
 priv fn error_of(files: Vec<(str, str)>, config: str) -> str {
@@ -125,4 +126,37 @@ test "a site without an introduction is told so" {
     let site = site_of([("README.md", "# T\n\n## Install\n\nRun it.\n")], "", [])?
     assert site.description.is_empty()
     assert site.checks.len() == 1 && site.checks[0].code == "description-missing"
+}
+
+test "a link never opens a file its revision does not hold" {
+    let tree: Map<str, str> = Map.new()
+    tree.insert("README.md", "# T\n\nHi. [old](src/old.rs) [new](src/new.rs) [dir](fresh)\n")
+    tree.insert("docs/new.md", "# New\n")
+    for path in ["src/old.rs", "src/new.rs", "fresh/a.rs"] { tree.insert(path.clone(), "x") }
+    let missing: Vec<str> = ["docs/new.md", "src/new.rs", "fresh/a.rs"]
+    let edited: Vec<str> = []
+    let site = provide { Source.Memory(tree, edited, missing) } { build_site(parse_config("")?, github(), "test", test_key())? }
+    let .Some(home) = site.page("index") else { fail ConfigError { message: "no home" } }
+    assert home.html.contains("blob/abc123/src/old.rs")
+    assert !home.html.contains("new.rs\"") && !home.html.contains("/fresh")
+    assert [c.message.clone() for c in site.checks if c.code == "link-missing"].len() == 2
+    let .Some(added) = site.page("docs/new") else { fail ConfigError { message: "no page" } }
+    assert added.source_url == "" && home.source_url != ""
+}
+
+test "docs folders may be named like build output" {
+    let site = site_of([("README.md", "# T"), ("docs/build/linux.md", "# Linux"), ("docs/node_modules/x.md", "# X"), ("build/README.md", "# B")], "", [])?
+    assert site.page("docs/build/linux").is_some() && site.pages.len() == 2
+}
+
+test "any spelling of README is an index" {
+    let site = site_of([("README.markdown", "# T\n\n[l](lib)\n"), ("lib/readme.md", "# Lib")], "", [])?
+    assert site.home.page == "index"
+    let .Some(home) = site.page("index") else { fail ConfigError { message: "no home" } }
+    assert home.html.contains("href=\"lib/index.html\"")
+}
+
+test "start leads to the page that holds the section" {
+    let site = site_of([("docs/a.md", "# A\n\n## Installation\n")], "", [])?
+    assert site.home.start == .Some(hemadoc.content.Link { label: "Installation", href: "docs/a.html#installation" })
 }

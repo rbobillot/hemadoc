@@ -21,7 +21,7 @@ pub fn build_site(config: Config, move repository: hemadoc.content.Repository, g
     if chosen.is_empty() { fail ConfigError { message: "no Markdown page found; add a README.md or set `include`" } }
     if chosen.len() > MAX_PAGES { fail ConfigError { message: "more than $MAX_PAGES pages; narrow `include`" } }
 
-    let links = Links.new(key, files, repository.clone())
+    let links = Links.new(key, files, Source.missing()?, repository.clone())
     for page in chosen { links.pages.insert(page.source.clone(), page.output.clone()) }
     block_unsafe_images(mut links, files)
 
@@ -52,7 +52,7 @@ pub fn build_site(config: Config, move repository: hemadoc.content.Repository, g
         }
         pages.push(hemadoc.content.Page {
             id, path: chosen[i].output.clone(), title, description: articles[i].description.clone()
-            source_url: pinned_url(repository, "blob", source) ?? "", source
+            source_url: if links.committed.contains_str(source) { pinned_url(repository, "blob", source) ?? "" } else { "" }, source
             html: articles[i].html.clone(), headings: articles[i].headings.clone()
             snippets: snippets[i].clone(), text: articles[i].text.clone()
         })
@@ -95,23 +95,28 @@ priv fn is_markdown(path: str) -> bool {
     kind == "md" || kind == "markdown"
 }
 
-priv fn is_readme(name: str) -> bool { std.text.ascii_lower_str(name) == "readme.md" }
+priv fn is_readme(name: str) -> bool {
+    let known = std.text.ascii_lower_str(name)
+    known == "readme.md" || known == "readme.markdown"
+}
 
 priv fn is_index(name: str) -> bool { is_readme(name) || std.text.ascii_lower_str(name) == "index.md" }
 
 /// Directories that hold copied, generated or test Markdown rather than documentation.
-const SKIPPED_DIRS: str = " node_modules vendor third_party third-party target dist build fixtures testdata test tests __tests__ "
+const SKIPPED_DIRS: str = " vendor third_party third-party target dist build fixtures testdata test tests __tests__ "
 
 /// The pages of an unconfigured repository: the README, `docs/`, the README of each package or
 /// example, and the two project files readers look for.
 priv fn is_default_page(path: str) -> bool {
     let parts = path.split("/")
+    // Under `docs/` a folder called `build` or `test` is a subject, not output.
+    let in_docs = parts[0] == "docs" || parts[0] == "doc"
     for i in 0..parts.len() {
-        if parts[i].starts_with(".") { return false }
-        if i + 1 < parts.len() && listed(SKIPPED_DIRS, parts[i]) { return false }
+        if parts[i].starts_with(".") || parts[i] == "node_modules" { return false }
+        if !in_docs && i + 1 < parts.len() && listed(SKIPPED_DIRS, parts[i]) { return false }
     }
     let name = parts[parts.len() - 1].clone()
-    if is_readme(name) || parts[0] == "docs" || parts[0] == "doc" { return true }
+    if is_readme(name) || in_docs { return true }
     let root = std.text.ascii_lower_str(name)
     parts.len() == 1 && (root == "contributing.md" || root == "changelog.md" || root == "index.md")
 }
@@ -409,7 +414,10 @@ priv fn start_link(pages: Vec<hemadoc.content.Page>, navigation: Vec<hemadoc.con
     for page in pages {
         if page.id != home { continue }
         for heading in page.headings {
-            if is_start(heading.id) { return .Some(hemadoc.content.Link { label: heading.text.clone(), href: "#${heading.id}" }) }
+            if !is_start(heading.id) { continue }
+            // Without a README the landing page is not the page that holds the section.
+            let place: str = if page.path == "index.html" { "" } else { hemadoc.content.relative_url("index.html", page.path) }
+            return .Some(hemadoc.content.Link { label: heading.text.clone(), href: "$place#${heading.id}" })
         }
     }
     if navigation.is_empty() { return .None }
