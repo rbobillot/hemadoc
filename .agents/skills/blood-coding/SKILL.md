@@ -7,7 +7,7 @@ description: Read before writing, editing or reviewing any `.blood` file or `pac
 
 Blood is pre-alpha and is not Rust. Do not guess syntax or `std` names: run `blood guide TOPIC` (`language`, `std`, `ownership`, `effects`, `testing`, `traps`, `perf`, `style`, `naming`, `packages`) or `blood map --sig 'std.text.*'`, and see the Blood repository's `skills/blood/`.
 
-[examples.blood](examples.blood) holds the patterns below with their tests (checked with Blood 0.0.19). Re-run it in a scratch package when the toolchain changes.
+[examples.blood](examples.blood) holds the patterns below with their tests (checked with Blood 0.0.21). Re-run it in a scratch package when the toolchain changes.
 
 ## Loop
 

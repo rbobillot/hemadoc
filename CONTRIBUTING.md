@@ -4,7 +4,7 @@ How to build hemadoc, test it and send a change.
 
 ## Set up
 
-You need Git, Clang 16 or newer, lld, Node 22.18 or newer, Chromium, and Blood 0.0.19:
+You need Git, Clang 16 or newer, lld, Node 22.18 or newer, Chromium, and Blood 0.0.21:
 
 ```sh
 scripts/install-blood      # downloads it, checks its SHA-256, installs under ~/.blood
@@ -12,6 +12,8 @@ export PATH="$HOME/.blood/bin:$PATH"
 blood pkg fetch            # the packages in package.lock
 scripts/gate
 ```
+
+If you had another version of Blood, run `blood toolchain default 0.0.21` after the second line. Do not run `blood pkg update`, as the error message says: it would change `package.lock` to your version.
 
 The gate uses Chromium. To run the site test in Firefox or Safari too, build the binary and run `HEMADOC_BROWSER=firefox scripts/test-site.mjs dist/hemadoc`, or `safari`.
 
