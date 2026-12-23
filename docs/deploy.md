@@ -27,7 +27,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - uses: rbobillot/hemadoc@v0.2.1
+      - uses: rbobillot/hemadoc@v0.3.0
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
@@ -40,7 +40,7 @@ The action runs the image of its own version, for x86-64 and arm64.
 To check pull requests without deploying, run the first two steps with `strict: true`:
 
 ```yaml
-      - uses: rbobillot/hemadoc@v0.2.1
+      - uses: rbobillot/hemadoc@v0.3.0
         with:
           strict: true
 ```
@@ -62,7 +62,7 @@ The upload action leaves out every file and folder whose name starts with a dot.
 <!-- x-release-please-start-version -->
 
 ```sh
-docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.2.1
+docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.3.0
 ```
 
 <!-- x-release-please-end -->
