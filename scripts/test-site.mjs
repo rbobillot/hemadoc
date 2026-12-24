@@ -132,6 +132,7 @@ execFileSync('git', ['-C', kept, 'init', '-q'])
 execFileSync('git', ['-C', kept, 'add', '-A'])
 execFileSync(binary, ['build', '--root', kept, '--out', join(work, 'www/kept'), '--repository', 'owner/pump'], { stdio: 'pipe' })
 check('keep: the themes were read for their names', reserved.size > 30 && free.length > 5 && data.length >= 9, `${reserved.size} ${free.length} ${data.length}`)
+check('keep: nothing of the themes acts on data-id, which passes', !data.includes('data-id'))
 const survivors = readFileSync(join(work, 'www/kept/docs/names.html'), 'utf8').match(/<div [^>]*>names<\/div>/)?.[0]
 check('keep: exactly the names that nothing of the themes acts on pass', survivors === `<div class="mine ${free.join(' ')}" data-tour="7" data-id="s1">names</div>`, `${survivors}, expected ${free.join(' ')}; reserved ${[...reserved].sort().join(' ')}; data ${data.join(' ')}`)
 
