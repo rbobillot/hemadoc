@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.6.0](https://github.com/rbobillot/hemadoc/compare/v0.5.0...v0.6.0) (2026-12-24)
+
+
+### Features
+
+* give menu entries labels, icons and groups ([#93](https://github.com/rbobillot/hemadoc/issues/93)) ([1a6cda5](https://github.com/rbobillot/hemadoc/commit/1a6cda50e7609b2a7f624544f8cf401a56c8817e)), refs [#87](https://github.com/rbobillot/hemadoc/issues/87)
+* keep class and data attributes on request ([#94](https://github.com/rbobillot/hemadoc/issues/94)) ([1352178](https://github.com/rbobillot/hemadoc/commit/1352178245240b160bf769b5ef2ee886f4591fde)), refs [#88](https://github.com/rbobillot/hemadoc/issues/88)
+* read generated Markdown in place of tracked pages ([#98](https://github.com/rbobillot/hemadoc/issues/98)) ([abb61d0](https://github.com/rbobillot/hemadoc/commit/abb61d0b4856b931edbff581185063c23ad8bc7d)), refs [#86](https://github.com/rbobillot/hemadoc/issues/86)
+
+
+### Bug Fixes
+
+* draw code cards in the example themes that an article can't imitate ([#99](https://github.com/rbobillot/hemadoc/issues/99)) ([c337ce8](https://github.com/rbobillot/hemadoc/commit/c337ce88600ffee4247475c7074fb65d85048501)), refs [#92](https://github.com/rbobillot/hemadoc/issues/92)
+* keep an author's link from wrapping a code card ([#100](https://github.com/rbobillot/hemadoc/issues/100)) ([0739ad8](https://github.com/rbobillot/hemadoc/commit/0739ad805d860320597ca18c763cf11d40a62ca0)), refs [#97](https://github.com/rbobillot/hemadoc/issues/97)
+
 ## [0.5.0](https://github.com/rbobillot/hemadoc/compare/v0.4.0...v0.5.0) (2026-12-24)
 
 
