@@ -11,8 +11,9 @@ const escape = text => text.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;'
 const url = (from, to) => posix.relative(posix.dirname(from), to).split('/').map(encodeURIComponent).join('/')
 const pages = new Map(site.pages.map(page => [page.id, page]))
 
-// `page.html` is already safe. Everything else is plain text and must be escaped.
-const snippet = ({ language, html, source }) => `<figure>
+// `page.html` is already safe. Everything else is plain text and must be escaped. An article can write a
+// `figure` of its own, but no `hd-` class: the look of a card, with its source link, hangs on that alone.
+const snippet = ({ language, html, source }) => `<figure class="hd-code">
   <figcaption>${escape(language)}${source ? ` <a href="${escape(source.url)}">${escape(source.path)}:${source.start}</a>` : ''}</figcaption>
   <pre><code>${html}</code></pre></figure>`
 
@@ -33,7 +34,9 @@ for (const page of site.pages) {
 `)
 }
 writeFileSync(join(dir, 'theme.css'), `body { display: grid; grid-template-columns: 14rem minmax(0, 44rem); gap: 3rem; margin: 2rem; font: 1rem/1.6 system-ui }
-nav h2 { font-size: .9rem } nav ul { padding: 0; list-style: none } pre { overflow: auto; padding: 1rem; background: #f4f4f4 }
+nav h2 { font-size: .9rem } nav ul { padding: 0; list-style: none } pre { overflow: auto; padding: 1rem }
+.hd-code { margin: 1.5rem 0; border: 1px solid #ccc } .hd-code figcaption { padding: .3rem 1rem; border-bottom: 1px solid #ccc; background: #eee }
+.hd-code pre { margin: 0; background: #f4f4f4 }
 .tok-keyword { color: #6b2fa8 } .tok-string { color: #1b6b42 } .tok-comment { color: #5b6468 }
 @media (max-width: 50rem) { body { display: block } }
 `)
