@@ -326,6 +326,8 @@ priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails 
         }
         for snippet in page.snippets { if snippet.source is .Some(source) { sources.push(source.path.clone()) } }
     }
+    // The folders themselves too: the tool may not have written a page in one yet.
+    for one in loaded.overlay { sources.push("${one.generated}/") }
     check_sources(loaded.checkout.root, loaded.checkout.repo.common_dir, sources, root)?
     let out = open_output(root)?
     each_file<OutputError>(loaded, plan, { path, bytes => out.write(path, bytes)? })?

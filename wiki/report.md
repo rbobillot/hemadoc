@@ -55,7 +55,7 @@ They start with `hemadoc: ` and end with exit code 1. The old site stays, unless
 
 - An unknown key, a stale `[[example]]`, a navigation or feature page that is not on the site, a wrong `logo` or `css`: `ConfigError`, prefixed with the configuration file.
 - A page that is tracked but missing on disk, over 4 MB or not UTF-8: `SourceError`. A bad page fails. A bad code file is only reported, unless an `[[example]]` names it: then the build fails.
-- A missing overlay folder, or a generated file that is a link, not a file, too large or not UTF-8: `ConfigError` for the folder, `SourceError` for the file.
+- An overlay with over `MAX_OVERLAYS` entries, a tracked folder with no page, a generated folder that is missing or belongs to git or another repository: `ConfigError`. A generated file that is refused: `SourceError`.
 - A damaged git object: `CheckoutError` or `SourceError`. It is never turned into "no link".
 - A refused output folder or path: `OutputError`. See below.
 - An unknown palette, preset or theme option: `ThemeError`.

@@ -1,6 +1,6 @@
 /// The `Source` service answered from a git checkout. Only regular files recorded in the index are
-/// visible, and a path is read only when no part of it is a symbolic link, so repository contents
-/// can't make the build read anything else on the machine.
+/// visible, save the generated twins that `read_generated` judges, and a path is read only when no part
+/// of it is a symbolic link, so repository contents can't make the build read outside the repository.
 namespace hemadoc.app
 
 pub struct Checkout {
@@ -168,12 +168,26 @@ pub layer hemadoc.core.Source.Git(checkout: view Checkout): hemadoc.core.Source 
     }
 
     fn read_generated(path: str, limit: u64) -> Option<Vec<u8>> fails { hemadoc.core.SourceError } {
+        if wall_above(checkout, hemadoc.core.dir_of(path)) is .Some(wall) {
+            let reason: str = match wall {
+                .GitFolder => "is inside the git folder"
+                .Repository { .. } => "a folder on its way holds a git repository of its own"
+            }
+            fail hemadoc.core.SourceError { path: path.clone(), reason }
+        }
         if is_absent(checkout.root, path) { return .None }
         .Some(read_tracked(checkout.root, path, limit)?)
     }
 
     fn folder(path: str) fails { hemadoc.core.SourceError } {
-        if !is_folder(checkout.root, path) { fail hemadoc.core.SourceError { path: path.clone(), reason: "is not a folder inside the repository" } }
+        if !is_folder(checkout.root, path) { fail hemadoc.core.SourceError { path: path.clone(), reason: "is not a folder inside the repository; the tool that writes it has to run first" } }
+        if wall_above(checkout, path) is .Some(wall) {
+            let reason: str = match wall {
+                .GitFolder => "is inside the git folder"
+                .Repository { above } => if above { "lies under a folder with a git repository of its own" } else { "holds a git repository of its own" }
+            }
+            fail hemadoc.core.SourceError { path: path.clone(), reason }
+        }
     }
 
     fn is_pinned(path: str, bytes: [u8]) -> bool fails { hemadoc.core.SourceError } {
@@ -189,6 +203,35 @@ pub layer hemadoc.core.Source.Git(checkout: view Checkout): hemadoc.core.Source 
             _ => fail hemadoc.core.SourceError { path: path.clone(), reason: "can't compare it with commit ${checkout.commit}: a git object is missing or damaged" }
         }
     }
+}
+
+/// Why a folder can't hold the output of a tool.
+@derive(Copy)
+priv enum Wall {
+    GitFolder
+    /// A `.git` entry, in the folder asked about or in one `above` it.
+    Repository { above: bool }
+}
+
+/// The wall on the way to `folder`, or in it. Only folders below the root are looked at: a linked
+/// worktree has a `.git` file of its own.
+priv fn wall_above(checkout: Checkout, folder: str) -> Option<Wall> needs { std.sys.Fs } {
+    let at: str = checkout.root.clone()
+    let parts = folder.split("/")
+    for i in 0..parts.len() {
+        at = "$at/${parts[i]}"
+        try {
+            let stat = std.sys.Fs.stat(at)?
+            // A link or a file in place of a folder is refused by the reader.
+            if !(stat.kind is .Dir) { return .None }
+            // By identity, so that no spelling of the git folder matters.
+            for dir in [checkout.repo.git_dir.clone(), checkout.repo.common_dir.clone()] {
+                if std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(dir))?.file_id() == stat.file_id() { return .Some(Wall.GitFolder) }
+            }
+        } catch { std.sys.IoError { .. } => return .None }
+        if !is_absent(at, ".git") { return .Some(Wall.Repository { above: i + 1 < parts.len() }) }
+    }
+    .None
 }
 
 /// Whether nothing is at `path`. A link or a file in place of one of its folders is something,

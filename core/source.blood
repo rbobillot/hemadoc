@@ -62,7 +62,7 @@ pub layer Source.Memory(files: view Map<str, str>, edited: view Vec<str>, missin
         .Some(std.bytes.of_str(text))
     }
     fn folder(path: str) fails { SourceError } {
-        if !files.keys().any({ file => file.starts_with("$path/") }) { fail SourceError { path: path.clone(), reason: "is not a folder" } }
+        if !files.keys().any({ file => file.starts_with("$path/") }) { fail SourceError { path: path.clone(), reason: "is not a folder; the tool that writes it has to run first" } }
     }
     fn is_pinned(path: str, _bytes: [u8]) -> bool fails { SourceError } { !edited.contains(path) }
     fn history(_uses: Vec<CodeUse>) -> History fails { SourceError } { History { outdated: [], unchecked: [] } }

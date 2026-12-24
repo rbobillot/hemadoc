@@ -143,12 +143,14 @@ pub fn stamp(checkout: Checkout, config: str, watch: str) -> Stamp needs { std.s
     Stamp { head, paths, stats, cut: theme.cut }
 }
 
-/// Where the generated twins of the tracked files can be. A configuration that can't be read has
+/// The generated folders, and where the twins of the tracked files can be in them. A configuration that can't be read has
 /// none, and it is watched itself.
 priv fn generated_paths(checkout: Checkout, config: str) -> Vec<str> needs { std.sys.Fs } {
     let overlay = try { read_config(checkout, config)?.overlay } catch { hemadoc.core.ConfigError { .. } => return [] }
     let out: Vec<str> = []
     if overlay.is_empty() { return out }
+    // A folder that goes or comes back changes what a build says, with no twin in it.
+    for one in overlay { out.push(one.generated.clone()) }
     for file in checkout.files { if hemadoc.core.generated_twin(overlay, file) is .Some(twin) { out.push(twin) } }
     out
 }

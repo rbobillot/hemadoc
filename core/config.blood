@@ -31,6 +31,9 @@ pub fn generated_twin(overlay: Vec<Overlay>, source: str) -> Option<str> {
     .None
 }
 
+/// A project names a few folders. The bound keeps the check of one against another cheap.
+const MAX_OVERLAYS: u64 = 100
+
 /// One sidebar section: pages by repository path, in order.
 pub struct NavigationRule {
     pub title: str
@@ -112,6 +115,7 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
 
 priv fn overlay_of(table: toml.Value) -> Vec<Overlay> fails { ConfigError } {
     let toml.Value.Table { entries } = table else { fail ConfigError { message: "`content.overlay` must be a table" } }
+    if entries.len() > MAX_OVERLAYS { fail ConfigError { message: "`content.overlay` names more than $MAX_OVERLAYS folders" } }
     let out: Vec<Overlay> = []
     for entry in entries {
         let key = "`content.overlay.\"${entry.key}\"`"

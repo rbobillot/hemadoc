@@ -49,7 +49,17 @@ To check pull requests without deploying, run the first two steps with `strict: 
 
 The upload action leaves out every file and folder whose name starts with a dot. So that images in `.github/` still show, hemadoc publishes them in `dot-github/`, and does the same for every image, `logo` or `css` with such a name in its path. A page that you `include` from such a folder keeps its path, so it is missing on GitHub Pages.
 
+| Input | Default | Meaning |
+|---|---|---|
+| `root` | `.` | Directory of the checked-out repository |
+| `out` | `_site` | Directory to write |
+| `config` | `hemadoc.toml` | Configuration file |
+| `revision` | the tag or commit being built | What source links are pinned to |
+| `strict` | `false` | Fail when the report has a warning |
+
 ### Generated Markdown
+
+This needs a version of hemadoc after 0.5.0.
 
 With a [`[content]` overlay](configuration.md#generated-markdown), run your tool between the checkout and hemadoc, in the publishing job and in the check on pull requests:
 
@@ -62,14 +72,6 @@ With a [`[content]` overlay](configuration.md#generated-markdown), run your tool
 <!-- x-release-please-end -->
 
 The tool runs with the rights of the job. On pull requests from strangers, give that job `contents: read` only and no secret.
-
-| Input | Default | Meaning |
-|---|---|---|
-| `root` | `.` | Directory of the checked-out repository |
-| `out` | `_site` | Directory to write |
-| `config` | `hemadoc.toml` | Configuration file |
-| `revision` | the tag or commit being built | What source links are pinned to |
-| `strict` | `false` | Fail when the report has a warning |
 
 ## Docker
 

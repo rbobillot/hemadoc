@@ -37,7 +37,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     for page in chosen { links.pages.insert(page.source.clone(), page.output.clone()) }
     block_unsafe_images(mut links, files)
 
-    check_overlay(config.overlay)?
+    check_overlay(config, files, chosen)?
     let articles: Vec<Article> = []
     let copies: Vec<str> = []
     // The file each page was read from.
@@ -106,11 +106,16 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     (site, files)
 }
 
-/// A missing folder means the tool did not run.
-priv fn check_overlay(overlay: Vec<Overlay>) needs { Source } fails { ConfigError } {
-    for one in overlay {
+/// Each tracked folder must reach a page, or its name is a mistake, and each generated folder must
+/// be one that may be read. A page that `exclude` leaves out was left out on purpose.
+priv fn check_overlay(config: Config, files: Vec<str>, chosen: Vec<Chosen>) needs { Source } fails { ConfigError } {
+    for one in config.overlay {
+        let below = "${one.tracked}/"
+        let reached = chosen.any({ page => page.source.starts_with(below) })
+            || files.any({ file => file.starts_with(below) && is_markdown(file) && matches_any(config.exclude, file) })
+        if !reached { fail ConfigError { message: "`content.overlay.\"${one.tracked}\"`: no page is under `${one.tracked}`; name a tracked folder that holds Markdown pages" } }
         try { Source.folder(one.generated)? } catch {
-            SourceError { reason, .. } => fail ConfigError { message: "`content.overlay.\"${one.tracked}\"`: `${one.generated}` $reason; the tool that writes it has to run first" }
+            SourceError { reason, .. } => fail ConfigError { message: "`content.overlay.\"${one.tracked}\"`: `${one.generated}` $reason" }
         }
     }
 }

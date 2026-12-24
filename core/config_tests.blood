@@ -68,6 +68,16 @@ test "an overlay names folders inside the repository only" {
     assert !config_error("[content]\noverlay = { \"docs\" = \"a\", \"docs\" = \"b\" }").is_empty()
 }
 
+priv fn overlays(n: u64) -> str {
+    let lines = std.text.join(["a$i = \"b\"" for i in 0..n], "\n")
+    "[content.overlay]\n$lines"
+}
+
+test "an overlay has a limit" {
+    assert config_error(overlays(100)) == ""
+    assert config_error(overlays(101)) == "`content.overlay` names more than 100 folders"
+}
+
 test "globs" {
     assert glob_matches("docs/**", "docs/a/b.md") && glob_matches("**/README.md", "README.md")
     assert glob_matches("docs/*.md", "docs/a.md") && !glob_matches("docs/*.md", "docs/a/b.md")

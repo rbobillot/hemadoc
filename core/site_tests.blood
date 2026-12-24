@@ -44,6 +44,29 @@ test "a generated file stands in for the tracked page" {
     assert lines.contains("snippet-unlinked docs/a build/docs/a.md:5: shorter than 3 lines")
 }
 
+test "links in generated text count from the tracked page" {
+    let site = site_of([
+        ("docs/a.md", "# A"), ("docs/b.md", "# B"), ("src/x.rs", "x")
+        ("build/docs/a.md", "# A\n\n[b](b.md) [code](../src/x.rs)\n")
+    ], OVERLAY, [])?
+    let .Some(page) = site.page("docs/a") else { fail ConfigError { message: "no page" } }
+    assert page.html.contains("<a href=\"b.html\">b</a>")
+    assert page.html.contains("<a href=\"https://github.com/o/r/blob/abc123/src/x.rs\">code</a>")
+}
+
+priv fn overlay_files() -> Vec<(str, str)> {
+    [("README.md", "# R"), ("docs/a.md", "# A"), ("notes/n.md", "# N"), ("build/docs/a.md", "# A"), ("build/x", "x")]
+}
+
+test "an overlay key that no page is under is an error that names it" {
+    for key in ["doc", "docs/a.md", "notes", "src"] {
+        let message = error_of(overlay_files(), "[content]\noverlay = { \"$key\" = \"build\" }\n")
+        assert message == "`content.overlay.\"$key\"`: no page is under `$key`; name a tracked folder that holds Markdown pages"
+    }
+    // Pages that `exclude` leaves out were left out on purpose, so the folder is not a mistake.
+    assert error_of(overlay_files(), "exclude = [\"docs/**\"]\n$OVERLAY") == ""
+}
+
 test "a missing overlay folder is an error that names the key" {
     let message = error_of([("docs/a.md", "# A")], OVERLAY)
     assert message.contains("`content.overlay.\"docs\"`: `build/docs` is not a folder")

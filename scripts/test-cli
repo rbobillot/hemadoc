@@ -421,6 +421,41 @@ for folder in .. ../made/build/docs "$repo/build/docs" .git/x build/.GIT ''; do
   refused '`content.overlay."docs"`: `'"$folder"'` must name a folder inside the repository'
 done
 
+# Another repository inside this one is not a tool's output, and neither is the git folder.
+overlay() { printf '[content]\noverlay = { "docs" = "%s" }\n' "$1" >"$repo/hemadoc.toml"; }
+git init -q "$repo/private" && printf '# Install\n\nSECOND-CHECKOUT\n' >"$repo/private/install.md"
+overlay private
+refused '`private` holds a git repository of its own'
+# Nor any folder of it, whether it is the one named, one above it or one on the way to a page.
+mkdir "$repo/private/out" && overlay private/out
+refused '`private/out` lies under a folder with a git repository of its own'
+overlay build/docs
+touch "$repo/build/.git"
+refused '`build/docs` lies under a folder with a git repository of its own'
+unlink "$repo/build/.git" && touch "$repo/build/docs/deep/.git"
+refused '`build/docs/deep/more.md`: a folder on its way holds a git repository of its own'
+unlink "$repo/build/docs/deep/.git" && ln -s "$work/nowhere" "$repo/build/docs/deep/.git"
+refused '`build/docs/deep/more.md`: a folder on its way holds a git repository of its own'
+unlink "$repo/build/docs/deep/.git"
+# The git folder under another name, with a file that points to it.
+git init -q --separate-git-dir="$work/aside/store" "$work/aside"
+git -C "$work/aside" remote add origin https://github.com/owner/name.git
+mkdir "$work/aside/docs" "$work/aside/store/out" && printf '# A\n' >"$work/aside/docs/install.md" && printf '# A\n\nGIT-FOLDER\n' >"$work/aside/store/install.md"
+git -C "$work/aside" add docs && git -C "$work/aside" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm aside
+made=$repo repo=$work/aside
+for folder in store store/out; do overlay $folder; refused "\`$folder\` is inside the git folder"; done
+repo=$made
+# A linked worktree has a file for its own `.git`, and works.
+git -C "$repo" worktree add -q "$work/tree" && mkdir -p "$work/tree/build/docs"
+printf '# Install\n\nIN-WORKTREE\n' >"$work/tree/build/docs/install.md" && cp "$repo/hemadoc.toml" "$work/tree/hemadoc.toml"
+"$hemadoc" build --root "$work/tree" --out "$work/treesite" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/treesite/docs/install.html" "IN-WORKTREE"
+
+# A generated folder is never emptied with the old output, even before the tool has written a page in it.
+mkdir -p "$repo/out/gen" && touch "$repo/out/.hemadoc" && overlay out/gen
+fails "holds \`out/gen/\`" build --root "$repo" --out "$repo/out"
+[ -d "$repo/out/gen" ] || die "a build deleted the generated folder"; ok
+
 fails "not in a readable git repository" build --root "$work/mine" --out "$work/no"
 cd / && rm -r -- "$work" </dev/null
 echo "ok: test-cli ($passed checks)"

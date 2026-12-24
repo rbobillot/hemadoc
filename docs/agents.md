@@ -42,7 +42,7 @@ Every build also writes, beside the site:
 | `llms.txt` | One line per page, in the order of the sidebar, as [llms.txt](https://llmstxt.org/) describes |
 | `docs/install.md`, and so on | The Markdown of each page, at its path in the repository |
 
-Only the pages of the site are in them, so a file that is excluded or not tracked adds nothing, unless it is [generated from a tracked page](configuration.md#generated-markdown). The Markdown is the author's, without what the pages hide:
+Only the pages of the site are in them, so a file that is excluded or not tracked adds nothing, unless `[content]` names it as the [generated text of a tracked page](configuration.md#generated-markdown). The Markdown is the author's, without what the pages hide:
 
 - the front matter;
 - [Obsidian comments](knowledge-base.md#obsidian-comments), `%% … %%`;
