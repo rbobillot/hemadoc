@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/rbobillot/hemadoc/compare/v0.4.0...v0.5.0) (2026-12-24)
+
+
+### Features
+
+* leave Obsidian comments out of the site ([#83](https://github.com/rbobillot/hemadoc/issues/83)) ([f9797ae](https://github.com/rbobillot/hemadoc/commit/f9797ae4897dde1f66564bcfd30e0502f2824424))
+
 ## [0.4.0](https://github.com/rbobillot/hemadoc/compare/v0.3.3...v0.4.0) (2026-12-24)
 
 
