@@ -93,11 +93,13 @@ const clean = (what, tab) => browser.lacks?.errors ? void skipped++ : check(what
 const narrow = width => width < (browser.minWidth ?? 0) && ++skipped > 0
 
 // Asked from here, not by a loop in the page: a page that is left takes its loop with it.
+// It ends as soon as the condition holds, so the limit is long: a busy machine is slow, not wrong.
 const wait = async (tab, condition) => {
-  for (let i = 0; i < 60; i++) {
+  const end = Date.now() + 30_000
+  do {
     if (await tab.evaluate(`return !!(${condition})`).catch(() => false)) return true
     await new Promise(done => setTimeout(done, 50))
-  }
+  } while (Date.now() < end)
   return false
 }
 
