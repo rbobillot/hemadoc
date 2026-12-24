@@ -8,6 +8,10 @@ namespace hemadoc.core
 pub struct Links {
     /// Markdown source path to output path.
     pub pages: std.SecureMap<str, str>
+    /// For `[[name]]` links: the tracked documents with that file name, or that whole path, by
+    /// `name_key`. Two are enough to know that there are several.
+    priv names: std.SecureMap<str, Vec<str>>
+    priv paths: std.SecureMap<str, Vec<str>>
     pub files: std.SecureMap<str, ()>
     pub directories: std.SecureMap<str, ()>
     /// Tracked images that must not be published, such as an SVG with a script, and why.
@@ -45,10 +49,18 @@ pub fn Links.new(key: std.crypto.SipKey, files: Vec<str>, missing: Vec<str>, mov
     let directories: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
     directories.insert("", ())
     let committed: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+    let names: std.SecureMap<str, Vec<str>> = std.SecureMap.with_key(key)
+    let paths: std.SecureMap<str, Vec<str>> = std.SecureMap.with_key(key)
     let absent: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
     for file in missing { absent.insert(file.clone(), ()) }
     for file in files {
         known.insert(file.clone(), ())
+        if is_markdown(file) {
+            // Published or not: a name that a private note shares is in doubt too.
+            let whole = name_key(file)
+            note_name(mut names, base_of(whole), file)
+            note_name(mut paths, whole, file)
+        }
         let there = !absent.contains_str(file)
         if there { committed.insert(file.clone(), ()) }
         let dir = dir_of(file)
@@ -58,7 +70,80 @@ pub fn Links.new(key: std.crypto.SipKey, files: Vec<str>, missing: Vec<str>, mov
             dir = dir_of(dir)
         }
     }
-    Links { pages: std.SecureMap.with_key(key), files: move known, directories: move directories, blocked: std.SecureMap.with_key(key), committed: move committed, repository: move repository }
+    Links { pages: std.SecureMap.with_key(key), names: move names, paths: move paths, files: move known, directories: move directories, blocked: std.SecureMap.with_key(key), committed: move committed, repository: move repository }
+}
+
+priv fn note_name(mut known: std.SecureMap<str, Vec<str>>, name: str, source: str) {
+    let sources: Vec<str> = known.get_cloned_str(name) ?? []
+    if sources.len() == 2 { return }
+    sources.push(source.clone())
+    known.insert(name.clone(), sources)
+}
+
+/// What stays the same between the ways to write one page name: a wiki takes `Set Up` and `set-up`
+/// for one page, and the `.md` can be left out.
+priv fn name_key(path: str) -> str {
+    let end = if is_markdown(path) { path.len() - extension_of(path).len() - 1 } else { path.len() }
+    folded(path[0..end].clone()).replace(" ", "-")
+}
+
+/// Folding a long run of accents is slow, and a name is not that long.
+const MAX_NAME: u64 = 1_024
+
+/// The documents with this file name or, when `name` holds a slash, this path. Two at most.
+priv fn Links.documents(links: Links, name: str) -> Vec<str> {
+    if name.is_empty() || name.len() > MAX_NAME { return [] }
+    let key = name_key(name)
+    if !key.contains("/") { return links.names.get_cloned_str(key) ?? [] }
+    links.paths.get_cloned_str(if key.starts_with("/") { key[1..key.len()].clone() } else { key }) ?? []
+}
+
+/// The documents that `target` can mean, and its heading. A `#` can also be part of a file name.
+priv fn Links.meant(links: Links, target: str) -> (Vec<str>, str) {
+    let whole = links.documents(target)
+    let cut = std.text.find(target, "#") ?? target.len()
+    let heading: str = if cut < target.len() { target[(std.text.rfind(target, "#") ?? cut) + 1..target.len()].trim().clone() } else { "" }
+    if heading.is_empty() { return (whole, "") }
+    let named = links.documents(target[0..cut].trim().clone())
+    if whole.is_empty() { return (named, heading) }
+    for source in named { whole.push(source.clone()) }
+    (whole, "")
+}
+
+/// The text and the page of `[[written]]`. Obsidian puts the page first, `[[page|text]]`, and GitHub
+/// wikis put it last, so a link that can be read both ways opens nothing. The name is looked up,
+/// never used as an address.
+pub fn Links.named(links: Links, source: str, page: str, written: str) -> (str, Target) {
+    let bar = std.text.find(written, "|") ?? written.len()
+    let left: str = written[0..bar].trim().clone()
+    let right: str = if bar < written.len() { written[bar + 1..written.len()].trim().clone() } else { "" }
+    let (first, heading) = links.meant(left)
+    let (second, other_heading) = links.meant(right)
+    // A path or a heading is never the text of a link.
+    let is_text = !left.is_empty() && !left.contains("/") && !left.contains("#")
+    if first.len() == 1 && (second.is_empty() || !is_text || (second.len() == 1 && first[0] == second[0])) {
+        return (if right.is_empty() { left } else { right }, links.at_heading(page, first[0], heading))
+    }
+    if first.is_empty() && is_text && second.len() == 1 { return (left, links.at_heading(page, second[0], other_heading)) }
+    let reason: str = if first.len() > 1 { several_have(first) }
+        else if !is_text { "no page has this name" }
+        else if second.len() > 1 { several_have(second) }
+        else if first.len() == 1 { "both sides of `|` name a page, `${first[0]}` and `${second[0]}`" }
+        else { "no page has this name" }
+    (written.clone(), .Refused { code: "page-unmatched", reason })
+}
+
+priv fn several_have(sources: Vec<str>) -> str { "several pages have this name, such as `${sources[0]}` and `${sources[1]}`" }
+
+/// The page `source` at `heading`, given by its text or its anchor. Obsidian marks a paragraph with
+/// `^`, which no anchor of the site matches: that opens the top, as `top` does.
+priv fn Links.at_heading(links: Links, page: str, source: str, heading: str) -> Target {
+    let .Some(output) = links.pages.get_cloned_str(source) else { return .Refused { code: "page-unmatched", reason: "`$source` is not on the site" } }
+    let anchor: str = slug(heading)
+    if heading.starts_with("^") || anchor == "top" { anchor = "" }
+    let base = hemadoc.content.relative_url(page, output)
+    let href: str = if anchor.is_empty() { base } else { "$base#${hemadoc.content.encode_url_path(anchor)}" }
+    .Page { path: output, href, anchor }
 }
 
 /// The pinned GitHub URL of a repository path, or `None` without a repository or revision.

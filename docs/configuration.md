@@ -38,6 +38,8 @@ page = "docs/noise.md"
 
 A link to a document that is on the site opens its page. So does its full GitHub address on `main`, `master`, `HEAD`, or the tag or commit being built. Full addresses with another version or a line open GitHub, and so do links to other files.
 
+A page name in double brackets, `[[Set up]]`, opens that page too: see [links by page name](knowledge-base.md#links-by-page-name).
+
 ## Source links
 
 A snippet of three or more lines links to its source when the same lines are in exactly one place among the tracked files, Markdown aside. For a snippet you shortened, name the full code:

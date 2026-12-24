@@ -1,0 +1,75 @@
+# Use a knowledge base you already have
+
+A `wiki/` folder, an Obsidian vault or notes kept by agents can be part of the site, or stay out of it. You choose with one line of `hemadoc.toml`. hemadoc writes no notes of its own.
+
+## Publish it or keep it private
+
+Without configuration, the pages are the READMEs, the Markdown in `docs/`, and `CONTRIBUTING.md`, `CHANGELOG.md` and `index.md` at the root. Other notes are left out, but a README inside their folder is a page, and so are notes kept in `docs/`.
+
+To publish the notes, name them. `include` replaces the default pages, so list all you want:
+
+```toml
+include = ["README.md", "docs/**", "wiki/**"]
+```
+
+For a repository that is nothing but notes, use `include = ["**/*.md"]`.
+
+To keep them private:
+
+```toml
+exclude = ["wiki/**"]
+```
+
+That keeps them off the site. Anyone who can read the repository can still read them there.
+
+## Before you publish notes
+
+Notes often hold what was meant for their authors only. Look for:
+
+- **Obsidian comments**, `%% like this %%`. Obsidian hides them. On the site they are text like any other.
+- **Names of private notes.** A link such as `[[Salary review]]` shows its text, even when that note is excluded.
+- **Templates, drafts and copies of sources.** Add their folders to `exclude`.
+
+Front matter and HTML comments are not published.
+
+## Links by page name
+
+A page name in double brackets opens the page:
+
+| Written | Opens |
+|---|---|
+| `[[Set up]]` | The page whose file is `Set up.md` or `set-up.md`, in any folder |
+| `[[guides/Set up]]`, `[[/README]]` | The page at that path, from the root of the repository |
+| `[[Set up#First run]]` | The heading, by its text or its anchor |
+| `[[Set up\|how to start]]`, `[[how to start\|Set up]]` | The same page, with a text of your own. Obsidian writes the first form, GitHub wikis the second |
+
+Only the file name or the path counts, not the title in the page. Upper and lower case are the same, and so are a space and a dash.
+
+A name opens a page only when exactly one document of the repository has it, published or not. Otherwise the brackets stay on the page as you wrote them, and `hemadoc check` says why, with `page-unmatched`. Write the path, or a normal Markdown link, to settle it.
+
+Because both orders are read, `[[Old page|Set up]]` opens `Set up` when no document is called `Old page`. A left side that holds `/` or `#` is always taken for the page, never for the text.
+
+In code, brackets are always left alone. To keep them as text elsewhere, use inline code or escape one, as in `\[[Set up]]`: then no name in that paragraph is a link.
+
+## What does not carry over
+
+- `![[Set up]]` is a link to that page. Its content is not copied in.
+- `![[picture.png]]` stays as written. Use `![A picture](picture.png)`.
+- `[[#First run]]`, a heading of the same page, stays as written. Use `[First run](#first-run)`.
+- Obsidian leaves some signs out of a heading it links to: for `Setup & start` it writes `#Setup start`. Such a link opens the page, not the heading, and is reported.
+- A link to a marked paragraph, `[[Set up#^a1b2]]`, opens the top of the page.
+- Normal links need the `.md`: a GitHub wiki also accepts `[text](Set-up)`, which hemadoc reports as `link-missing`.
+- The first page is the `README.md` or `index.md` at the root. When there are both, the README wins and the other is reported as `page-skipped`. A GitHub wiki starts at `Home.md` instead: add a `README.md`.
+- Aliases, tags, `==highlights==`, Obsidian's own callouts, Dataview and Canvas have no effect or show as text.
+- `obsidian://` links are refused, with `link-unsafe`.
+- A site has 5,000 pages at most.
+
+A GitHub wiki is a repository of its own, whose address ends in `.wiki.git`. Clone it and build there.
+
+## Check the result
+
+```sh
+hemadoc check
+```
+
+It lists the names that open nothing, the headings that are gone and the pages nobody links to. Notes that stay private can be [checked too](check.md#folders-outside-the-site), and [agents can keep them](agents.md#a-knowledge-base-that-agents-keep).

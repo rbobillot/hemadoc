@@ -110,3 +110,7 @@ An image, logo or stylesheet below a dot name is published under `dot-` (#46), b
 ## [2026-12-23] build | Blood 0.0.21
 
 No code changed. The site of the Blood repository, 420 files, is the same byte for byte as with 0.0.19. The [known problems](blood-issues.md) are still there.
+
+## [2026-12-24] feat | Links by page name
+
+Trials on four public knowledge bases (#44) led to `[[page]]` links and a guide ([decision 13](decisions/0013-page-name-links.md)). The first version looked only at published pages, and a trial showed it open the wrong one: the page meant was excluded, and another had its name. The review found two inputs that took quadratic time.

@@ -312,7 +312,7 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
     w.out.push_byte('>')
     if void { return }
     let is_heading = name.len() == 2 && name.byte(0) == 'h' && is_digit(name.byte(1))
-    w.open.push(Open { tag, raw: true, heading_from: if is_heading { .Some(w.text.len()) } else { .None } })
+    push_open(mut w, Open { tag, raw: true, heading_from: if is_heading { .Some(w.text.len()) } else { .None } })
     w.raw_depth += 1
     if is_title && w.title_from.is_none() { w.title_from = .Some(w.text.len()) }
 }

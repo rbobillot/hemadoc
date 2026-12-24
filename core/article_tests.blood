@@ -256,3 +256,86 @@ test "raw headings read character references and keep one id" {
     assert a.title == "Q & A" && a.html.contains("id=\"q--a\"") && a.html.contains("id=\"its-on\"")
     assert std.text.count(a.html, "id=\"usage\"") == 1
 }
+
+// ---- `[[page]]` links -------------------------------------------------------------------------------
+
+test "a page name in double brackets opens the page" {
+    assert html("See [[b c]].") == "<p>See <a href=\"b%20c.html\">b c</a>.</p>"
+    // Obsidian writes the page first, GitHub wikis the text first.
+    assert html("[[b c|the *b* page]]") == "<p>[[b c|the <em>b</em> page]]</p>"
+    assert html("[[b c|the b page]] [[the b page|B-C]]") == "<p><a href=\"b%20c.html\">the b page</a> <a href=\"b%20c.html\">the b page</a></p>"
+    // The heading is written as its text or as its anchor.
+    assert html("[[b c#Set up!]] [[b c#One#Set up]] [[b c#set-up]] [[b c#^ab12]]") == "<p><a href=\"b%20c.html#set-up\">b c#Set up!</a> <a href=\"b%20c.html#set-up\">b c#One#Set up</a> <a href=\"b%20c.html#set-up\">b c#set-up</a> <a href=\"b%20c.html\">b c#^ab12</a></p>"
+    assert html("[[b c#top]] [[b c#Top]]") == "<p><a href=\"b%20c.html\">b c#top</a> <a href=\"b%20c.html\">b c#Top</a></p>"
+    // Obsidian shows that page in place. Here it is a link.
+    assert html("![[b c]]") == "<p><a href=\"b%20c.html\">b c</a></p>"
+    assert html("|a|\n|-|\n|[[b c\\|x]]|\n").contains("<td><a href=\"b%20c.html\">x</a></td>")
+    let a = article("## On [[b c|bees]]\n\n[[b c]]\n")
+    assert a.headings[0].text == "On bees" && a.headings[0].id == "on-bees"
+    assert a.jumps.len() == 2 && a.jumps[0].page == "docs/b c.html" && a.jumps[1].line == 3
+    assert a.unmatched.is_empty() && a.problems.is_empty()
+    assert article("# On [[b c|bees]]\n").title == "On bees"
+}
+
+test "double brackets that name no page stay as written" {
+    let a = article("[[nope]] [[1, 2], [3]] [[ ]] [[]] [[#]] [[|]] a[[ ]]b [[nope]] ![[x.png]] [[-f x] [[#123]] [[|b c]]")
+    assert a.html.trim() == "<p>[[nope]] [[1, 2], [3]] [[ ]] [[]] [[#]] [[|]] a[[ ]]b [[nope]] ![[x.png]] [[-f x] [[#123]] [[|b c]]</p>"
+    assert a.problems.is_empty() && a.jumps.is_empty()
+    assert a.unmatched.len() == 3
+    assert a.unmatched[0] == "`[[nope]]`: no page has this name"
+    assert a.unmatched[1] == "`[[x.png]]`: no page has this name"
+}
+
+test "double brackets in code or in another link stay text" {
+    for markdown in ["`[[b c]]`", "```\n[[b c]]\n```", "    [[b c]]", "<code>[[b c]]</code>", "<pre>[[b c]]</pre>", "[see [[b c]] now](a.md)", "<a href=\"a.md\">[[b c]]</a>", "![[[b c]]](img/x.png)", "<!-- [[b c]] -->"] {
+        let a = article(markdown)
+        assert !a.html.contains("b%20c.html")
+        assert a.unmatched.is_empty()
+    }
+    assert article("## [x [[b c|t]] y](a.md)\n").headings[0].text == "x [[b c|t]] y"
+    // Markdown's own meaning wins.
+    assert html("[[b c]]\n\n[b c]: https://x.io\n") == "<p>[<a href=\"https://x.io\">b c</a>]</p>"
+}
+
+test "hostile names in double brackets open nothing" {
+    let hostile: Vec<str> = [
+        "[[javascript:alert(1)]]", "[[javascript:alert(1)|b]]", "[[//evil.io]]", "[[https://evil.io/x]]", "[[../..]]", "[[../../etc/passwd]]"
+        "[[/etc/passwd]]", "[[../docs/b c]]", "[[docs/../docs/b c]]", "[[src/main.rs]]", "[[%62 c]]", "[[b c\u{0}]]", "[[<script>alert(1)</script>]]"
+    ]
+    for markdown in hostile {
+        let a = article(markdown)
+        assert !a.html.contains("<a ") && is_inert(tags_only(a.html))
+        assert a.jumps.is_empty() && a.files.is_empty()
+    }
+    let a = article("[[b c|<img src=x onerror=alert(1)>]] [[b c#\"><script>x]] [[b c|\" onclick=\"x]]")
+    assert is_inert(tags_only(a.html))
+}
+
+test "an escaped bracket keeps the names of its paragraph as text" {
+    for markdown in ["\\[\\[b c\\]\\]", "\\[[b c]]", "[\\[b c]]", "[[b c\\]]", "&#91;&#91;b c]]", "&lbrack;[b c]]", "[[b c]] is written \\[[b c]]", "## \\[[b c]]", "|a|\n|-|\n|\\[[b c]]|"] {
+        let a = article(markdown)
+        assert !a.html.contains("b%20c.html") && a.html.contains("[[b c]]")
+        assert a.unmatched.len() == 1 && a.unmatched[0] == "`[[b c]]`: a bracket near it is escaped, so it is text"
+    }
+    assert html("\\[x]\n\n[[b c]]").contains("b%20c.html")
+}
+
+test "many brackets take linear time" {
+    let nested: str = ""
+    for _i in 0..40_000 { nested.push("*a [[ ") }
+    for _i in 0..40_000 { nested.push(" b*") }
+    assert article(nested).unmatched.is_empty()
+    let quoted: str = ""
+    for _i in 0..20_000 { quoted.push(">") }
+    quoted.push(" a\n")
+    for _i in 0..20_000 { quoted.push("[[ \n") }
+    assert article(quoted).unmatched.is_empty()
+    let marks: str = "[[a"
+    for _i in 0..60_000 { marks.push("\u{301}") }
+    for _i in 0..60_000 { marks.push("\u{323}") }
+    assert article("$marks]]").jumps.is_empty()
+    let open: str = ""
+    for _i in 0..200_000 { open.push("[[") }
+    assert article(open).unmatched.is_empty()
+    assert article("$open]]").unmatched.is_empty()
+}

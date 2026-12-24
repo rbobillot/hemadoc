@@ -13,6 +13,7 @@ title = "Guides"
 pages = [
   "docs/deploy.md",
   "docs/configuration.md",
+  "docs/knowledge-base.md",
   "docs/preview.md",
   "docs/check.md",
   "docs/themes.md",

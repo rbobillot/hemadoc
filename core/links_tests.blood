@@ -114,3 +114,28 @@ test "only inert SVG is published" {
     assert !is_safe_svg("<?xml version='1.0' encoding = 'UTF-7'?><svg/>")
     assert is_safe_svg("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg/>")
 }
+
+test "a name opens a page only when it belongs to exactly one" {
+    let paths: Vec<str> = ["README.md", "notes/Alpha.md", "notes/two words.md", "a/Same.md", "b/same.md", "notes/v1.2.md", "x/Caf\u{E9}.markdown", "notes/Beta.md", "p q.md", "p-q.md", "a/README.md", "c/C.md", "c/C#.md", "c/D.md", "c/E#x.md", "c/E.md"]
+    let links = Links.new(test_key(), paths, [], hemadoc.content.Repository { url: "", revision: "" })
+    for path in paths { links.pages.insert(path.clone(), "$path.html") }
+    let opened = [match links.named("notes/Beta.md", "notes/Beta.md.html", written).1 {
+        .Page { path, .. } => path.clone()
+        .Refused { reason, .. } => reason.clone()
+        _ => "?"
+    } for written in ["alpha", "ALPHA.md", "Two-Words", "notes/alpha", "/notes/Alpha", "lpha", "other/Alpha", "readme", "v1.2", "v1", "cafe\u{301}", "C#", "D#", "gone/Page|Beta", "gone#x|Beta", "the beta|Beta"]]
+    assert std.text.join(opened, "|") == "notes/Alpha.md.html|notes/Alpha.md.html|notes/two words.md.html|notes/Alpha.md.html|notes/Alpha.md.html|no page has this name|no page has this name|several pages have this name, such as `README.md` and `a/README.md`|notes/v1.2.md.html|no page has this name|x/Caf\u{E9}.markdown.html|c/C#.md.html|no page has this name|no page has this name|no page has this name|notes/Beta.md.html"
+    let refused = [match links.named("notes/Beta.md", "notes/Beta.md.html", written).1 {
+        .Refused { reason, .. } => reason.clone()
+        _ => "?"
+    } for written in ["same", "p q", "Alpha|Beta", "text|same", "E#x"]]
+    assert refused[0] == "several pages have this name, such as `a/Same.md` and `b/same.md`"
+    assert refused[1] == "several pages have this name, such as `p q.md` and `p-q.md`"
+    assert refused[2] == "both sides of `|` name a page, `notes/Alpha.md` and `notes/Beta.md`"
+    assert refused[3] == "several pages have this name, such as `a/Same.md` and `b/same.md`"
+    assert refused[4] == "several pages have this name, such as `c/E#x.md` and `c/E.md`"
+    assert links.named("notes/Beta.md", "x.html", "/README").1 == Target.Page { path: "README.md.html", href: "README.md.html", anchor: "" }
+    // A path is never the text of a link, so there is no doubt.
+    assert links.named("notes/Beta.md", "x.html", "a/Same|Beta") == ("Beta", Target.Page { path: "a/Same.md.html", href: "a/Same.md.html", anchor: "" })
+    assert links.named("notes/Beta.md", "x.html", "Alpha|alpha").1 == Target.Page { path: "notes/Alpha.md.html", href: "notes/Alpha.md.html", anchor: "" }
+}

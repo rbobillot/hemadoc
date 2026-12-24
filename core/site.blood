@@ -49,7 +49,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
         articles.push(move article)
     }
 
-    check_anchors(chosen, articles, key, mut checks)
+    check_anchors(chosen, articles, key, thorough, mut checks)
     let snippets = link_snippets(config, repository, files, chosen, articles, key, mut checks)?
     let pages: Vec<hemadoc.content.Page> = []
     let images: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
@@ -84,6 +84,9 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
         checks.push(hemadoc.content.Check { severity: .Info, code: "description-missing", page: "", message: "no introduction found for the landing page; set `description` in hemadoc.toml" })
     }
     if thorough {
+        for i in 0..chosen.len() {
+            for message in articles[i].unmatched { checks.push(hemadoc.content.Check { severity: .Info, code: "page-unmatched", page: page_id(chosen[i].output), message: message.clone() }) }
+        }
         check_paths_in_text(chosen, articles, links, key, mut checks)
         check_reach(chosen, articles, pages, home.page, key, mut checks)
         check_history(chosen, articles, pages, links, key, mut checks)?
@@ -247,7 +250,7 @@ priv fn placed(theme: hemadoc.content.Theme) -> hemadoc.content.Theme {
 }
 
 /// Report links to a heading or id that their page does not have, once per page and target.
-priv fn check_anchors(chosen: Vec<Chosen>, articles: Vec<Article>, key: std.crypto.SipKey, mut checks: Vec<hemadoc.content.Check>) {
+priv fn check_anchors(chosen: Vec<Chosen>, articles: Vec<Article>, key: std.crypto.SipKey, thorough: bool, mut checks: Vec<hemadoc.content.Check>) {
     // A space can't be in an id, so `path id` is a clear key.
     let known: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
     for i in 0..chosen.len() {
@@ -259,6 +262,14 @@ priv fn check_anchors(chosen: Vec<Chosen>, articles: Vec<Article>, key: std.cryp
         for jump in articles[i].jumps {
             let target = "${jump.anchor} ${jump.page}"
             if jump.anchor.is_empty() || known.contains_str(target) || told.contains_str(target) { continue }
+            if jump.named {
+                // Text in double brackets was no link before, so it must not fail a strict build.
+                if thorough && !told.contains_str(jump.written) {
+                    told.insert(jump.written.clone(), ())
+                    checks.push(hemadoc.content.Check { severity: .Info, code: "page-unmatched", page: page_id(chosen[i].output), message: "`${shorten(jump.written, 120)}`: that page has no such heading" })
+                }
+                continue
+            }
             told.insert(target, ())
             checks.push(hemadoc.content.Check { severity: .Warning, code: "anchor-missing", page: page_id(chosen[i].output), message: "`${shorten(jump.written, 120)}`: that page has no such heading" })
         }
