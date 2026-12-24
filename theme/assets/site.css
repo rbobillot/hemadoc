@@ -44,6 +44,16 @@
   --accent: light-dark(#b13a14, #ffad89); --accent-ink: light-dark(#fff, #2b120a); --mint: light-dark(#fde9e0, #462926);
   --code: light-dark(#2b1c1c, #120d0f); --code-line: #57403f; --code-ink: #fbe9e3; --code-soft: #cfb3ac;
 }
+/* A browser without light-dark() drops every colour that uses it. It gets one plain light page,
+   also when the repository's own stylesheet uses light-dark(). */
+@supports not (color: light-dark(#000, #fff)) {
+  :root:root {
+    color-scheme: light !important;
+    --paper: #fff !important; --surface: #fff !important; --tint: #f4f5f6 !important; --ink: #1c2224 !important;
+    --soft: #4d575a !important; --border: #d9dee0 !important; --accent: #0b57a4 !important;
+    --accent-ink: #fff !important; --mint: #e8f0f8 !important; --code: #14222a;
+  }
+}
 
 *, ::before, ::after { box-sizing: border-box }
 html { scroll-padding-top: calc(var(--bar) + 24px); -webkit-text-size-adjust: 100% }
@@ -267,6 +277,11 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
   .code :is(figcaption a, figcaption button) { min-height: 44px; min-width: 44px; justify-content: center }
   .code button span { display: none }
   .article h2 { margin-top: 42px; font-size: 25px }
+  /* Without popover nothing hides the menu or closes it: the list of pages is in the page instead. */
+  @supports not selector(:popover-open) {
+    .sidebar { position: static; width: auto; height: auto; border: 0; border-bottom: 1px solid var(--border) }
+    .menu, .sidebar .close { display: none }
+  }
 }
 @media (min-width: 821px) { .layout .sidebar { display: block; width: auto; height: auto; inset: auto; top: calc(var(--bar) + 28px); margin: 0; padding: 0 4px 28px 0; mask-image: linear-gradient(#000 calc(100% - 28px), transparent); border: 0; background: none; color: inherit } .wrap ~ .sidebar { display: none } }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth } }
