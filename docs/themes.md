@@ -63,6 +63,6 @@ A theme is a program that reads `content.json` and writes HTML, in any language.
 - [TypeScript](../examples/ts-theme/README.md)
 - [Blood](../examples/blood-theme/README.md)
 
-[The contract](content-json.md) describes the file.
+[The contract](content-json.md) describes the file, and the [names an article can't use](content-json.md#reserved-names).
 
 A theme can draw the whole site, with `preset = "none"`, or run after a preset to change some pages or add some. To build such a site, run `hemadoc build` and then your theme on the folder it wrote. [`serve --theme`](preview.md#your-own-theme) does both on each change.

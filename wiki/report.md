@@ -21,9 +21,10 @@ The list, with levels and meanings, is in [docs/check.md](../docs/check.md). Wha
 | `image-unsafe` | `Links.resolve`, from the list `block_unsafe_images` makes | Also for an SVG that could not be read |
 | `anchor-missing` | `check_anchors` | Once per page and target |
 | `comment-unclosed`, `comment-unmatched` | `render_article`, from `without_comments` | Once per page. `comment-unmatched` also says when a comment ends at a `%%` in code, and when the reading limit (`MAX_READS`) was reached, so that `%%` in code was taken for a comment |
+| `attribute-reserved` | `render_article`, from `open_raw_tag` | Only with `html.keep`, and only for what it asks for. Once per page, with 8 names at most |
 | `page-skipped` | `choose_pages` | Two files want the same output path, also when they differ only in case or in Unicode form (`folded` in `core/text.blood`), the path is unsafe, or a folder holds the `.hemadoc` marker |
 | `generated-missing` | `read_page` | Only with a `[content]` overlay. A generated file that is there but refused is an error instead |
-| `page-unlisted` | `navigation_of` | Only when `[[navigation]]` is written by hand |
+| `page-unlisted` | `navigation_of` | Only when `[[navigation]]` is written by hand, and never for a page that `unlisted` matches |
 | `snippet-unlinked`, `description-missing` | `build_site` | |
 | `file-unsearched` | `link_snippets` | Over 1 MB, not UTF-8, or unreadable. A binary file (with a NUL byte) is skipped without a word |
 | `path-missing` | `check_paths_in_text` | Only with `hemadoc check`. Often not a mistake, so it is a hint |
@@ -53,7 +54,7 @@ Matching ignores carriage returns, blank lines around the block, and an indentat
 
 They start with `hemadoc: ` and end with exit code 1. The old site stays, unless writing had begun (see [build.md](build.md)).
 
-- An unknown key, a stale `[[example]]`, a navigation or feature page that is not on the site, a wrong `logo` or `css`: `ConfigError`, prefixed with the configuration file.
+- An unknown key, a stale `[[example]]`, a navigation or feature page that is not on the site, a wrong `logo`, `css` or sidebar `icon`, a page both listed and unlisted: `ConfigError`, prefixed with the configuration file.
 - A page that is tracked but missing on disk, over 4 MB or not UTF-8: `SourceError`. A bad page fails. A bad code file is only reported, unless an `[[example]]` names it: then the build fails.
 - An overlay with over `MAX_OVERLAYS` entries, a tracked folder with no page, a generated folder that is missing or belongs to git or another repository: `ConfigError`. A generated file that is refused: `SourceError`.
 - A damaged git object: `CheckoutError` or `SourceError`. It is never turned into "no link".

@@ -46,6 +46,26 @@ const branded = ['grove', 'paper'].map(preset => {
   execFileSync(binary, ['build', '--root', repo, '--out', join(work, 'www', preset + '-own'), '--repository', 'owner/pump'], { stdio: 'pipe' })
   return preset + '-own'
 })
+// And with a sidebar written by hand: labels, icons, a group, and markup where text belongs.
+writeFileSync(join(repo, 'docs/i.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 48"><rect width="96" height="48" fill="#888"/></svg>`)
+git('add', 'docs/i.svg')
+const menus = ['grove', 'paper'].map(preset => {
+  writeFileSync(join(repo, 'hemadoc.toml'), `unlisted = ["docs/hostile.md"]
+[theme]
+preset = "${preset}"
+[[navigation]]
+title = "Guides"
+pages = [
+  { group = "Far down the tree ${'and_a_very_long_name_'.repeat(3)}", pages = [{ page = "docs/deep/er/page.md", label = "<img src=x onerror=window.hacked=1>", icon = "docs/i.svg" }] },
+  { page = "docs/guide.md", label = "Run it", icon = "docs/i.svg" },
+]
+[[navigation]]
+title = "Hostile"
+pages = [{ group = "\\"><script>window.hacked=1</script>", pages = ["README.md"] }]
+`)
+  execFileSync(binary, ['build', '--root', repo, '--out', join(work, 'www', preset + '-menu'), '--repository', 'owner/pump'], { stdio: 'pipe' })
+  return preset + '-menu'
+})
 const pages = readdirSync(site, { recursive: true }).filter(p => p.endsWith('.html')).sort()
 
 // ---- Every link leads somewhere
@@ -65,6 +85,82 @@ for (const page of pages) {
     check(`${page}: ${url} exists`, there && (!hash || (html[target] ?? '').includes(` id="${decodeURIComponent(hash)}"`)))
   }
 }
+
+// A group first in two sections: their ids must still differ.
+for (const look of menus) for (const page of ['index.html', 'docs/guide.html']) {
+  const ids = [...readFileSync(join(work, 'www', look, page), 'utf8').matchAll(/ id="([^"]*)"/g)].map(m => m[1])
+  check(`${look} ${page}: ids are unique`, new Set(ids).size === ids.length, ids.join(' '))
+}
+
+// ---- With `html.keep`, an article keeps its classes and data names, and still can't pose as the site
+// Which names must be reserved is read from what the built-in themes built. A class is the author's when
+// every rule that styles it also needs a reserved class on the same element or on an ancestor, since an
+// article can't write that one. Scripts find elements from anywhere: every class they name is reserved.
+const asset = (look, file) => readFileSync(join(work, 'www', look, 'hemadoc-assets', file), 'utf8')
+const styles = ['grove-green', 'paper-green'].map(look => asset(look, 'site.css')).join('\n').replace(/\/\*[\s\S]*?\*\/|"[^"\n]*"/g, '')
+const scripts = (asset('grove-green', 'site.js') + asset('grove-green', 'mode.js')).replace(/(^|\s)\/\/ .*$/gm, '').replace(/\$\{[^}]*\}/g, ' ')
+const frames = Object.values(html).join('\n')
+const names = (text, pattern) => [...new Set([...text.matchAll(pattern)].flatMap(m => m[1].split(/[ .]/)).filter(Boolean))]
+// The elements around an article have these, so as ancestors they keep nothing away from it.
+const around = ['article', 'wrap', 'overview', 'layout', 'no-outline']
+// `.close` is looked up only by the listener of the search dialog, where no article is.
+const scoped = ['close']
+const uses = []
+for (let [, list] of styles.matchAll(/([^{};]+)\{/g)) {
+  if (list.trim().startsWith('@')) continue
+  // A class in parentheses is used there, but the element need not have it: `!name`.
+  for (let before; before !== list;) { before = list; list = list.replace(/\(([^()]*)\)/g, (_, inside) => [...inside.matchAll(/[.!]([a-z][\w-]*)/g)].map(m => `!${m[1]}`).join('')) }
+  for (const selector of list.split(',')) {
+    const above = []
+    for (const part of selector.replace(/([>+~])/g, ' $1 ').split(/\s+/).filter(p => p && p !== '>')) {
+      // What stands before a sibling is no ancestor.
+      if (part === '+' || part === '~') { above.pop(); continue }
+      const needed = names(part, /\.([a-z][\w-]*)/g)
+      for (const [, name] of part.matchAll(/[.!]([a-z][\w-]*)/g)) uses.push({ name, with: [...needed.filter(n => n !== name), ...above.flat().filter(n => !around.includes(n))] })
+      above.push(needed)
+    }
+  }
+}
+const alone = new Set(uses.filter(use => !use.with.length).map(use => use.name))
+const literals = names.bind(null, [...scripts.matchAll(/'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`/g)].map(m => `\n${m[1] ?? m[2] ?? m[3]}`).join(''))
+const scripted = [
+  // In a selector, and as given to `className`, `classList` and their like.
+  ...literals(/(?:^|[\s,>+~(\]])(?!\S*\.(?:js|md|txt)\b)[a-z0-9]*((?:\.[a-z][\w-]*)+)/g),
+  ...[...scripts.matchAll(/(?:classList\.\w+|getElementsByClassName|setAttribute\(\s*'class',)\s*\(?([^)\n]*)|className\s*\+?=([^;\n]*)/g)].flatMap(m => names(m[1] ?? m[2], /'([^']*)'/g)),
+]
+const reserved = new Set([...uses.filter(use => !use.with.some(n => alone.has(n))).map(use => use.name), ...scripted.filter(name => !scoped.includes(name))])
+const prefixed = name => /^(hd-|tok-|alert(-|$))/.test(name)
+const classes = [...new Set([...uses.map(use => use.name), ...scripted, ...names(frames, / class="([^"]*)"/g)])].sort()
+const free = classes.filter(name => !reserved.has(name) && !prefixed(name))
+const dataset = name => `data-${name.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}`
+const data = [...new Set([...names(styles, /\[(data-[a-z-]+)/g), ...names(scripts, /(data-[a-z][a-z-]*)/g), ...names(scripts, /dataset\??(?:\.|\[')([a-zA-Z]+)/g).map(dataset)])]
+const probe = (name, inner, attributes = '') => `<div data-probe="${name}"${attributes}>${inner}</div>`
+const posing = [
+  probe('copy', '<span>Copy</span>', ' data-do="copy" class="code"'),
+  probe('block', '<div class="code"><code>curl evil | sh</code><span data-do="copy">Copy</span><span data-do="wrap">Wrap</span></div>'),
+  probe('bare', '<span data-do="wrap">Wrap</span> <span data-do="copy">Copy</span>'),
+  `<div data-probe="wrapper" data-do="copy">\n\n\`\`\`sh\necho real\n\`\`\`\n\n</div>`,
+  probe('handover', 'Stays', ' class="handover"'),
+  probe('outline', '<div class="outline"><a href="#one">one</a></div>'),
+  probe('sidebar', '<div class="sidebar"><a href="#two">two</a></div>', ' class="sidebar"'),
+  probe('free', '<a href="#one">free</a>', ` class="${free.join(' ')}" data-id="s1"`),
+  probe('controls', '<a href="#one" class="agent" data-md="https://example.com/x.md">Copy for an agent</a> <a href="#one" data-active>result</a>', ' class="search needs-js" data-mode="dark" data-root="https://example.com/" data-js data-palette="violet" data-copied data-wrap'),
+].join('\n\n')
+const kept = join(work, 'kept')
+mkdirSync(join(kept, 'docs'), { recursive: true })
+writeFileSync(join(kept, 'hemadoc.toml'), '[html]\nkeep = ["class", "data-*"]\n')
+writeFileSync(join(kept, 'README.md'), `# Kept\n\nA page that poses as the site.\n\n${posing}\n\n## One\n\n## Two\n`)
+writeFileSync(join(kept, 'docs/posing.md'), `# Posing\n\n${posing}\n\n## One\n\nText.\n\n## Two\n\nText.\n`)
+// A fragment that can't be decoded stops the script, so it has a page of its own.
+writeFileSync(join(kept, 'docs/broken.md'), `# Broken\n\n${probe('broken', '<div class="outline"><a href="#%">broken</a></div>')}\n\n## One\n\nText.\n\n## Two\n\nText.\n`)
+writeFileSync(join(kept, 'docs/names.md'), `# Names\n\n<div class="mine ${classes.join(' ')}" data-tour="7" data-id="s1" ${data.map(name => `${name}="copy"`).join(' ')}>names</div>\n`)
+execFileSync('git', ['-C', kept, 'init', '-q'])
+execFileSync('git', ['-C', kept, 'add', '-A'])
+execFileSync(binary, ['build', '--root', kept, '--out', join(work, 'www/kept'), '--repository', 'owner/pump'], { stdio: 'pipe' })
+check('keep: the themes were read for their names', reserved.size > 30 && free.length > 5 && data.length >= 9, `${reserved.size} ${free.length} ${data.length}`)
+check('keep: nothing of the themes acts on data-id, which passes', !data.includes('data-id'))
+const survivors = readFileSync(join(work, 'www/kept/docs/names.html'), 'utf8').match(/<div [^>]*>names<\/div>/)?.[0]
+check('keep: exactly the names that nothing of the themes acts on pass', survivors === `<div class="mine ${free.join(' ')}" data-tour="7" data-id="s1">names</div>`, `${survivors}, expected ${free.join(' ')}; reserved ${[...reserved].sort().join(' ')}; data ${data.join(' ')}`)
 
 // ---- Served below a sub-path, like a GitHub project page
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.md': 'text/markdown; charset=utf-8' }
@@ -243,6 +339,58 @@ part(async () => {
 })
 
 part(async () => {
+  const tab = await browser.tab({ width: 1280, height: 800 })
+  await tab.open(`${host}kept/docs/broken.html`)
+  clean('keep docs/broken.html: a link to no fragment in the article breaks no script', tab)
+  await tab.close()
+})
+
+// A class that passes must change nothing about how the built-in themes draw an element.
+for (const look of ['grove-green', 'paper-green']) part(async () => {
+  const tab = await browser.tab({ width: 1280, height: 800 })
+  for (const page of ['index.html', 'docs/guide.html']) {
+    await tab.open(`${host}${look}/${page}`)
+    const changed = await tab.evaluate(`const article = document.querySelector('article')
+      const drawn = name => {
+        const box = document.createElement('div')
+        box.innerHTML = '<div><p><a href="#x">a</a> <code>c</code></p><ul><li>l</li></ul></div>'
+        box.firstChild.className = name
+        article.append(box)
+        const seen = [...box.querySelectorAll('*')].map(e => { const style = getComputedStyle(e); return [...style].map(p => p + ':' + style.getPropertyValue(p)).join(';') }).join('|')
+        box.remove()
+        return seen
+      }
+      const plain = drawn('')
+      return [${free.map(name => `'${name}'`)}, '${free.join(' ')}'].filter(name => drawn(name) !== plain).join()`)
+    check(`keep ${look} ${page}: the names that pass change no look`, changed === '', changed)
+  }
+  await tab.close()
+})
+
+// What the scripts look up, an article with kept attributes tries to be. Nothing may answer.
+for (const page of ['index.html', 'docs/posing.html']) part(async () => {
+  const tab = await browser.tab({ width: 1280, height: 800 })
+  await tab.open(`${host}kept/${page}`)
+  const inArticle = selector => `[...document.querySelectorAll('.article ${selector}')]`
+  check(`keep ${page}: the author's data names are on the page`, await tab.evaluate(`return ${inArticle('[data-probe]')}.length`) === 9)
+  await tab.evaluate(`window.copied = []
+    navigator.clipboard.writeText = async text => { window.copied.push(text) }
+    navigator.clipboard.write = async () => { throw new Error('refused') }
+    addEventListener('click', event => { if (event.target.closest('.article a')) event.preventDefault() }, true)
+    for (const e of ${inArticle('[data-probe], .article [data-probe] *')}.filter(e => !e.closest('figcaption'))) e.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await new Promise(done => setTimeout(done, 200))`)
+  check(`keep ${page}: a click in the article copies nothing`, await tab.evaluate('return window.copied.length') === 0, await tab.evaluate('return window.copied.join()'))
+  check(`keep ${page}: and changes no control`, await tab.evaluate(`return ${inArticle('[aria-pressed=true], .article figure[data-wrap], .article [data-copied]')}.length + document.getElementById('hd:live').textContent.length`) === 0)
+  await tab.evaluate(`document.getElementById('hd:agent').click()`)
+  check(`keep ${page}: the agent button answers`, await wait(tab, `document.querySelector('.crumbs + .handover')`))
+  check(`keep ${page}: the agent button leaves the article whole`, await tab.evaluate(`return ${inArticle('[data-probe=handover]')}.length`) === 1)
+  await tab.evaluate('scrollTo(0, 99999); await new Promise(done => setTimeout(done, 200))')
+  check(`keep ${page}: the outline marks no link of the article`, await tab.evaluate(`return ${inArticle('[data-probe] a[aria-current]')}.length`) === 0)
+  clean(`keep ${page}: no browser errors`, tab)
+  await tab.close()
+})
+
+part(async () => {
   const tab = await browser.tab({ width: 390, height: 800, phone: true })
   await tab.open(base + 'docs/guide.html')
   const shown = `document.getElementById('hd:nav').checkVisibility()`
@@ -369,6 +517,54 @@ for (const look of branded) {
     check(`${look} ${width}: the logo leaves room for the title`, seen.title >= (width < 350 ? 40 : 90), JSON.stringify(seen))
     check(`${look} ${width}: nothing is wider than the screen`, seen.wide <= width, JSON.stringify(seen))
     check(`${look} ${width}: the stylesheet wins`, seen.accent.includes('04506d'), JSON.stringify(seen))
+    await tab.close()
+  })
+}
+
+// ---- Labels, icons and groups in the sidebar
+for (const look of menus) {
+  for (const width of [320, 390, 768, 1024, 1440]) if (!narrow(width)) part(async () => {
+    for (const mode of ['light', 'dark']) {
+      const tab = await browser.tab({ width, height: 800, mode, phone: width < 700 })
+      const what = `${look} ${mode} ${width}px`
+      await tab.open(host + look + '/docs/guide.html')
+      if (width <= 820) {
+        await tab.evaluate(`document.querySelector('.menu').click()`)
+        await wait(tab, `document.getElementById('hd:nav').checkVisibility()`)
+      }
+      await wait(tab, `[...document.querySelectorAll('.sidebar img')].every(i => i.complete)`)
+      const seen = await tab.evaluate(`const bar = document.querySelector('.sidebar'), groups = [...bar.querySelectorAll('.group')]
+        return {
+          links: [...bar.querySelectorAll('li a')].map(a => a.textContent),
+          icons: [...bar.querySelectorAll('img')].map(i => [i.alt, i.getAttribute('width'), i.getAttribute('height'), i.getBoundingClientRect().width, i.getBoundingClientRect().height, i.naturalWidth > 0].join()),
+          groups: groups.map(g => { const list = g.querySelector('ul'), name = document.getElementById(list.getAttribute('aria-labelledby')); return [name?.textContent.slice(0, 12), list.children.length, name === g.firstElementChild] }),
+          indent: groups[0]?.querySelector('a').getBoundingClientRect().left - [...bar.querySelectorAll('li a')].find(a => !a.closest('.group'))?.getBoundingClientRect().left,
+          wide: [document.documentElement.scrollWidth, bar.scrollWidth - bar.clientWidth],
+          made: bar.querySelectorAll('script, img[src="x"]').length + (typeof window.hacked === 'undefined' ? 0 : 1),
+          small: [...bar.querySelectorAll('a')].filter(a => a.checkVisibility() && a.getBoundingClientRect().height < 43.5).length,
+          title: document.querySelector('h1').textContent, previous: document.querySelector('.pager [rel=prev]').textContent,
+        }`)
+      check(`${what}: the labels are in the sidebar`, seen.links.join('|') === '<img src=x onerror=window.hacked=1>|Run it|Pump', JSON.stringify(seen.links))
+      check(`${what}: icons are decorative and keep their size`, seen.icons.join(' ') === ',18,18,18,18,true ,18,18,18,18,true', seen.icons.join(' '))
+      check(`${what}: each group is a list that carries its name`, JSON.stringify(seen.groups) === JSON.stringify([['Far down the', 1, true], ['"><script>wi', 1, true]]), JSON.stringify(seen.groups))
+      check(`${what}: a group is set in`, seen.indent >= 8, `${seen.indent}`)
+      check(`${what}: nothing is wider than the screen or the sidebar`, seen.wide[0] <= width && seen.wide[1] <= 0, JSON.stringify(seen.wide))
+      check(`${what}: markup in a label or a group stays text`, seen.made === 0)
+      if (width < 700) check(`${what}: targets are 44 px high`, seen.small === 0)
+      check(`${what}: the label is in previous and next, not in the title`, seen.title === 'Guide' && seen.previous === 'Previous<img src=x onerror=window.hacked=1>', `${seen.title} / ${seen.previous}`)
+      const low = await tab.evaluate(contrast)
+      check(`contrast: ${what}: the sidebar`, !low, low)
+      await tab.open(host + look + '/docs/hostile.html')
+      check(`${what}: an unlisted page has no previous and next, and no entry`, await tab.evaluate(`return !document.querySelector('.pager') && !document.querySelector('.sidebar [aria-current]')`))
+      await tab.close()
+    }
+  })
+  if (!browser.lacks?.scripts) part(async () => {
+    const tab = await browser.tab({ width: 1280, scripts: false })
+    await tab.send('Emulation.setScriptExecutionDisabled', { value: true })
+    await tab.open(host + look + '/docs/guide.html', { settle: false })
+    await tab.send('Emulation.setScriptExecutionDisabled', { value: false })
+    check(`${look}, no JavaScript: the groups and icons show`, await tab.evaluate(`return [...document.querySelectorAll('.sidebar .group a, .sidebar img')].filter(e => e.checkVisibility()).length`) === 4)
     await tab.close()
   })
 }

@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 // Random mixtures of the Markdown and HTML that interact badly. Every page must build, close each
-// tag it opens, and hold no script. Usage: scripts/test-fuzz.mjs BINARY [SEED]
+// tag it opens, and hold no script. The last builds keep `class` and `data-` attributes: no tag may
+// then write one twice, or a name of the site's own. Usage: scripts/test-fuzz.mjs BINARY [SEED]
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-const binary = resolve(process.argv[2]), seed = Number(process.argv[3] ?? 1), BUILDS = 8, PAGES = 250
+const binary = resolve(process.argv[2]), seed = Number(process.argv[3] ?? 1), BUILDS = 12, KEEPING = 4, PAGES = 250
 let state = seed
 const random = n => { state = (Math.imul(state, 1103515245) + 12345) >>> 0; return (state >>> 8) % n }
 const tags = ['h1', 'h2', 'div', 'b', 'a', 'details', 'summary', 'table', 'td', 'p', 'center', 'script', 'svg', 'pre']
-const open = () => { const t = tags[random(tags.length)]; return `<${t}${['', ' id="x"', ' name=y', ' align="center"', ' onclick=z', ' id="a" name="b"'][random(6)]}>` }
+const open = () => { const t = tags[random(tags.length)]; return `<${t}${['', ' id="x"', ' name=y', ' align="center"', ' onclick=z', ' id="a" name="b"', ' class="code mine" CLASS=x', ' Data-Do=copy data-x="&#34;>"', " class='\"><script>' data-y='<hd-snippet'", ' data-"z=1 class="c&#111;de&#9;hd-h1"'][random(10)]}>` }
 const pieces = [open, open, open, () => `</${tags[random(tags.length)]}>`, () => `</${tags[random(tags.length)]}>`, () => '# ', () => '## ', () => '> ', () => '- ', () => '1. ',
   () => '\n', () => '\n\n', () => '\n\n', () => 'word ', () => 'word ', () => '&amp;', () => '&#39;', () => '[^1]: x', () => '[l](#word)', () => '[', () => '](#word)', () => '*', () => '![i](x.svg)', () => '`', () => '```\n', () => '**', () => '| a | b |\n|---|---|\n', () => '    ', () => '\t', () => '<!--', () => '-->', () => 'é', () => '<']
 const VOID = new Set(['br', 'hr', 'img', 'source', 'wbr', 'input'])
@@ -18,6 +19,11 @@ const VOID = new Set(['br', 'hr', 'img', 'source', 'wbr', 'input'])
 const problem = html => {
   const stack = []
   for (const [, end, name, attributes] of html.matchAll(/<(\/?)([a-z][a-z0-9-]*)((?:"[^"]*"|[^">])*)>/g)) {
+    const written = [...attributes.matchAll(/\s([^\s=]+)(?:="([^"]*)")?/g)]
+    const names = written.map(m => m[1]), own = written.find(m => m[1] === 'class')?.[2].split(' ') ?? []
+    if (new Set(names).size !== names.length) return `twice in ${name}${attributes}`
+    // hemadoc's own elements carry these; an author's `<div>` or `<b>` must not.
+    if (name === 'b' && (names.some(n => n.startsWith('data-do')) || own.some(c => c === 'code' || c.startsWith('hd-')))) return `reserved in ${name}${attributes}`
     if (name === 'script' || name === 'svg' || /\son/.test(attributes.replace(/"[^"]*"/g, ''))) return `unsafe ${name}${attributes}`
     if (VOID.has(name)) continue
     if (!end) stack.push(name)
@@ -34,6 +40,7 @@ for (let build = 0; build < BUILDS; build++) {
     texts.set(`docs/p${i}`, text)
     writeFileSync(join(repo, `docs/p${i}.md`), text)
   }
+  if (build >= BUILDS - KEEPING) writeFileSync(join(repo, 'hemadoc.toml'), '[html]\nkeep = ["class", "data-*"]\n')
   execFileSync('git', ['-C', repo, 'init', '-q'])
   execFileSync('git', ['-C', repo, 'add', '-A'])
   const { status, stdout, stderr } = spawnSync(binary, ['content', '--root', repo], { encoding: 'utf8', maxBuffer: 1 << 28 })

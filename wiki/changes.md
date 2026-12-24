@@ -31,7 +31,7 @@ The tag must be allowed first: its name is in `ALLOWED_TAGS`, `core/raw_html.blo
 5. Add a normal case to `README HTML keeps its layout`, in the same file.
 6. Add the attribute to the generator in `scripts/test-fuzz.mjs` if it can interact with nesting.
 
-Never allow `style`, `class`, or a name that starts with `on`.
+Never allow `style`, or a name that starts with `on`. `class` and `data-` names pass only through `html.keep`, minus the reserved ones ([decision 17](decisions/0017-kept-attributes.md)). `scripts/test-site.mjs` derives the reserved names from the built themes, and fails when `RESERVED_CLASSES` or `RESERVED_DATA` in `core/raw_html.blood` differs: a new rule or script may need a name added or removed. It reads scripts as text, so a name built from pieces at run time escapes it.
 
 ## Allow an HTML tag
 
@@ -47,7 +47,7 @@ A key under `[theme]` needs no change in the core: `parse_config` passes every o
 
 1. In `theme/theme.blood`, add a field to `Theme` and a case to the `match` in `Theme.new`. Refuse a wrong value there by name. Add the option to the message for unknown options.
 2. Use the field where the page is drawn, for example in `head` for a `data-` attribute that `theme/assets/site.css` reads. After editing that file, run `scripts/embed.mjs` and build again, or the binary keeps the old one.
-3. If the option **names a file**, the core must publish it: extend `add_theme_files` and `placed` in `core/site.blood` ([decision 9](decisions/0009-theme-files.md)), and `docs/content-json.md`.
+3. If the option **names a file**, the core must publish it: extend `add_theme_files` and `placed` in `core/site.blood`, which check through `add_named_file` ([decision 9](decisions/0009-theme-files.md)), and `docs/content-json.md`.
 4. Add a row to the table in [docs/themes.md](../docs/themes.md).
 5. Test a wrong value in `scripts/test-cli`, next to `unknown palette`, and the effect in `scripts/test-site.mjs`. `theme/` has no unit tests.
 

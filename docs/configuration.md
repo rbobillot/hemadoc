@@ -25,6 +25,25 @@ title = "Guides"
 pages = ["docs/install.md", "docs/use.md"]
 ```
 
+An entry of `pages` can also be a table, to change how the page shows in the sidebar, or to make a subgroup:
+
+```toml
+unlisted = ["docs/old-guide.md"]   # on the site and in the search, in no sidebar
+
+[[navigation]]
+title = "Guides"
+pages = [
+  "docs/install.md",
+  { page = "docs/use.md", label = "Use it", icon = "docs/assets/use.svg" },
+  { group = "Adapters", pages = ["docs/a.md", { page = "docs/b.md", label = "B" }] },
+]
+```
+
+- `label` replaces the title in the sidebar and in the previous and next links. The page keeps its title.
+- `icon` is an image of the repository, checked like the theme's `logo`: tracked, and for an SVG, inert. The presets draw it at 18 by 18 pixels, so choose one that reads on light and on dark.
+- `group` names a subgroup, in 200 bytes at most. A group can't hold another group.
+- `unlisted` takes patterns like `include`, and stands above the first `[[navigation]]`, as every top-level key does. A page can't be both listed and unlisted. An unlisted page has no previous and next links.
+
 ## Landing page cards
 
 ```toml
@@ -75,6 +94,19 @@ overlay = { "docs" = "build/docs" }  # docs/install.md is read from build/docs/i
 - A tracked folder must hold a page of the site, or Markdown that `exclude` leaves out. Two tracked folders can't hold one another, and there are at most 100.
 
 [Deploy](deploy.md#generated-markdown) shows a workflow.
+
+## Classes and data attributes
+
+HTML written in Markdown loses `class` and `data-*`. To keep them:
+
+```toml
+[html]
+keep = ["class", "data-*"]
+```
+
+`keep` takes `class`, a `data-` name in lower case such as `data-tour`, and a `data-` prefix that ends in `*`, such as `data-tour-*`. Nothing else: `style`, `id` rules and event handlers do not change. It takes 64 entries at most.
+
+An article can't use the names that hemadoc [reserves for itself](content-json.md#reserved-names): they are left out, and the report says which.
 
 ## Theme
 

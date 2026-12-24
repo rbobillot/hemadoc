@@ -13,13 +13,22 @@ Only `html` fields hold HTML, already sanitised. Escape every other text.
 | `title`, `description` | Of the site |
 | `repository` | `url` on GitHub and `revision` that links are pinned to. Both empty when unknown |
 | `home` | `page`: id of the page to show on the landing page. `start`: a link with `label` and `href`, or null. `cards`: each with `title`, `text` and `href` |
-| `navigation` | Sidebar groups: `title` and `items`, each with `title` and `page` |
+| `navigation` | Sidebar groups: `title` and `items`, in reading order. See below |
 | `pages` | See below |
 | `assets` | Images and the custom stylesheet, copied to the site: `source` in the repository, `path` in the site. They differ when a name starts with a dot: `.github/logo.png` becomes `dot-github/logo.png` |
 | `checks` | The build report: `severity` (`info` or `warning`), `code`, `page`, `message` |
 | `theme` | `preset` and `options` from the configuration, as `key` and `value`. The options `logo` and `css` are paths in the site |
 
 Links in `home` start from the site root.
+
+| Item | |
+|---|---|
+| `page` | The `id` of the page |
+| `title` | What the menu calls it: its `label`, or the title of the page |
+| `icon` | Path in the site of an image to draw beside it, among the `assets`, or empty |
+| `group` | Name of a subgroup, or empty. Items in a row with the same name form it |
+
+A page matched by `unlisted` is in `pages` and in no section.
 
 | Page | |
 |---|---|
@@ -44,3 +53,16 @@ A code block appears in `html` as `<hd-snippet data-id="s1"><pre><code>...</code
 | `reason` | Why there is no source, or empty |
 
 The classes are `tok-keyword`, `tok-string`, `tok-comment`, `tok-number`, `tok-type`, `tok-function`, `tok-property`, `tok-variable`, `tok-constant`, `tok-operator`, `tok-punctuation`, `tok-addition`, `tok-deletion` and `tok-info`.
+
+## Reserved names
+
+With [`html.keep`](configuration.md#classes-and-data-attributes), the elements an author writes in `html` can carry classes and `data-` attributes. They never carry these, so a theme can rely on them to find its own elements:
+
+- classes that start with `hd-`, `tok-` or `alert-`, in any letter case, and `alert`;
+- `data-` names that start with `data-hd-`;
+- these classes of the built-in themes, in any letter case: `action`, `actions`, `agent`, `article`, `bar`, `brand`, `code`, `crumbs`, `features`, `find`, `foot`, `for-agent`, `handover`, `hero`, `icon`, `layout`, `main-nav`, `menu`, `needs-js`, `outline`, `outline-inline`, `overview`, `pager`, `search`, `sidebar`, `skip`, `source`, `sprite`, `to-dark`, `to-light`, `tools` and `wrap`;
+- the `data-` names of the built-in themes: `data-active`, `data-copied`, `data-do`, `data-js`, `data-md`, `data-mode`, `data-palette`, `data-root` and `data-wrap`.
+
+A class that the built-in themes style only inside their own frame, such as `more`, is yours. A later version of hemadoc may reserve more names. The [report](check.md) names them for each page.
+
+In a theme of your own, name classes `hd-...` and data attributes `data-hd-...`, or look for your controls outside the article only. Any other name can come from an article.

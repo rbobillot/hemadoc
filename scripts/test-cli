@@ -150,6 +150,27 @@ has "$work/pages/docs/dots.html" '<img src="../dot-github/logo.svg" alt="l"'
 has "$work/pages/docs/dots.html" '<link rel="stylesheet" href="../dot-github/my.css">'
 cmp -s "$repo/.github/logo.svg" "$work/pages/dot-github/logo.svg" && cmp -s "$repo/.github/my.css" "$work/pages/dot-github/my.css" || die "a file of .github is missing on Pages"; ok
 git -C "$repo" rm -q -r .github docs/dots.md && commit no-dots
+# Sidebar entries are configuration: an icon is a tracked, inert image, and text stays text.
+svg='<svg xmlns="http://www.w3.org/2000/svg"/>'
+printf '%s' "$svg" >"$repo/art/i.svg" && printf '<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>' >"$repo/art/run.svg"
+echo "$svg" >"$work/secret.svg" && ln -s "$work/secret.svg" "$repo/art/leak.svg" && ln -s "$work" "$repo/art/away"
+git -C "$repo" add -A && commit icons && printf '%s' "$svg" >"$repo/art/untracked.svg"
+entry() { printf '[[navigation]]\ntitle = "T"\npages = [{ page = "docs/guide.md", %s }]\n' "$1" >"$repo/hemadoc.toml"; }
+for icon in art/leak.svg art/away/secret.svg art/untracked.svg ../secret.svg art/../art/i.svg /etc/hostname; do
+  entry "icon = \"$icon\""
+  fails "\`navigation.pages.icon\`: \`$icon\` is not a tracked file" build --root "$repo" --out "$work/menu"
+done
+entry 'icon = "art/run.svg"'
+fails "could run script" build --root "$repo" --out "$work/menu"
+[ ! -e "$work/menu" ] || die "a refused icon wrote a site"; ok
+entry 'icon = "art/i.svg", label = "<script>alert(2)</script>"'
+"$hemadoc" build --root "$repo" --out "$work/menu" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/menu/index.html" '<img src="art/i.svg" alt="" width="18" height="18">&lt;script&gt;alert(2)&lt;/script&gt;'
+lacks "$work/menu/index.html" '<script>alert(2)'
+cmp -s "$repo/art/i.svg" "$work/menu/art/i.svg" || die "the icon was not copied"; ok
+[ -z "$(grep -rl TOP-SECRET "$work/menu")" ] || die "a secret reached the site"; ok
+rm "$repo/art/untracked.svg"
+
 printf '[theme]\ncss = "art/leak.css"\n' >"$repo/hemadoc.toml"
 fails "not a tracked file" build --root "$repo" --out "$work/no"
 printf '[theme]\npreset = "none"\n' >"$repo/hemadoc.toml"
