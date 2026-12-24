@@ -18,7 +18,7 @@ Tests in `*_tests.blood` are named by title. `scripts/test-cli` has no titles, s
 | Untrusted | Wall | Proof |
 |---|---|---|
 | Raw HTML | Allow-list of tags and attributes in `open_raw_tag`, `core/raw_html.blood`. A stack in `core/article.blood` keeps raw tags inside their container | `script injection fails in every form`, `raw HTML can't break out of its container`, `scripts/test-fuzz.mjs` |
-| Markdown text, titles, code | `escape_into` in `content/html.blood` | `escaping covers text and attributes`, `highlighting never changes the code` |
+| Markdown text, titles, code, sidebar labels and group names | `escape_into` in `content/html.blood` | `escaping covers text and attributes`, `highlighting never changes the code` |
 | URLs in Markdown and raw HTML | `Links.resolve` in `core/links.blood`: a list of schemes, after control characters are refused | `script-carrying URLs are refused in every spelling`, `a control character spoils an allowed URL` |
 | Names in `[[page]]` | `Links.named` looks the name up among the tracked documents and never uses it as an address ([decision 13](decisions/0013-page-name-links.md)) | `hostile names in double brackets open nothing`, `many brackets take linear time` |
 | Text an author hid with `%%` | `without_comments` in `core/comments.blood`, before the page and the copy are made ([decision 14](decisions/0014-obsidian-comments.md)) | `a comment reaches no output`, `a comment that is not closed is never silent` |
@@ -32,7 +32,7 @@ Tests in `*_tests.blood` are named by title. `scripts/test-cli` has no titles, s
 | Relative paths | `resolve_in_repo` gives nothing for a path that climbs out | `repository paths resolve like GitHub and never climb out` |
 | Output paths | `is_safe_path`, `check_paths`, and `Output.write`, which creates files exclusively | `output stays in its directory`, `colliding output paths are found before anything is written`, `output paths that differ only in case collide on every platform`, and the same for Unicode form |
 | The output folder | Marker, `.git` check and `check_sources`. [Decision 8](decisions/0008-output-folder.md) | `a git repository is never emptied, even with the marker`, `a build deleted its own source` |
-| `hemadoc.toml` | Unknown keys refused, repository name checked, `logo` and `css` must be tracked | `mistakes are named`, `a logo and a stylesheet are published for the theme` |
+| `hemadoc.toml` | Unknown keys refused, repository name checked, `logo`, `css` and a sidebar `icon` must be tracked (`add_named_file`), subgroups stop at one level | `mistakes are named`, `a mistake in a sidebar entry names the key`, `a logo and a stylesheet are published for the theme`, `a sidebar icon is checked like the logo` |
 | The `origin` URL | `github_name` accepts github.com only and drops the user part, which can hold a token | `a user, a default port and www do not change the origin` |
 | Requests to `hemadoc serve` | `app/serve.blood`: listens on 127.0.0.1, refuses a foreign `Host`, answers from a table in memory, and forbids other websites to load its files | `only requests that name this machine are answered`, `a request path is a name in a table, so it leads nowhere else`, `scripts/test-serve.mjs` |
 | The output of a theme command | `read_site` in `app/theme_command.blood`: regular files and real folders only, in a folder only the user can open, with limits on number and size | `scripts/test-theme-command.mjs` (`leak.html is not served`, `a folder that became a link is not read`) |

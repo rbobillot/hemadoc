@@ -27,5 +27,6 @@ This breaks themes. Raise `SCHEMA`, write a [decision](../../.agents/skills/wiki
 - `html` fields are safe as they are. Every other text is plain and a theme must escape it.
 - A snippet has a `source` or a `reason`, never both and never neither.
 - `Page.path` is part of the contract: links inside `html` are relative to it.
+- `Group.items` stays one flat list, and a subgroup is a run of items with the same `group`. A tree would have changed `items` and so `SCHEMA`; this way a theme that does not know the field still draws every page.
 - `escape_into` is right for text and for double-quoted attributes only. It leaves `'` alone.
 - `relative_url` returns a percent-encoded URL. Do not encode it again; do escape it.

@@ -18,7 +18,7 @@ It reads the repository the way a build does, and reports what the files can pro
 | `image-unsafe` | warning | An SVG that could run script |
 | `anchor-missing` | warning | The page exists, the heading does not |
 | `page-skipped` | warning | A document can't become a page, or a folder marked as a built site is not read |
-| `page-unlisted` | warning | A page is in no `[[navigation]]` section |
+| `page-unlisted` | warning | A page is in no `[[navigation]]` section, and `unlisted` does not match it |
 | `comment-unclosed` | warning | [An Obsidian comment](knowledge-base.md#obsidian-comments) has no end, so the rest of the page is left out |
 | `comment-unmatched` | info | A `%%` hides nothing, so what follows it is on the page. Or a comment ends at a `%%` in code, so its end may be missing. Or too many comments on the page hold code, and `%%` in its code counts as a comment too |
 | `snippet-unlinked` | info | A code block has no source link, and why |

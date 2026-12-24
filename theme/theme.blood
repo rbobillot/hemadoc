@@ -232,14 +232,38 @@ priv fn sidebar(mut out: std.bytes.Bytes, theme: Theme, site: hemadoc.content.Si
         let from: u64 = if large && at > NEIGHBOURS { at - NEIGHBOURS } else { 0 }
         let to: u64 = if large && at + NEIGHBOURS < group.items.len() { at + NEIGHBOURS + 1 } else { group.items.len() }
         out.push_str("<details${if here || theme.open_all { " open" } else { "" }}><summary>${esc(group.title)}${use_icon("next")}</summary><ul>")
-        if from > 0 { out.push_str(sidebar_link(path, group.items[0], id)) }
-        if from > 1 { out.push_str("<li class=\"more\">${from - 1} more</li>") }
-        for i in from..to { out.push_str(sidebar_link(path, group.items[i], id)) }
-        if to < group.items.len() { out.push_str("<li class=\"more\">${group.items.len() - to} more</li>") }
+        // Each line with the subgroup it belongs to.
+        let lines: Vec<(str, str)> = []
+        if from > 0 { lines.push((group.items[0].group.clone(), sidebar_link(path, group.items[0], id))) }
+        if from > 1 { lines.push((shared_group(group.items, 0, from + 1), "<li class=\"more\">${from - 1} more</li>")) }
+        for i in from..to { lines.push((group.items[i].group.clone(), sidebar_link(path, group.items[i], id))) }
+        if to < group.items.len() { lines.push((shared_group(group.items, to - 1, group.items.len()), "<li class=\"more\">${group.items.len() - to} more</li>")) }
+        push_lines(mut out, lines, g)
         out.push_str("</ul></details>")
     }
     push_skipped(mut out, mut skipped)
     out.push_str("</nav>")
+}
+
+/// The subgroup that all of `items[from..to]` are in, or empty.
+priv fn shared_group(items: Vec<hemadoc.content.Item>, from: u64, to: u64) -> str {
+    for i in from..to { if items[i].group != items[from].group { return "" } }
+    items[from].group.clone()
+}
+
+/// The lines of section `g`. Lines in a row with the same subgroup are a list of their own, which
+/// carries its name for a screen reader.
+priv fn push_lines(mut out: std.bytes.Bytes, lines: Vec<(str, str)>, g: u64) {
+    let open: str = ""
+    for n in 0..lines.len() {
+        if lines[n].0 != open {
+            if !open.is_empty() { out.push_str("</ul></li>") }
+            open = lines[n].0.clone()
+            if !open.is_empty() { out.push_str("<li class=\"group\"><span id=\"hd:group-$g-$n\">${esc(open)}</span><ul aria-labelledby=\"hd:group-$g-$n\">") }
+        }
+        out.push_str(lines[n].1)
+    }
+    if !open.is_empty() { out.push_str("</ul></li>") }
 }
 
 /// Section and position of the first entry for a page.
@@ -258,7 +282,9 @@ priv fn push_skipped(mut out: std.bytes.Bytes, mut count: u64) {
 
 priv fn sidebar_link(path: str, item: hemadoc.content.Item, id: str) -> str {
     let mark: str = if item.page == id { " aria-current=\"page\"" } else { "" }
-    "<li><a href=\"${esc(hemadoc.content.relative_url(path, path_of(item.page)))}\"$mark>${esc(item.title)}</a></li>"
+    // Decoration beside the name, at a fixed size so that nothing moves when it loads.
+    let icon: str = if item.icon.is_empty() { "" } else { "<img src=\"${esc(hemadoc.content.relative_url(path, item.icon))}\" alt=\"\" width=\"18\" height=\"18\">" }
+    "<li><a href=\"${esc(hemadoc.content.relative_url(path, path_of(item.page)))}\"$mark>$icon${esc(item.title)}</a></li>"
 }
 
 /// Links to the sections as a list, or empty when there is nothing to choose from.

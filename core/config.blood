@@ -9,16 +9,27 @@ pub struct Config {
     pub repository: str = ""
     pub include: Vec<str> = []
     pub exclude: Vec<str> = []
+    /// Pages that are on the site and in the search, and in no sidebar.
+    pub unlisted: Vec<str> = []
     pub navigation: Vec<NavigationRule> = []
     pub features: Vec<hemadoc.content.Card> = []
     pub examples: Vec<Example> = []
     pub theme: hemadoc.content.Theme = hemadoc.content.Theme {}
 }
 
-/// One sidebar section: pages by repository path, in order.
+/// One sidebar section: its entries, in order.
 pub struct NavigationRule {
     pub title: str
-    pub pages: Vec<str>
+    pub pages: Vec<NavigationEntry>
+}
+
+/// A page by repository path. Empty text is none: `label` replaces the title in the menu, `icon`
+/// is an image of the repository, and entries in a row with the same `group` are a subgroup.
+pub struct NavigationEntry {
+    pub page: str
+    pub label: str = ""
+    pub icon: str = ""
+    pub group: str = ""
 }
 
 /// A reviewed link from a shortened snippet to the fuller code it came from.
@@ -44,20 +55,22 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
     let root = try { toml.parse(text)? } catch {
         toml.Error { line, col, msg, .. } => fail ConfigError { message: "line $line, column $col: $msg" }
     }
-    only_keys(root, "", " title description repository include exclude navigation feature example theme ")?
+    only_keys(root, "", " title description repository include exclude unlisted navigation feature example theme ")?
     let config = Config {
         title: text_at(root, "", "title", "")?, description: text_at(root, "", "description", "")?
         repository: text_at(root, "", "repository", "")?
         include: texts_at(root, "", "include")?, exclude: texts_at(root, "", "exclude")?
+        unlisted: texts_at(root, "", "unlisted")?
     }
     if !config.repository.is_empty() && !is_repository_name(config.repository) {
         fail ConfigError { message: "`repository` must look like \"owner/name\"" }
     }
     for table in tables_at(root, "navigation")? {
         only_keys(table, "navigation.", " title pages ")?
-        config.navigation.push(NavigationRule {
-            title: required(table, "navigation.", "title")?, pages: texts_at(table, "navigation.", "pages")?
-        })
+        let title = required(table, "navigation.", "title")?
+        let entries: Vec<NavigationEntry> = []
+        read_entries(table, "navigation.", "", mut entries)?
+        config.navigation.push(NavigationRule { title, pages: entries })
     }
     for table in tables_at(root, "feature")? {
         only_keys(table, "feature.", " title text page ")?
@@ -103,6 +116,29 @@ pub fn is_repository_name(name: str) -> bool {
         }
     }
     true
+}
+
+/// The `pages` of a section, or of its subgroup `group`, which can't hold another one.
+priv fn read_entries(table: toml.Value, prefix: str, group: str, mut out: Vec<NavigationEntry>) fails { ConfigError } {
+    let .Some(value) = table.get("pages") else { return }
+    let toml.Value.Array { items } = value else { fail ConfigError { message: "`${prefix}pages` must be a list" } }
+    for item in items {
+        if item is .Str { v } { out.push(NavigationEntry { page: v.clone(), group: group.clone() }); continue }
+        if !(item is .Table { .. }) { fail ConfigError { message: "`${prefix}pages` must list text or tables only" } }
+        if item.get("group").is_none() {
+            only_keys(item, "navigation.pages.", " page label icon ")?
+            out.push(NavigationEntry {
+                page: required(item, "navigation.pages.", "page")?, label: text_at(item, "navigation.pages.", "label", "")?
+                icon: text_at(item, "navigation.pages.", "icon", "")?, group: group.clone()
+            })
+            continue
+        }
+        if !group.is_empty() { fail ConfigError { message: "`navigation.pages.group`: a group can't hold another group" } }
+        only_keys(item, "navigation.pages.", " group pages ")?
+        let name = required(item, "navigation.pages.", "group")?
+        if item.get("pages").is_none() { fail ConfigError { message: "`navigation.pages.pages` is required" } }
+        read_entries(item, "navigation.pages.", name, mut out)?
+    }
 }
 
 priv fn only_keys(table: toml.Value, prefix: str, known: str) fails { ConfigError } {

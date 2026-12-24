@@ -30,7 +30,7 @@ checked: a938613
 - **`hd:`**: the start of every id the theme writes for its own controls. Author ids that start with it are dropped.
 - **Refused** (`Target.Refused`): the answer of `Links.resolve` for a link or image that must not be written. The text stays and the report gets a warning.
 - **Home**: the page the landing page shows. **Hero**: the title and buttons on top of it. **Card**: a box below the hero, from `[[feature]]` or made from page descriptions.
-- **Group**: one sidebar section, `[[navigation]]` in the configuration.
+- **Group**: one sidebar section, `[[navigation]]` in the configuration. A `group` entry inside it is a subgroup.
 
 **Code blocks**
 
