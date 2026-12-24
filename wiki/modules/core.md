@@ -38,6 +38,7 @@ Also here: `is_image`, `pinned_url` and `is_safe_svg`, used by `core/site.blood`
 
 `core/article.blood` turns the events of `pkg/md` into HTML.
 
+- **`without_comments` runs first** ([decision 14](../decisions/0014-obsidian-comments.md)), for the page here and for the copy in `published_markdown`. Anything new that shows a document's text must start from it. It is in `core/comments.blood`.
 - **One stack, `open`, holds Markdown and raw elements.** `close_raw` stops at the first Markdown element, so a raw end tag cannot leave its container. Every element you write must be pushed on it, as `open_tag` does, or the page can end unbalanced. `close_all` closes the rest.
 - Emphasis and links remember their depth in the stack, because a raw tag may have closed them already (`close_inline`).
 - **Only one heading is lifted** as the title. The rules (front matter, raw `<h1>`, centred headers) are in `heading` and `close_raw_tag`. Test: `only one heading becomes the title, and no words are lost`.

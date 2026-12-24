@@ -22,8 +22,8 @@ checked: 7bd4d5f
 - Write an id once when an author puts `<a name="x">` above a heading with the same name.
 - Links inside links: `<a href="x">p [q](y) r</a>` writes one link inside another, and an autolink in bold text inside a link drops the bold and the link after it. Rare, and the tags stay balanced.
 - A page that `include` takes from a dot folder is missing on GitHub Pages, whose upload action leaves such names out. Images are published under `dot-` instead (`asset_path`). Pages would need the same for their Markdown copy, whose path is the source path in the contract.
-- Hide Obsidian comments (`%% … %%`), on the page and in its Markdown copy. In a public vault, 3,889 of 3,894 pages showed some.
 - Publish the image of `![[picture.png]]`, found by its name like a page.
 - Let `[text](Set-up)` open `Set-up.md`, as GitHub wikis do. The TypeScript and Gollum wikis have a few each, reported as `link-missing`.
 - Start the site at `Home.md` when there is no README and no `index.md`, as GitHub wikis do. Today the first page in path order is the start.
 - `[[page]]` near an escaped bracket: `escapes_bracket` misses rare spellings (`&#091;`, or only the closing bracket as a reference) and counts `\\[` and code as an escape. In a heading, a `[[page|text]]` inside a link that is refused gives an id that differs from the text shown.
+- Keep indented code with two `%%` when it comes right after an Obsidian comment that holds a list: `"%%\n- a\n%%\n\n    %% x %%\n"` loses `x` without a report line. While the comment is there, the parser puts that line in the list. Reading again after each comment of several lines would fix it, but spends the reading limit of pages with many ([decision 14](decisions/0014-obsidian-comments.md)). The same happens to code after a comment that holds half a link title.

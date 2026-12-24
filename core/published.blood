@@ -19,10 +19,10 @@ priv struct Parsed {
 /// A link reference definition: its lines, and its destination.
 priv struct Definition { priv at: md.Span, priv dest: md.Span }
 
-/// Left out: the front matter; comments, `<!..>`, `<?..>` and CDATA; elements that a block of HTML
+/// Left out: the front matter; Obsidian comments; HTML comments, `<!..>`, `<?..>` and CDATA; elements that a block of HTML
 /// loses with their content, such as `<script>`; and definitions that no link uses.
 pub fn published_markdown(markdown: str) -> str {
-    let (body, added) = keep_footnotes(markdown[front_matter(markdown).body..markdown.len()].clone())
+    let (body, added) = keep_footnotes(without_comments(markdown[front_matter(markdown).body..markdown.len()].clone()).text)
     let parsed = parsed_of(body)
     let cut: Vec<md.Span> = parsed.hidden.clone()
     for one in unused(body, parsed.blocks) { cut.push(one) }

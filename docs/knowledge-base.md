@@ -26,11 +26,32 @@ That keeps them off the site. Anyone who can read the repository can still read 
 
 Notes often hold what was meant for their authors only. Look for:
 
-- **Obsidian comments**, `%% like this %%`. Obsidian hides them. On the site they are text like any other.
 - **Names of private notes.** A link such as `[[Salary review]]` shows its text, even when that note is excluded.
 - **Templates, drafts and copies of sources.** Add their folders to `exclude`.
 
-Front matter and HTML comments are not published.
+Front matter, HTML comments and [Obsidian comments](#obsidian-comments) are not published. They are still in the repository: anyone who can read it can read them.
+
+## Obsidian comments
+
+Text between two `%%` is left out of the page, the search, the Markdown copy of the page and `llms.txt`, in every repository:
+
+- `%% like this %%` in the middle of a line must end on that line.
+- When `%%` starts a line, the comment runs to the next `%%`, over blank lines, headings and lists. In a list item or a quote it must end before the next blank line.
+
+Two `%%` on one line hide what is between them even when you meant percent signs, as in `50%% of a and 60%% of b`. To show them, use inline code or a backslash before each sign: `\%\%`.
+
+In code, `%%` stays. That is a block of code, inline code, or `<code>` and `<pre>` with nothing but text up to the closing tag: with another tag inside, `%%` counts as a comment there.
+
+The `title` and `description` in front matter are published as written, with any `%%` in them.
+
+A `%%` that is not closed is always reported:
+
+- At the start of a line it hides the rest of the page, as in Obsidian, with the warning `comment-unclosed`.
+- Anywhere else it hides nothing, and `comment-unmatched` names the first line that has one. So does a line of `%%%%`, which is an empty comment and not a fence.
+
+A comment ends at the next `%%`, even one in code. So a comment you forgot to close can end in a later block of code. `comment-unmatched` names the line where such a comment starts.
+
+In a page with a great many comments that hold code, `%%` in code can count as a comment too. `comment-unmatched` says so.
 
 ## Links by page name
 

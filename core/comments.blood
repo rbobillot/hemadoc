@@ -1,0 +1,358 @@
+/// Obsidian hides the text between two `%%`, and its authors count on it. It is taken out of the
+/// Markdown before anything else reads it, so that no page, search text or copy can hold it.
+///
+/// A comment in the middle of a line ends on that line. One that starts a line runs to the next
+/// `%%`, over blank lines and Markdown. In code, `%%` is text. Only the parser knows what is code:
+/// each `%%` is given a name, and the parser is asked where the names turn up.
+namespace hemadoc.core
+
+pub struct Uncommented {
+    pub text: str
+    /// For each line of `text`, its number in the source, from 0. Empty when they are the same.
+    pub lines: Vec<u64>
+    /// The line of a comment that never ends. What follows is taken out.
+    pub unclosed: Option<u64>
+    /// The first line with a `%%` that hides nothing.
+    pub idle: Option<u64>
+    /// The first line of a comment that ends at a `%%` in code, which may not be the end meant.
+    pub ends_in_code: Option<u64>
+    /// Whether `%%` in code was taken for a comment too, after too much reading.
+    pub gave_up: bool
+}
+
+/// A comment can hold a part of a block of code. Then what follows it is read again, with one word in
+/// its place. And taking comments out can make code of what is left or the reverse, so the text is
+/// read until nothing is left to take out. All of that reads a page `MAX_READS` times at most, a small
+/// one until `MIN_REREAD` bytes and none past `MAX_REREAD` bytes: then code protects nothing any more, because showing a comment would be worse.
+const MAX_READS: u64 = 64
+const MIN_REREAD: u64 = 1_000_000
+const MAX_REREAD: u64 = 20_000_000
+
+pub fn without_comments(body: str) -> Uncommented {
+    let done = Uncommented { text: body.clone(), lines: [], unclosed: .None, idle: .None, ends_in_code: .None, gave_up: false }
+    if !body.contains("%%") { return done }
+    done.lines = [i for i in 0..std.bytes.count_byte(body, '\n') + 1]
+    let most = std.num.min(std.num.max(body.len() * MAX_READS, MIN_REREAD), MAX_REREAD)
+    let read: u64 = 0
+    loop {
+        let marks = marks_of(done.text)
+        let cuts: Vec<md.Span> = []
+        while marks.settled < marks.at.len() {
+            read += done.text.len()
+            done.gave_up = read > most
+            find_code(mut marks, done.text, !done.gave_up)
+            cuts = comments_of(mut done, mut marks)
+        }
+        if cuts.is_empty() { return done }
+        cut_out(mut done, cuts)
+    }
+}
+
+// ---- Which `%%` is code ---------------------------------------------------------------------------
+
+priv struct Marks {
+    /// Where each `%%` is in the text, but not the escaped ones.
+    priv at: Vec<u64>
+    /// Those that hide nothing: in code, or in HTML that shows nothing anyway.
+    priv inert: Vec<bool>
+    /// Those that open a comment, which ends at the next one.
+    priv opens: Vec<bool>
+    /// How many are known for good, from the first.
+    priv settled: u64
+    /// The same places in the text with names, and the blocks of that text, in order.
+    priv named_at: Vec<u64>
+    priv blocks: Vec<Block>
+}
+
+/// `opaque` blocks are code or HTML.
+@derive(Copy)
+priv struct Block { priv at: md.Span, priv opaque: bool }
+
+priv fn marks_of(source: str) -> Marks {
+    let bytes: [u8] = source
+    let marks = Marks { at: [], inert: [], opens: [], settled: 0, named_at: [], blocks: [] }
+    let i = std.bytes.find(bytes, 0, bytes.len, b"%%")
+    while i < bytes.len {
+        let escaped = is_escaped(bytes, i)
+        if !escaped { marks.at.push(i); marks.inert.push(false); marks.opens.push(false) }
+        i = std.bytes.find(bytes, if escaped { i + 1 } else { i + 2 }, bytes.len, b"%%")
+    }
+    marks
+}
+
+/// Set `inert` for the marks that are not settled. Without `ask`, none is.
+priv fn find_code(mut marks: Marks, source: str, ask: bool) {
+    marks.named_at.clear()
+    marks.blocks.clear()
+    for k in marks.settled..marks.at.len() { marks.inert[k] = false }
+    if !ask { return }
+    // A name starts and ends as what it stands for, so the text around it reads the same.
+    let name: str = ""
+    for n in 0..32 { if name.is_empty() && !source.contains("%%hd$n-") { name = "%%hd$n-" } }
+    if name.is_empty() { return }
+    let bytes: [u8] = source
+    let named = std.bytes.Bytes.with_capacity(bytes.len + marks.at.len() * 12)
+    let from: u64 = 0
+    let next: u64 = 0
+    while next < marks.at.len() {
+        let k = next
+        named.push_bytes(bytes[from..marks.at[k]])
+        named.push_str("$name$k%%")
+        // One name stands for a whole comment that is settled.
+        next = if k < marks.settled && marks.opens[k] { k + 2 } else { k + 1 }
+        from = marks.at[next - 1] + 2
+    }
+    named.push_bytes(bytes[from..bytes.len])
+    // The page is parsed after this too.
+    let (body, _) = keep_footnotes(text_of(named))
+    let whole: [u8] = body
+    let at = std.bytes.find(whole, 0, whole.len, name)
+    while at < whole.len {
+        let k = marks.named_at.len()
+        marks.named_at.push(at)
+        if k < marks.settled && marks.opens[k] { marks.named_at.push(at) }
+        at = std.bytes.find(whole, at + name.len(), whole.len, name)
+    }
+    md.parse_events(body, .Gfm) { batch, mut inlines =>
+        for i in 0..batch.events.len {
+            match batch.events[i] {
+                .Code { info, text } => {
+                    marks.blocks.push(Block { at: batch.sources[i], opaque: true })
+                    note_inert(mut marks, name, info.slice(batch.text))
+                    note_inert(mut marks, name, text.slice(batch.text))
+                }
+                .Raw { text } => {
+                    marks.blocks.push(Block { at: batch.sources[i], opaque: true })
+                    inert_in_html(mut marks, name, text.slice(batch.text))
+                }
+                .Heading { text, .. } | .Para { text, .. } => {
+                    marks.blocks.push(Block { at: batch.sources[i], opaque: false })
+                    let content = text.slice(batch.text)
+                    if std.bytes.find(content, 0, content.len, name) == content.len { continue }
+                    let waiting = Waiting { tag: "", names: std.bytes.Bytes.new() }
+                    inlines.parse(content) { ev => inert_inline(mut marks, mut waiting, name, ev) }
+                }
+                .Table { text, layout } => {
+                    marks.blocks.push(Block { at: batch.sources[i], opaque: false })
+                    let table = text.slice(batch.text)
+                    for column in batch.columns[layout.start..layout.end] {
+                        let waiting = Waiting { tag: "", names: std.bytes.Bytes.new() }
+                        inlines.parse_cell(column.cell.slice(table)) { ev => inert_inline(mut marks, mut waiting, name, ev) }
+                    }
+                    let start = layout.body
+                    let cells: Vec<md.Span> = []
+                    while start < table.len {
+                        let end = std.bytes.find_byte(table, start, table.len, '\n')
+                        let row = table[start..end]
+                        md.split_table_row(row, mut cells)
+                        for cell in cells {
+                            let waiting = Waiting { tag: "", names: std.bytes.Bytes.new() }
+                            inlines.parse_cell(cell.slice(row)) { ev => inert_inline(mut marks, mut waiting, name, ev) }
+                        }
+                        start = end + 1
+                    }
+                }
+                _ => ()
+            }
+        }
+    }
+    marks.blocks.sort_by { a, b => a.at.start.cmp(b.at.start) }
+}
+
+/// Every `%%` named in `text` is inert, but for those settled before.
+priv fn note_inert(mut marks: Marks, name: str, text: [u8]) {
+    let i = std.bytes.find(text, 0, text.len, name)
+    while i < text.len {
+        let k: u64 = 0
+        let at = i + name.len()
+        while at < text.len && is_digit(text[at]) && k < marks.inert.len() { k = k * 10 + (text[at] - '0').to_u64(); at += 1 }
+        if k >= marks.settled && k < marks.inert.len() { marks.inert[k] = true }
+        i = std.bytes.find(text, at, text.len, name)
+    }
+}
+
+/// The text since a `<code>` or `<pre>`. It is code only when nothing but text comes before the tag
+/// that closes it: where tags cross, the page can close them earlier.
+priv struct Waiting { priv tag: str, priv names: std.bytes.Bytes }
+
+priv fn inert_inline(mut marks: Marks, mut waiting: Waiting, name: str, ev: md.Inline) {
+    match ev {
+        .Text { text } => { if !waiting.tag.is_empty() { waiting.names.push_bytes(text) } }
+        .Break { .. } => ()
+        .Html { text } => match markup_at(text, 0) {
+            .Unseen { .. } => note_inert(mut marks, name, text)
+            .Tag { closing, name: tag, .. } => meet_tag(mut marks, mut waiting, name, closing, tag)
+            .Less => ()
+        }
+        .Code { text } => { note_inert(mut marks, name, text); waiting.tag = "" }
+        _ => waiting.tag = ""
+    }
+}
+
+priv fn meet_tag(mut marks: Marks, mut waiting: Waiting, name: str, closing: bool, tag: str) {
+    if closing && !tag.is_empty() && waiting.tag == tag { note_inert(mut marks, name, waiting.names.view_of()) }
+    waiting.names.clear()
+    waiting.tag = if !closing && (tag == "code" || tag == "pre") { tag.clone() } else { "" }
+}
+
+/// The same for a block of HTML, read as `raw_html` does.
+priv fn inert_in_html(mut marks: Marks, name: str, html: [u8]) {
+    let waiting = Waiting { tag: "", names: std.bytes.Bytes.new() }
+    let i: u64 = 0
+    while i < html.len {
+        let open = std.bytes.find_byte(html, i, html.len, '<')
+        if !waiting.tag.is_empty() { waiting.names.push_bytes(html[i..open]) }
+        if open == html.len { return }
+        match markup_at(html, open) {
+            .Unseen { end } => { note_inert(mut marks, name, html[open..end]); i = end }
+            .Less => i = open + 1
+            .Tag { closing, name: tag, end, .. } => {
+                i = end
+                if !closing && listed(DROPPED_TAGS, tag) {
+                    i = skip_element(html, end, tag)
+                    note_inert(mut marks, name, html[end..i])
+                    continue
+                }
+                meet_tag(mut marks, mut waiting, name, closing, tag)
+            }
+        }
+    }
+}
+
+// ---- Comments --------------------------------------------------------------------------------------
+
+/// The parts of `done.text` to take out, in order. They end early where the rest must be read again:
+/// then not all marks are settled.
+priv fn comments_of(mut done: Uncommented, mut marks: Marks) -> Vec<md.Span> {
+    let bytes: [u8] = done.text
+    let cuts: Vec<md.Span> = []
+    // One without a pair can still go with a later cut, so it counts once nothing is left to take out.
+    let lone: Option<u64> = .None
+    let line = Line { number: 0, start: 0, end: 0, white: 0, quote: 0, marks: 0 }
+    read_line(mut line, bytes, 0)
+    let paragraph_end: u64 = 0
+    // A line of which nothing is left so far: its start, where what is gone starts (a comment can come
+    // from a line before), and where its last comment ends.
+    let empty: Option<(u64, u64, u64)> = .None
+    let b: u64 = 0
+    let k: u64 = 0
+    while k < marks.at.len() {
+        let i = marks.at[k]
+        if marks.inert[k] { k += 1; continue }
+        while line.end < i { line.number += 1; read_line(mut line, bytes, line.end + 1) }
+        let starts_block = line.white == i
+        // In a quote or a list, a comment without an end is more likely text, so it ends with its paragraph.
+        let starts_line = line.marks == i
+        if starts_line && paragraph_end <= i { paragraph_end = next_blank_line(bytes, i) }
+        let stop = if starts_block { bytes.len } else if starts_line { paragraph_end } else { line.end }
+        if k + 1 == marks.at.len() || marks.at[k + 1] >= stop {
+            if starts_block {
+                done.unclosed = .Some(done.lines[line.number])
+                cuts.push(md.Span { start: i, end: bytes.len })
+                marks.settled = marks.at.len()
+                return cuts
+            }
+            if lone.is_none() { lone = .Some(done.lines[line.number]) }
+            k += 1
+            continue
+        }
+        let close = marks.at[k + 1]
+        if close == i + 2 && done.idle.is_none() { done.idle = .Some(done.lines[line.number]) }
+        if marks.inert[k + 1] && done.ends_in_code.is_none() { done.ends_in_code = .Some(done.lines[line.number]) }
+        let start = i
+        let bare = line.quote == i
+        if bare { start = line.start }
+        if empty is .Some((at, from, to)) { if at == line.start && skip_white(bytes, to) == i { bare = true; start = from } }
+        let after = skip_white(bytes, close + 2)
+        empty = .None
+        if bare && (after == bytes.len || bytes[after] == '\n') {
+            // Nothing is left of its lines. An empty one would part the text around it.
+            while !cuts.is_empty() && cuts[cuts.len() - 1].start >= start { cuts.truncate(cuts.len() - 1) }
+            cuts.push(md.Span { start, end: if after == bytes.len { after } else { after + 1 } })
+        } else {
+            cuts.push(md.Span { start: i, end: close + 2 })
+        }
+        while line.end < close { line.number += 1; read_line(mut line, bytes, line.end + 1) }
+        if bare { empty = .Some((line.start, start, close + 2)) }
+        marks.opens[k] = true
+        // Did it hold a part of what the parser took for code after it?
+        if k >= marks.settled && k + 2 < marks.named_at.len() {
+            let end = marks.named_at[k + 1]
+            while b < marks.blocks.len() && marks.blocks[b].at.end <= end { b += 1 }
+            if b < marks.blocks.len() && marks.blocks[b].at.start < end {
+                let block = marks.blocks[b]
+                let half = block.opaque && block.at.start > marks.named_at[k]
+                // Code that starts in it and ends after it holds its end. A tag can hide a backtick after it.
+                let more = marks.named_at[k + 2] < block.at.end && (marks.inert[k + 1] || std.bytes.find_byte(bytes, i, close, '<') < close)
+                if half || more { marks.settled = k + 2; return cuts }
+            }
+        }
+        k += 2
+    }
+    marks.settled = marks.at.len()
+    if cuts.is_empty() {
+        if lone is .Some(at) { if at < (done.idle ?? at + 1) { done.idle = .Some(at) } }
+    }
+    cuts
+}
+
+/// A line of the text, and the first byte in it past white space, past the marks of quotes, and
+/// past those of quotes and lists.
+@derive(Copy)
+priv struct Line { priv number: u64, priv start: u64, priv end: u64, priv white: u64, priv quote: u64, priv marks: u64 }
+
+priv fn read_line(mut line: Line, bytes: [u8], start: u64) {
+    line.start = start
+    line.end = std.bytes.find_byte(bytes, start, bytes.len, '\n')
+    // A byte order mark is no text.
+    let bom = start == 0 && bytes.len >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF
+    line.white = skip_white(bytes, if bom { 3 } else { start })
+    line.quote = line.white
+    while line.quote < line.end && bytes[line.quote] == '>' { line.quote = skip_white(bytes, line.quote + 1) }
+    line.marks = after_marks(bytes, if bom { 3 } else { start }, line.end)
+}
+
+/// Past spaces, tabs and carriage returns.
+priv fn skip_white(bytes: [u8], from: u64) -> u64 {
+    let i = from
+    while i < bytes.len && (bytes[i] == ' ' || bytes[i] == '\t' || bytes[i] == '\r') { i += 1 }
+    i
+}
+
+priv fn next_blank_line(bytes: [u8], from: u64) -> u64 {
+    let end = std.bytes.find_byte(bytes, from, bytes.len, '\n')
+    while end < bytes.len {
+        let next = std.bytes.find_byte(bytes, end + 1, bytes.len, '\n')
+        if skip_white(bytes, end + 1) >= next { return end }
+        end = next
+    }
+    end
+}
+
+/// Take `cuts` out of the text. A line whose start is gone has the number of what is left of it.
+priv fn cut_out(mut done: Uncommented, cuts: Vec<md.Span>) {
+    let bytes: [u8] = done.text
+    let out = std.bytes.Bytes.with_capacity(bytes.len)
+    let lines: Vec<u64> = [done.lines[0]]
+    let number: u64 = 0
+    let from: u64 = 0
+    for c in 0..cuts.len() + 1 {
+        let to = if c < cuts.len() { cuts[c].start } else { bytes.len }
+        let at = from
+        while at < to {
+            let end = std.bytes.find_byte(bytes, at, to, '\n')
+            if end == to { break }
+            number += 1
+            lines.push(done.lines[number])
+            at = end + 1
+        }
+        out.push_bytes(bytes[from..to])
+        if c == cuts.len() { break }
+        number += std.bytes.count_byte(bytes[to..cuts[c].end], '\n')
+        from = cuts[c].end
+        let fresh = out.len() == 0 || out.view_of()[out.len() - 1] == '\n'
+        if fresh { let last = lines.len() - 1; lines[last] = done.lines[number] }
+    }
+    done.text = text_of(out)
+    done.lines = lines
+}

@@ -114,3 +114,7 @@ No code changed. The site of the Blood repository, 420 files, is the same byte f
 ## [2026-12-24] feat | Links by page name
 
 Trials on four public knowledge bases (#44) led to `[[page]]` links and a guide ([decision 13](decisions/0013-page-name-links.md)). The first version looked only at published pages, and a trial showed it open the wrong one: the page meant was excluded, and another had its name. The review found two inputs that took quadratic time.
+
+## [2026-12-24] feat | Obsidian comments are left out
+
+`%% … %%` was on 3,889 of 3,894 pages of a public vault (#82). It is now on 8, all of them in code ([decision 14](decisions/0014-obsidian-comments.md)).

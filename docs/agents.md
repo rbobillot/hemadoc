@@ -45,6 +45,7 @@ Every build also writes, beside the site:
 Only the pages of the site are in them, so a file that is excluded or not tracked adds nothing. The Markdown is the author's, without what the pages hide:
 
 - the front matter;
+- [Obsidian comments](knowledge-base.md#obsidian-comments), `%% … %%`;
 - HTML comments, `<!DOCTYPE …>`, `<?…?>` and CDATA;
 - in a block of HTML, the elements that go with their content, such as `<script>` and `<style>`;
 - link definitions that no link uses, such as `[//]: # (a note)`.
