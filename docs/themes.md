@@ -31,6 +31,14 @@ palette = "violet"
 
 Each palette has a light and a dark side. The reader's system decides, and a button in the header overrides it.
 
+## Browsers
+
+The presets are made for Chrome and Edge 123, Firefox 125, Safari 17.5 and newer, on computers and phones.
+
+An older browser that lacks the CSS function `light-dark()` gets one plain light page: no palette, no dark mode, and the mode button changes nothing. Before Firefox 125, the phone menu may not work, and `paper` or `grove` can look different in other small ways.
+
+These versions come from [caniuse](https://caniuse.com/), not from a run in each old browser. The site test takes `light-dark()` away in a current browser and checks that the page can still be read.
+
 ## Change the look with CSS
 
 ```toml

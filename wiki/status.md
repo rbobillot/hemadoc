@@ -25,7 +25,8 @@ dist/hemadoc serve --root ../some-repository                  # http://127.0.0.1
 - That `code-changed` is useful: in a trial on eight public repositories it spoke twice, and neither page needed a change.
 - A real GitHub Pages deployment of an image from a dot folder: the test imitates what the upload action leaves out.
 - The macOS binary on a macOS 15 older than the one that builds it, and one downloaded by a browser (its signature is ad hoc only, and it is not notarised).
-- Safari on a phone, touch screens, and older Firefox and Safari. Safari 27.3 on a Mac passes what it can run.
+- Safari on a phone and touch screens. Safari 27.3 on a Mac passes what it can run.
+- Any old browser itself. The oldest versions in [themes](../docs/themes.md#browsers) come from published support tables, and the test only takes `light-dark()` away in a current Chromium.
 - The button for an agent with a real clipboard in Firefox and Safari (the test replaces it), and on a published site.
 
 **Decisions to check:**

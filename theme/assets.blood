@@ -98,6 +98,14 @@ pub const SITE_CSS: str = r##"/* One declaration per role; light-dark() holds bo
   --accent: light-dark(#b13a14, #ffad89); --accent-ink: light-dark(#fff, #2b120a); --mint: light-dark(#fde9e0, #462926);
   --code: light-dark(#2b1c1c, #120d0f); --code-line: #57403f; --code-ink: #fbe9e3; --code-soft: #cfb3ac;
 }
+/* A browser without light-dark() drops every colour that uses it. It gets one plain light page. */
+@supports not (color: light-dark(#000, #fff)) {
+  :root:root {
+    color-scheme: light;
+    --paper: #fff; --surface: #fff; --tint: #f4f5f6; --ink: #1c2224; --soft: #4d575a; --border: #d9dee0;
+    --accent: #0b57a4; --accent-ink: #fff; --mint: #e8f0f8; --code: #14222a;
+  }
+}
 
 *, ::before, ::after { box-sizing: border-box }
 html { scroll-padding-top: calc(var(--bar) + 24px); -webkit-text-size-adjust: 100% }
