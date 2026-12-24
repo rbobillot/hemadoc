@@ -9,7 +9,7 @@ checked: 961980d
 
 Everything in the repository is untrusted, including `hemadoc.toml`. Trusted: the command line, the environment, and the machine. The reasons are in [decision 4](decisions/0004-untrusted-repositories.md). To report a hole, see [CONTRIBUTING.md](../CONTRIBUTING.md#report-a-security-problem).
 
-Three things must never happen: script in a page, a read or write outside the allowed folders, an untracked file on the site.
+Three things must never happen: script in a page, a read or write outside the allowed folders, an untracked file on the site. The last has one exception, the generated twin of a tracked page, with [a limit to know](#accepted).
 
 ## Walls
 
@@ -30,6 +30,7 @@ Tests in `*_tests.blood` are named by title. `scripts/test-cli` has no titles, s
 | Instructions to an agent in a page a reader copies | Only the published Markdown and the page's address, all of it between marker lines with a random number. Nothing that names or quotes the page stands outside them ([decision 12](decisions/0012-copy-for-an-agent.md)). It marks the text and can't make a model obey the mark | `agent: no text of the page stands outside the lines`, `agent: hidden text is not copied` |
 | Which files exist | `open_checkout` keeps regular files of the index only | `not a regular file inside the repository`: without this wall, the next one stops the build |
 | Symbolic links made after the commit | `check_tracked` in `app/repository.blood` looks at each part of the path before a read | `not a regular file inside the repository` |
+| Generated Markdown, which git does not track | Only the twin of a tracked page is asked for (`generated_twin`), read through `check_tracked`. A link anywhere on the way, a missing folder, a `.git` part, a folder below the root with a `.git` of its own, and the git folder under any name (`wall_above`) are refused ([decision 15](decisions/0015-generated-markdown.md)) | `a generated file without a tracked page was published`, the `refused` cases of the same part of `scripts/test-cli` (another repository, the git folder under another name), `an overlay names folders inside the repository only` |
 | Relative paths | `resolve_in_repo` gives nothing for a path that climbs out | `repository paths resolve like GitHub and never climb out` |
 | Output paths | `is_safe_path`, `check_paths`, and `Output.write`, which creates files exclusively | `output stays in its directory`, `colliding output paths are found before anything is written`, `output paths that differ only in case collide on every platform`, and the same for Unicode form |
 | The output folder | Marker, `.git` check and `check_sources`. [Decision 8](decisions/0008-output-folder.md) | `a git repository is never emptied, even with the marker`, `a build deleted its own source` |
@@ -47,6 +48,7 @@ Behind all this, the built-in themes set a content security policy (`POLICY` in 
 
 ## Accepted
 
+- **A hostile configuration can publish an untracked Markdown file.** `[content] overlay` names the folder, and a tracked page of the same name gets its text. Whoever writes both must know or guess the folder and the name. Files of another repository or of git stay out.
 - A stylesheet named in the configuration can restyle or cover a page and load images from other hosts.
 - With `html.keep`, an article can use any class that is not reserved, and so take the look that a named stylesheet or a custom theme gives it, or set off a script of a custom theme that looks in the article.
 - Images of any `https` host load, so that host sees the reader.
@@ -55,7 +57,7 @@ Behind all this, the built-in themes set a content security policy (`POLICY` in 
 
 ## Known gaps
 
-- **`tracked` in `read_tracked` and `check_tracked` is only a name.** They check the path, links and size, not the index. Callers must pass paths that came from `Checkout.files`. The one exception is the configuration file, which may be untracked.
+- **`tracked` in `read_tracked` and `check_tracked` is only a name.** They check the path, links and size, not the index. Callers must pass paths that came from `Checkout.files`. The exceptions are the configuration file and the generated twins, which may be untracked.
 - `app/` uses plain `Map` with repository paths as keys (`Checkout.pin`, `check_paths`, `Output`). Only the core uses `std.SecureMap`.
 - A `[[feature]]` link that starts with `https://` skips `Links.resolve`. The theme escapes it, and no other scheme is accepted (`home_of` in `core/site.blood`).
 - `check_tracked` looks, then `read_tracked` opens by path. Someone who can change the checkout during the build could swap a file in between (inferred, not tried).

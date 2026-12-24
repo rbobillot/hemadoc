@@ -80,6 +80,7 @@ pub struct Request {
 priv struct Loaded {
     priv checkout: Checkout
     priv config: str
+    priv overlay: Vec<hemadoc.core.Overlay>
     priv site: hemadoc.content.Site
     /// The graph, `llms.txt` and the Markdown of each page.
     priv agents: Vec<hemadoc.core.TextFile>
@@ -139,10 +140,11 @@ pub fn load(request: Request, thorough: bool) -> Loaded needs { std.sys.Env, std
         let revision = pin(mut checkout, request.revision.clone() ?? "")?
         let repository = hemadoc.content.Repository { url: if name.is_empty() { "" } else { "https://github.com/$name" }, revision }
         let key = std.crypto.SipKey.random()?
+        let overlay = config.overlay.clone()
         let (site, agents) = provide { hemadoc.core.Source.Git(checkout) } {
             hemadoc.core.build_docs(config, repository, "hemadoc $VERSION", key, thorough)?
         }
-        Loaded { checkout, config: request.config.clone(), site, agents }
+        Loaded { checkout, config: request.config.clone(), overlay, site, agents }
     } catch {
         CheckoutError { message } => fail Failure { message }
         hemadoc.core.ConfigError { message } => fail Failure { message: "${request.config}: $message" }
@@ -153,7 +155,7 @@ pub fn load(request: Request, thorough: bool) -> Loaded needs { std.sys.Env, std
 }
 
 /// The configuration file, or defaults when the default file is absent.
-priv fn read_config(checkout: Checkout, path: str) -> hemadoc.core.Config needs { std.sys.Fs } fails { hemadoc.core.ConfigError } {
+pub fn read_config(checkout: Checkout, path: str) -> hemadoc.core.Config needs { std.sys.Fs } fails { hemadoc.core.ConfigError } {
     let present = try { std.sys.Fs.exists("${checkout.root}/$path")? } catch { std.sys.IoError { .. } => false }
     if !present {
         if path == "hemadoc.toml" { return hemadoc.core.Config {} }
@@ -319,8 +321,13 @@ priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails 
     sources.push(loaded.config.clone())
     for page in loaded.site.pages {
         sources.push(page.source.clone())
+        if hemadoc.core.generated_twin(loaded.overlay, page.source) is .Some(twin) {
+            if (try std.sys.Fs.stat("${loaded.checkout.root}/$twin")).ok().is_some() { sources.push(twin) }
+        }
         for snippet in page.snippets { if snippet.source is .Some(source) { sources.push(source.path.clone()) } }
     }
+    // The folders themselves too: the tool may not have written a page in one yet.
+    for one in loaded.overlay { sources.push("${one.generated}/") }
     check_sources(loaded.checkout.root, loaded.checkout.repo.common_dir, sources, root)?
     let out = open_output(root)?
     each_file<OutputError>(loaded, plan, { path, bytes => out.write(path, bytes)? })?

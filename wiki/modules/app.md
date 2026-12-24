@@ -13,6 +13,7 @@ Owns every side effect. `app/app_tests.blood` tests what works in memory; `scrip
 
 - It never runs `git`. It opens the index, objects and packs through `pkg/git`. A shallow clone is enough for a build.
 - `Checkout.files` is the list of what exists for hemadoc. `read_tracked` does **not** check it: see [security.md](../security.md#known-gaps).
+- `read_generated` reads the one kind of untracked file that reaches a page ([decision 15](../decisions/0015-generated-markdown.md)). `is_absent` answers "nothing there" only when no link or file stands on the way, so that a refused file is never taken for a missing one. `wall_above` keeps other repositories and the git folder out, and looks below the root only, so that a linked worktree works.
 - **A damaged git object fails the build.** `resolve_pin` and `is_pinned` name the harmless errors and fail on all others. A catch-all once made a broken repository look like "no link".
 - A branch or a short hash is refused as `--revision`, because links under it would move. An annotated tag's own hash is replaced by its commit, which GitHub can open.
 - In a linked worktree, `repo.root` is the worktree and `repo.common_dir` is the git folder of the main repository. The `origin` URL and the protection of the history use the second.

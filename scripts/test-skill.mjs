@@ -78,6 +78,10 @@ toml.forEach(({ text }, i) => {
     if (path === 'README.md') continue
     put(path, path.endsWith('.svg') ? '<svg xmlns="http://www.w3.org/2000/svg"/>\n' : path.endsWith('.css') ? ':root {}\n' : '# Page\n')
   }
+  // An overlay needs a tracked page and its generated twin, which `--strict` then demands.
+  for (const [, tracked, generated] of text.matchAll(/^overlay *= *\{ *"([\w./-]+)" *= *"([\w./-]+)"/gm)) {
+    for (const folder of [tracked, generated]) put(`${folder}/page.md`, '# Page\n')
+  }
   if (value('file')) put(value('file'), `${value('from')}\n    ${snippet}\n${value('to') ?? ''}\n`)
   put('hemadoc.toml', text)
   const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args])

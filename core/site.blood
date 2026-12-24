@@ -37,13 +37,17 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     for page in chosen { links.pages.insert(page.source.clone(), page.output.clone()) }
     block_unsafe_images(mut links, files)
 
+    check_overlay(config, files, chosen)?
     let articles: Vec<Article> = []
     let copies: Vec<str> = []
+    // The file each page was read from.
+    let read_from: Vec<str> = []
     for page in chosen {
-        let bytes = Source.read(page.source, MAX_MARKDOWN)?
+        let (from, bytes) = read_page(config.overlay, page, mut checks)?
         let text = try { std.bytes.to_str(bytes)? } catch {
-            std.Malformed { .. } => fail SourceError { path: page.source.clone(), reason: "not UTF-8 text" }
+            std.Malformed { .. } => fail SourceError { path: from, reason: "not UTF-8 text" }
         }
+        read_from.push(from)
         let article = render_article(text, page.source, page.output, links, config.keep, key)
         copies.push(published_markdown(text))
         articles.push(move article)
@@ -67,7 +71,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
         for n in 0..snippets[i].len() {
             if snippets[i][n].reason.is_empty() { continue }
             let line = articles[i].fences[n].line
-            checks.push(hemadoc.content.Check { severity: .Info, code: "snippet-unlinked", page: id.clone(), message: "$source:$line: ${snippets[i][n].reason}" })
+            checks.push(hemadoc.content.Check { severity: .Info, code: "snippet-unlinked", page: id.clone(), message: "${read_from[i]}:$line: ${snippets[i][n].reason}" })
         }
         pages.push(hemadoc.content.Page {
             id, path: chosen[i].output.clone(), title, description: articles[i].description.clone()
@@ -101,6 +105,30 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     }
     let files = agent_files(config, site, articles, move copies, links, key)
     (site, files)
+}
+
+/// Each tracked folder must reach a page, or its name is a mistake, and each generated folder must
+/// be one that may be read. A page that `exclude` leaves out was left out on purpose.
+priv fn check_overlay(config: Config, files: Vec<str>, chosen: Vec<Chosen>) needs { Source } fails { ConfigError } {
+    for one in config.overlay {
+        let below = "${one.tracked}/"
+        let reached = chosen.any({ page => page.source.starts_with(below) })
+            || files.any({ file => file.starts_with(below) && is_markdown(file) && matches_any(config.exclude, file) })
+        if !reached { fail ConfigError { message: "`content.overlay.\"${one.tracked}\"`: no page is under `${one.tracked}`; name a tracked folder that holds Markdown pages" } }
+        try { Source.folder(one.generated)? } catch {
+            SourceError { reason, .. } => fail ConfigError { message: "`content.overlay.\"${one.tracked}\"`: `${one.generated}` $reason" }
+        }
+    }
+}
+
+/// The text of a page, and the file it comes from: its generated twin where `[content]` names one.
+/// A twin that is there but refused stops the build.
+priv fn read_page(overlay: Vec<Overlay>, page: Chosen, mut checks: Vec<hemadoc.content.Check>) -> (str, Vec<u8>) needs { Source } fails { SourceError } {
+    if generated_twin(overlay, page.source) is .Some(twin) {
+        if Source.read_generated(twin, MAX_MARKDOWN)? is .Some(bytes) { return (twin, bytes) }
+        checks.push(hemadoc.content.Check { severity: .Warning, code: "generated-missing", page: page_id(page.output), message: "`$twin` is missing, so the page holds the tracked text" })
+    }
+    (page.source.clone(), Source.read(page.source, MAX_MARKDOWN)?)
 }
 
 priv fn page_text(pages: Vec<hemadoc.content.Page>, id: str) -> (str, str) {

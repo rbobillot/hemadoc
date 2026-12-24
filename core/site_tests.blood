@@ -26,6 +26,52 @@ priv fn nav_text(site: hemadoc.content.Site) -> str {
 priv const CODE: str = "fn a() {\n  one()\n  two()\n}\n"
 priv const QUOTE: str = "# T\n\nHi.\n\n```rust\nfn a() {\n  one()\n  two()\n}\n```\n"
 
+priv const OVERLAY: str = "[content]\noverlay = { \"docs\" = \"build/docs\" }\n"
+
+test "a generated file stands in for the tracked page" {
+    let site = site_of([
+        ("README.md", "# Tool\n\nDoes things."), ("docs/a.md", "# Written"), ("docs/b.md", "# Kept")
+        ("build/docs/a.md", "# Made\n\nOutput.\n\n```\none\n```\n"), ("build/docs/extra.md", "# Extra"), ("build/README.md", "# Outside")
+    ], OVERLAY, [])?
+    let .Some(made) = site.page("docs/a") else { fail ConfigError { message: "no page" } }
+    assert made.title == "Made" && made.source == "docs/a.md" && made.source_url == "https://github.com/o/r/blob/abc123/docs/a.md"
+    let .Some(kept) = site.page("docs/b") else { fail ConfigError { message: "no page" } }
+    assert kept.title == "Kept"
+    assert site.pages.len() == 3
+    // The line counts in the file that was read, so that file is named.
+    let lines = ["${c.code} ${c.page} ${c.message}" for c in site.checks]
+    assert lines.contains("generated-missing docs/b `build/docs/b.md` is missing, so the page holds the tracked text")
+    assert lines.contains("snippet-unlinked docs/a build/docs/a.md:5: shorter than 3 lines")
+}
+
+test "links in generated text count from the tracked page" {
+    let site = site_of([
+        ("docs/a.md", "# A"), ("docs/b.md", "# B"), ("src/x.rs", "x")
+        ("build/docs/a.md", "# A\n\n[b](b.md) [code](../src/x.rs)\n")
+    ], OVERLAY, [])?
+    let .Some(page) = site.page("docs/a") else { fail ConfigError { message: "no page" } }
+    assert page.html.contains("<a href=\"b.html\">b</a>")
+    assert page.html.contains("<a href=\"https://github.com/o/r/blob/abc123/src/x.rs\">code</a>")
+}
+
+priv fn overlay_files() -> Vec<(str, str)> {
+    [("README.md", "# R"), ("docs/a.md", "# A"), ("notes/n.md", "# N"), ("build/docs/a.md", "# A"), ("build/x", "x")]
+}
+
+test "an overlay key that no page is under is an error that names it" {
+    for key in ["doc", "docs/a.md", "notes", "src"] {
+        let message = error_of(overlay_files(), "[content]\noverlay = { \"$key\" = \"build\" }\n")
+        assert message == "`content.overlay.\"$key\"`: no page is under `$key`; name a tracked folder that holds Markdown pages"
+    }
+    // Pages that `exclude` leaves out were left out on purpose, so the folder is not a mistake.
+    assert error_of(overlay_files(), "exclude = [\"docs/**\"]\n$OVERLAY") == ""
+}
+
+test "a missing overlay folder is an error that names the key" {
+    let message = error_of([("docs/a.md", "# A")], OVERLAY)
+    assert message.contains("`content.overlay.\"docs\"`: `build/docs` is not a folder")
+}
+
 test "a bare repository becomes a site" {
     let site = site_of([
         ("README.md", "# Tool\n\nDoes things.\n\n## Quick start\n"), ("docs/use.md", "# Use it\n\nLike so."), ("docs/deep/README.md", "# Deep"), ("docs/deep/x.md", "# X")
@@ -263,6 +309,8 @@ priv layer Source.Dated(files: view Map<str, str>, later: view Vec<str>): Source
         let .Some(text) = files.get_view(path) else { fail SourceError { path: path.clone(), reason: "no such file" } }
         std.bytes.of_str(text)
     }
+    fn read_generated(_path: str, _limit: u64) -> Option<Vec<u8>> fails { SourceError } { .None }
+    fn folder(_path: str) fails { SourceError } {}
     fn is_pinned(_path: str, _bytes: [u8]) -> bool fails { SourceError } { true }
     fn history(uses: Vec<CodeUse>) -> History fails { SourceError } {
         let out = History { outdated: [], unchecked: [] }

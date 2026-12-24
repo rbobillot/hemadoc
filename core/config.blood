@@ -17,10 +17,29 @@ pub struct Config {
     pub navigation: Vec<NavigationRule> = []
     pub features: Vec<hemadoc.content.Card> = []
     pub examples: Vec<Example> = []
+    pub overlay: Vec<Overlay> = []
     pub theme: hemadoc.content.Theme = hemadoc.content.Theme {}
     /// What raw HTML keeps beyond the usual attributes: `[html] keep`.
     pub keep: Vec<str> = []
 }
+
+/// Markdown under the folder `tracked` is read from the same place under `generated`, where a tool
+/// of the project writes it.
+pub struct Overlay {
+    pub tracked: str
+    pub generated: str
+}
+
+/// The file that can stand in for the tracked file `source`.
+pub fn generated_twin(overlay: Vec<Overlay>, source: str) -> Option<str> {
+    for one in overlay {
+        if source.starts_with("${one.tracked}/") { return .Some("${one.generated}${source[one.tracked.len()..source.len()]}") }
+    }
+    .None
+}
+
+/// A project names a few folders. The bound keeps the check of one against another cheap.
+const MAX_OVERLAYS: u64 = 100
 
 /// One sidebar section: its entries, in order.
 pub struct NavigationRule {
@@ -63,7 +82,7 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
     let root = try { toml.parse(text)? } catch {
         toml.Error { line, col, msg, .. } => fail ConfigError { message: "line $line, column $col: $msg" }
     }
-    only_keys(root, "", " title description repository include exclude unlisted navigation feature example theme html ")?
+    only_keys(root, "", " title description repository include exclude unlisted navigation feature example theme html content ")?
     let config = Config {
         title: text_at(root, "", "title", "")?, description: text_at(root, "", "description", "")?
         repository: text_at(root, "", "repository", "")?
@@ -95,6 +114,10 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
             to: text_at(table, "example.", "to", "")?
         })
     }
+    if root.get("content") is .Some(content) {
+        only_keys(content, "content.", " overlay ")?
+        if content.get("overlay") is .Some(table) { config.overlay = overlay_of(table)? }
+    }
     if root.get("html") is .Some(html) {
         only_keys(html, "html.", " keep ")?
         config.keep = texts_at(html, "html.", "keep")?
@@ -118,6 +141,33 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
         }
     }
     config
+}
+
+priv fn overlay_of(table: toml.Value) -> Vec<Overlay> fails { ConfigError } {
+    let toml.Value.Table { entries } = table else { fail ConfigError { message: "`content.overlay` must be a table" } }
+    if entries.len() > MAX_OVERLAYS { fail ConfigError { message: "`content.overlay` names more than $MAX_OVERLAYS folders" } }
+    let out: Vec<Overlay> = []
+    for entry in entries {
+        let key = "`content.overlay.\"${entry.key}\"`"
+        let .Str { v } = entry.value else { fail ConfigError { message: "$key must be text" } }
+        for folder in [entry.key.clone(), v.clone()] {
+            if !is_inner_folder(folder) { fail ConfigError { message: "$key: `$folder` must name a folder inside the repository, without `..`, `.git` or a `/` at either end" } }
+        }
+        for other in out {
+            if other.tracked.starts_with("${entry.key}/") || entry.key.starts_with("${other.tracked}/") {
+                fail ConfigError { message: "$key and `content.overlay.\"${other.tracked}\"`: one folder holds the other" }
+            }
+        }
+        out.push(Overlay { tracked: entry.key.clone(), generated: v.clone() })
+    }
+    out
+}
+
+/// A relative path that stays in the repository and out of its git folder.
+priv fn is_inner_folder(path: str) -> bool {
+    if !is_safe_path(path) { return false }
+    for part in path.split("/") { if std.text.ascii_lower_str(part) == ".git" { return false } }
+    true
 }
 
 /// `owner/name`, with the characters GitHub allows.

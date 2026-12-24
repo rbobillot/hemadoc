@@ -19,4 +19,4 @@ checked: 7bd4d5f
 
 **Consequences.** Some legitimate HTML (iframes, inline styles) is dropped. A stylesheet named in the configuration can restyle or cover any page and load images from other hosts. That is accepted: it can't run script, and the pages hold no secret.
 
-Later: [decision 7](0007-svg-doctype.md) on SVG and [decision 8](0008-output-folder.md) on the output folder, which also accepts an empty one and adds more refusals. All walls with their tests: [security.md](../security.md).
+Later: [decision 7](0007-svg-doctype.md) on SVG and [decision 8](0008-output-folder.md) on the output folder, which also accepts an empty one and adds more refusals, and [decision 15](0015-generated-markdown.md), which lets a generated file stand in for a tracked page. All walls with their tests: [security.md](../security.md).

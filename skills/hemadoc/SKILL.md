@@ -85,6 +85,15 @@ text = "Less than 20 dB."
 page = "docs/install.md"
 ```
 
+When a tool of the project writes a second version of its Markdown into a git-ignored folder, such as with the output of examples, name the folder (in versions after 0.5.0). hemadoc never runs the tool, so run it first, here and in CI:
+
+```toml
+[content]
+overlay = { "docs" = "build/docs" }  # docs/a.md is read from build/docs/a.md
+```
+
+A page that lacks its file shows as `generated-missing`.
+
 Raw HTML loses its classes and data attributes. In versions after 0.5.0, `keep` under `[html]` keeps those it names, if a page needs them.
 
 In versions after 0.5.0, an entry of `pages` can carry a `label` and an `icon` or form a `group`, and `unlisted` keeps pages on the site but out of the sidebar. More: [configuration](https://github.com/rbobillot/hemadoc/blob/main/docs/configuration.md).
