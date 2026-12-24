@@ -46,6 +46,26 @@ const branded = ['grove', 'paper'].map(preset => {
   execFileSync(binary, ['build', '--root', repo, '--out', join(work, 'www', preset + '-own'), '--repository', 'owner/pump'], { stdio: 'pipe' })
   return preset + '-own'
 })
+// And with a sidebar written by hand: labels, icons, a group, and markup where text belongs.
+writeFileSync(join(repo, 'docs/i.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 48"><rect width="96" height="48" fill="#888"/></svg>`)
+git('add', 'docs/i.svg')
+const menus = ['grove', 'paper'].map(preset => {
+  writeFileSync(join(repo, 'hemadoc.toml'), `unlisted = ["docs/hostile.md"]
+[theme]
+preset = "${preset}"
+[[navigation]]
+title = "Guides"
+pages = [
+  { group = "Far down the tree ${'and_a_very_long_name_'.repeat(3)}", pages = [{ page = "docs/deep/er/page.md", label = "<img src=x onerror=window.hacked=1>", icon = "docs/i.svg" }] },
+  { page = "docs/guide.md", label = "Run it", icon = "docs/i.svg" },
+]
+[[navigation]]
+title = "Hostile"
+pages = [{ group = "\\"><script>window.hacked=1</script>", pages = ["README.md"] }]
+`)
+  execFileSync(binary, ['build', '--root', repo, '--out', join(work, 'www', preset + '-menu'), '--repository', 'owner/pump'], { stdio: 'pipe' })
+  return preset + '-menu'
+})
 const pages = readdirSync(site, { recursive: true }).filter(p => p.endsWith('.html')).sort()
 
 // ---- Every link leads somewhere
@@ -64,6 +84,12 @@ for (const page of pages) {
     const there = existsSync(join(site, target))
     check(`${page}: ${url} exists`, there && (!hash || (html[target] ?? '').includes(` id="${decodeURIComponent(hash)}"`)))
   }
+}
+
+// A group first in two sections: their ids must still differ.
+for (const look of menus) for (const page of ['index.html', 'docs/guide.html']) {
+  const ids = [...readFileSync(join(work, 'www', look, page), 'utf8').matchAll(/ id="([^"]*)"/g)].map(m => m[1])
+  check(`${look} ${page}: ids are unique`, new Set(ids).size === ids.length, ids.join(' '))
 }
 
 // ---- With `html.keep`, an article keeps its classes and data names, and still can't pose as the site
@@ -491,6 +517,54 @@ for (const look of branded) {
     check(`${look} ${width}: the logo leaves room for the title`, seen.title >= (width < 350 ? 40 : 90), JSON.stringify(seen))
     check(`${look} ${width}: nothing is wider than the screen`, seen.wide <= width, JSON.stringify(seen))
     check(`${look} ${width}: the stylesheet wins`, seen.accent.includes('04506d'), JSON.stringify(seen))
+    await tab.close()
+  })
+}
+
+// ---- Labels, icons and groups in the sidebar
+for (const look of menus) {
+  for (const width of [320, 390, 768, 1024, 1440]) if (!narrow(width)) part(async () => {
+    for (const mode of ['light', 'dark']) {
+      const tab = await browser.tab({ width, height: 800, mode, phone: width < 700 })
+      const what = `${look} ${mode} ${width}px`
+      await tab.open(host + look + '/docs/guide.html')
+      if (width <= 820) {
+        await tab.evaluate(`document.querySelector('.menu').click()`)
+        await wait(tab, `document.getElementById('hd:nav').checkVisibility()`)
+      }
+      await wait(tab, `[...document.querySelectorAll('.sidebar img')].every(i => i.complete)`)
+      const seen = await tab.evaluate(`const bar = document.querySelector('.sidebar'), groups = [...bar.querySelectorAll('.group')]
+        return {
+          links: [...bar.querySelectorAll('li a')].map(a => a.textContent),
+          icons: [...bar.querySelectorAll('img')].map(i => [i.alt, i.getAttribute('width'), i.getAttribute('height'), i.getBoundingClientRect().width, i.getBoundingClientRect().height, i.naturalWidth > 0].join()),
+          groups: groups.map(g => { const list = g.querySelector('ul'), name = document.getElementById(list.getAttribute('aria-labelledby')); return [name?.textContent.slice(0, 12), list.children.length, name === g.firstElementChild] }),
+          indent: groups[0]?.querySelector('a').getBoundingClientRect().left - [...bar.querySelectorAll('li a')].find(a => !a.closest('.group'))?.getBoundingClientRect().left,
+          wide: [document.documentElement.scrollWidth, bar.scrollWidth - bar.clientWidth],
+          made: bar.querySelectorAll('script, img[src="x"]').length + (typeof window.hacked === 'undefined' ? 0 : 1),
+          small: [...bar.querySelectorAll('a')].filter(a => a.checkVisibility() && a.getBoundingClientRect().height < 43.5).length,
+          title: document.querySelector('h1').textContent, previous: document.querySelector('.pager [rel=prev]').textContent,
+        }`)
+      check(`${what}: the labels are in the sidebar`, seen.links.join('|') === '<img src=x onerror=window.hacked=1>|Run it|Pump', JSON.stringify(seen.links))
+      check(`${what}: icons are decorative and keep their size`, seen.icons.join(' ') === ',18,18,18,18,true ,18,18,18,18,true', seen.icons.join(' '))
+      check(`${what}: each group is a list that carries its name`, JSON.stringify(seen.groups) === JSON.stringify([['Far down the', 1, true], ['"><script>wi', 1, true]]), JSON.stringify(seen.groups))
+      check(`${what}: a group is set in`, seen.indent >= 8, `${seen.indent}`)
+      check(`${what}: nothing is wider than the screen or the sidebar`, seen.wide[0] <= width && seen.wide[1] <= 0, JSON.stringify(seen.wide))
+      check(`${what}: markup in a label or a group stays text`, seen.made === 0)
+      if (width < 700) check(`${what}: targets are 44 px high`, seen.small === 0)
+      check(`${what}: the label is in previous and next, not in the title`, seen.title === 'Guide' && seen.previous === 'Previous<img src=x onerror=window.hacked=1>', `${seen.title} / ${seen.previous}`)
+      const low = await tab.evaluate(contrast)
+      check(`contrast: ${what}: the sidebar`, !low, low)
+      await tab.open(host + look + '/docs/hostile.html')
+      check(`${what}: an unlisted page has no previous and next, and no entry`, await tab.evaluate(`return !document.querySelector('.pager') && !document.querySelector('.sidebar [aria-current]')`))
+      await tab.close()
+    }
+  })
+  if (!browser.lacks?.scripts) part(async () => {
+    const tab = await browser.tab({ width: 1280, scripts: false })
+    await tab.send('Emulation.setScriptExecutionDisabled', { value: true })
+    await tab.open(host + look + '/docs/guide.html', { settle: false })
+    await tab.send('Emulation.setScriptExecutionDisabled', { value: false })
+    check(`${look}, no JavaScript: the groups and icons show`, await tab.evaluate(`return [...document.querySelectorAll('.sidebar .group a, .sidebar img')].filter(e => e.checkVisibility()).length`) === 4)
     await tab.close()
   })
 }

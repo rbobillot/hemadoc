@@ -183,6 +183,9 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 .sidebar ul { margin: 2px 0 10px 14px; padding: 0 0 0 7px; border-left: 1px solid var(--border); list-style: none }
 .sidebar a { color: var(--soft); font-weight: 560; text-decoration: none }
 .sidebar :is(a, summary):hover { background: var(--tint); color: var(--accent) }
+.sidebar a img { flex: none; width: 18px; height: 18px; object-fit: contain }
+.sidebar ul ul { margin: 0 0 4px 10px }
+.sidebar .group > span { display: block; padding: 8px 10px 2px; color: var(--soft); font-size: 13px; font-weight: 750; overflow-wrap: anywhere }
 .sidebar a[aria-current] { background: var(--mint); color: var(--accent); font-weight: 700; box-shadow: -8px 0 0 -5px var(--accent) }
 /* The sidebar clips a shadow of its direct children. */
 .sidebar > a[aria-current] { box-shadow: none }

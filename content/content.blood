@@ -59,11 +59,15 @@ pub struct Group {
     pub items: Vec<Item>
 }
 
-/// A link to a page. `page` is a `Page.id`.
+/// A link to a page. `page` is a `Page.id`, and `title` what the menu calls it. `icon` is an image
+/// among the assets, as a path in the site, or empty. Items in a row with the same `group` are a
+/// subgroup of that name.
 @derive(std.Json, Eq)
 pub struct Item {
     pub title: str
     pub page: str
+    pub icon: str = ""
+    pub group: str = ""
 }
 
 @derive(std.Json, Eq)
