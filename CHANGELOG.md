@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/rbobillot/hemadoc/compare/v0.3.3...v0.4.0) (2026-12-24)
+
+
+### Features
+
+* open pages by name with [[page]] links ([#79](https://github.com/rbobillot/hemadoc/issues/79)) ([4a1760c](https://github.com/rbobillot/hemadoc/commit/4a1760c6f5b99b8f817aa62568ab11d282866edd))
+
+
+### Bug Fixes
+
+* keep pages readable in browsers without light-dark() ([#78](https://github.com/rbobillot/hemadoc/issues/78)) ([ca883f3](https://github.com/rbobillot/hemadoc/commit/ca883f3cc84f760f0e41abaab7a0e95479def90e))
+
 ## [0.3.3](https://github.com/rbobillot/hemadoc/compare/v0.3.2...v0.3.3) (2026-12-23)
 
 
