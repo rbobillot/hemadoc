@@ -22,16 +22,17 @@ pub struct Uncommented {
 
 /// A comment can hold a part of a block of code. Then what follows it is read again, with one word in
 /// its place. And taking comments out can make code of what is left or the reverse, so the text is
-/// read until nothing is left to take out. All of that reads a page this many times at most, and this
-/// many bytes: then code protects nothing any more, because showing a comment would be worse.
+/// read until nothing is left to take out. All of that reads a page `MAX_READS` times at most, a small
+/// one until `MIN_REREAD` bytes and none past `MAX_REREAD` bytes: then code protects nothing any more, because showing a comment would be worse.
 const MAX_READS: u64 = 64
+const MIN_REREAD: u64 = 1_000_000
 const MAX_REREAD: u64 = 20_000_000
 
 pub fn without_comments(body: str) -> Uncommented {
     let done = Uncommented { text: body.clone(), lines: [], unclosed: .None, idle: .None, ends_in_code: .None, gave_up: false }
     if !body.contains("%%") { return done }
     done.lines = [i for i in 0..std.bytes.count_byte(body, '\n') + 1]
-    let most = std.num.min(body.len() * MAX_READS, MAX_REREAD)
+    let most = std.num.min(std.num.max(body.len() * MAX_READS, MIN_REREAD), MAX_REREAD)
     let read: u64 = 0
     loop {
         let marks = marks_of(done.text)
@@ -281,7 +282,8 @@ priv fn comments_of(mut done: Uncommented, mut marks: Marks) -> Vec<md.Span> {
             if b < marks.blocks.len() && marks.blocks[b].at.start < end {
                 let block = marks.blocks[b]
                 let half = block.opaque && block.at.start > marks.named_at[k]
-                let more = marks.named_at[k + 2] < block.at.end && std.bytes.find_byte2(bytes, i, close, '`', '<') < close
+                // Code that starts in it and ends after it holds its end. A tag can hide a backtick after it.
+                let more = marks.named_at[k + 2] < block.at.end && (marks.inert[k + 1] || std.bytes.find_byte(bytes, i, close, '<') < close)
                 if half || more { marks.settled = k + 2; return cuts }
             }
         }

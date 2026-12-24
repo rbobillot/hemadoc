@@ -75,6 +75,18 @@ test "code inside a comment does not hide what follows it" {
     assert page_of("%% don't ` %% `%% code %%`") == " `%% code %%`"
 }
 
+test "many comments that hold code leave the page as it is" {
+    let end = "\n```mermaid\ngraph TD\n%% layout\nA-->B\n```\n\nVisible end.\n"
+    for comment in ["%% see `x1` %%", "%% a <b> %%"] {
+        let rows = "|r1|v $comment|\n".repeat(150)
+        let found = without_comments("|a|b|\n|-|-|\n$rows$end")
+        assert !found.gave_up && found.unclosed.is_none() && found.text.ends_with(end)
+    }
+    // Code within each comment costs no reading, however many there are.
+    let long = without_comments("${"w %% see `x1` %%\n".repeat(20_000)}$end")
+    assert !long.gave_up && long.text.ends_with(end)
+}
+
 test "a comment that is not closed is never silent" {
     // As in Obsidian, the rest of the page is hidden.
     let open = without_comments("A\n\n%% secret\n\nB `code`\n")
@@ -93,7 +105,7 @@ test "a comment that is not closed is never silent" {
     assert without_comments("%% `a` %% `%% b %%`").ends_in_code.is_none()
     let d = article("a\n\n%% b `c %% d`\n")
     assert d.hints.len() == 1 && d.hints[0].message == "docs/a.md:3: the comment that starts here ends at a `%%` in code"
-    let many = article("%%\n```\n%%\n\n".repeat(200))
+    let many = article("%%\n```\n%%\n\n".repeat(500))
     assert many.hints.len() == 2 && many.hints[1].message.contains("too many comments hold code")
     let a = article("---\ntitle: T\n---\nA\n\n%% secret\n")
     assert a.problems.len() == 1 && a.problems[0].code == "comment-unclosed"
