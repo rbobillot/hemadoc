@@ -466,3 +466,17 @@ test "links around text and images stay as written" {
     assert html("<a href=\"https://x.io\"><img src=\"img/x.png\"></a>\n\n$code\n\n<a href=\"https://y.io\">t</a>\n").split("<a href=").len() == 3
     assert html("[t](https://x.io)\n\n$code\n").starts_with("<p><a href=\"https://x.io\">t</a></p>")
 }
+
+test "a link taken back leaves nothing open" {
+    let a = article("<a href=\"https://x.io\">\n\n```\nls\n```\n\n</a>\n\n# Real title\n\nIntro text.\n")
+    assert a.title == "Real title" && a.description == "Intro text." && !a.html.contains("<h1")
+    let many = "<a href=\"https://x.io\">\n\n```\nls\n```\n\n</a>\n\n".repeat(64)
+    let out = html("$many<details><summary><a href=\"https://y.io\">s</a></summary></details>\n")
+    assert out.ends_with("<details><summary><a href=\"https://y.io\">s</a></summary></details>")
+}
+
+test "a link taken back is said, once on each page" {
+    let linked = "<a href=\"https://x.io\">\n\n```\nls\n```\n\n</a>\n"
+    assert article("# T\n\n$linked\n$linked").hints == [Problem { code: "link-removed", message: "docs/a.md:5: an `<a>` is still open at this code block, so it was taken out" }]
+    assert article("<a href=\"https://x.io\">t</a>\n\n```\nls\n```\n").hints.is_empty()
+}

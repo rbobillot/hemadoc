@@ -55,7 +55,7 @@ Tests: `core/article_tests.blood` and `scripts/test-fuzz.mjs`.
 - A tag that is not allowed vanishes and its text stays. A tag in `DROPPED_TAGS` takes its content with it, but only inside a block of HTML. Within a paragraph the parser hands over one tag at a time, so the content stays, escaped.
 - Attribute values are decoded before they are judged, and escaped again when written. Judge the decoded value.
 - With `html.keep`, `class` and `data-` attributes pass without the reserved names ([decision 17](../decisions/0017-kept-attributes.md)). A raw `h1` has one `class`: `hd-h1`, then the author's.
-- A raw `<a>` that is open at a code block never was a link: `unlink` takes its start tag out, also from outside a list or a quote, and keeps its id on a `<span>`. Its element stays on the stack with an empty tag, so nothing closes it.
+- A raw `<a>` that is open at a code block never was a link: `unlink` takes its start tag out, also from outside a list or a quote, and keeps its id on a `<span>`. Its element leaves the stack, so nothing closes it.
 - `<h1>` and `<center>` are written as `<div>`. `close_raw_tag` must map the end tag the same way.
 - An image without a usable source shows its `alt` text.
 
