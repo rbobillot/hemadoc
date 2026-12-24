@@ -15,6 +15,7 @@ checked: 7bd4d5f
 - Versioned docs.
 - Render footnotes. Today their text stays on the page as written.
 - Keep both ids of `<a name="x" id="y">`, and the query of `page.md?plain=1#L3`.
+- Do not rerun a release run of 0.3.3 or older: it uses its own copy of the workflow and moves the image tag `latest` back. GitHub allows such a rerun until about late January 2027; remove this note then.
 - Publish SVG files with a DOCTYPE by writing a cleaned copy. Today such an image is refused. The copy must also replace `&#` references ([decision 7](decisions/0007-svg-doctype.md)).
 - Link snippets in a checkout where git converted line endings to CRLF. Today the file differs from its commit, so there is no link.
 - Read every named character reference in raw HTML headings (`&mdash;`, `&nbsp;`), for the anchor and for search.
