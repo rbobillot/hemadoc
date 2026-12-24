@@ -1,7 +1,8 @@
 /// The allow-list for HTML written inside Markdown. READMEs use it for centred logos, badges,
 /// `<details>` and `<kbd>`. Unknown tags vanish and their text stays. In a block of HTML,
 /// scripts, styles and embedded documents vanish with their content; inside a paragraph their text
-/// stays, escaped; no `style`, `class` or `on..` attribute passes.
+/// stays, escaped; no `style` or `on..` attribute passes, and `class` and `data-` ones only when the
+/// project asks for them.
 namespace hemadoc.core
 
 const ALLOWED_TAGS: str = " a abbr b blockquote br center code dd del details div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p picture pre q s samp small source span strong sub summary sup table tbody td tfoot th thead tr u ul var wbr "
@@ -12,9 +13,72 @@ const DROPPED_TAGS: str = " script style iframe object embed template noscript s
 /// More attributes than any real tag has; the rest are dropped.
 const MAX_ATTRIBUTES: u64 = 64
 
+/// What `html.keep` can never let through: every class that the built-in stylesheets and scripts
+/// name, and every `data-` name they read. With one of these an article could pose as a part of
+/// the site. The prefixes are hemadoc's own, for this and later versions and for custom themes.
+/// `scripts/test-site.mjs` fails when the built-in themes use a class that is not here.
+const RESERVED_CLASSES: str = " action actions agent alone article bar brand close code copy crumbs done features find foot for-agent handover hero icon language layout main-nav menu more needs-js no-outline outline outline-inline overview pager primary search sidebar skip source sprite sub to-dark to-light tools wrap "
+const RESERVED_DATA: str = " data-active data-copied data-do data-id data-js data-md data-mode data-palette data-root data-wrap "
+
 priv struct Attribute { priv name: str, priv value: str }
 
 priv fn listed(names: str, name: str) -> bool { !name.is_empty() && names.contains(" $name ") }
+
+priv fn is_reserved_class(name: str) -> bool {
+    // Without regard to case: a custom theme may draw its pages in quirks mode.
+    let low = lower(name, 0, name.len())
+    listed(RESERVED_CLASSES, low) || low.starts_with("hd-") || low.starts_with("tok-") || low == "alert" || low.starts_with("alert-")
+}
+
+priv fn is_reserved_data(name: str) -> bool { listed(RESERVED_DATA, name) || name.starts_with("data-hd-") }
+
+/// `data-`, then lower-case ASCII letters, digits, `-`, `_` and `.`. A name is written as it is, so
+/// this is all that keeps it a name.
+priv fn is_data_name(name: str) -> bool {
+    if !name.starts_with("data-") || name.len() == 5 { return false }
+    let bytes: [u8] = name
+    for i in 5..bytes.len {
+        let c = bytes[i]
+        if !((c >= 'a' && c <= 'z') || is_digit(c) || c == '-' || c == '_' || c == '.') { return false }
+    }
+    true
+}
+
+/// Why `entry` of `html.keep` is refused, or empty. It names `class`, a `data-` attribute, or with a
+/// `*` at the end every `data-` attribute that starts so.
+priv fn keep_problem(entry: str) -> str {
+    if entry == "class" { return "" }
+    let any = entry.ends_with("*")
+    let stem: str = if any { entry[0..entry.len() - 1].clone() } else { entry.clone() }
+    if !(is_data_name(stem) || (any && stem == "data-")) {
+        return "`$entry` can't be kept; use `class`, a `data-` name in lower case, or a `data-` prefix that ends in `*`"
+    }
+    if is_reserved_data(stem) { "`$entry` is reserved by hemadoc" } else { "" }
+}
+
+/// Whether `html.keep` names this attribute.
+priv fn is_kept(keep: Vec<str>, name: str) -> bool {
+    for entry in keep {
+        if entry == name || (entry.ends_with("*") && name.starts_with(entry[0..entry.len() - 1].clone())) { return true }
+    }
+    false
+}
+
+/// The author's own class names, one space apart. A browser gets exactly the names judged here.
+priv fn own_classes(value: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(value.len())
+    let bytes: [u8] = value
+    let from: u64 = 0
+    for i in 0..bytes.len + 1 {
+        if i < bytes.len && bytes[i] > ' ' && bytes[i] != 0x7F { continue }
+        if i > from && !is_reserved_class(text_of(bytes[from..i])) {
+            if out.len() > 0 { out.push_byte(' ') }
+            out.push_bytes(bytes[from..i])
+        }
+        from = i + 1
+    }
+    text_of(out)
+}
 
 /// What starts at a `<`. The page and the published Markdown both read HTML through this, so the
 /// copy hides what the page hides.
@@ -284,7 +348,13 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
     let tag: str = if is_title { "div" } else if name == "center" { "div" } else { name.clone() }
     w.out.push_byte('<')
     w.out.push_str(tag)
-    if is_title { w.out.push_str(" class=\"hd-h1\"") }
+    // One `class`: the author's names join hemadoc's.
+    let classes: str = ""
+    if is_kept(w.keep, "class") {
+        for a in attributes { if a.name == "class" { classes = own_classes(a.value); break } }
+    }
+    if is_title { classes = if classes.is_empty() { "hd-h1" } else { "hd-h1 $classes" } }
+    if !classes.is_empty() { push_attribute(mut w, "class", classes) }
     if name == "center" { w.out.push_str(" align=\"center\"") }
     if name == "img" { push_attribute(mut w, "src", source); w.out.push_str(" loading=\"lazy\"") }
     if name == "source" { push_attribute(mut w, "srcset", source) }
@@ -306,7 +376,7 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
             "width" | "height" | "colspan" | "rowspan" => if is_length(a.value) { push_attribute(mut w, a.name, a.value) }
             "media" => if name == "source" { push_attribute(mut w, "media", a.value) }
             "open" => if name == "details" { w.out.push_str(" open") }
-            _ => ()
+            _ => if is_data_name(a.name) && !is_reserved_data(a.name) && is_kept(w.keep, a.name) { push_attribute(mut w, a.name, a.value) }
         }
     }
     w.out.push_byte('>')

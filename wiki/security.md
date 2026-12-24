@@ -18,6 +18,7 @@ Tests in `*_tests.blood` are named by title. `scripts/test-cli` has no titles, s
 | Untrusted | Wall | Proof |
 |---|---|---|
 | Raw HTML | Allow-list of tags and attributes in `open_raw_tag`, `core/raw_html.blood`. A stack in `core/article.blood` keeps raw tags inside their container | `script injection fails in every form`, `raw HTML can't break out of its container`, `scripts/test-fuzz.mjs` |
+| `class` and `data-` attributes, with `html.keep` | `keep_problem` accepts `class` and `data-` names only, and `open_raw_tag` leaves out the reserved ones, so an article can't pose as a control, a code card or the frame ([decision 17](decisions/0017-kept-attributes.md)) | `kept attributes cannot pose as a part of the site`, `hostile kept names and values stay inside their attribute`, `scripts/test-site.mjs` (`keep: no name of the built-in themes passes`), `scripts/test-fuzz.mjs` |
 | Markdown text, titles, code | `escape_into` in `content/html.blood` | `escaping covers text and attributes`, `highlighting never changes the code` |
 | URLs in Markdown and raw HTML | `Links.resolve` in `core/links.blood`: a list of schemes, after control characters are refused | `script-carrying URLs are refused in every spelling`, `a control character spoils an allowed URL` |
 | Names in `[[page]]` | `Links.named` looks the name up among the tracked documents and never uses it as an address ([decision 13](decisions/0013-page-name-links.md)) | `hostile names in double brackets open nothing`, `many brackets take linear time` |
@@ -47,6 +48,7 @@ Behind all this, the built-in themes set a content security policy (`POLICY` in 
 ## Accepted
 
 - A stylesheet named in the configuration can restyle or cover a page and load images from other hosts.
+- With `html.keep`, an article can use any class that is not reserved, and so take the look that a named stylesheet or a custom theme gives it, or set off a script of a custom theme that looks in the article.
 - Images of any `https` host load, so that host sees the reader.
 - A theme command runs with the rights of the user, and can write anywhere they can. Its output is checked, not its actions.
 - A custom theme must escape every field except `html` itself: see [content-json.md](../docs/content-json.md).

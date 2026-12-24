@@ -78,6 +78,8 @@ priv struct Writer {
     priv text: std.bytes.Bytes
     priv open: Vec<Open>
     priv raw_depth: u64
+    /// The attributes of raw HTML that the project asked to keep: `html.keep`.
+    priv keep: Vec<str>
     priv slugs: std.SecureMap<str, u64>
     priv title: str
     priv title_from: Option<u64>
@@ -122,14 +124,14 @@ priv struct Writer {
 }
 
 /// Render `markdown`, the text of the repository file `source`, for the output path `page`.
-pub fn render_article(markdown: str, source: str, page: str, links: Links, key: std.crypto.SipKey) -> Article {
+pub fn render_article(markdown: str, source: str, page: str, links: Links, keep: Vec<str>, key: std.crypto.SipKey) -> Article {
     let front = front_matter(markdown)
     let open = without_comments(markdown[front.body..markdown.len()].clone())
     let (body, _) = keep_footnotes(open.text)
     let w = Writer {
         source: source.clone(), page: page.clone()
         out: std.bytes.Bytes.with_capacity(body.len() * 2), text: std.bytes.Bytes.new()
-        open: [], raw_depth: 0, slugs: std.SecureMap.with_key(key)
+        open: [], raw_depth: 0, keep: keep.clone(), slugs: std.SecureMap.with_key(key)
         title: front.title.clone(), title_from: .None, titled: false, sections: false, description: front.description.clone()
         headings: [], fences: [], images: [], problems: [], unmatched: std.OrderedMap.new(), run: std.bytes.Bytes.new(), escaped: false, literal: 0, ids: [], written: std.SecureMap.with_key(key), jumps: [], codes: []
         files: [], heading_lines: [], fence_sections: [], line: 0, section: ""

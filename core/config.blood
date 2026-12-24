@@ -13,6 +13,8 @@ pub struct Config {
     pub features: Vec<hemadoc.content.Card> = []
     pub examples: Vec<Example> = []
     pub theme: hemadoc.content.Theme = hemadoc.content.Theme {}
+    /// What raw HTML keeps beyond the usual attributes: `[html] keep`.
+    pub keep: Vec<str> = []
 }
 
 /// One sidebar section: pages by repository path, in order.
@@ -44,7 +46,7 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
     let root = try { toml.parse(text)? } catch {
         toml.Error { line, col, msg, .. } => fail ConfigError { message: "line $line, column $col: $msg" }
     }
-    only_keys(root, "", " title description repository include exclude navigation feature example theme ")?
+    only_keys(root, "", " title description repository include exclude navigation feature example theme html ")?
     let config = Config {
         title: text_at(root, "", "title", "")?, description: text_at(root, "", "description", "")?
         repository: text_at(root, "", "repository", "")?
@@ -73,6 +75,14 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
             file: required(table, "example.", "file")?, from: required(table, "example.", "from")?
             to: text_at(table, "example.", "to", "")?
         })
+    }
+    if root.get("html") is .Some(html) {
+        only_keys(html, "html.", " keep ")?
+        config.keep = texts_at(html, "html.", "keep")?
+        for entry in config.keep {
+            let problem = keep_problem(entry)
+            if !problem.is_empty() { fail ConfigError { message: "`html.keep`: $problem" } }
+        }
     }
     if root.get("theme") is .Some(theme) {
         let toml.Value.Table { entries } = theme else { fail ConfigError { message: "`theme` must be a table" } }

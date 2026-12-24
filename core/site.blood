@@ -44,7 +44,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
         let text = try { std.bytes.to_str(bytes)? } catch {
             std.Malformed { .. } => fail SourceError { path: page.source.clone(), reason: "not UTF-8 text" }
         }
-        let article = render_article(text, page.source, page.output, links, key)
+        let article = render_article(text, page.source, page.output, links, config.keep, key)
         copies.push(published_markdown(text))
         articles.push(move article)
     }

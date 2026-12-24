@@ -55,6 +55,19 @@ to = "} // main"            # the same, for the last line
 
 The build fails when one of these no longer holds.
 
+## Classes and data attributes
+
+HTML written in Markdown loses `class` and `data-*`. To keep them:
+
+```toml
+[html]
+keep = ["class", "data-*"]
+```
+
+`keep` takes `class`, a `data-` name in lower case such as `data-tour`, and a `data-` prefix that ends in `*`, such as `data-tour-*`. Nothing else: `style`, `id` rules and event handlers do not change.
+
+An article can't use the names that hemadoc [reserves for itself](content-json.md#reserved-names): they are left out.
+
 ## Theme
 
 [Themes](themes.md) lists the presets and options.

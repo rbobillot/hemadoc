@@ -85,7 +85,7 @@ text = "Less than 20 dB."
 page = "docs/install.md"
 ```
 
-More: [configuration](https://github.com/rbobillot/hemadoc/blob/main/docs/configuration.md).
+Raw HTML loses its classes and data attributes. In versions after 0.5.0, `keep` under `[html]` keeps those it names, if a page needs them. More: [configuration](https://github.com/rbobillot/hemadoc/blob/main/docs/configuration.md).
 
 ## 2. Fix the report
 
