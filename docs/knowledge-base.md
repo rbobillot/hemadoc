@@ -38,12 +38,18 @@ Text between two `%%` is left out of the page, the search, the Markdown copy of 
 - `%% like this %%` in the middle of a line must end on that line.
 - When `%%` starts a line, the comment runs to the next `%%`, over blank lines, headings and lists. In a list item or a quote it must end before the next blank line.
 
-In code, `%%` stays. To show it elsewhere, use inline code or a backslash before each sign: `\%\%`.
+Two `%%` on one line hide what is between them even when you meant percent signs, as in `50%% of a and 60%% of b`. To show them, use inline code or a backslash before each sign: `\%\%`.
+
+In code, `%%` stays. That is a block of code, inline code, or `<code>` and `<pre>` with nothing but text up to the closing tag: with another tag inside, `%%` counts as a comment there.
+
+The `title` and `description` in front matter are published as written, with any `%%` in them.
 
 A `%%` that is not closed is always reported:
 
 - At the start of a line it hides the rest of the page, as in Obsidian, with the warning `comment-unclosed`.
-- Anywhere else it hides nothing, and `comment-unmatched` names the first line that has one.
+- Anywhere else it hides nothing, and `comment-unmatched` names the first line that has one. So does a line of `%%%%`, which is an empty comment and not a fence.
+
+In a very large page where many comments hold code, `%%` in code can count as a comment too. `comment-unmatched` says so.
 
 ## Links by page name
 

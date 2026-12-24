@@ -101,7 +101,7 @@ It reports and writes nothing. `--strict` makes it fail on a `warning`; other li
   - "no tracked file holds these lines": compare with the code. If the docs are out of date, correct the snippet.
   - "several places hold these lines": quote more lines.
   - "differs from revision": the file is not committed.
-- `comment-unclosed`: the page ends at a `%%` that is not closed. Ask where the comment should end; if it is no comment, put the signs in inline code. `comment-unmatched`: check that the text after that `%%` is meant to be public.
+- `comment-unclosed`: the page ends at a `%%` that is not closed. Ask where the comment should end; if it is no comment, put the signs in inline code. `comment-unmatched`: check that the text after that `%%` is meant to be public. Two `%%` on one line outside code hide the text between them without a report line: escape them, `\%\%`, when they are percent signs.
 - `page-unmatched`: a `[[page]]` link opens nothing, or its page lacks the heading: then correct the heading. If several pages have the name, ask which one is meant, then write its path. Lists and shell tests in double brackets are not links: put them in inline code.
 - `path-missing` is often a generated file or an example, and `page-unlinked` can be fine for a page the sidebar lists. Change them only when something is wrong.
 

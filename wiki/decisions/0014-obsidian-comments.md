@@ -13,11 +13,13 @@ checked: 48b4c06
 
 - One function, `without_comments`, works on the source text, before the parser. The page, the search, `llms.txt`, the graph and the copy all come from its result, so none can forget a comment.
 - It applies to every repository, with no option. A line that starts with `%%` outside code is rare elsewhere.
-- In code `%%` is text. The parser says where blocks of code and HTML are. Inline code is paired here, inside one block, because the parser's inline events have no position. Backticks in a block of HTML protect nothing, as on the page.
-- An unclosed comment that starts a line hides the rest, with a **warning**: showing what an author hid is worse than a page that visibly stops. Any other lone `%%` hides nothing, with an `info`.
-- A comment can hold half a block of code, or uncover one. Then the rest is parsed again. After `MAX_REREAD` bytes the page ends there, with the same warning.
-- The line ends of a comment stay on the page side, so the report counts lines right.
+- In code `%%` is text. Only the parser knows what is code, and its inline events have no position. So each `%%` gets a unique name, the text is parsed, and the names that turn up in code are left alone. A first version paired backticks itself: one in an attribute or a link destination then protected a comment, which leaked.
+- `<code>` and `<pre>` protect only when nothing but text comes before the closing tag. Where tags cross, the page closes them earlier, and the comment showed.
+- A line with nothing but comments goes whole. An empty line in its place would part a table or a block of HTML, or make code of the next line.
+- An unclosed comment that starts a line hides the rest, with a **warning**: showing what an author hid is worse than a page that visibly stops. Any other `%%` that hides nothing gets an `info`, and so does `%%%%`, which looks like a fence.
+- Taking a comment out can change what is code after it, so the text is parsed again until nothing is left to take out. After `MAX_REREAD` bytes, `%%` in code counts as a comment too, with an `info`: hiding too much is the safe side.
+- `Uncommented.lines` maps each line that is left to its line in the source, so the report counts right.
 
-**Consequences.** The text is still in the repository and its history. A site of a public repository hides it from readers, not from anyone who looks.
+**Consequences.** The text is still in the repository and its history. A site of a public repository hides it from readers, not from anyone who looks. Two `%%` on one line outside code hide what is between them in any repository, without a report line. The front matter `title` and `description` are not read for comments.
 
 **Evidence.** In `community-archive/obsidian-hub`, on 2026-12-24, pages with `%%` went from 3,889 of 3,894 to 8, all in code. The tests are in `core/comments_tests.blood`.
