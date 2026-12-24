@@ -49,6 +49,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | [0010](decisions/0010-files-for-agents.md) | The graph and the other files for agents |
 | [0011](decisions/0011-theme-commands.md) | A theme command runs on a throwaway copy of the site |
 | [0012](decisions/0012-copy-for-an-agent.md) | A reader copies a page for their own agent |
+| [0013](decisions/0013-page-name-links.md) | `[[page]]` opens a page only when it can mean one |
 
 ## What we learned
 

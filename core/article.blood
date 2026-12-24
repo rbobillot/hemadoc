@@ -32,6 +32,8 @@ pub struct Article {
     /// Repository paths of the images the article shows.
     pub images: Vec<str>
     pub problems: Vec<Problem>
+    /// Text in double brackets that opens no page, and why, each once.
+    pub unmatched: Vec<str>
     /// The ids authors gave to raw HTML elements.
     pub ids: Vec<str>
     pub jumps: Vec<Jump>
@@ -85,6 +87,9 @@ priv struct Writer {
     priv fences: Vec<Fence>
     priv images: Vec<str>
     priv problems: Vec<Problem>
+    priv unmatched: std.OrderedMap<str, ()>
+    /// Text not written yet: the parser can cut `[[page]]` into pieces.
+    priv run: std.bytes.Bytes
     priv ids: Vec<str>
     /// The same ids, to look one up.
     priv written: std.SecureMap<str, ()>
@@ -118,7 +123,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, key: 
         out: std.bytes.Bytes.with_capacity(body.len() * 2), text: std.bytes.Bytes.new()
         open: [], raw_depth: 0, slugs: std.SecureMap.with_key(key)
         title: front.title.clone(), title_from: .None, titled: false, sections: false, description: front.description.clone()
-        headings: [], fences: [], images: [], problems: [], ids: [], written: std.SecureMap.with_key(key), jumps: [], codes: []
+        headings: [], fences: [], images: [], problems: [], unmatched: std.OrderedMap.new(), run: std.bytes.Bytes.new(), ids: [], written: std.SecureMap.with_key(key), jumps: [], codes: []
         files: [], heading_lines: [], fence_sections: [], line: 0, section: ""
         image_depth: 0, image_src: .None, image_title: "", alt: std.bytes.Bytes.new(), link_open: false, link_at: 0, emphases: []
     }
@@ -128,7 +133,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, key: 
     Article {
         title: w.title.clone(), description: w.description.clone(), html: text_of(w.out)
         headings: w.headings.clone(), fences: w.fences.clone(), text: squeeze(text_of(w.text))
-        images: w.images.clone(), problems: w.problems.clone()
+        images: w.images.clone(), problems: w.problems.clone(), unmatched: [text.clone() for text in w.unmatched.keys()]
         ids: w.ids.clone(), jumps: w.jumps.clone(), codes: w.codes.clone(), files: w.files.clone()
         heading_lines: w.heading_lines.clone(), fence_sections: w.fence_sections.clone()
         paths: front.paths.clone(), paths_line: front.paths_line
@@ -436,7 +441,7 @@ priv fn skip_alert_marker(content: [u8], first_in_quote: bool) -> [u8] from { co
 }
 
 priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, content: [u8]) {
-    let label = plain_text(mut inl, content)
+    let label = plain_text(mut inl, links, w.source, w.page, content)
     let id = unique_slug(mut w, label)
     w.headings.push(hemadoc.content.Heading { level, id: id.clone(), text: label.clone() })
     w.heading_lines.push(w.line)
@@ -505,12 +510,15 @@ priv fn unique_slug(mut w: Writer, label: str) -> str {
 }
 
 /// The text a reader sees, without markup or image descriptions.
-priv fn plain_text(mut inl: md.Inlines, content: [u8]) -> str {
+priv fn plain_text(mut inl: md.Inlines, links: Links, source: str, page: str, content: [u8]) -> str {
     let out = std.bytes.Bytes.new()
+    let run = std.bytes.Bytes.new()
     let images: u64 = 0
     inl.parse(content) { ev =>
+        if !(ev is .Text { .. }) { put_labels(mut out, mut run, links, source, page) }
         match ev {
-            .Text { text } | .Code { text } => if images == 0 { out.push_bytes(text) }
+            .Text { text } => if images == 0 { run.push_bytes(text) }
+            .Code { text } => if images == 0 { out.push_bytes(text) }
             .Autolink { text, .. } => out.push_bytes(text)
             .Image { .. } => images += 1
             .EndImage => images -= 1
@@ -518,7 +526,14 @@ priv fn plain_text(mut inl: md.Inlines, content: [u8]) -> str {
             _ => ()
         }
     }
+    put_labels(mut out, mut run, links, source, page)
     squeeze(text_of(out))
+}
+
+priv fn put_labels(mut out: std.bytes.Bytes, mut run: std.bytes.Bytes, links: Links, source: str, page: str) {
+    if run.len() == 0 { return }
+    for piece in pieces_of(text_of(run), links, source, page) { out.push_str(piece.text) }
+    run.clear()
 }
 
 /// A code block. The placeholder keeps readable code for a theme that doesn't replace it.
@@ -587,6 +602,7 @@ priv fn table(mut w: Writer, mut inl: md.Inlines, links: Links, text: [u8], colu
 priv fn cell(mut w: Writer, mut inl: md.Inlines, links: Links, tag: str, align: md.Align, content: [u8]) {
     open_tag(mut w, tag, cell_attributes(align))
     inl.parse_cell(content) { ev => inline_event(mut w, links, ev) }
+    write_run(mut w, links)
     close_tag(mut w, tag)
     w.text.push_byte(' ')
 }
@@ -595,6 +611,67 @@ priv fn cell(mut w: Writer, mut inl: md.Inlines, links: Links, tag: str, align: 
 
 priv fn inline_into(mut w: Writer, mut inl: md.Inlines, links: Links, content: [u8]) {
     inl.parse(content) { ev => inline_event(mut w, links, ev) }
+    write_run(mut w, links)
+}
+
+/// Text as written, or a `[[page]]` with the text it shows and where it leads.
+priv struct Piece { priv text: str, priv target: Option<Target> = .None, priv written: str = "" }
+
+/// Cut `run` at its `[[page]]` links. Each byte is looked at a fixed number of times.
+priv fn pieces_of(run: str, links: Links, source: str, page: str) -> Vec<Piece> {
+    let pieces: Vec<Piece> = []
+    let at: u64 = 0
+    while (try std.text.find_from(run, "[[", at)).ok() is .Some(first) {
+        let end = std.text.find_from(run, "]]", first + 2) ?? run.len()
+        if end == run.len() { break }
+        // The innermost pair: `[[a [[b]]` holds `b`.
+        let start = first + (std.text.rfind(run[first..end].clone(), "[[") ?? 0)
+        let written: str = run[start + 2..end].clone()
+        // Obsidian marks a page to show in place with `!`. Here it is a link.
+        let (label, target) = links.named(source, page, written)
+        let opens = target is .Page { .. }
+        let from = if opens && start > at && run.byte(start - 1) == '!' { start - 1 } else { start }
+        pieces.push(Piece { text: run[at..from].clone() })
+        pieces.push(Piece { text: if opens { label } else { run[start..end + 2].clone() }, target: .Some(target), written: run[start..end + 2].clone() })
+        at = end + 2
+    }
+    pieces.push(Piece { text: run[at..run.len()].clone() })
+    pieces
+}
+
+/// Write the text that waits in `run`, with a link for each `[[page]]` that names one page. In code
+/// and in another link it is only text.
+priv fn write_run(mut w: Writer, links: Links) {
+    if w.run.len() == 0 { return }
+    let run = text_of(w.run)
+    w.run.clear()
+    let literal = !run.contains("[[")
+    if !literal { for element in w.open { if listed(" a code pre ", element.tag) { literal = true } } }
+    if literal { put_text(mut w, run); return }
+    for piece in pieces_of(run, links, w.source, w.page) {
+        match piece.target {
+            .Some(.Page { path, href, anchor }) => {
+                w.jumps.push(Jump { page: path.clone(), anchor: anchor.clone(), written: piece.written.clone(), line: w.line, section: w.section.clone() })
+                w.out.push_str("<a href=\"${hemadoc.content.escape(href)}\">")
+                put_text(mut w, piece.text)
+                w.out.push_str("</a>")
+            }
+            .Some(.Refused { reason, .. }) => {
+                put_text(mut w, piece.text)
+                if is_name(piece.written) { w.unmatched.insert("`${shorten(piece.written, 120)}`: $reason", ()) }
+            }
+            _ => put_text(mut w, piece.text)
+        }
+    }
+}
+
+/// Whether an unmatched `[[...]]` looks like a page name, not like a list of lists or a shell test.
+priv fn is_name(written: str) -> bool {
+    let inner = written[2..written.len() - 2].clone()
+    let bytes: [u8] = inner
+    if bytes.len == 0 || bytes[0] <= ' ' || bytes[bytes.len - 1] <= ' ' || inner.contains("[") || inner.contains("]") { return false }
+    for i in 0..bytes.len { if is_letter(bytes[i]) || bytes[i] >= 0x80 { return true } }
+    false
 }
 
 priv fn put_text(mut w: Writer, text: [u8]) {
@@ -609,8 +686,9 @@ priv fn put_text(mut w: Writer, text: [u8]) {
 priv fn emphasis(tag: md.Tag) -> str { match tag { .Em => "em", .Strong => "strong", .Del => "del" } }
 
 priv fn inline_event(mut w: Writer, links: Links, ev: md.Inline) {
+    if !(ev is .Text { .. }) { write_run(mut w, links) }
     match ev {
-        .Text { text } => put_text(mut w, text)
+        .Text { text } => if w.image_depth > 0 { put_text(mut w, text) } else { w.run.push_bytes(text) }
         .Code { text } => {
             if w.image_depth == 0 { w.out.push_str("<code>") }
             put_text(mut w, text)

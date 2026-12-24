@@ -78,6 +78,8 @@ A page that does not write a path has no edge to it: an empty answer does not pr
 
 Agents can write their own notes as linked Markdown pages: an index to read first, the current status, a log, one page per decision. hemadoc writes none of it. With `paths: [...]` in the front matter of a page, the graph says which notes to reread when a file changes.
 
+To put notes on the site instead, see [use a knowledge base you already have](knowledge-base.md).
+
 Notes that are not for visitors stay out of the site, and get a configuration of their own:
 
 ```toml

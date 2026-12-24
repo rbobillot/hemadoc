@@ -44,6 +44,8 @@ Say which of those notes are on the list, and ask the user:
 
 The site also holds the Markdown of each page and `graph.json`, which names the files the pages write about. Front matter, HTML comments and unused link definitions are left out of that Markdown; the rest of the file is there as written.
 
+If they publish an Obsidian vault, search it for `%%` first: Obsidian hides those comments, and the site shows them. Tell the user which pages have some. What else differs: [use a knowledge base](https://github.com/rbobillot/hemadoc/blob/main/docs/knowledge-base.md).
+
 Do not decide this yourself. Without configuration, only READMEs, `docs/` and a few root files become pages, but a README inside a notes folder is one of them.
 
 ## 1. Set up
@@ -99,6 +101,7 @@ It reports and writes nothing. `--strict` makes it fail on a `warning`; other li
   - "no tracked file holds these lines": compare with the code. If the docs are out of date, correct the snippet.
   - "several places hold these lines": quote more lines.
   - "differs from revision": the file is not committed.
+- `page-unmatched`: a `[[page]]` link opens nothing. If several pages have the name, ask which one is meant, then write its path. Lists and shell tests in double brackets are not links: put them in inline code.
 - `path-missing` is often a generated file or an example, and `page-unlinked` can be fine for a page the sidebar lists. Change them only when something is wrong.
 
 The report does not judge the links that were made. A snippet links to the only copy of its lines, and that copy can be an old or unused file. List each link's file and check that it is the code the page talks about:

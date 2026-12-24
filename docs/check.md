@@ -23,6 +23,7 @@ It reads the repository the way a build does, and reports what the files can pro
 | `file-unsearched` | info | A file was not compared with the snippets |
 | `description-missing` | info | The site has no introduction |
 | `path-missing` | info, check only | Inline code names a path that is not tracked. It can be a mistake, or a generated file, a symbolic link, a submodule or an example |
+| `page-unmatched` | info, check only | [A name in double brackets](knowledge-base.md#links-by-page-name) opens no page: none has it, several do, or it is not on the site |
 | `page-unlinked` | info, check only | No other page links to this one |
 | `title-repeated` | info, check only | Another page has the same title |
 | `code-changed` | info, check only | Code that the page links to, or maps a snippet to, [changed after the page did](#pages-older-than-their-code) |

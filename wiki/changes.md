@@ -39,7 +39,7 @@ Add it to `ALLOWED_TAGS`, and to `VOID_TAGS` if it has no end tag. Both are text
 
 ## Change how a link resolves
 
-Edit `Links.resolve` in `core/links.blood`, the only judge of URLs in articles. Invariants and tests: [modules/core.md](modules/core.md#links). A new refusal needs a code in [report.md](report.md).
+Edit `Links.resolve` in `core/links.blood`, the only judge of URLs in articles. `[[page]]` holds a name, not a URL: `Links.named`. Invariants and tests: [modules/core.md](modules/core.md#links). A new refusal needs a code in [report.md](report.md).
 
 ## Add a theme option
 

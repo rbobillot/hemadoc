@@ -8,6 +8,10 @@ namespace hemadoc.core
 pub struct Links {
     /// Markdown source path to output path.
     pub pages: std.SecureMap<str, str>
+    /// For `[[name]]` links: the tracked documents with that file name, or that whole path, by
+    /// `name_key`. Two are enough to know that there are several.
+    priv names: std.SecureMap<str, Vec<str>>
+    priv paths: std.SecureMap<str, Vec<str>>
     pub files: std.SecureMap<str, ()>
     pub directories: std.SecureMap<str, ()>
     /// Tracked images that must not be published, such as an SVG with a script, and why.
@@ -45,10 +49,18 @@ pub fn Links.new(key: std.crypto.SipKey, files: Vec<str>, missing: Vec<str>, mov
     let directories: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
     directories.insert("", ())
     let committed: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+    let names: std.SecureMap<str, Vec<str>> = std.SecureMap.with_key(key)
+    let paths: std.SecureMap<str, Vec<str>> = std.SecureMap.with_key(key)
     let absent: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
     for file in missing { absent.insert(file.clone(), ()) }
     for file in files {
         known.insert(file.clone(), ())
+        if is_markdown(file) {
+            // Published or not: a name that a private note shares is in doubt too.
+            let whole = name_key(file)
+            note_name(mut names, base_of(whole), file)
+            note_name(mut paths, whole, file)
+        }
         let there = !absent.contains_str(file)
         if there { committed.insert(file.clone(), ()) }
         let dir = dir_of(file)
@@ -58,7 +70,66 @@ pub fn Links.new(key: std.crypto.SipKey, files: Vec<str>, missing: Vec<str>, mov
             dir = dir_of(dir)
         }
     }
-    Links { pages: std.SecureMap.with_key(key), files: move known, directories: move directories, blocked: std.SecureMap.with_key(key), committed: move committed, repository: move repository }
+    Links { pages: std.SecureMap.with_key(key), names: move names, paths: move paths, files: move known, directories: move directories, blocked: std.SecureMap.with_key(key), committed: move committed, repository: move repository }
+}
+
+priv fn note_name(mut known: std.SecureMap<str, Vec<str>>, name: str, source: str) {
+    let sources: Vec<str> = known.get_cloned_str(name) ?? []
+    if sources.len() == 2 { return }
+    sources.push(source.clone())
+    known.insert(name.clone(), sources)
+}
+
+/// What stays the same between the ways to write one page name: a wiki takes `Set Up` and `set-up`
+/// for one page, and the `.md` can be left out.
+priv fn name_key(path: str) -> str {
+    let end = if is_markdown(path) { path.len() - extension_of(path).len() - 1 } else { path.len() }
+    folded(path[0..end].clone()).replace(" ", "-")
+}
+
+/// The documents that `name` can mean, two at most: the one with this path, else those with this file name.
+priv fn Links.pages_named(links: Links, name: str) -> Vec<str> {
+    let key = name_key(name)
+    let path: str = if key.starts_with("/") { key[1..key.len()].clone() } else { key.clone() }
+    if path.is_empty() { return [] }
+    if links.paths.get_cloned_str(path) is .Some(sources) { return sources }
+    links.names.get_cloned_str(key) ?? []
+}
+
+/// The text and the page of `[[written]]`. Obsidian puts the page first, `[[page|text]]`, and GitHub
+/// wikis put it last, so a link that can be read both ways opens nothing. The name is looked up,
+/// never used as an address.
+pub fn Links.named(links: Links, source: str, page: str, written: str) -> (str, Target) {
+    let bar = std.text.find(written, "|") ?? written.len()
+    let left: str = written[0..bar].trim().clone()
+    let right: str = if bar < written.len() { written[bar + 1..written.len()].trim().clone() } else { "" }
+    let first: Vec<str> = if left.starts_with("#") && left.len() > 1 { [source.clone()] } else { links.pages_named(name_of(left)) }
+    let second = links.pages_named(name_of(right))
+    // A path is never the text of a link.
+    let clear = second.is_empty() || name_of(left).contains("/") || (second.len() == 1 && first.len() == 1 && first[0] == second[0])
+    if first.len() == 1 && clear { return (if right.is_empty() { left.clone() } else { right }, links.at_heading(page, first[0], left)) }
+    if first.is_empty() && second.len() == 1 { return (left, links.at_heading(page, second[0], right)) }
+    let reason: str = if first.len() == 1 && second.len() == 1 { "both sides of `|` name a page, `${first[0]}` and `${second[0]}`" }
+        else if first.len() == 2 { several_have(first) }
+        else if second.len() == 2 { several_have(second) }
+        else { "no page has this name" }
+    (written.clone(), .Refused { code: "page-unmatched", reason })
+}
+
+priv fn several_have(sources: Vec<str>) -> str { "several pages have this name, such as `${sources[0]}` and `${sources[1]}`" }
+
+priv fn name_of(target: str) -> str { target[0..std.text.find(target, "#") ?? target.len()].trim().clone() }
+
+/// The page `source` at the last heading that `target` writes, by its text or its anchor. Obsidian
+/// marks a paragraph with `^`, which no anchor of the site matches: that opens the top.
+priv fn Links.at_heading(links: Links, page: str, source: str, target: str) -> Target {
+    let .Some(output) = links.pages.get_cloned_str(source) else { return .Refused { code: "page-unmatched", reason: "`$source` is not on the site" } }
+    let parts = target.split("#")
+    let heading: str = if parts.len() > 1 { parts[parts.len() - 1].trim().clone() } else { "" }
+    let anchor: str = if heading.starts_with("^") { "" } else { slug(heading) }
+    let base = if output == page && !anchor.is_empty() { "" } else { hemadoc.content.relative_url(page, output) }
+    let href: str = if anchor.is_empty() { base } else { "$base#${hemadoc.content.encode_url_path(anchor)}" }
+    .Page { path: output, href, anchor }
 }
 
 /// The pinned GitHub URL of a repository path, or `None` without a repository or revision.

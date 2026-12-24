@@ -84,6 +84,9 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
         checks.push(hemadoc.content.Check { severity: .Info, code: "description-missing", page: "", message: "no introduction found for the landing page; set `description` in hemadoc.toml" })
     }
     if thorough {
+        for i in 0..chosen.len() {
+            for message in articles[i].unmatched { checks.push(hemadoc.content.Check { severity: .Info, code: "page-unmatched", page: page_id(chosen[i].output), message: message.clone() }) }
+        }
         check_paths_in_text(chosen, articles, links, key, mut checks)
         check_reach(chosen, articles, pages, home.page, key, mut checks)
         check_history(chosen, articles, pages, links, key, mut checks)?

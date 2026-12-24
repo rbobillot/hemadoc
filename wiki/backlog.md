@@ -22,3 +22,7 @@ checked: 7bd4d5f
 - Write an id once when an author puts `<a name="x">` above a heading with the same name.
 - Links inside links: `<a href="x">p [q](y) r</a>` writes one link inside another, and an autolink in bold text inside a link drops the bold and the link after it. Rare, and the tags stay balanced.
 - A page that `include` takes from a dot folder is missing on GitHub Pages, whose upload action leaves such names out. Images are published under `dot-` instead (`asset_path`). Pages would need the same for their Markdown copy, whose path is the source path in the contract.
+- Hide Obsidian comments (`%% … %%`), on the page and in its Markdown copy. In a public vault, 3,889 of 3,894 pages showed some.
+- Publish the image of `![[picture.png]]`, found by its name like a page.
+- Let `[text](Set-up)` open `Set-up.md`, as GitHub wikis do. The TypeScript and Gollum wikis have a few each, reported as `link-missing`.
+- Start the site at `Home.md` when there is no README and no `index.md`, as GitHub wikis do. Today the first page in path order is the start.

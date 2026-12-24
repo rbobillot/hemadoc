@@ -289,3 +289,23 @@ test "files below a dot name keep their source and get another place, for the th
     assert std.text.join([o.value.clone() for o in site.theme.options], " ") == "dot-github/logo.svg dot-github/site.css .github"
     assert site.pages[0].html.contains("src=\"dot-github/logo.svg\"")
 }
+
+test "a check tells which page names open nothing, and a build does not" {
+    let files: Vec<(str, str)> = [("README.md", "# Home\n\n[[Set Up#Go]] [[set-up#gone]] [[old]] [[old]] [[x|same]]\n"), ("docs/set-up.md", "# Set up\n\n## Go\n"), ("docs/a/same.md", "# S\n\n[[Home]] [[README|home]]\n"), ("docs/b/Same.md", "# T\n")]
+    let expected = "anchor-missing index `[[set-up#gone]]`: that page has no such heading"
+    let built = [ "${c.code} ${c.page} ${c.message}" for c in site_of(files, "description = \"d\"", [])?.checks]
+    assert std.text.join(built, "|") == expected
+    let extra = std.text.join(extra_checks(files)?, "|")
+    assert extra.contains("page-unmatched index `[[old]]`: no page has this name|page-unmatched index `[[x|same]]`: several pages have this name, such as `docs/a/same.md` and `docs/b/Same.md`|page-unmatched docs/a/same `[[Home]]`: no page has this name|")
+    // A name reaches a page like any other link.
+    assert !extra.contains("page-unlinked docs/set-up")
+}
+
+test "a name shared with a document that is not published opens nothing" {
+    let files: Vec<(str, str)> = [("README.md", "# Home\n\n[[plan]] [[secret]] [[docs/plan]]\n"), ("docs/plan.md", "# P\n"), ("team/Plan.md", "# Q\n"), ("team/secret.md", "# S\n")]
+    let site = site_of(files, "description = \"d\"", [])?
+    assert site.pages[0].html.contains("[[plan]] [[secret]] <a href=\"docs/plan.html\">docs/plan</a>")
+    let extra = std.text.join(extra_checks(files)?, "|")
+    assert extra.contains("`[[plan]]`: several pages have this name, such as `docs/plan.md` and `team/Plan.md`")
+    assert extra.contains("`[[secret]]`: `team/secret.md` is not on the site")
+}
