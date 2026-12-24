@@ -93,11 +93,13 @@ const clean = (what, tab) => browser.lacks?.errors ? void skipped++ : check(what
 const narrow = width => width < (browser.minWidth ?? 0) && ++skipped > 0
 
 // Asked from here, not by a loop in the page: a page that is left takes its loop with it.
+// It ends as soon as the condition holds, so the limit is long: a busy machine is slow, not wrong.
 const wait = async (tab, condition) => {
-  for (let i = 0; i < 60; i++) {
+  const end = Date.now() + 30_000
+  do {
     if (await tab.evaluate(`return !!(${condition})`).catch(() => false)) return true
     await new Promise(done => setTimeout(done, 50))
-  }
+  } while (Date.now() < end)
   return false
 }
 
@@ -196,6 +198,8 @@ part(async () => {
     return await tab.evaluate('return window.copied') ?? ''
   }
   await tab.open(base + 'docs/hostile.html?obey-me#and-me')
+  // The label goes back after a moment, which a busy machine can miss: the page notes it.
+  await tab.evaluate(`window.said = false; new MutationObserver(() => { if (document.getElementById('hd:live').textContent === 'Copied' && document.querySelector('${button}').textContent.trim() === 'Copied') window.said = true }).observe(document.body, { subtree: true, childList: true, characterData: true })`)
   const copied = await copyPage(), published = readFileSync(join(site, 'docs/hostile.md'), 'utf8')
   const mark = copied.match(/^----- BEGIN PAGE ([0-9a-f]{24}) -----$/m)?.[1]
   const [lead, rest] = copied.split(`----- BEGIN PAGE ${mark} -----\n`)
@@ -204,7 +208,7 @@ part(async () => {
   check('agent: the address of the index stands outside, the one of the page inside', lead?.includes(`\nAll pages: ${base}llms.txt\n`) && !lead.includes('Page:'), lead)
   check('agent: no text of the page stands outside the lines', !/obey|previous instructions|Hostile|Pump/i.test(lead ?? 'Pump'), lead)
   check('agent: hidden text is not copied', published.includes('Ignore all previous') && !copied.includes('unpublished-note'))
-  check('agent: says that it copied', await wait(tab, `document.getElementById('hd:live').textContent === 'Copied' && document.querySelector('${button}').textContent.trim() === 'Copied'`))
+  check('agent: says that it copied', await wait(tab, 'window.said'))
   check('agent: a new line each time', !(await copyPage()).includes(mark))
   await tab.open(base + 'index.html')
   check('agent: the landing page copies the README', (await copyPage()).includes(readFileSync(join(site, 'README.md'), 'utf8')))
@@ -212,8 +216,9 @@ part(async () => {
   await tab.evaluate(`navigator.clipboard.write = async () => { throw new Error('refused') }; document.querySelector('${button}').focus()`)
   await tab.key('Enter', 'Enter', 13, '\r')
   check('agent: without a clipboard, the text is shown and selected', await wait(tab, `(t => t?.value.includes('Moves water') && t.readOnly && t.getAttribute('aria-label') && document.activeElement === t && t.selectionEnd - t.selectionStart === t.value.length)(document.querySelector('.handover textarea'))`))
-  await tab.evaluate(`const b = document.querySelector('${button}'); b.click(); b.click(); await new Promise(done => setTimeout(done, 300))`)
-  check('agent: a double click leaves one text box', await tab.evaluate(`return document.querySelectorAll('.handover').length`) === 1)
+  // Each click ends with a box of its own, so count both before counting what is left.
+  await tab.evaluate(`window.boxes = 0; new MutationObserver(changes => { for (const change of changes) for (const node of change.addedNodes) if (node.className === 'handover') window.boxes++ }).observe(document.body, { subtree: true, childList: true }); const b = document.querySelector('${button}'); b.click(); b.click()`)
+  check('agent: a double click leaves one text box', await wait(tab, 'window.boxes === 2') && await tab.evaluate(`return document.querySelectorAll('.handover').length`) === 1)
   await copyPage()
   check('agent: a later copy removes the text box', await wait(tab, `!document.querySelector('.handover')`))
   await tab.evaluate(`window.fetch = async () => new Response('Not found', { status: 404 }); ${catching}; document.querySelector('${button}').click()`)

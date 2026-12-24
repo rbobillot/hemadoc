@@ -6,6 +6,9 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+// How long an answer or a page may take. A busy machine needs much more than an idle one.
+const patience = 60_000
+
 // Start a browser that prints the address of its remote control, and talk to it.
 async function connect(name, binary, args, env, path = '') {
   const child = spawn(binary, args, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } })
@@ -32,9 +35,7 @@ async function connect(name, binary, args, env, path = '') {
   }
   const call = (method, params = {}, sessionId) => new Promise((done, fail) => {
     // A page can wait for something that never comes. Say which call it was instead of hanging.
-    // Opening a tab checks nothing, and a busy CI machine can take long over it.
-    const seconds = method.startsWith('Target.') ? 60 : 15
-    const late = setTimeout(() => fail(new Error(`no answer in ${seconds} s: ${method} ${JSON.stringify(params).slice(0, 200)}`)), seconds * 1000)
+    const late = setTimeout(() => fail(new Error(`no answer in ${patience / 1000} s: ${method} ${JSON.stringify(params).slice(0, 200)}`)), patience)
     waiting.set(++last, { done: value => { clearTimeout(late); done(value) }, fail: error => { clearTimeout(late); fail(error) } })
     socket.send(JSON.stringify({ id: last, method, params, sessionId }))
   })
@@ -87,7 +88,7 @@ async function chromium() {
         send, evaluate, problems,
         async open(url, { settle = true } = {}) {
           const ready = new Promise((done, fail) => {
-            const late = setTimeout(() => fail(new Error(`did not load in 15 s: ${url}`)), 15_000)
+            const late = setTimeout(() => fail(new Error(`did not load in ${patience / 1000} s: ${url}`)), patience)
             loaded = () => { clearTimeout(late); done() }
           })
           await send('Page.navigate', { url })

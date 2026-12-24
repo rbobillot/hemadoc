@@ -41,7 +41,6 @@ dist/hemadoc serve --root ../some-repository                  # http://127.0.0.1
 **Next:**
 
 1. The agent (#23): the button that copies a page is built. How a built-in agent would reach a model is the maintainer's choice, asked on the issue.
-2. The site test can fail on a heavily loaded machine (#71).
-3. Compress or split the search index of large sites.
+2. Compress or split the search index of large sites.
 
 The rest is in the [backlog](backlog.md).
