@@ -162,6 +162,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
+      contents: read
       packages: write
     env:
       TAG: ${{ needs.release-please.outputs.tag }}
@@ -170,5 +171,15 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
       - run: docker buildx imagetools create -t "$IMAGE:$TAG" "$IMAGE:$TAG-amd64" "$IMAGE:$TAG-arm64"
+      # A rerun of an old release must not move `latest` back to it.
       - if: env.TAG != 'main'
-        run: docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:$TAG"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [ "$newest" = "v$TAG" ]; then
+            docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:$TAG"
+          else
+            echo "latest stays: the newest release is $newest, not v$TAG"
+          fi
