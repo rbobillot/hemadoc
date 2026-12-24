@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Random mixtures of the Markdown and HTML that interact badly. Every page must build, close each
-// tag it opens, and hold no script. The last builds keep `class` and `data-` attributes: no tag may
+// tag it opens, hold no script, and put no code block inside a link. The last builds keep `class` and `data-` attributes: no tag may
 // then write one twice, or a name of the site's own. Usage: scripts/test-fuzz.mjs BINARY [SEED]
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -13,7 +13,7 @@ const random = n => { state = (Math.imul(state, 1103515245) + 12345) >>> 0; retu
 const tags = ['h1', 'h2', 'div', 'b', 'a', 'details', 'summary', 'table', 'td', 'p', 'center', 'script', 'svg', 'pre']
 const open = () => { const t = tags[random(tags.length)]; return `<${t}${['', ' id="x"', ' name=y', ' align="center"', ' onclick=z', ' id="a" name="b"', ' class="code mine" CLASS=x', ' Data-Do=copy data-x="&#34;>"', " class='\"><script>' data-y='<hd-snippet'", ' data-"z=1 class="c&#111;de&#9;hd-h1"'][random(10)]}>` }
 const pieces = [open, open, open, () => `</${tags[random(tags.length)]}>`, () => `</${tags[random(tags.length)]}>`, () => '# ', () => '## ', () => '> ', () => '- ', () => '1. ',
-  () => '\n', () => '\n\n', () => '\n\n', () => 'word ', () => 'word ', () => '&amp;', () => '&#39;', () => '[^1]: x', () => '[l](#word)', () => '[', () => '](#word)', () => '*', () => '![i](x.svg)', () => '`', () => '```\n', () => '**', () => '| a | b |\n|---|---|\n', () => '    ', () => '\t', () => '<!--', () => '-->', () => 'é', () => '<']
+  () => '<a href="#word">', () => '<a href="#word">\n\n', () => '```\nls\n```\n', () => '\n', () => '\n\n', () => '\n\n', () => 'word ', () => 'word ', () => '&amp;', () => '&#39;', () => '[^1]: x', () => '[l](#word)', () => '[', () => '](#word)', () => '*', () => '![i](x.svg)', () => '`', () => '```\n', () => '**', () => '| a | b |\n|---|---|\n', () => '    ', () => '\t', () => '<!--', () => '-->', () => 'é', () => '<']
 const VOID = new Set(['br', 'hr', 'img', 'source', 'wbr', 'input'])
 /** The first problem in `html`, or nothing. */
 const problem = html => {
@@ -26,6 +26,7 @@ const problem = html => {
     if (name === 'b' && (names.some(n => n.startsWith('data-do')) || own.some(c => c === 'code' || c.startsWith('hd-')))) return `reserved in ${name}${attributes}`
     if (name === 'script' || name === 'svg' || /\son/.test(attributes.replace(/"[^"]*"/g, ''))) return `unsafe ${name}${attributes}`
     if (VOID.has(name)) continue
+    if (!end && name === 'hd-snippet' && stack.includes('a')) return 'a code block inside a link'
     if (!end) stack.push(name)
     else if (stack.pop() !== name) return `</${name}> closes nothing`
   }

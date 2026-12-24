@@ -23,6 +23,7 @@ It reads the repository the way a build does, and reports what the files can pro
 | `comment-unclosed` | warning | [An Obsidian comment](knowledge-base.md#obsidian-comments) has no end, so the rest of the page is left out |
 | `comment-unmatched` | info | A `%%` hides nothing, so what follows it is on the page. Or a comment ends at a `%%` in code, so its end may be missing. Or too many comments on the page hold code, and `%%` in its code counts as a comment too |
 | `attribute-reserved` | info | A class or `data-` name that `html.keep` asks for is one hemadoc [reserves](content-json.md#reserved-names), so it was left out |
+| `link-removed` | info | An `<a>` in HTML is still open at a code block, so it is no link: a code card holds only the source link that hemadoc checked |
 | `snippet-unlinked` | info | A code block has no source link, and why |
 | `file-unsearched` | info | A file was not compared with the snippets |
 | `description-missing` | info | The site has no introduction |

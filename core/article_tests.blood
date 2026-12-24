@@ -419,3 +419,64 @@ test "the report of reserved names stays short" {
     let a = render_article("<div class=\"$long $names\">t</div>\n", "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), ["class"], test_key())
     assert a.hints[0].message.len() < 700 && a.hints[0].message.contains("and more")
 }
+
+/// Whether a link is open where one of the code blocks stands.
+priv fn linked_code(out: str) -> bool {
+    let pieces = out.split("<hd-snippet")
+    for i in 0..pieces.len() - 1 {
+        let before = std.text.join(pieces[0..i + 1].to_vec(), "<hd-snippet")
+        if before.split("<a ").len() + before.split("<a>").len() - 2 != before.split("</a>").len() - 1 { return true }
+    }
+    false
+}
+
+test "no link of an author is around a code block" {
+    let code = "```\nls\n```"
+    for markdown in [
+        "<a href=\"https://x.io\">\n\n$code\n\n</a>\n"
+        "<a href=\"https://x.io\">\n\n    ls\n\n</a>\n"
+        "<a href=\"https://x.io\">\n\n$code\n"
+        "<a href=\"https://x.io\"><a href=\"https://y.io\">\n\n$code\n\n</a></a>\n\n$code\n"
+        "<details>\n<a href=\"https://x.io\">\n\n$code\n\n</a>\n</details>\n"
+        "<a href=\"https://x.io\"><details><div>\n\n$code\n\n</div></details></a>\n"
+        "<a href=\"https://x.io\">\n\n- one\n\n  $code\n\n</a>\n"
+        "- <a href=\"https://x.io\">\n\n  $code\n"
+        "<a href=\"https://x.io\">\n\n> ```\n> ls\n> ```\n\n</a>\n"
+        "<a href=\"https://x.io\">\n\n> [!NOTE]\n> ```\n> ls\n> ```\n"
+        "<a href=\"https://x.io\">\n\n1. > - $code\n"
+        "<table><tr><td><a href=\"https://x.io\">\n\n$code\n\n</a></td></tr></table>\n"
+        "[<a href=\"https://x.io\">](https://y.io)\n\n$code\n"
+    ] {
+        let out = html(markdown)
+        assert out.contains("<hd-snippet") && !linked_code(out)
+    }
+    // Every tag still closes, and the end tag of an unlinked one closes nothing.
+    assert html("<a href=\"https://x.io\">\n\n> ```\n> ls\n> ```\n\n</a>\n\nafter\n").ends_with("</hd-snippet>\n</blockquote>\n<p>after</p>")
+    assert html("<details>\n<a href=\"https://x.io\">\n\n$code\n\n</a>\n</details>\n").ends_with("</hd-snippet>\n\n</details>")
+}
+
+test "a link that reached a code block keeps its anchor" {
+    let out = html("<a id=\"top\" href=\"https://x.io\">\n\n```\nls\n```\n\n</a>\n\n[up](#top)\n")
+    assert out.starts_with("<span id=\"top\"></span>") && !out.contains("x.io") && out.contains("<a href=\"#top\">up</a>")
+}
+
+test "links around text and images stay as written" {
+    let code = "```\nls\n```"
+    assert html("<a href=\"https://x.io\">\n\n![i](img/x.png) t\n\n</a>\n\n$code\n").starts_with("<a href=\"https://x.io\">\n<p><img ")
+    assert html("<a href=\"https://x.io\"><img src=\"img/x.png\"></a>\n\n$code\n\n<a href=\"https://y.io\">t</a>\n").split("<a href=").len() == 3
+    assert html("[t](https://x.io)\n\n$code\n").starts_with("<p><a href=\"https://x.io\">t</a></p>")
+}
+
+test "a link taken back leaves nothing open" {
+    let a = article("<a href=\"https://x.io\">\n\n```\nls\n```\n\n</a>\n\n# Real title\n\nIntro text.\n")
+    assert a.title == "Real title" && a.description == "Intro text." && !a.html.contains("<h1")
+    let many = "<a href=\"https://x.io\">\n\n```\nls\n```\n\n</a>\n\n".repeat(64)
+    let out = html("$many<details><summary><a href=\"https://y.io\">s</a></summary></details>\n")
+    assert out.ends_with("<details><summary><a href=\"https://y.io\">s</a></summary></details>")
+}
+
+test "a link taken back is said, once on each page" {
+    let linked = "<a href=\"https://x.io\">\n\n```\nls\n```\n\n</a>\n"
+    assert article("# T\n\n$linked\n$linked").hints == [Problem { code: "link-removed", message: "docs/a.md:5: an `<a>` is still open at this code block, so it was taken out" }]
+    assert article("<a href=\"https://x.io\">t</a>\n\n```\nls\n```\n").hints.is_empty()
+}
