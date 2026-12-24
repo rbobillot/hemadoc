@@ -27,6 +27,8 @@ test "every key is read" {
         contains = "x"
         file = "a.rs"
         from = "fn a"
+        [content]
+        overlay = { "docs" = "build/docs", "packages/a" = "out" }
         [theme]
         preset = "plain"
         accent = "#123456"
@@ -35,6 +37,10 @@ test "every key is read" {
     assert c.title == "T" && c.repository == "o/r.x" && c.include[0] == "docs/**"
     assert c.navigation[0].pages[0] == "docs/a.md" && c.features[0].href == "docs/a.md"
     assert c.examples[0].from == "fn a" && c.examples[0].to == ""
+    assert c.overlay.len() == 2 && c.overlay[0].tracked == "docs" && c.overlay[0].generated == "build/docs"
+    assert generated_twin(c.overlay, "docs/a/b.md") == .Some("build/docs/a/b.md")
+    assert generated_twin(c.overlay, "packages/a/README.md") == .Some("out/README.md")
+    assert generated_twin(c.overlay, "docsx/a.md") == .None && generated_twin(c.overlay, "README.md") == .None
     assert c.theme.preset == "plain" && c.theme.options[1].value == "true"
 }
 
@@ -45,6 +51,21 @@ test "mistakes are named" {
     assert config_error("title = ").contains("line 1")
     for wrong in ["https://github.com/o/r", "o/r\\n::error::x", "o/..", "o"] { assert config_error("repository = \"$wrong\"").contains("owner/name") }
     assert config_error("[example]\npage = \"a\"").contains("[[example]]")
+}
+
+test "an overlay names folders inside the repository only" {
+    for wrong in ["", ".", "..", "/etc", "a/../..", "a//b", "a/", ".git", "a/.Git/b"] {
+        assert config_error("[content]\noverlay = { \"docs\" = \"$wrong\" }").contains("`content.overlay.\"docs\"`")
+        assert config_error("[content]\noverlay = { \"$wrong\" = \"out\" }").contains("`content.overlay.")
+    }
+    assert config_error("[content]\noverlay = { \"docs\" = 1 }").contains("must be text")
+    assert config_error("[content]\noverlay = \"build\"").contains("`content.overlay` must be a table")
+    assert config_error("content = 1").contains("must be a table")
+    assert config_error("[content]\noverlays = {}").contains("unknown key `content.overlays`")
+    for pair in [("docs", "docs/api"), ("docs/api", "docs")] {
+        assert config_error("[content]\noverlay = { \"${pair.0}\" = \"a\", \"${pair.1}\" = \"b\" }").contains("one folder holds the other")
+    }
+    assert !config_error("[content]\noverlay = { \"docs\" = \"a\", \"docs\" = \"b\" }").is_empty()
 }
 
 test "globs" {

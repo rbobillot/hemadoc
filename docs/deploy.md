@@ -49,6 +49,20 @@ To check pull requests without deploying, run the first two steps with `strict: 
 
 The upload action leaves out every file and folder whose name starts with a dot. So that images in `.github/` still show, hemadoc publishes them in `dot-github/`, and does the same for every image, `logo` or `css` with such a name in its path. A page that you `include` from such a folder keeps its path, so it is missing on GitHub Pages.
 
+### Generated Markdown
+
+With a [`[content]` overlay](configuration.md#generated-markdown), run your tool between the checkout and hemadoc, in the publishing job and in the check on pull requests:
+
+<!-- x-release-please-start-version -->
+```yaml
+      - uses: actions/checkout@v7
+      - run: ./scripts/run-examples build/docs   # your own tool
+      - uses: rbobillot/hemadoc@v0.5.0
+```
+<!-- x-release-please-end -->
+
+The tool runs with the rights of the job. On pull requests from strangers, give that job `contents: read` only and no secret.
+
 | Input | Default | Meaning |
 |---|---|---|
 | `root` | `.` | Directory of the checked-out repository |

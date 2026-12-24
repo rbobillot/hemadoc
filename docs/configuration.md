@@ -55,6 +55,23 @@ to = "} // main"            # the same, for the last line
 
 The build fails when one of these no longer holds.
 
+## Generated Markdown
+
+A tool of your own can write a second version of your Markdown, for example with the output of each example added, into a folder that git ignores. Name that folder, and hemadoc reads the pages from it:
+
+```toml
+[content]
+overlay = { "docs" = "build/docs" }  # docs/install.md is read from build/docs/install.md
+```
+
+- hemadoc never runs the tool. Run it before `build`, `check`, `content` or `serve`. A missing folder is an error.
+- Only a file with the same path as a tracked Markdown page is read. Other files in the folder are not published.
+- A page without a generated file keeps the tracked text, and the report says so with `generated-missing`. A generated file that is a symbolic link, too large or not UTF-8 stops the build.
+- The page keeps its address, and "View source" opens the tracked file. Links in the generated text count from the tracked file's folder, so they must name tracked files. Line numbers in the report and in `graph.json` count in the text that was read.
+- Both folders are inside the repository. Two tracked folders can't hold one another.
+
+[Deploy](deploy.md#generated-markdown) shows a workflow.
+
 ## Theme
 
 [Themes](themes.md) lists the presets and options.

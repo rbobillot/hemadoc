@@ -70,6 +70,22 @@ fn checkout_of(files: Vec<str>, git_dir: str) -> hemadoc.app.Checkout {
     hemadoc.app.Checkout { root: "/r", files: files.clone(), commit: "", missing: [], repo: git.Repo { root: "/r", git_dir: git_dir.clone(), common_dir: "/r/.git", prefix: "" } }
 }
 
+test "a generated file that appears or changes is a change" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/r/out")?
+        std.sys.Fs.write("/r/hemadoc.toml", std.bytes.of_str("[content]\noverlay = { \"docs\" = \"out\" }\n"))?
+        let checkout = checkout_of(["docs/a.md"], "/r/.git")
+        let before = hemadoc.app.stamp(checkout, "hemadoc.toml", "")
+        std.sys.Fs.write("/r/out/a.md", std.bytes.of_str("1"))?
+        let made = hemadoc.app.stamp(checkout, "hemadoc.toml", "")
+        assert made != before
+        std.sys.Fs.write("/r/out/a.md", std.bytes.of_str("22"))?
+        assert hemadoc.app.stamp(checkout, "hemadoc.toml", "") != made
+        std.sys.Fs.remove("/r/out/a.md")?
+        assert hemadoc.app.stamp(checkout, "hemadoc.toml", "") == before
+    }
+}
+
 test "a commit is a change even when the index stays the same" {
     provide { std.sys.MemFs } {
         // A linked worktree has its own HEAD, and its branch in the main repository.

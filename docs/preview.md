@@ -9,7 +9,7 @@ hemadoc serve              # http://127.0.0.1:4000/
 hemadoc serve --port 0     # any free port
 ```
 
-It builds the site, serves it to this machine, and watches the repository. Save a page, a quoted code file, the logo, the CSS or `hemadoc.toml`, and the open page reloads. `--root`, `--config`, `--repository` and `--revision` work as in a build. Ctrl+C stops it.
+It builds the site, serves it to this machine, and watches the repository. Save a page, a quoted code file, the logo, the CSS, `hemadoc.toml` or a [generated page](configuration.md#generated-markdown), and the open page reloads. `--root`, `--config`, `--repository` and `--revision` work as in a build. Ctrl+C stops it.
 
 - The build report is printed on each rebuild. When a build fails, the last good site stays and the error is printed.
 - Only files that git tracks are on the site. Run `git add` on a new page to see it.

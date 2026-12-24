@@ -30,6 +30,11 @@ pub service Source {
     fn missing() -> Vec<str> fails { SourceError };
     /// The whole file. Fails when it is larger than `limit` bytes or isn't a regular file now.
     fn read(path: str, limit: u64) -> Vec<u8> fails { SourceError };
+    /// Like `read`, for a file that need not be tracked: a generated twin of a tracked page.
+    /// `None` when nothing is at `path`.
+    fn read_generated(path: str, limit: u64) -> Option<Vec<u8>> fails { SourceError };
+    /// Fails unless `path` is a folder inside the repository.
+    fn folder(path: str) fails { SourceError };
     /// Whether `bytes`, just read from `path`, are the file's content at the pinned revision.
     /// Fails when the repository can't tell.
     fn is_pinned(path: str, bytes: [u8]) -> bool fails { SourceError };
@@ -50,6 +55,14 @@ pub layer Source.Memory(files: view Map<str, str>, edited: view Vec<str>, missin
         let .Some(text) = files.get_view(path) else { fail SourceError { path: path.clone(), reason: "no such file" } }
         if text.len() > limit { fail SourceError { path: path.clone(), reason: "larger than $limit bytes" } }
         std.bytes.of_str(text)
+    }
+    fn read_generated(path: str, limit: u64) -> Option<Vec<u8>> fails { SourceError } {
+        let .Some(text) = files.get_view(path) else { return .None }
+        if text.len() > limit { fail SourceError { path: path.clone(), reason: "larger than $limit bytes" } }
+        .Some(std.bytes.of_str(text))
+    }
+    fn folder(path: str) fails { SourceError } {
+        if !files.keys().any({ file => file.starts_with("$path/") }) { fail SourceError { path: path.clone(), reason: "is not a folder" } }
     }
     fn is_pinned(path: str, _bytes: [u8]) -> bool fails { SourceError } { !edited.contains(path) }
     fn history(_uses: Vec<CodeUse>) -> History fails { SourceError } { History { outdated: [], unchecked: [] } }

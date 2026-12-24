@@ -357,6 +357,70 @@ git -C "$repo" update-ref refs/heads/main "$parent" && printf 'a2\n' >"$repo/a.r
 "$hemadoc" check --root "$repo" >"$work/log" 2>&1 || die "$(cat "$work/log")"
 lacks "$work/log" code-changed && has "$work/log" 'the history is longer than one run reads'
 
+# A tool's output, ignored by git, stands in for the tracked Markdown it was made from.
+repo=$work/made
+git init -q -b main "$repo" && git -C "$repo" remote add origin https://github.com/owner/name.git
+mkdir -p "$repo/docs/deep" "$repo/build/docs/deep"
+printf 'build/\n' >"$repo/.gitignore"
+printf '# Made\n\nText.\n\n[install](docs/install.md)\n' >"$repo/README.md"
+printf '# Install\n\nAS-WRITTEN\n' >"$repo/docs/install.md"
+printf '# Deep\n\nDEEP-WRITTEN\n' >"$repo/docs/deep/more.md"
+printf '[content]\noverlay = { "docs" = "build/docs" }\n' >"$repo/hemadoc.toml"
+save made
+at=$(git -C "$repo" rev-parse HEAD)
+printf '# Install\n\nAS-GENERATED\n\n[more](deep/more.md)\n' >"$repo/build/docs/install.md"
+printf '# Stray\n\nSTRAY-TEXT\n' >"$repo/build/docs/stray.md" && printf 'STRAY-TEXT\n' >"$repo/build/docs/deep/stray.md"
+"$hemadoc" build --root "$repo" --out "$work/overlaid" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/overlaid/docs/install.html" "AS-GENERATED"
+has "$work/overlaid/docs/install.md" "AS-GENERATED"
+lacks "$work/overlaid/content.json" "AS-WRITTEN"
+has "$work/overlaid/content.json" "https://github.com/owner/name/blob/$at/docs/install.md"
+! grep -rqE "STRAY|stray" "$work/overlaid" || die "a generated file without a tracked page was published"; ok
+# A page the tool did not write keeps the tracked text, and the report says so.
+has "$work/log" 'warning[generated-missing] docs/deep/more: `build/docs/deep/more.md` is missing'
+has "$work/overlaid/docs/deep/more.html" "DEEP-WRITTEN"
+fails "with --strict" check --root "$repo" --strict
+has "$work/log" "generated-missing"
+"$hemadoc" content --root "$repo" >"$work/made.json" 2>/dev/null
+has "$work/made.json" "AS-GENERATED"
+# The files a build reads are never emptied with the old output.
+touch "$repo/build/.hemadoc"
+fails "holds \`build/docs/install.md\`" build --root "$repo" --out "$repo/build"
+unlink "$repo/build/.hemadoc"
+
+# A generated file that is there but refused is never replaced by the tracked one.
+echo "TOP-SECRET" >"$work/secret.md"
+refused() { fails "$1" build --root "$repo" --out "$work/no"; [ ! -e "$work/no" ] || die "a refused build wrote output"; ok; }
+mv "$repo/build/docs/install.md" "$work/kept.md"
+ln -s "$work/secret.md" "$repo/build/docs/install.md"
+refused '`build/docs/install.md`: not a regular file inside the repository'
+unlink "$repo/build/docs/install.md" && ln -s "$work/nowhere" "$repo/build/docs/install.md"
+refused '`build/docs/install.md`: not a regular file inside the repository'
+unlink "$repo/build/docs/install.md" && mkdir "$repo/build/docs/install.md"
+refused '`build/docs/install.md`: not a regular file inside the repository'
+rmdir "$repo/build/docs/install.md" && truncate -s 4000001 "$repo/build/docs/install.md"
+refused '`build/docs/install.md`: larger than 4000000 bytes'
+printf '# \351\n' >"$repo/build/docs/install.md"
+refused '`build/docs/install.md`: not UTF-8 text'
+mv "$work/kept.md" "$repo/build/docs/install.md"
+# Nor through a link in place of a folder, above the file or as the overlay folder itself.
+mv "$repo/build/docs/deep" "$work/deep" && mkdir "$work/empty" && ln -s "$work/empty" "$repo/build/docs/deep"
+refused '`build/docs/deep/more.md`: not a regular file inside the repository'
+unlink "$repo/build/docs/deep" && mv "$work/deep" "$repo/build/docs/deep"
+mv "$repo/build/docs" "$work/outdocs" && ln -s "$work/outdocs" "$repo/build/docs"
+refused '`content.overlay."docs"`: `build/docs` is not a folder inside the repository'
+unlink "$repo/build/docs" && mv "$work/outdocs" "$repo/build/docs"
+mv "$repo/build" "$work/outbuild" && ln -s "$work/outbuild" "$repo/build"
+refused '`build/docs` is not a folder inside the repository'
+unlink "$repo/build"
+# A missing folder means the tool did not run.
+refused '`build/docs` is not a folder inside the repository'
+mv "$work/outbuild" "$repo/build"
+for folder in .. ../made/build/docs "$repo/build/docs" .git/x build/.GIT ''; do
+  printf '[content]\noverlay = { "docs" = "%s" }\n' "$folder" >"$repo/hemadoc.toml"
+  refused '`content.overlay."docs"`: `'"$folder"'` must name a folder inside the repository'
+done
+
 fails "not in a readable git repository" build --root "$work/mine" --out "$work/no"
 cd / && rm -r -- "$work" </dev/null
 echo "ok: test-cli ($passed checks)"

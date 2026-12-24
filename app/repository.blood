@@ -167,6 +167,15 @@ pub layer hemadoc.core.Source.Git(checkout: view Checkout): hemadoc.core.Source 
         read_tracked(checkout.root, path, limit)?
     }
 
+    fn read_generated(path: str, limit: u64) -> Option<Vec<u8>> fails { hemadoc.core.SourceError } {
+        if is_absent(checkout.root, path) { return .None }
+        .Some(read_tracked(checkout.root, path, limit)?)
+    }
+
+    fn folder(path: str) fails { hemadoc.core.SourceError } {
+        if !is_folder(checkout.root, path) { fail hemadoc.core.SourceError { path: path.clone(), reason: "is not a folder inside the repository" } }
+    }
+
     fn is_pinned(path: str, bytes: [u8]) -> bool fails { hemadoc.core.SourceError } {
         if checkout.commit.is_empty() { return false }
         try {
@@ -180,6 +189,29 @@ pub layer hemadoc.core.Source.Git(checkout: view Checkout): hemadoc.core.Source 
             _ => fail hemadoc.core.SourceError { path: path.clone(), reason: "can't compare it with commit ${checkout.commit}: a git object is missing or damaged" }
         }
     }
+}
+
+/// Whether nothing is at `path`. A link or a file in place of one of its folders is something,
+/// which `read_tracked` then refuses.
+priv fn is_absent(root: str, path: str) -> bool needs { std.sys.Fs } {
+    let at: str = root.clone()
+    for part in path.split("/") {
+        at = "$at/$part"
+        try { if !(std.sys.Fs.stat(at)?.kind is .Dir) { return false } } catch {
+            std.sys.IoError { kind, .. } => return kind is .NotFound
+        }
+    }
+    false
+}
+
+/// Whether `path` is a folder of the repository, reached through folders only.
+priv fn is_folder(root: str, path: str) -> bool needs { std.sys.Fs } {
+    let at: str = root.clone()
+    for part in path.split("/") {
+        at = "$at/$part"
+        try { if !(std.sys.Fs.stat(at)?.kind is .Dir) { return false } } catch { std.sys.IoError { .. } => return false }
+    }
+    true
 }
 
 /// Read a repository file, refusing it when any part of its path is a symbolic link.
