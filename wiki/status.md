@@ -44,9 +44,9 @@ dist/hemadoc serve --root ../some-repository                  # http://127.0.0.1
 
 **Blocked:** one call, by auto mode, with the reason "Undermining Oversight". It would have committed and pushed a change without the full gate, and edited the links to own documents. It was not retried. The maintainer approved that work later, and it was done with the gate.
 
-**Next:** make a preset adaptable enough to replace a site written by hand, without a theme of your own.
+**Next:** make hemadoc adaptable enough to replace a site written by hand, with a preset where possible and a small theme where not.
 
-1. Give themes the parts of a page as data (#89).
+1. Give themes the parts of a page as data, so that a theme no longer takes the HTML apart (#89).
 2. Components, and scripts of the repository in a preset (#91). The scripts are published only with `--allow-scripts` or the matching action input. A short design goes to the maintainer first.
 3. Links for adapted examples, reused excerpts, and required sources (#90).
 4. Small leftovers of the menu (#95), and the browser tests (#15).
