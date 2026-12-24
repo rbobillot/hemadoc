@@ -1,0 +1,259 @@
+/// Obsidian hides the text between two `%%`, and its authors count on it. It is taken out of the
+/// Markdown before anything else reads it, so that no page, search text or copy can hold it.
+///
+/// A comment in the middle of a line ends on that line. One that starts a line runs to the next
+/// `%%`, over blank lines and Markdown. In code, `%%` is text: the parser says where blocks of code
+/// are, and backticks are paired here, because its inline events have no position.
+namespace hemadoc.core
+
+pub struct Uncommented {
+    /// The text, with the line ends of what was taken out, so lines keep their numbers.
+    pub page: str
+    /// The same with one line end at most for each comment.
+    pub copy: str
+    /// The line of a comment that never ends. What follows is taken out.
+    pub unclosed: Option<u64>
+    /// The first line with a `%%` that hides nothing.
+    pub lone: Option<u64>
+}
+
+@derive(Copy)
+priv enum Kind { Code, Html, Table, Text }
+@derive(Copy)
+priv struct Region { priv at: md.Span, priv kind: Kind }
+
+/// What a comment holds can change how the rest reads, so then the rest is parsed again. When that
+/// would read more than this many bytes, the rest is left out: showing a comment would be worse.
+const MAX_REREAD: u64 = 100_000_000
+
+pub fn without_comments(body: str) -> Uncommented {
+    if !body.contains("%%") { return Uncommented { page: body.clone(), copy: body.clone(), unclosed: .None, lone: .None } }
+    let found = Uncommented { page: "", copy: "", unclosed: .None, lone: .None }
+    let copy = std.bytes.Bytes.with_capacity(body.len())
+    let text: str = body.clone()
+    let from: u64 = 0
+    let read: u64 = 0
+    while read <= MAX_REREAD {
+        read += text.len()
+        let scan = Scan { page: std.bytes.Bytes.with_capacity(text.len()), kept: from, at: from, line_start: line_start(text, from) }
+        scan.page.push_str(text[0..from])
+        let again = scan_text(mut scan, mut copy, mut found, text)
+        from = scan.page.len()
+        if again { scan.page.push_str(text[scan.kept..text.len()]) }
+        text = text_of(scan.page)
+        if !again {
+            found.page = text
+            found.copy = text_of(copy)
+            return found
+        }
+    }
+    found.page = text[0..from].clone()
+    found.copy = text_of(copy)
+    found.unclosed = .Some(1 + newlines(text, 0, from))
+    found
+}
+
+priv struct Scan {
+    priv page: std.bytes.Bytes
+    /// Text before this is written, or taken out.
+    priv kept: u64
+    priv at: u64
+    priv line_start: u64
+}
+
+priv fn write_to(mut scan: Scan, mut copy: std.bytes.Bytes, text: str, to: u64) {
+    if to <= scan.kept { return }
+    scan.page.push_str(text[scan.kept..to])
+    copy.push_str(text[scan.kept..to])
+    scan.kept = to
+}
+
+priv fn move_to(mut scan: Scan, bytes: [u8], to: u64) {
+    if std.bytes.rfind_byte(bytes[scan.at..to], '\n') is .Some(last) { scan.line_start = scan.at + last + 1 }
+    scan.at = to
+}
+
+/// Take the comments out of `text` from `scan.at` on. True when the rest must be parsed again.
+priv fn scan_text(mut scan: Scan, mut copy: std.bytes.Bytes, mut found: Uncommented, text: str) -> bool {
+    let bytes: [u8] = text
+    let regions = regions_of(text)
+    let r: u64 = 0
+    // Code between `i` and `limit` can't go past it: the end of the block, or of the row of a table.
+    let limit: u64 = scan.at
+    // The last run of each number of backticks before `limit`, and whether an end tag is missing.
+    let runs: Map<u64, u64> = Map.new()
+    let counted = false
+    let no_code = false
+    let no_pre = false
+    // The end of the line and of the paragraph that `scan.at` is in, once known.
+    let line_end: u64 = 0
+    let paragraph_end: u64 = 0
+    while scan.at < bytes.len {
+        let i = scan.at
+        let c = bytes[i]
+        if c == '\n' { scan.line_start = i + 1 }
+        if c != '%' && c != '`' && c != '<' && c != '\\' { scan.at += 1; continue }
+        while r < regions.len() && regions[r].at.end <= i { r += 1 }
+        let inside = r < regions.len() && regions[r].at.start <= i
+        if inside && regions[r].kind is .Code { move_to(mut scan, bytes, regions[r].at.end); continue }
+        if i >= limit {
+            limit = std.bytes.find_byte(bytes, i, bytes.len, '\n')
+            if inside && !(regions[r].kind is .Table) { limit = regions[r].at.end }
+            if !inside && r < regions.len() && regions[r].at.start < limit { limit = regions[r].at.start }
+            counted = false
+            no_code = false
+            no_pre = false
+        }
+        if c == '\\' { scan.at += if i + 1 < bytes.len && bytes[i + 1] != '\n' { 2 } else { 1 }; continue }
+        if c == '`' {
+            let end = past_run(bytes, i)
+            scan.at = end
+            if inside && regions[r].kind is .Html { continue }
+            if !counted { note_runs(mut runs, bytes, i, limit); counted = true }
+            if (runs.get(end - i) ?? 0) > i { move_to(mut scan, bytes, after_run(bytes, end, limit, end - i)) }
+            continue
+        }
+        if c == '<' {
+            scan.at += 1
+            if !no_code && opens(bytes, i, limit, "code") {
+                if after_end_tag(bytes, i + 5, limit, "code") is .Some(end) { move_to(mut scan, bytes, end) } else { no_code = true }
+            } else if !no_pre && opens(bytes, i, limit, "pre") {
+                if after_end_tag(bytes, i + 4, limit, "pre") is .Some(end) { move_to(mut scan, bytes, end) } else { no_pre = true }
+            }
+            continue
+        }
+        if !has_at(bytes, i, "%%") { scan.at += 1; continue }
+        let starts_line = after_marks(bytes, scan.line_start, i) == i
+        let starts_block = starts_line && skip_white(bytes, scan.line_start) == i
+        // In a quote or a list, a comment without an end is more likely text, so it ends with its paragraph.
+        if line_end <= i { line_end = std.bytes.find_byte(bytes, i, bytes.len, '\n') }
+        if starts_line && paragraph_end <= i { paragraph_end = next_blank_line(bytes, i) }
+        let stop = if starts_block { bytes.len } else if starts_line { paragraph_end } else { line_end }
+        let close = next_mark(bytes, i + 2, stop)
+        if close == stop && !starts_block {
+            if found.lone.is_none() { found.lone = .Some(1 + std.bytes.count_byte(scan.page.view_of(), '\n') + newlines(text, scan.kept, i)) }
+            scan.at += 2
+            continue
+        }
+        write_to(mut scan, mut copy, text, i)
+        if close == stop {
+            found.unclosed = .Some(1 + std.bytes.count_byte(scan.page.view_of(), '\n'))
+            return false
+        }
+        let inner = newlines(text, i, close)
+        for _n in 0..inner { scan.page.push_byte('\n') }
+        if inner > 0 { copy.push_byte('\n') }
+        move_to(mut scan, bytes, close + 2)
+        scan.kept = close + 2
+        if inner > 0 && cuts_code(regions, r, close) || starts_line && uncovers_code(bytes, close + 2, if inside { regions[r].at.end } else { 0 }) { return true }
+    }
+    write_to(mut scan, mut copy, text, bytes.len)
+    false
+}
+
+/// The next `%%` that no backslash escapes, or `stop`.
+priv fn next_mark(bytes: [u8], from: u64, stop: u64) -> u64 {
+    let i = from
+    while i + 1 < stop {
+        i = std.bytes.find(bytes, i, stop, b"%%")
+        if i == stop || !is_escaped(bytes, i) { return i }
+        i += 1
+    }
+    stop
+}
+
+priv fn next_blank_line(bytes: [u8], from: u64) -> u64 {
+    let end = std.bytes.find_byte(bytes, from, bytes.len, '\n')
+    while end < bytes.len {
+        let next = std.bytes.find_byte(bytes, end + 1, bytes.len, '\n')
+        if skip_white(bytes, end + 1) >= next { return end }
+        end = next
+    }
+    end
+}
+
+/// Past spaces, tabs and carriage returns.
+priv fn skip_white(bytes: [u8], from: u64) -> u64 {
+    let i = from
+    while i < bytes.len && (bytes[i] == ' ' || bytes[i] == '\t' || bytes[i] == '\r') { i += 1 }
+    i
+}
+
+/// Whether what the parser took for code or HTML begins in a comment and goes on after it.
+priv fn cuts_code(regions: Vec<Region>, first: u64, to: u64) -> bool {
+    for i in first..regions.len() {
+        if regions[i].at.start >= to { return false }
+        if regions[i].at.end > to { return regions[i].kind is .Code | .Html }
+    }
+    false
+}
+
+/// Whether the text after a comment that started its line can now start code or HTML: what is left
+/// of the line, or the next one when it was in the same `block` and a blank line now parts them.
+priv fn uncovers_code(bytes: [u8], from: u64, block: u64) -> bool {
+    let i = skip_white(bytes, from)
+    if i >= bytes.len { return false }
+    if bytes[i] == '\n' { return i + 1 < block && (bytes[i + 1] == ' ' || bytes[i + 1] == '\t') }
+    bytes[i] == '`' || bytes[i] == '~' || bytes[i] == '<' || i >= from + 4 || (i > from && bytes[from] == '\t')
+}
+
+priv fn past_run(bytes: [u8], from: u64) -> u64 {
+    let i = from
+    while i < bytes.len && bytes[i] == '`' { i += 1 }
+    i
+}
+
+priv fn note_runs(mut runs: Map<u64, u64>, bytes: [u8], from: u64, to: u64) {
+    runs.clear()
+    let i = std.bytes.find_byte(bytes, from, to, '`')
+    while i < to {
+        let end = past_run(bytes, i)
+        runs.insert(end - i, i)
+        i = if end < to { std.bytes.find_byte(bytes, end, to, '`') } else { to }
+    }
+}
+
+/// Past the next run of `count` backticks, which must exist.
+priv fn after_run(bytes: [u8], from: u64, to: u64, count: u64) -> u64 {
+    let i = std.bytes.find_byte(bytes, from, to, '`')
+    while i < to {
+        let end = past_run(bytes, i)
+        if end - i == count { return end }
+        i = if end < to { std.bytes.find_byte(bytes, end, to, '`') } else { to }
+    }
+    from
+}
+
+/// Whether the tag `<name` starts at `at`.
+priv fn opens(bytes: [u8], at: u64, limit: u64, name: str) -> bool {
+    let end = at + 1 + name.len()
+    end < limit && std.bytes.eq_ignore_ascii_case(bytes, at + 1, end, name) && (bytes[end] <= ' ' || bytes[end] == '>')
+}
+
+priv fn after_end_tag(bytes: [u8], from: u64, limit: u64, name: str) -> Option<u64> {
+    let i = std.bytes.find(bytes, from, limit, b"</")
+    while i < limit {
+        let end = i + 2 + name.len()
+        if end < limit && std.bytes.eq_ignore_ascii_case(bytes, i + 2, end, name) { return .Some(after_byte(bytes, end, '>')) }
+        i = std.bytes.find(bytes, i + 2, limit, b"</")
+    }
+    .None
+}
+
+priv fn regions_of(text: str) -> Vec<Region> {
+    let out: Vec<Region> = []
+    md.parse_events(text, .Gfm) { batch, _inlines =>
+        for i in 0..batch.events.len {
+            let at = batch.sources[i]
+            match batch.events[i] {
+                .Code { .. } => out.push(Region { at, kind: .Code })
+                .Raw { .. } => out.push(Region { at, kind: .Html })
+                .Table { .. } => out.push(Region { at, kind: .Table })
+                .Para { .. } | .Heading { .. } => out.push(Region { at, kind: .Text })
+                _ => ()
+            }
+        }
+    }
+    out.sort_by { a, b => a.at.start.cmp(b.at.start) }
+    out
+}

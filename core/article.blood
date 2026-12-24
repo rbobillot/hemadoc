@@ -32,6 +32,8 @@ pub struct Article {
     /// Repository paths of the images the article shows.
     pub images: Vec<str>
     pub problems: Vec<Problem>
+    /// What may be a mistake but took nothing from the page.
+    pub hints: Vec<Problem>
     /// Text in double brackets that opens no page, and why, each once.
     pub unmatched: Vec<str>
     /// The ids authors gave to raw HTML elements.
@@ -122,7 +124,8 @@ priv struct Writer {
 /// Render `markdown`, the text of the repository file `source`, for the output path `page`.
 pub fn render_article(markdown: str, source: str, page: str, links: Links, key: std.crypto.SipKey) -> Article {
     let front = front_matter(markdown)
-    let (body, _) = keep_footnotes(markdown[front.body..markdown.len()].clone())
+    let open = without_comments(markdown[front.body..markdown.len()].clone())
+    let (body, _) = keep_footnotes(open.page)
     let w = Writer {
         source: source.clone(), page: page.clone()
         out: std.bytes.Bytes.with_capacity(body.len() * 2), text: std.bytes.Bytes.new()
@@ -135,10 +138,14 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, key: 
     let lines = LineCounter { at: 0, line: 1 + newlines(markdown, 0, front.body) }
     md.parse_events(body, .Gfm) { batch, inlines => write_batch(mut w, batch, mut inlines, links, body, mut lines) }
     close_all(mut w)
+    let above = newlines(markdown, 0, front.body)
+    if open.unclosed is .Some(line) { w.problems.push(Problem { code: "comment-unclosed", message: "$source:${above + line}: `%%` is not closed, so the rest of the page is left out" }) }
+    let hints: Vec<Problem> = []
+    if open.lone is .Some(line) { hints.push(Problem { code: "comment-unmatched", message: "$source:${above + line}: a lone `%%` hides nothing: what follows it is on the page" }) }
     Article {
         title: w.title.clone(), description: w.description.clone(), html: text_of(w.out)
         headings: w.headings.clone(), fences: w.fences.clone(), text: squeeze(text_of(w.text))
-        images: w.images.clone(), problems: w.problems.clone(), unmatched: [text.clone() for text in w.unmatched.keys()]
+        images: w.images.clone(), hints, problems: w.problems.clone(), unmatched: [text.clone() for text in w.unmatched.keys()]
         ids: w.ids.clone(), jumps: w.jumps.clone(), codes: w.codes.clone(), files: w.files.clone()
         heading_lines: w.heading_lines.clone(), fence_sections: w.fence_sections.clone()
         paths: front.paths.clone(), paths_line: front.paths_line

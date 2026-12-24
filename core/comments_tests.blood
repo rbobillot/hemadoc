@@ -1,0 +1,95 @@
+namespace hemadoc.core
+
+priv fn page_of(body: str) -> str { without_comments(body).page }
+
+test "Obsidian comments are left out" {
+    assert page_of("a %% secret %% b") == "a  b"
+    assert page_of("# T %% secret %%\n\n- x %%secret%%\n- **b %%secret%%**\n") == "# T \n\n- x \n- **b **\n"
+    assert page_of("%%secret%% _italic_") == " _italic_"
+    assert page_of("%%%%a") == "a"
+    // A block runs over blank lines and Markdown. Its lines stay, so the report counts right.
+    let block = without_comments("A\n\n%%\n# secret\n\n- secret\n%%\n\nB")
+    assert block.page == "A\n\n\n\n\n\n\n\nB" && block.copy == "A\n\n\n\n\nB"
+    assert block.unclosed.is_none() && block.lone.is_none()
+    assert page_of("> %%\n> secret\n> %%\n\nB") == "> \n\n\n\nB"
+    assert page_of("|a %% x | y %%|b|\n|-|-|\n") == "|a |b|\n|-|-|\n"
+    assert page_of("<div>%% secret %%</div>") == "<div></div>"
+}
+
+test "percent signs in code are not comments" {
+    for text in [
+        "```\n%% a %%\n```\n", "~~~mermaid\n%% a\n%% b\n~~~\n", "    %%bash\n    ls %% x %%\n", "- a\n\n  ```\n  %% a %%\n  ```\n", "> ```\n> %% a\n> ```\n"
+        "`%% a %%`", "``%% ` a %%``", "x `a\n%% b %%` c", "|`%% a %%`|\n|-|\n", "<pre>\n%% a %%\n</pre>\n", "x <code>%% a %%</code> y"
+        "\\%% a \\%%", "\\%\\% a \\%\\%", "100% %a% % %", "\\`%\\`"
+    ] {
+        let found = without_comments(text)
+        assert found.page == text && found.copy == text
+        assert found.unclosed.is_none() && found.lone.is_none()
+    }
+    // Taking a comment out can turn what follows into code.
+    assert page_of("%%a%%```\nx\n```\n\nb %% secret %%") == "```\nx\n```\n\nb "
+    assert page_of("%%a%%\n    %%b\n") == "\n    %%b\n"
+    assert page_of("- a\n    %% secret %%\n    - b %% secret %%\n") == "- a\n    \n    - b \n"
+    // A backtick that closes nothing protects nothing, and code ends with its block.
+    assert page_of("a ` b %% secret %%") == "a ` b "
+    assert page_of("# a `\ntext %% secret %% `") == "# a `\ntext  `"
+    assert page_of("- a `\n- b %% secret %% `") == "- a `\n- b  `"
+    assert page_of("|`|\n|-|\n|%% secret %% `|") == "|`|\n|-|\n| `|"
+    assert page_of("\\`%% secret %%`") == "\\``"
+    assert page_of("<div>`%% secret %%`</div>") == "<div>``</div>"
+    assert page_of("<code>%% secret %%") == "<code>"
+}
+
+test "code inside a comment does not hide what follows it" {
+    let text = "%%\n```\nsecret\n%%\n\nA %% secret %%\n\n```\n%% code %%\n```\n"
+    assert page_of(text) == "\n\n\n\n\nA \n\n```\n%% code %%\n```\n"
+    assert page_of("%%\n\n    secret %% a %% secret %%\n") == "\n\n a \n"
+    assert page_of("%%\n<!--\n%%\n\n```\n%% code %%\n```\n") == "\n\n\n\n```\n%% code %%\n```\n"
+}
+
+test "a comment that is not closed is never silent" {
+    // As in Obsidian, the rest of the page is hidden.
+    let open = without_comments("A\n\n%% secret\n\nB `code`\n")
+    assert open.page == "A\n\n" && open.copy == "A\n\n"
+    assert open.unclosed == Option.Some(3)
+    // In the middle of a line it is text: a comment there ends on its line.
+    let lone = without_comments("a\nb %% c\n\nd %% e\n- %% f\n")
+    assert lone.page == "a\nb %% c\n\nd %% e\n- %% f\n"
+    assert lone.lone == Option.Some(2) && lone.unclosed.is_none()
+    let a = article("---\ntitle: T\n---\nA\n\n%% secret\n")
+    assert a.problems.len() == 1 && a.problems[0].code == "comment-unclosed"
+    assert a.problems[0].message == "docs/a.md:6: `%%` is not closed, so the rest of the page is left out"
+    let b = article("a %% b\n")
+    assert b.problems.is_empty() && b.hints.len() == 1 && b.hints[0].code == "comment-unmatched"
+    assert b.hints[0].message == "docs/a.md:1: a lone `%%` hides nothing: what follows it is on the page"
+}
+
+test "a comment reaches no output" {
+    let text = "---\ntitle: T\n---\n# H %% secret %%\n\n%% secret %%\n\nIntro %% [[secret]] [x](secret.md) ![s](img/x.png) `secret` %% end.\n\n## S %%secret%%\n\n%%\n```\nsecret\n```\n%%\n\n```sh\nls\n```\n"
+    let a = article(text)
+    assert !a.html.contains("secret") && !a.text.contains("secret") && a.description == "Intro end."
+    assert a.headings[1].id == "s" && a.fences.len() == 1 && a.fences[0].line == 18
+    assert a.jumps.is_empty() && a.files.is_empty() && a.images.is_empty() && a.codes.is_empty() && a.unmatched.is_empty() && a.problems.is_empty()
+    assert !published_markdown(text).contains("secret")
+    assert published_markdown("`%% a %%` b %% secret %%") == "`%% a %%` b "
+}
+
+test "many comments and backticks take linear time" {
+    let many: Vec<str> = ["%% a %% ", "x %%\n", "` `` ", "<code>", "\\%% ", "<code>%% ", "- %%\n", "%% `\n"]
+    for piece in many {
+        let text: str = ""
+        for _i in 0..50_000 { text.push(piece) }
+        assert without_comments(text).page.len() <= text.len()
+    }
+    // Each of these makes the parser read the rest again, up to a limit. Then nothing more is shown.
+    let cuts: str = ""
+    for _i in 0..20_000 { cuts.push("%%\n```\n%%\n\n") }
+    let cut = without_comments("$cuts secret")
+    assert !cut.page.contains("secret") && cut.unclosed.is_some()
+    let runs: str = ""
+    for n in 1..1_500 {
+        for _i in 0..n { runs.push("`") }
+        runs.push(" ")
+    }
+    assert page_of("$runs %% secret %%").ends_with(" ")
+}

@@ -42,9 +42,9 @@ Say which of those notes are on the list, and ask the user:
 - **Publish it:** nothing to do for what is on the list. To add notes that are not on it, set `include`. It replaces the default pages, so name all you keep: `include = ["README.md", "docs/**", "wiki/**"]`, plus the other pages of the list.
 - **Keep it private:** add it to `exclude`, for example `exclude = ["wiki/**", "AGENTS.md"]`.
 
-The site also holds the Markdown of each page and `graph.json`, which names the files the pages write about. Front matter, HTML comments and unused link definitions are left out of that Markdown; the rest of the file is there as written.
+The site also holds the Markdown of each page and `graph.json`, which names the files the pages write about. Front matter, HTML comments, Obsidian comments (`%% … %%`) and unused link definitions are left out of that Markdown; the rest of the file is there as written.
 
-If they publish an Obsidian vault, search it for `%%` first: Obsidian hides those comments, and the site shows them. Tell the user which pages have some. What else differs: [use a knowledge base](https://github.com/rbobillot/hemadoc/blob/main/docs/knowledge-base.md).
+What is left out is still in the repository, so a public repository shows it. What else differs from Obsidian or a GitHub wiki: [use a knowledge base](https://github.com/rbobillot/hemadoc/blob/main/docs/knowledge-base.md).
 
 Do not decide this yourself. Without configuration, only READMEs, `docs/` and a few root files become pages, but a README inside a notes folder is one of them.
 
@@ -101,6 +101,7 @@ It reports and writes nothing. `--strict` makes it fail on a `warning`; other li
   - "no tracked file holds these lines": compare with the code. If the docs are out of date, correct the snippet.
   - "several places hold these lines": quote more lines.
   - "differs from revision": the file is not committed.
+- `comment-unclosed`: the page ends at a `%%` that is not closed. Ask where the comment should end; if it is no comment, put the signs in inline code. `comment-unmatched`: check that the text after that `%%` is meant to be public.
 - `page-unmatched`: a `[[page]]` link opens nothing, or its page lacks the heading: then correct the heading. If several pages have the name, ask which one is meant, then write its path. Lists and shell tests in double brackets are not links: put them in inline code.
 - `path-missing` is often a generated file or an example, and `page-unlinked` can be fine for a page the sidebar lists. Change them only when something is wrong.
 

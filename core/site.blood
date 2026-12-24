@@ -60,6 +60,9 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
         for problem in articles[i].problems {
             checks.push(hemadoc.content.Check { severity: .Warning, code: problem.code.clone(), page: id.clone(), message: problem.message.clone() })
         }
+        for hint in articles[i].hints {
+            checks.push(hemadoc.content.Check { severity: .Info, code: hint.code.clone(), page: id.clone(), message: hint.message.clone() })
+        }
         for image in articles[i].images { images.insert(image.clone(), ()) }
         for n in 0..snippets[i].len() {
             if snippets[i][n].reason.is_empty() { continue }
