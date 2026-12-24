@@ -50,7 +50,8 @@ pub struct Article {
 }
 
 /// A link to a page, checked once every page is read. An empty `anchor` is its top.
-pub struct Jump { pub page: str, pub anchor: str, pub written: str, pub line: u64, pub section: str }
+/// `named` marks a `[[page]]`.
+pub struct Jump { pub page: str, pub anchor: str, pub written: str, pub line: u64, pub section: str, pub named: bool = false }
 
 /// Something a page writes, and where: the line its block starts on, and the id of the section,
 /// which is empty before the first one.
@@ -90,6 +91,10 @@ priv struct Writer {
     priv unmatched: std.OrderedMap<str, ()>
     /// Text not written yet: the parser can cut `[[page]]` into pieces.
     priv run: std.bytes.Bytes
+    /// Whether the text being read escapes a bracket.
+    priv escaped: bool
+    /// How many of `open` hold text in which `[[page]]` is no link.
+    priv literal: u64
     priv ids: Vec<str>
     /// The same ids, to look one up.
     priv written: std.SecureMap<str, ()>
@@ -123,7 +128,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, key: 
         out: std.bytes.Bytes.with_capacity(body.len() * 2), text: std.bytes.Bytes.new()
         open: [], raw_depth: 0, slugs: std.SecureMap.with_key(key)
         title: front.title.clone(), title_from: .None, titled: false, sections: false, description: front.description.clone()
-        headings: [], fences: [], images: [], problems: [], unmatched: std.OrderedMap.new(), run: std.bytes.Bytes.new(), ids: [], written: std.SecureMap.with_key(key), jumps: [], codes: []
+        headings: [], fences: [], images: [], problems: [], unmatched: std.OrderedMap.new(), run: std.bytes.Bytes.new(), escaped: false, literal: 0, ids: [], written: std.SecureMap.with_key(key), jumps: [], codes: []
         files: [], heading_lines: [], fence_sections: [], line: 0, section: ""
         image_depth: 0, image_src: .None, image_title: "", alt: std.bytes.Bytes.new(), link_open: false, link_at: 0, emphases: []
     }
@@ -279,7 +284,14 @@ priv fn open_tag(mut w: Writer, tag: str, attributes: str) {
     w.out.push_str(tag)
     w.out.push_str(attributes)
     w.out.push_byte('>')
-    w.open.push(Open { tag: tag.clone(), raw: false })
+    push_open(mut w, Open { tag: tag.clone(), raw: false })
+}
+
+const LITERAL_TAGS: str = " a code pre "
+
+priv fn push_open(mut w: Writer, move element: Open) {
+    if listed(LITERAL_TAGS, element.tag) { w.literal += 1 }
+    w.open.push(element)
 }
 
 priv fn close_top(mut w: Writer) {
@@ -292,6 +304,7 @@ priv fn close_top(mut w: Writer) {
     }
     w.out.push_str("</${w.open[last].tag}>")
     if w.open[last].raw { w.raw_depth -= 1 }
+    if listed(LITERAL_TAGS, w.open[last].tag) { w.literal -= 1 }
     w.open.truncate(last)
 }
 
@@ -514,9 +527,13 @@ priv fn plain_text(mut inl: md.Inlines, links: Links, source: str, page: str, co
     let out = std.bytes.Bytes.new()
     let run = std.bytes.Bytes.new()
     let images: u64 = 0
+    let in_link = false
+    let escaped = escapes_bracket(content)
     inl.parse(content) { ev =>
-        if !(ev is .Text { .. }) { put_labels(mut out, mut run, links, source, page) }
+        if !(ev is .Text { .. }) { put_labels(mut out, mut run, links, source, page, in_link || escaped) }
         match ev {
+            .Link { .. } => in_link = true
+            .EndLink => in_link = false
             .Text { text } => if images == 0 { run.push_bytes(text) }
             .Code { text } => if images == 0 { out.push_bytes(text) }
             .Autolink { text, .. } => out.push_bytes(text)
@@ -526,13 +543,13 @@ priv fn plain_text(mut inl: md.Inlines, links: Links, source: str, page: str, co
             _ => ()
         }
     }
-    put_labels(mut out, mut run, links, source, page)
+    put_labels(mut out, mut run, links, source, page, escaped)
     squeeze(text_of(out))
 }
 
-priv fn put_labels(mut out: std.bytes.Bytes, mut run: std.bytes.Bytes, links: Links, source: str, page: str) {
+priv fn put_labels(mut out: std.bytes.Bytes, mut run: std.bytes.Bytes, links: Links, source: str, page: str, literal: bool) {
     if run.len() == 0 { return }
-    for piece in pieces_of(text_of(run), links, source, page) { out.push_str(piece.text) }
+    for piece in pieces_of(text_of(run), links, source, page, literal) { out.push_str(piece.text) }
     run.clear()
 }
 
@@ -601,6 +618,7 @@ priv fn table(mut w: Writer, mut inl: md.Inlines, links: Links, text: [u8], colu
 
 priv fn cell(mut w: Writer, mut inl: md.Inlines, links: Links, tag: str, align: md.Align, content: [u8]) {
     open_tag(mut w, tag, cell_attributes(align))
+    w.escaped = escapes_bracket(content)
     inl.parse_cell(content) { ev => inline_event(mut w, links, ev) }
     write_run(mut w, links)
     close_tag(mut w, tag)
@@ -610,15 +628,26 @@ priv fn cell(mut w: Writer, mut inl: md.Inlines, links: Links, tag: str, align: 
 // ---- Inlines --------------------------------------------------------------------------------------
 
 priv fn inline_into(mut w: Writer, mut inl: md.Inlines, links: Links, content: [u8]) {
+    w.escaped = escapes_bracket(content)
     inl.parse(content) { ev => inline_event(mut w, links, ev) }
     write_run(mut w, links)
+}
+
+/// Whether `content` escapes a bracket. The parser decodes that before it hands the text over, so
+/// which bracket it was is lost: then no name in `content` is a link.
+priv fn escapes_bracket(content: [u8]) -> bool {
+    let forms: Vec<str> = ["\\[", "\\]", "&#91;", "&#x5b;", "&#x5B;", "&#X5b;", "&#X5B;", "&lbrack;", "&lsqb;"]
+    for form in forms {
+        if std.bytes.find(content, 0, content.len, form) < content.len { return true }
+    }
+    false
 }
 
 /// Text as written, or a `[[page]]` with the text it shows and where it leads.
 priv struct Piece { priv text: str, priv target: Option<Target> = .None, priv written: str = "" }
 
 /// Cut `run` at its `[[page]]` links. Each byte is looked at a fixed number of times.
-priv fn pieces_of(run: str, links: Links, source: str, page: str) -> Vec<Piece> {
+priv fn pieces_of(run: str, links: Links, source: str, page: str, escaped: bool) -> Vec<Piece> {
     let pieces: Vec<Piece> = []
     let at: u64 = 0
     while (try std.text.find_from(run, "[[", at)).ok() is .Some(first) {
@@ -629,7 +658,8 @@ priv fn pieces_of(run: str, links: Links, source: str, page: str) -> Vec<Piece> 
         let written: str = run[start + 2..end].clone()
         // Obsidian marks a page to show in place with `!`. Here it is a link.
         let (label, target) = links.named(source, page, written)
-        let opens = target is .Page { .. }
+        let opens = target is .Page { .. } && !escaped
+        if escaped && target is .Page { .. } { target = .Refused { code: "page-unmatched", reason: "a bracket near it is escaped, so it is text" } }
         let from = if opens && start > at && run.byte(start - 1) == '!' { start - 1 } else { start }
         pieces.push(Piece { text: run[at..from].clone() })
         pieces.push(Piece { text: if opens { label } else { run[start..end + 2].clone() }, target: .Some(target), written: run[start..end + 2].clone() })
@@ -645,13 +675,11 @@ priv fn write_run(mut w: Writer, links: Links) {
     if w.run.len() == 0 { return }
     let run = text_of(w.run)
     w.run.clear()
-    let literal = !run.contains("[[")
-    if !literal { for element in w.open { if listed(" a code pre ", element.tag) { literal = true } } }
-    if literal { put_text(mut w, run); return }
-    for piece in pieces_of(run, links, w.source, w.page) {
+    if w.literal > 0 || !run.contains("[[") { put_text(mut w, run); return }
+    for piece in pieces_of(run, links, w.source, w.page, w.escaped) {
         match piece.target {
             .Some(.Page { path, href, anchor }) => {
-                w.jumps.push(Jump { page: path.clone(), anchor: anchor.clone(), written: piece.written.clone(), line: w.line, section: w.section.clone() })
+                w.jumps.push(Jump { page: path.clone(), anchor: anchor.clone(), written: piece.written.clone(), line: w.line, section: w.section.clone(), named: true })
                 w.out.push_str("<a href=\"${hemadoc.content.escape(href)}\">")
                 put_text(mut w, piece.text)
                 w.out.push_str("</a>")
@@ -774,7 +802,7 @@ priv fn open_link(mut w: Writer, links: Links, raw: str, title: str) {
     if !title.is_empty() { w.out.push_str(" title=\"${hemadoc.content.escape(title)}\"") }
     w.out.push_byte('>')
     w.link_at = w.open.len()
-    w.open.push(Open { tag: "a", raw: false })
+    push_open(mut w, Open { tag: "a", raw: false })
     w.link_open = true
 }
 

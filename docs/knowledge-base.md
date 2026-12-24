@@ -39,19 +39,24 @@ A page name in double brackets opens the page:
 | Written | Opens |
 |---|---|
 | `[[Set up]]` | The page whose file is `Set up.md` or `set-up.md`, in any folder |
-| `[[guides/Set up]]` | The page at that path, from the root of the repository |
+| `[[guides/Set up]]`, `[[/README]]` | The page at that path, from the root of the repository |
 | `[[Set up#First run]]` | The heading, by its text or its anchor |
-| `[[#First run]]` | A heading of the same page |
 | `[[Set up\|how to start]]`, `[[how to start\|Set up]]` | The same page, with a text of your own. Obsidian writes the first form, GitHub wikis the second |
 
 Only the file name or the path counts, not the title in the page. Upper and lower case are the same, and so are a space and a dash.
 
-A name opens a page only when it can mean exactly one document of the repository, published or not. Otherwise the brackets stay on the page as you wrote them, and `hemadoc check` says why, with `page-unmatched`. Write the path, or a normal Markdown link, to settle it. In code, brackets are always left alone.
+A name opens a page only when exactly one document of the repository has it, published or not. Otherwise the brackets stay on the page as you wrote them, and `hemadoc check` says why, with `page-unmatched`. Write the path, or a normal Markdown link, to settle it.
+
+Because both orders are read, `[[Old page|Set up]]` opens `Set up` when no document is called `Old page`.
+
+In code, brackets are always left alone. To keep them as text elsewhere, use inline code or escape one, as in `\[[Set up]]`: then no name in that paragraph is a link.
 
 ## What does not carry over
 
 - `![[Set up]]` is a link to that page. Its content is not copied in.
 - `![[picture.png]]` stays as written. Use `![A picture](picture.png)`.
+- `[[#First run]]`, a heading of the same page, stays as written. Use `[First run](#first-run)`.
+- Obsidian leaves some signs out of a heading it links to: for `Setup & start` it writes `#Setup start`. Such a link opens the page, not the heading, and is reported.
 - A link to a marked paragraph, `[[Set up#^a1b2]]`, opens the top of the page.
 - Normal links need the `.md`: a GitHub wiki also accepts `[text](Set-up)`, which hemadoc reports as `link-missing`.
 - The first page is the `README.md` or `index.md` at the root. When there are both, the README wins and the other is reported as `page-skipped`. A GitHub wiki starts at `Home.md` instead: add a `README.md`.

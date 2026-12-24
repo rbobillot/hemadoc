@@ -292,10 +292,9 @@ test "files below a dot name keep their source and get another place, for the th
 
 test "a check tells which page names open nothing, and a build does not" {
     let files: Vec<(str, str)> = [("README.md", "# Home\n\n[[Set Up#Go]] [[set-up#gone]] [[old]] [[old]] [[x|same]]\n"), ("docs/set-up.md", "# Set up\n\n## Go\n"), ("docs/a/same.md", "# S\n\n[[Home]] [[README|home]]\n"), ("docs/b/Same.md", "# T\n")]
-    let expected = "anchor-missing index `[[set-up#gone]]`: that page has no such heading"
-    let built = [ "${c.code} ${c.page} ${c.message}" for c in site_of(files, "description = \"d\"", [])?.checks]
-    assert std.text.join(built, "|") == expected
+    assert site_of(files, "description = \"d\"", [])?.checks.is_empty()
     let extra = std.text.join(extra_checks(files)?, "|")
+    assert extra.contains("page-unmatched index `[[set-up#gone]]`: that page has no such heading")
     assert extra.contains("page-unmatched index `[[old]]`: no page has this name|page-unmatched index `[[x|same]]`: several pages have this name, such as `docs/a/same.md` and `docs/b/Same.md`|page-unmatched docs/a/same `[[Home]]`: no page has this name|")
     // A name reaches a page like any other link.
     assert !extra.contains("page-unlinked docs/set-up")

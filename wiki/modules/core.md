@@ -30,7 +30,7 @@ Everything is in one namespace, `hemadoc.core`. So tests can call `priv` functio
 - A folder leads to its README or `index.md` when that is a page, else to GitHub (`page_at`).
 - `own_page` turns a full GitHub URL of this repository into a link to the page. Only links, only for the built revision, `main`, `master` or `HEAD`, and never for a line (`#L10`) or a URL with `?`. When in doubt the URL stays as written. The built revision is compared first, because a tag can be named `main/x`. Test: `GitHub links to the repository's own documents become links to pages`.
 
-- `Links.named` is the second way to a page, for `[[page]]` ([decision 13](../decisions/0013-page-name-links.md)). It looks the name up in `names` and `paths`, which `Links.new` fills with every tracked document, published or not. `pieces_of` in `core/article.blood` finds the brackets in the text that waits in `run`: the parser cuts that text at brackets, so every other event writes it first (`write_run`).
+- `Links.named` is the second way to a page, for `[[page]]` ([decision 13](../decisions/0013-page-name-links.md)). It looks the name up in `names` and `paths`, which `Links.new` fills with every tracked document, published or not. `pieces_of` in `core/article.blood` finds the brackets in the text that waits in `run`: the parser cuts that text at brackets, so every other event writes it first (`write_run`). `literal` counts the open elements in which a name is no link: walking `open` for each text took quadratic time.
 
 Also here: `is_image`, `pinned_url` and `is_safe_svg`, used by `core/site.blood`. Tests: `core/links_tests.blood`; with a whole site, `a link never opens a file its revision does not hold` and `a link to a heading that does not exist is reported`.
 
