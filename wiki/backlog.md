@@ -26,3 +26,4 @@ checked: 7bd4d5f
 - Publish the image of `![[picture.png]]`, found by its name like a page.
 - Let `[text](Set-up)` open `Set-up.md`, as GitHub wikis do. The TypeScript and Gollum wikis have a few each, reported as `link-missing`.
 - Start the site at `Home.md` when there is no README and no `index.md`, as GitHub wikis do. Today the first page in path order is the start.
+- `[[page]]` near an escaped bracket: `escapes_bracket` misses rare spellings (`&#091;`, or only the closing bracket as a reference) and counts `\\[` and code as an escape. In a heading, a `[[page|text]]` inside a link that is refused gives an id that differs from the text shown.

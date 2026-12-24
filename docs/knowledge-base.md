@@ -47,7 +47,7 @@ Only the file name or the path counts, not the title in the page. Upper and lowe
 
 A name opens a page only when exactly one document of the repository has it, published or not. Otherwise the brackets stay on the page as you wrote them, and `hemadoc check` says why, with `page-unmatched`. Write the path, or a normal Markdown link, to settle it.
 
-Because both orders are read, `[[Old page|Set up]]` opens `Set up` when no document is called `Old page`.
+Because both orders are read, `[[Old page|Set up]]` opens `Set up` when no document is called `Old page`. A left side that holds `/` or `#` is always taken for the page, never for the text.
 
 In code, brackets are always left alone. To keep them as text elsewhere, use inline code or escape one, as in `\[[Set up]]`: then no name in that paragraph is a link.
 

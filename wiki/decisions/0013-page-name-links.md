@@ -22,7 +22,7 @@ The brackets showed as text and the report said nothing.
 
 - A name is a file name without `.md`. With a slash it is a whole path from the root. `name_key` makes case, Unicode form, and space or dash equal. Titles and aliases do not count: they change without the file.
 - It must fit exactly one **tracked** document, published or not. A file at the root has no priority: `[[/README]]` names it. Among published pages only, a link to an excluded note opened another page with its name.
-- Obsidian writes `[[page|text]]`, GitHub wikis `[[text|page]]`. Both are read. When the two sides name different pages there is no link, unless the left one is a path. When only one side names a page, that side is meant, so `[[Deleted page|Set up]]` opens `Set up`: which order a repository uses is not known.
+- Obsidian writes `[[page|text]]`, GitHub wikis `[[text|page]]`. Both are read. When the two sides name different pages there is no link, unless the left one is a path. A left side with `/` or `#` is never read as text, so a GitHub link `[[C# guide|Intro]]` opens `C.md` when there is one, and nothing otherwise. When only one side names a page, that side is meant, so `[[Deleted page|Set up]]` opens `Set up`: which order a repository uses is not known.
 - A name that opens nothing stays as written. That, and a heading that is gone, is an `info` of `hemadoc check` only. `[[1, 2]]` and `[[ -f x ]]` are not links, and a new warning would turn `--strict` red in repositories that never meant one.
 - `[[#123]]` is left alone: changelogs write it, and a heading of the same page has a normal link.
 - The parser decodes `\[` before it hands text over, so an escaped bracket makes every name of its paragraph text.

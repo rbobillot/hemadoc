@@ -101,7 +101,7 @@ It reports and writes nothing. `--strict` makes it fail on a `warning`; other li
   - "no tracked file holds these lines": compare with the code. If the docs are out of date, correct the snippet.
   - "several places hold these lines": quote more lines.
   - "differs from revision": the file is not committed.
-- `page-unmatched`: a `[[page]]` link opens nothing. If several pages have the name, ask which one is meant, then write its path. Lists and shell tests in double brackets are not links: put them in inline code.
+- `page-unmatched`: a `[[page]]` link opens nothing, or its page lacks the heading: then correct the heading. If several pages have the name, ask which one is meant, then write its path. Lists and shell tests in double brackets are not links: put them in inline code.
 - `path-missing` is often a generated file or an example, and `page-unlinked` can be fine for a page the sidebar lists. Change them only when something is wrong.
 
 The report does not judge the links that were made. A snippet links to the only copy of its lines, and that copy can be an old or unused file. List each link's file and check that it is the code the page talks about:
