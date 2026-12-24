@@ -28,7 +28,6 @@ dist/hemadoc serve --root ../some-repository                  # http://127.0.0.1
 - Safari on a phone and touch screens. Safari 27.3 on a Mac passes what it can run.
 - Any old browser itself. The oldest versions in [themes](../docs/themes.md#browsers) come from published support tables, and the test only takes `light-dark()` away in a current Chromium.
 - The button for an agent with a real clipboard in Firefox and Safari (the test replaces it), and on a published site.
-
 - The comment rules against the Obsidian app: they follow its help page.
 
 **Decisions to check:**
