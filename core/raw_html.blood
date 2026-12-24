@@ -364,6 +364,8 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
     // The page already has an `h1`: a raw one keeps its look, not its rank.
     let is_title = name == "h1"
     let tag: str = if is_title { "div" } else if name == "center" { "div" } else { name.clone() }
+    let from = w.out.len()
+    let id: str = ""
     w.out.push_byte('<')
     w.out.push_str(tag)
     // One `class`: the author's names join hemadoc's.
@@ -388,6 +390,7 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
             "id" | "name" => if is_anchor(a.value) && !listed(seen, "anchor") {
                 push_attribute(mut w, "id", a.value)
                 note_id(mut w, a.value)
+                id = a.value.clone()
                 seen.push("anchor ")
             }
             "align" => if a.value == "center" || a.value == "left" || a.value == "right" { push_attribute(mut w, "align", a.value) }
@@ -402,7 +405,8 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
     w.out.push_byte('>')
     if void { return }
     let is_heading = name.len() == 2 && name.byte(0) == 'h' && is_digit(name.byte(1))
-    push_open(mut w, Open { tag, raw: true, heading_from: if is_heading { .Some(w.text.len()) } else { .None } })
+    let link: Option<StartTag> = if name == "a" { .Some(StartTag { from, to: w.out.len(), id }) } else { .None }
+    push_open(mut w, Open { tag, raw: true, heading_from: if is_heading { .Some(w.text.len()) } else { .None }, link })
     w.raw_depth += 1
     if is_title && w.title_from.is_none() { w.title_from = .Some(w.text.len()) }
 }
