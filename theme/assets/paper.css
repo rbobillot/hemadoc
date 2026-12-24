@@ -36,3 +36,5 @@
 .code :is(figcaption a, figcaption button):hover, .code button[aria-pressed=true] { background: var(--mint) }
 .tok-deletion { color: light-dark(#b3261e, #ffa1b4) }
 @media (max-width: 820px) { .layout, .layout.no-outline { display: block } .overview { margin-inline: 20px } }
+/* Without light-dark() the code is on a light background here. */
+@supports not (color: light-dark(#000, #fff)) { .tok-deletion { color: #b3261e } }

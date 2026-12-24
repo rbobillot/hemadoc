@@ -33,9 +33,9 @@ Each palette has a light and a dark side. The reader's system decides, and a but
 
 ## Browsers
 
-The presets are made for Chrome and Edge 123, Firefox 125, Safari 17.5 and newer, on computers and phones.
+The presets are made for Chrome and Edge 123, Firefox 127, Safari 17.5 and newer, on computers and phones.
 
-An older browser that lacks the CSS function `light-dark()` gets one plain light page: no palette, no dark mode, and the mode button changes nothing. Before Firefox 125, the phone menu may not work, and `paper` or `grove` can look different in other small ways.
+An older browser that lacks the CSS function `light-dark()` gets one plain light page: no palette, no dark mode, and the mode button changes nothing. A phone browser without popover support (before Chrome 114, Firefox 125 or Safari 17) shows the list of pages in the page, with no menu button. Before Firefox 127, "Copy for an agent" shows the text to copy instead of copying it.
 
 These versions come from [caniuse](https://caniuse.com/), not from a run in each old browser. The site test takes `light-dark()` away in a current browser and checks that the page can still be read.
 
