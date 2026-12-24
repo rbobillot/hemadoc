@@ -2,6 +2,9 @@
 /// silently ignored typo is the hardest configuration bug to find.
 namespace hemadoc.core
 
+/// Every attribute of every page is compared with each entry of `html.keep`.
+const MAX_KEEP: u64 = 64
+
 pub struct Config {
     pub title: str = ""
     pub description: str = ""
@@ -15,6 +18,8 @@ pub struct Config {
     pub features: Vec<hemadoc.content.Card> = []
     pub examples: Vec<Example> = []
     pub theme: hemadoc.content.Theme = hemadoc.content.Theme {}
+    /// What raw HTML keeps beyond the usual attributes: `[html] keep`.
+    pub keep: Vec<str> = []
 }
 
 /// One sidebar section: its entries, in order.
@@ -58,7 +63,7 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
     let root = try { toml.parse(text)? } catch {
         toml.Error { line, col, msg, .. } => fail ConfigError { message: "line $line, column $col: $msg" }
     }
-    only_keys(root, "", " title description repository include exclude unlisted navigation feature example theme ")?
+    only_keys(root, "", " title description repository include exclude unlisted navigation feature example theme html ")?
     let config = Config {
         title: text_at(root, "", "title", "")?, description: text_at(root, "", "description", "")?
         repository: text_at(root, "", "repository", "")?
@@ -89,6 +94,15 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
             file: required(table, "example.", "file")?, from: required(table, "example.", "from")?
             to: text_at(table, "example.", "to", "")?
         })
+    }
+    if root.get("html") is .Some(html) {
+        only_keys(html, "html.", " keep ")?
+        config.keep = texts_at(html, "html.", "keep")?
+        if config.keep.len() > MAX_KEEP { fail ConfigError { message: "`html.keep` takes $MAX_KEEP entries at most" } }
+        for entry in config.keep {
+            let problem = keep_problem(entry)
+            if !problem.is_empty() { fail ConfigError { message: "`html.keep`: $problem" } }
+        }
     }
     if root.get("theme") is .Some(theme) {
         let toml.Value.Table { entries } = theme else { fail ConfigError { message: "`theme` must be a table" } }
@@ -146,7 +160,11 @@ priv fn read_entries(table: toml.Value, prefix: str, group: str, mut out: Vec<Na
 }
 
 priv fn only_keys(table: toml.Value, prefix: str, known: str) fails { ConfigError } {
-    let toml.Value.Table { entries } = table else { fail ConfigError { message: "`$prefix` must be a table" } }
+    let toml.Value.Table { entries } = table else {
+        // A key, so without the dot that leads to its own keys.
+        let name: str = if prefix.ends_with(".") { prefix[0..prefix.len() - 1].clone() } else { prefix.clone() }
+        fail ConfigError { message: "`$name` must be a table" }
+    }
     for entry in entries {
         if !listed(known, entry.key) {
             fail ConfigError { message: "unknown key `$prefix${entry.key}`; known keys:${std.text.trim_end(known)}" }

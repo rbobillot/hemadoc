@@ -47,6 +47,23 @@ test "mistakes are named" {
     assert config_error("[example]\npage = \"a\"").contains("[[example]]")
 }
 
+test "html.keep takes class and data names only" {
+    assert parse_config("")?.keep.is_empty()
+    assert parse_config("[html]\nkeep = [\"class\", \"data-*\", \"data-tour-*\", \"data-a.b_1\"]")?.keep.len() == 4
+    for wrong in ["style", "onclick", "on*", "*", "cl*", "class*", "id", "name", "srcdoc", "href", "data", "data*", "data-", "data-**", "data-*x", "Class", "DATA-x", "data-é", "data-a b", ""] {
+        assert config_error("[html]\nkeep = [\"$wrong\"]").contains("`html.keep`")
+    }
+    for reserved in ["data-do", "data-md", "data-hd-*", "data-hd-x"] {
+        assert config_error("[html]\nkeep = [\"$reserved\"]").contains("`html.keep`: `$reserved` is reserved")
+    }
+    assert config_error("[html]\nkeep = \"class\"").contains("`html.keep` must be a list")
+    assert config_error("[html]\nkeeps = []").contains("unknown key `html.keeps`")
+    assert config_error("html = 1") == "`html` must be a table"
+    let many = std.text.join(["\"data-a$i\"" for i in 0..64], ",")
+    assert parse_config("[html]\nkeep = [$many]")?.keep.len() == 64
+    assert config_error("[html]\nkeep = [$many, \"class\"]") == "`html.keep` takes 64 entries at most"
+}
+
 test "a sidebar entry can have a label, an icon and a group of one level" {
     let c = parse_config("""
         unlisted = ["docs/old/*"]

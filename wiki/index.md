@@ -51,6 +51,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | [0012](decisions/0012-copy-for-an-agent.md) | A reader copies a page for their own agent |
 | [0013](decisions/0013-page-name-links.md) | `[[page]]` opens a page only when it can mean one |
 | [0014](decisions/0014-obsidian-comments.md) | `%% … %%` is taken out before anything reads the text |
+| [0017](decisions/0017-kept-attributes.md) | Raw HTML keeps `class` and `data-` only on request, and never hemadoc's own names |
 
 ## What we learned
 

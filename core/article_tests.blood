@@ -1,7 +1,7 @@
 namespace hemadoc.core
 
 priv fn article(markdown: str) -> Article {
-    render_article(markdown, "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), test_key())
+    render_article(markdown, "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), [], test_key())
 }
 
 priv fn html(markdown: str) -> str { article(markdown).html.trim().clone() }
@@ -167,7 +167,7 @@ test "a heading keeps its links" {
 }
 
 test "a title after other headings is still the title" {
-    let article = render_article("## Intro\n\nHi.\n\n# Real title\n\n# Second\n", "x.md", "x.html", sample_links("https://github.com/o/r"), test_key())
+    let article = render_article("## Intro\n\nHi.\n\n# Real title\n\n# Second\n", "x.md", "x.html", sample_links("https://github.com/o/r"), [], test_key())
     assert article.title == "Real title"
     assert !article.html.contains(">Real title<") && article.html.contains("Second")
 }
@@ -338,4 +338,84 @@ test "many brackets take linear time" {
     for _i in 0..200_000 { open.push("[[") }
     assert article(open).unmatched.is_empty()
     assert article("$open]]").unmatched.is_empty()
+}
+
+priv fn keeping(keep: Vec<str>, markdown: str) -> str {
+    render_article(markdown, "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), keep, test_key()).html.trim().clone()
+}
+
+priv fn kept(markdown: str) -> str { keeping(["class", "data-*"], markdown) }
+
+test "without keep, class and data attributes are dropped" {
+    assert html("<div class=\"a\" data-x=\"1\">t</div>") == "<div>t</div>"
+    assert html("<h1 class=\"a\">t</h1>").starts_with("<div class=\"hd-h1\">t")
+}
+
+test "keep lets class and data attributes through" {
+    assert kept("<div class=\"a  b\" data-x=\"1\" data-y>t</div>") == "<div class=\"a b\" data-x=\"1\" data-y=\"\">t</div>"
+    assert kept("<div><img src=\"img/x.png\" class=\"a\" data-x=\"2\"></div>").contains("<img class=\"a\" src=\"img/x.png\" loading=\"lazy\" data-x=\"2\">")
+    assert kept("<center class=\"a\">t</center>") == "<div class=\"a\" align=\"center\">t</div>"
+    // One `class`: the author's names join the one hemadoc writes.
+    assert kept("<h1 class=\"a hd-h1\">t</h1>").starts_with("<div class=\"hd-h1 a\">t")
+    assert kept("<div CLASS=\"A\" Data-Tour=\"B\" class=\"c\" data-tour=\"d\">t</div>") == "<div class=\"A\" data-tour=\"B\">t</div>"
+}
+
+test "keep lets through only what it names" {
+    assert keeping(["class"], "<div class=\"a\" data-x=\"1\">t</div>") == "<div class=\"a\">t</div>"
+    assert keeping(["data-tour-*", "data-x"], "<div class=\"a\" data-x=\"1\" data-xy=\"2\" data-tour-step=\"3\" data-tour=\"4\">t</div>") == "<div data-x=\"1\" data-tour-step=\"3\">t</div>"
+    assert kept("<div style=\"a\" onclick=\"b\" id=\"hd:x\" srcdoc=\"c\" contenteditable popover aria-current=\"page\" role=\"status\" is=\"e\">t</div>") == "<div>t</div>"
+}
+
+test "kept attributes cannot pose as a part of the site" {
+    for name in ["code", "Code", "outline", "sidebar", "handover", "wrap", "source", "agent", "search", "needs-js", "hd-anchor", "hd-h1", "HD-x", "tok-keyword", "alert-caution", "c&#111;de"] {
+        assert kept("<div class=\"$name mine\">t</div>") == "<div class=\"mine\">t</div>"
+    }
+    // Every separator a browser knows, written and as a reference.
+    assert kept("<div class=\"code\ta\nsidebar&#12;bar&#13;b&Tab;menu\">t</div>") == "<div class=\"a b\">t</div>"
+    assert kept("<div class=\"code\">t</div>") == "<div>t</div>"
+    for name in ["data-do", "DATA-DO", "Data-Do", "data-active", "data-wrap", "data-copied", "data-md", "data-root", "data-mode", "data-js", "data-palette", "data-hd-x"] {
+        assert kept("<div $name=\"copy\">t</div>") == "<div>t</div>"
+    }
+    // A theme finds a snippet by its placeholder, which no value can spell.
+    let out = kept("<div data-x='<hd-snippet data-id=\"s1\">' class='\"><hd-snippet'>t</div>\n\n```\na\n```\n")
+    assert out.contains("<div class=\"&quot;&gt;&lt;hd-snippet\" data-x=\"&lt;hd-snippet data-id=&quot;s1&quot;&gt;\">")
+    assert out.split("<hd-snippet").len() == 2
+}
+
+test "hostile kept names and values stay inside their attribute" {
+    for name in ["data-\"x", "data-'x", "data-<x", "data-é", "data-x\u{7f}", "data-x&amp;", "data-x:y", "data-", "datax", "xdata-x", "clas\u{17f}"] {
+        assert kept("<div $name=\"1\">t</div>") == "<div>t</div>"
+    }
+    assert kept("<div data-x='&quot;&gt;&lt;script&gt;&#34;'>t</div>") == "<div data-x=\"&quot;&gt;&lt;script&gt;&quot;\">t</div>"
+    assert kept("<div data-x=\"a&#0;b\" class=\"a\u{1}b\">t</div>") == "<div class=\"a b\" data-x=\"a\u{FFFD}b\">t</div>"
+    assert kept("<div class=\"é ☃\">t</div>") == "<div class=\"é ☃\">t</div>"
+    let long = "x".repeat(100_000)
+    assert kept("<div class=\"$long\" data-$long=\"$long\">t</div>").len() > 300_000
+    let many = std.text.join(["data-a$i=\"$i\"" for i in 0..200], " ")
+    let out = kept("<div $many>t</div>")
+    assert out.contains("data-a63=\"63\"") && !out.contains("data-a64=")
+}
+
+test "an everyday word that the built-in themes use only inside their own frame is the author's" {
+    assert kept("<details class=\"more\">t</details>") == "<details class=\"more\">t</details>"
+    for name in ["alone", "close", "copy", "done", "language", "more", "no-outline", "primary", "sub", "group"] {
+        assert kept("<div class=\"$name\">t</div>") == "<div class=\"$name\">t</div>"
+    }
+    assert kept("<div data-id=\"7\">t</div>") == "<div data-id=\"7\">t</div>"
+}
+
+test "a reserved name that was asked for is said, once on each page" {
+    let a = render_article("<div class=\"code mine Search code\" data-do=\"x\" data-hd-y>t</div>\n\n<p class=\"code\" data-do=\"z\">t</p>\n", "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), ["class", "data-*"], test_key())
+    assert a.hints == [Problem { code: "attribute-reserved", message: "docs/a.md: left out `code`, `Search`, `data-do`, `data-hd-y`: hemadoc reserves these names" }]
+    // What `keep` does not ask for is dropped as before, without a word.
+    assert article("<div class=\"code\" data-do=\"x\">t</div>\n").hints.is_empty()
+    let only = render_article("<div class=\"mine\" data-do=\"x\">t</div>\n", "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), ["class", "data-tour"], test_key())
+    assert only.hints.is_empty()
+}
+
+test "the report of reserved names stays short" {
+    let names = std.text.join(["hd-$i" for i in 10..99], " ")
+    let long = "hd-".repeat(1000)
+    let a = render_article("<div class=\"$long $names\">t</div>\n", "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), ["class"], test_key())
+    assert a.hints[0].message.len() < 700 && a.hints[0].message.contains("and more")
 }
