@@ -142,6 +142,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, key: 
     if open.unclosed is .Some(line) { w.problems.push(Problem { code: "comment-unclosed", message: "$source:${above + line + 1}: `%%` is not closed, so the rest of the page is left out" }) }
     let hints: Vec<Problem> = []
     if open.idle is .Some(line) { hints.push(Problem { code: "comment-unmatched", message: "$source:${above + line + 1}: `%%` hides nothing here: what follows it is on the page" }) }
+    if open.ends_in_code is .Some(line) { hints.push(Problem { code: "comment-unmatched", message: "$source:${above + line + 1}: the comment that starts here ends at a `%%` in code" }) }
     if open.gave_up { hints.push(Problem { code: "comment-unmatched", message: "$source: too many comments hold code, so `%%` in code counts as a comment too" }) }
     Article {
         title: w.title.clone(), description: w.description.clone(), html: text_of(w.out)

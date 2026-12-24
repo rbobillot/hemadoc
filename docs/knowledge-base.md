@@ -49,7 +49,9 @@ A `%%` that is not closed is always reported:
 - At the start of a line it hides the rest of the page, as in Obsidian, with the warning `comment-unclosed`.
 - Anywhere else it hides nothing, and `comment-unmatched` names the first line that has one. So does a line of `%%%%`, which is an empty comment and not a fence.
 
-In a very large page where many comments hold code, `%%` in code can count as a comment too. `comment-unmatched` says so.
+A comment ends at the next `%%`, even one in code. So a comment you forgot to close can end in a later block of code. `comment-unmatched` names the line where such a comment starts.
+
+In a page with a great many comments that hold code, `%%` in code can count as a comment too. `comment-unmatched` says so.
 
 ## Links by page name
 

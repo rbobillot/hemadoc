@@ -17,7 +17,9 @@ checked: 48b4c06
 - `<code>` and `<pre>` protect only when nothing but text comes before the closing tag. Where tags cross, the page closes them earlier, and the comment showed.
 - A line with nothing but comments goes whole. An empty line in its place would part a table or a block of HTML, or make code of the next line.
 - An unclosed comment that starts a line hides the rest, with a **warning**: showing what an author hid is worse than a page that visibly stops. Any other `%%` that hides nothing gets an `info`, and so does `%%%%`, which looks like a fence.
-- Taking a comment out can change what is code after it, so the text is parsed again until nothing is left to take out. After `MAX_REREAD` bytes, `%%` in code counts as a comment too, with an `info`: hiding too much is the safe side.
+- A comment ends at the next `%%`, in code or not, since a block of code can start inside the comment. An `info` names a comment that ends in code: its own end may be missing.
+- A comment that holds half a block of code makes the parser read what follows wrongly. The text is then parsed again with one word in place of the comment. It is not cut at once: without it, an indented comment on the next line would become code and show.
+- Taking all of them out can change what is code, so this repeats until nothing is left to take out. A page is read `MAX_READS` times or `MAX_REREAD` bytes at most. Then `%%` in code counts as a comment too, with an `info`: hiding too much is the safe side.
 - `Uncommented.lines` maps each line that is left to its line in the source, so the report counts right.
 
 **Consequences.** The text is still in the repository and its history. A site of a public repository hides it from readers, not from anyone who looks. Two `%%` on one line outside code hide what is between them in any repository, without a report line. The front matter `title` and `description` are not read for comments.

@@ -186,6 +186,14 @@ test "a link to a heading that does not exist is reported" {
     for check in site.checks { if check.code == "anchor-missing" { assert check.page == "index" && check.severity is .Warning } }
 }
 
+test "the report has the comments that hide nothing or never end" {
+    let site = site_of([("README.md", "# R\n\nIntro.\n\na %% b\n\n%% c\n")], "", [])?
+    let found = [(c.severity is .Warning, c.message.clone()) for c in site.checks if c.code.starts_with("comment-")]
+    assert found.len() == 2
+    assert found.any({ c => c.0 && c.1.starts_with("README.md:7: ") })
+    assert found.any({ c => !c.0 && c.1.starts_with("README.md:5: ") })
+}
+
 test "ids an author can link to reach the page" {
     let site = site_of([("README.md", "# <a name=\"readme-top\"></a>My <b>Pump</b>\n\nHi.\n\n<h2 align=\"center\">Raw Name</h2>\n\n## Raw name\n\n<a id=\"c++\"></a><a id=\"ns:fn\"></a><a id=\"hd:search\"></a>\n\n[1](#readme-top) [2](#raw-name) [3](#raw-name-1) [4](#c++) [5](#ns:fn) [6](#TOP) [7](#raw-name:~:text=hello) [8](#:~:text=x)\n")], "", [])?
     let missing: Vec<str> = [c.message.clone() for c in site.checks if c.code == "anchor-missing"]

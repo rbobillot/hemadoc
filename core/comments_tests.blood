@@ -14,6 +14,7 @@ test "Obsidian comments are left out" {
     assert page_of("> a\n> %%\n> secret\n> %%\n> b\n") == "> a\n> b\n"
     // A line with nothing but comments leaves no blank line, which would part the text around it.
     assert page_of("a\n%% secret %% %% secret %%  \nb") == "a\nb"
+    assert page_of("a\n  %%\nsecret\n%% %% secret %% \nb") == "a\nb" && page_of("%%\nsecret\n%% %%x%% b\n") == "  b\n"
     assert page_of("<div>\n%% secret %%\n    <p>hi</p>\n</div>\n") == "<div>\n    <p>hi</p>\n</div>\n"
     assert page_of("|a|\n|-|\n|1|\n%% secret %%\n|2|\n") == "|a|\n|-|\n|1|\n|2|\n"
     assert page_of("|a %% x | y %%|b|\n|-|-|\n") == "|a |b|\n|-|-|\n"
@@ -36,6 +37,15 @@ test "percent signs in code are not comments" {
     for text in ["para\n%% a %%\n    %% secret %%\n", "%% a %%\n    %% secret %%\n", "- item\n%% a %%\n      %% secret %%\n", "- a\n    %% secret %%\n    - b %% secret %%\n", "- [^1]: word\n\n\t%% secret %%\n"] {
         assert !page_of(text).contains("secret")
     }
+    // Also when the parser reads again after a comment that holds code.
+    for first in ["%% a %%", "%% `a` %%", "%% don't ` %%", "%% <b> %%", "%%\n```\n%%", "%%\n<!--\n%%", "%%\n- a\n\n```\n%%"] {
+        for before in ["", "Intro\n\n", "para\n", "- item\n", "> quote\n"] {
+            for between in ["\n    ", "\n\t", "    ", "\n      "] {
+                assert !page_of("$before$first$between%% secret: ask `bob` %%\n\nEnd\n").contains("secret")
+            }
+        }
+    }
+    assert page_of("%%\n```\n%%\n\nA\n\n```\n%% code %%\n```\n") == "\nA\n\n```\n%% code %%\n```\n"
     // A backtick that closes nothing protects nothing, and code ends with its block.
     assert page_of("a ` b %% secret %%") == "a ` b "
     assert page_of("# a `\ntext %% secret %% `") == "# a `\ntext  `"
@@ -75,6 +85,16 @@ test "a comment that is not closed is never silent" {
     assert lone.idle == Option.Some(1) && lone.unclosed.is_none()
     // Two pairs of signs look like a fence and are two empty comments.
     assert without_comments("%%%%\nseen\n%%%%\n").idle == Option.Some(0)
+    // After a byte order mark, a line starts.
+    assert without_comments("\u{feff}%% secret\nmore").unclosed == Option.Some(0)
+    // The next sign ends a comment, in code too. That may not be the end meant.
+    assert without_comments("%% TODO\n\nseen\n\n```mermaid\n%% config\n```\n").ends_in_code == Option.Some(0)
+    assert without_comments("a\nUse 50%% of `a %% b` now").ends_in_code == Option.Some(1)
+    assert without_comments("%% `a` %% `%% b %%`").ends_in_code.is_none()
+    let d = article("a\n\n%% b `c %% d`\n")
+    assert d.hints.len() == 1 && d.hints[0].message == "docs/a.md:3: the comment that starts here ends at a `%%` in code"
+    let many = article("%%\n```\n%%\n\n".repeat(200))
+    assert many.hints.len() == 2 && many.hints[1].message.contains("too many comments hold code")
     let a = article("---\ntitle: T\n---\nA\n\n%% secret\n")
     assert a.problems.len() == 1 && a.problems[0].code == "comment-unclosed"
     assert a.problems[0].message == "docs/a.md:6: `%%` is not closed, so the rest of the page is left out"
