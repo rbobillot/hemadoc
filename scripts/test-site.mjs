@@ -67,16 +67,47 @@ for (const page of pages) {
 }
 
 // ---- With `html.keep`, an article keeps its classes and data names, and still can't pose as the site
-// Every class and data name the built-in themes style, read or write, taken from what they built.
+// Which names must be reserved is read from what the built-in themes built. A class is the author's when
+// every rule that styles it also needs a reserved class on the same element or on an ancestor, since an
+// article can't write that one. Scripts find elements from anywhere: every class they name is reserved.
 const asset = (look, file) => readFileSync(join(work, 'www', look, 'hemadoc-assets', file), 'utf8')
-const styles = ['grove-green', 'paper-green'].map(look => asset(look, 'site.css')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '')
-const scripts = asset('grove-green', 'site.js') + asset('grove-green', 'mode.js')
+const styles = ['grove-green', 'paper-green'].map(look => asset(look, 'site.css')).join('\n').replace(/\/\*[\s\S]*?\*\/|"[^"\n]*"/g, '')
+const scripts = (asset('grove-green', 'site.js') + asset('grove-green', 'mode.js')).replace(/(^|\s)\/\/ .*$/gm, '').replace(/\$\{[^}]*\}/g, ' ')
 const frames = Object.values(html).join('\n')
-const names = (text, pattern) => [...new Set([...text.matchAll(pattern)].flatMap(m => m[1].split(' ')).filter(Boolean))]
-const classes = [...new Set([...names(styles, /\.([a-z][a-z0-9-]*)(?=[\s,.:[{)>~])/g), ...names(scripts, /(?:querySelector|querySelectorAll|closest)\??\.?\('\.([a-z-]+)/g), ...names(scripts, /className = '([^']*)'/g), ...names(frames, / class="([^"]*)"/g)])]
-  // Alignment of table cells and the box of a task item: hemadoc writes them, nothing acts on them.
-  .filter(name => !['left', 'right', 'center', 'task'].includes(name))
-const data = [...new Set([...names(styles + scripts + frames, /[\s[(](data-[a-z-]+)/g), ...names(scripts, /dataset\.([a-z]+)/g).map(name => `data-${name}`)])]
+const names = (text, pattern) => [...new Set([...text.matchAll(pattern)].flatMap(m => m[1].split(/[ .]/)).filter(Boolean))]
+// The elements around an article have these, so as ancestors they keep nothing away from it.
+const around = ['article', 'wrap', 'overview', 'layout', 'no-outline']
+// `.close` is looked up only by the listener of the search dialog, where no article is.
+const scoped = ['close']
+const uses = []
+for (let [, list] of styles.matchAll(/([^{};]+)\{/g)) {
+  if (list.trim().startsWith('@')) continue
+  // A class in parentheses is used there, but the element need not have it: `!name`.
+  for (let before; before !== list;) { before = list; list = list.replace(/\(([^()]*)\)/g, (_, inside) => [...inside.matchAll(/[.!]([a-z][\w-]*)/g)].map(m => `!${m[1]}`).join('')) }
+  for (const selector of list.split(',')) {
+    const above = []
+    for (const part of selector.replace(/([>+~])/g, ' $1 ').split(/\s+/).filter(p => p && p !== '>')) {
+      // What stands before a sibling is no ancestor.
+      if (part === '+' || part === '~') { above.pop(); continue }
+      const needed = names(part, /\.([a-z][\w-]*)/g)
+      for (const [, name] of part.matchAll(/[.!]([a-z][\w-]*)/g)) uses.push({ name, with: [...needed.filter(n => n !== name), ...above.flat().filter(n => !around.includes(n))] })
+      above.push(needed)
+    }
+  }
+}
+const alone = new Set(uses.filter(use => !use.with.length).map(use => use.name))
+const literals = names.bind(null, [...scripts.matchAll(/'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`/g)].map(m => `\n${m[1] ?? m[2] ?? m[3]}`).join(''))
+const scripted = [
+  // In a selector, and as given to `className`, `classList` and their like.
+  ...literals(/(?:^|[\s,>+~(\]])(?!\S*\.(?:js|md|txt)\b)[a-z0-9]*((?:\.[a-z][\w-]*)+)/g),
+  ...[...scripts.matchAll(/(?:classList\.\w+|getElementsByClassName|setAttribute\(\s*'class',)\s*\(?([^)\n]*)|className\s*\+?=([^;\n]*)/g)].flatMap(m => names(m[1] ?? m[2], /'([^']*)'/g)),
+]
+const reserved = new Set([...uses.filter(use => !use.with.some(n => alone.has(n))).map(use => use.name), ...scripted.filter(name => !scoped.includes(name))])
+const prefixed = name => /^(hd-|tok-|alert(-|$))/.test(name)
+const classes = [...new Set([...uses.map(use => use.name), ...scripted, ...names(frames, / class="([^"]*)"/g)])].sort()
+const free = classes.filter(name => !reserved.has(name) && !prefixed(name))
+const dataset = name => `data-${name.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}`
+const data = [...new Set([...names(styles, /\[(data-[a-z-]+)/g), ...names(scripts, /(data-[a-z][a-z-]*)/g), ...names(scripts, /dataset\??(?:\.|\[')([a-zA-Z]+)/g).map(dataset)])]
 const probe = (name, inner, attributes = '') => `<div data-probe="${name}"${attributes}>${inner}</div>`
 const posing = [
   probe('copy', '<span>Copy</span>', ' data-do="copy" class="code"'),
@@ -84,8 +115,9 @@ const posing = [
   probe('bare', '<span data-do="wrap">Wrap</span> <span data-do="copy">Copy</span>'),
   `<div data-probe="wrapper" data-do="copy">\n\n\`\`\`sh\necho real\n\`\`\`\n\n</div>`,
   probe('handover', 'Stays', ' class="handover"'),
-  probe('outline', '<div class="outline"><a href="#one">one</a> <a href="#%">broken</a></div>'),
+  probe('outline', '<div class="outline"><a href="#one">one</a></div>'),
   probe('sidebar', '<div class="sidebar"><a href="#two">two</a></div>', ' class="sidebar"'),
+  probe('free', '<a href="#one">free</a>', ` class="${free.join(' ')}" data-id="s1"`),
   probe('controls', '<a href="#one" class="agent" data-md="https://example.com/x.md">Copy for an agent</a> <a href="#one" data-active>result</a>', ' class="search needs-js" data-mode="dark" data-root="https://example.com/" data-js data-palette="violet" data-copied data-wrap'),
 ].join('\n\n')
 const kept = join(work, 'kept')
@@ -93,13 +125,15 @@ mkdirSync(join(kept, 'docs'), { recursive: true })
 writeFileSync(join(kept, 'hemadoc.toml'), '[html]\nkeep = ["class", "data-*"]\n')
 writeFileSync(join(kept, 'README.md'), `# Kept\n\nA page that poses as the site.\n\n${posing}\n\n## One\n\n## Two\n`)
 writeFileSync(join(kept, 'docs/posing.md'), `# Posing\n\n${posing}\n\n## One\n\nText.\n\n## Two\n\nText.\n`)
-writeFileSync(join(kept, 'docs/names.md'), `# Names\n\n<div class="mine ${classes.join(' ')}" data-tour="7" ${data.map(name => `${name}="copy"`).join(' ')}>names</div>\n`)
+// A fragment that can't be decoded stops the script, so it has a page of its own.
+writeFileSync(join(kept, 'docs/broken.md'), `# Broken\n\n${probe('broken', '<div class="outline"><a href="#%">broken</a></div>')}\n\n## One\n\nText.\n\n## Two\n\nText.\n`)
+writeFileSync(join(kept, 'docs/names.md'), `# Names\n\n<div class="mine ${classes.join(' ')}" data-tour="7" data-id="s1" ${data.map(name => `${name}="copy"`).join(' ')}>names</div>\n`)
 execFileSync('git', ['-C', kept, 'init', '-q'])
 execFileSync('git', ['-C', kept, 'add', '-A'])
 execFileSync(binary, ['build', '--root', kept, '--out', join(work, 'www/kept'), '--repository', 'owner/pump'], { stdio: 'pipe' })
-check('keep: the themes were read for their names', classes.length > 55 && data.length >= 9, `${classes.length} ${data.length}`)
+check('keep: the themes were read for their names', reserved.size > 30 && free.length > 5 && data.length >= 9, `${reserved.size} ${free.length} ${data.length}`)
 const survivors = readFileSync(join(work, 'www/kept/docs/names.html'), 'utf8').match(/<div [^>]*>names<\/div>/)?.[0]
-check('keep: no name of the built-in themes passes', survivors === '<div class="mine" data-tour="7">names</div>', survivors)
+check('keep: exactly the names that nothing of the themes acts on pass', survivors === `<div class="mine ${free.join(' ')}" data-tour="7" data-id="s1">names</div>`, `${survivors}, expected ${free.join(' ')}; reserved ${[...reserved].sort().join(' ')}; data ${data.join(' ')}`)
 
 // ---- Served below a sub-path, like a GitHub project page
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.md': 'text/markdown; charset=utf-8' }
@@ -277,12 +311,41 @@ part(async () => {
   await tab.close()
 })
 
+part(async () => {
+  const tab = await browser.tab({ width: 1280, height: 800 })
+  await tab.open(`${host}kept/docs/broken.html`)
+  clean('keep docs/broken.html: a link to no fragment in the article breaks no script', tab)
+  await tab.close()
+})
+
+// A class that passes must change nothing about how the built-in themes draw an element.
+for (const look of ['grove-green', 'paper-green']) part(async () => {
+  const tab = await browser.tab({ width: 1280, height: 800 })
+  for (const page of ['index.html', 'docs/guide.html']) {
+    await tab.open(`${host}${look}/${page}`)
+    const changed = await tab.evaluate(`const article = document.querySelector('article')
+      const drawn = name => {
+        const box = document.createElement('div')
+        box.innerHTML = '<div><p><a href="#x">a</a> <code>c</code></p><ul><li>l</li></ul></div>'
+        box.firstChild.className = name
+        article.append(box)
+        const seen = [...box.querySelectorAll('*')].map(e => { const style = getComputedStyle(e); return [...style].map(p => p + ':' + style.getPropertyValue(p)).join(';') }).join('|')
+        box.remove()
+        return seen
+      }
+      const plain = drawn('')
+      return [${free.map(name => `'${name}'`)}, '${free.join(' ')}'].filter(name => drawn(name) !== plain).join()`)
+    check(`keep ${look} ${page}: the names that pass change no look`, changed === '', changed)
+  }
+  await tab.close()
+})
+
 // What the scripts look up, an article with kept attributes tries to be. Nothing may answer.
 for (const page of ['index.html', 'docs/posing.html']) part(async () => {
   const tab = await browser.tab({ width: 1280, height: 800 })
   await tab.open(`${host}kept/${page}`)
   const inArticle = selector => `[...document.querySelectorAll('.article ${selector}')]`
-  check(`keep ${page}: the author's data names are on the page`, await tab.evaluate(`return ${inArticle('[data-probe]')}.length`) === 8)
+  check(`keep ${page}: the author's data names are on the page`, await tab.evaluate(`return ${inArticle('[data-probe]')}.length`) === 9)
   await tab.evaluate(`window.copied = []
     navigator.clipboard.writeText = async text => { window.copied.push(text) }
     navigator.clipboard.write = async () => { throw new Error('refused') }

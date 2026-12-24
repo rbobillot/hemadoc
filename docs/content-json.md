@@ -51,7 +51,9 @@ With [`html.keep`](configuration.md#classes-and-data-attributes), the elements a
 
 - classes that start with `hd-`, `tok-` or `alert-`, in any letter case, and `alert`;
 - `data-` names that start with `data-hd-`;
-- the classes of the built-in themes, in any letter case: `action`, `actions`, `agent`, `alone`, `article`, `bar`, `brand`, `close`, `code`, `copy`, `crumbs`, `done`, `features`, `find`, `foot`, `for-agent`, `handover`, `hero`, `icon`, `language`, `layout`, `main-nav`, `menu`, `more`, `needs-js`, `no-outline`, `outline`, `outline-inline`, `overview`, `pager`, `primary`, `search`, `sidebar`, `skip`, `source`, `sprite`, `sub`, `to-dark`, `to-light`, `tools` and `wrap`;
-- the `data-` names of the built-in themes: `data-active`, `data-copied`, `data-do`, `data-id`, `data-js`, `data-md`, `data-mode`, `data-palette`, `data-root` and `data-wrap`.
+- these classes of the built-in themes, in any letter case: `action`, `actions`, `agent`, `article`, `bar`, `brand`, `code`, `crumbs`, `features`, `find`, `foot`, `for-agent`, `handover`, `hero`, `icon`, `layout`, `main-nav`, `menu`, `needs-js`, `outline`, `outline-inline`, `overview`, `pager`, `search`, `sidebar`, `skip`, `source`, `sprite`, `to-dark`, `to-light`, `tools` and `wrap`;
+- the `data-` names of the built-in themes: `data-active`, `data-copied`, `data-do`, `data-js`, `data-md`, `data-mode`, `data-palette`, `data-root` and `data-wrap`.
+
+A class that the built-in themes style only inside their own frame, such as `more`, is yours. A later version of hemadoc may reserve more names. The [report](check.md) names them for each page.
 
 In a theme of your own, name classes `hd-...` and data attributes `data-hd-...`, or look for your controls outside the article only. Any other name can come from an article.

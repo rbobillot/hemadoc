@@ -2,6 +2,9 @@
 /// silently ignored typo is the hardest configuration bug to find.
 namespace hemadoc.core
 
+/// Every attribute of every page is compared with each entry of `html.keep`.
+const MAX_KEEP: u64 = 64
+
 pub struct Config {
     pub title: str = ""
     pub description: str = ""
@@ -79,6 +82,7 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
     if root.get("html") is .Some(html) {
         only_keys(html, "html.", " keep ")?
         config.keep = texts_at(html, "html.", "keep")?
+        if config.keep.len() > MAX_KEEP { fail ConfigError { message: "`html.keep` takes $MAX_KEEP entries at most" } }
         for entry in config.keep {
             let problem = keep_problem(entry)
             if !problem.is_empty() { fail ConfigError { message: "`html.keep`: $problem" } }
@@ -116,7 +120,11 @@ pub fn is_repository_name(name: str) -> bool {
 }
 
 priv fn only_keys(table: toml.Value, prefix: str, known: str) fails { ConfigError } {
-    let toml.Value.Table { entries } = table else { fail ConfigError { message: "`$prefix` must be a table" } }
+    let toml.Value.Table { entries } = table else {
+        // A key, so without the dot that leads to its own keys.
+        let name: str = if prefix.ends_with(".") { prefix[0..prefix.len() - 1].clone() } else { prefix.clone() }
+        fail ConfigError { message: "`$name` must be a table" }
+    }
     for entry in entries {
         if !listed(known, entry.key) {
             fail ConfigError { message: "unknown key `$prefix${entry.key}`; known keys:${std.text.trim_end(known)}" }

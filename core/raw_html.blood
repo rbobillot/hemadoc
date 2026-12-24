@@ -13,12 +13,16 @@ const DROPPED_TAGS: str = " script style iframe object embed template noscript s
 /// More attributes than any real tag has; the rest are dropped.
 const MAX_ATTRIBUTES: u64 = 64
 
-/// What `html.keep` can never let through: every class that the built-in stylesheets and scripts
-/// name, and every `data-` name they read. With one of these an article could pose as a part of
-/// the site. The prefixes are hemadoc's own, for this and later versions and for custom themes.
-/// `scripts/test-site.mjs` fails when the built-in themes use a class that is not here.
-const RESERVED_CLASSES: str = " action actions agent alone article bar brand close code copy crumbs done features find foot for-agent handover hero icon language layout main-nav menu more needs-js no-outline outline outline-inline overview pager primary search sidebar skip source sprite sub to-dark to-light tools wrap "
-const RESERVED_DATA: str = " data-active data-copied data-do data-id data-js data-md data-mode data-palette data-root data-wrap "
+/// What `html.keep` can never let through, so that an article can't pose as a part of the site: every
+/// class that the built-in scripts name or that their stylesheets style outside another of these, and
+/// the `data-` names the scripts and stylesheets read. A class styled only below one of these, such as
+/// `more` in `.sidebar .more`, is the author's. The prefixes are hemadoc's own, for this and later
+/// versions and for custom themes. `scripts/test-site.mjs` derives the list from the built themes.
+const RESERVED_CLASSES: str = " action actions agent article bar brand code crumbs features find foot for-agent handover hero icon layout main-nav menu needs-js outline outline-inline overview pager search sidebar skip source sprite to-dark to-light tools wrap "
+const RESERVED_DATA: str = " data-active data-copied data-do data-js data-md data-mode data-palette data-root data-wrap "
+/// How many of the names it left out a page reports, and how much of each.
+const MAX_REPORTED: u64 = 8
+const MAX_REPORTED_LENGTH: u64 = 60
 
 priv struct Attribute { priv name: str, priv value: str }
 
@@ -59,21 +63,35 @@ priv fn keep_problem(entry: str) -> str {
 /// Whether `html.keep` names this attribute.
 priv fn is_kept(keep: Vec<str>, name: str) -> bool {
     for entry in keep {
-        if entry == name || (entry.ends_with("*") && name.starts_with(entry[0..entry.len() - 1].clone())) { return true }
+        if entry == name { return true }
+        // A view: a copy of each prefix for each attribute of a page adds up.
+        if entry.ends_with("*") {
+            let prefix: view str = entry[..entry.len() - 1]
+            if name.starts_with(prefix) { return true }
+        }
     }
     false
 }
 
+/// Remember a name that was left out. One more than a page reports says that there are others.
+priv fn note_reserved(mut names: std.OrderedMap<str, ()>, name: str) {
+    if names.len() <= MAX_REPORTED { names.insert(shorten(name, MAX_REPORTED_LENGTH), ()) }
+}
+
 /// The author's own class names, one space apart. A browser gets exactly the names judged here.
-priv fn own_classes(value: str) -> str {
+priv fn own_classes(value: str, mut reserved: std.OrderedMap<str, ()>) -> str {
     let out = std.bytes.Bytes.with_capacity(value.len())
     let bytes: [u8] = value
     let from: u64 = 0
     for i in 0..bytes.len + 1 {
         if i < bytes.len && bytes[i] > ' ' && bytes[i] != 0x7F { continue }
-        if i > from && !is_reserved_class(text_of(bytes[from..i])) {
-            if out.len() > 0 { out.push_byte(' ') }
-            out.push_bytes(bytes[from..i])
+        if i > from {
+            if is_reserved_class(text_of(bytes[from..i])) {
+                note_reserved(mut reserved, text_of(bytes[from..i]))
+            } else {
+                if out.len() > 0 { out.push_byte(' ') }
+                out.push_bytes(bytes[from..i])
+            }
         }
         from = i + 1
     }
@@ -351,7 +369,7 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
     // One `class`: the author's names join hemadoc's.
     let classes: str = ""
     if is_kept(w.keep, "class") {
-        for a in attributes { if a.name == "class" { classes = own_classes(a.value); break } }
+        for a in attributes { if a.name == "class" { classes = own_classes(a.value, mut w.reserved); break } }
     }
     if is_title { classes = if classes.is_empty() { "hd-h1" } else { "hd-h1 $classes" } }
     if !classes.is_empty() { push_attribute(mut w, "class", classes) }
@@ -376,7 +394,9 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
             "width" | "height" | "colspan" | "rowspan" => if is_length(a.value) { push_attribute(mut w, a.name, a.value) }
             "media" => if name == "source" { push_attribute(mut w, "media", a.value) }
             "open" => if name == "details" { w.out.push_str(" open") }
-            _ => if is_data_name(a.name) && !is_reserved_data(a.name) && is_kept(w.keep, a.name) { push_attribute(mut w, a.name, a.value) }
+            _ => if is_data_name(a.name) && is_kept(w.keep, a.name) {
+                if is_reserved_data(a.name) { note_reserved(mut w.reserved, a.name) } else { push_attribute(mut w, a.name, a.value) }
+            }
         }
     }
     w.out.push_byte('>')

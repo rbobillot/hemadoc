@@ -80,6 +80,8 @@ priv struct Writer {
     priv raw_depth: u64
     /// The attributes of raw HTML that the project asked to keep: `html.keep`.
     priv keep: Vec<str>
+    /// The names it asked for that hemadoc keeps for itself.
+    priv reserved: std.OrderedMap<str, ()>
     priv slugs: std.SecureMap<str, u64>
     priv title: str
     priv title_from: Option<u64>
@@ -131,7 +133,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
     let w = Writer {
         source: source.clone(), page: page.clone()
         out: std.bytes.Bytes.with_capacity(body.len() * 2), text: std.bytes.Bytes.new()
-        open: [], raw_depth: 0, keep: keep.clone(), slugs: std.SecureMap.with_key(key)
+        open: [], raw_depth: 0, keep: keep.clone(), reserved: std.OrderedMap.new(), slugs: std.SecureMap.with_key(key)
         title: front.title.clone(), title_from: .None, titled: false, sections: false, description: front.description.clone()
         headings: [], fences: [], images: [], problems: [], unmatched: std.OrderedMap.new(), run: std.bytes.Bytes.new(), escaped: false, literal: 0, ids: [], written: std.SecureMap.with_key(key), jumps: [], codes: []
         files: [], heading_lines: [], fence_sections: [], line: 0, section: ""
@@ -145,6 +147,12 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
     let hints: Vec<Problem> = []
     if open.idle is .Some(line) { hints.push(Problem { code: "comment-unmatched", message: "$source:${above + line + 1}: `%%` hides nothing here: what follows it is on the page" }) }
     if open.ends_in_code is .Some(line) { hints.push(Problem { code: "comment-unmatched", message: "$source:${above + line + 1}: the comment that starts here ends at a `%%` in code" }) }
+    if w.reserved.len() > 0 {
+        let names = ["`$name`" for name in w.reserved.keys()]
+        let shown = std.text.join(names[0..if names.len() > MAX_REPORTED { MAX_REPORTED } else { names.len() }].to_vec(), ", ")
+        let more: str = if names.len() > MAX_REPORTED { " and more" } else { "" }
+        hints.push(Problem { code: "attribute-reserved", message: "$source: left out $shown$more: hemadoc reserves these names" })
+    }
     if open.gave_up { hints.push(Problem { code: "comment-unmatched", message: "$source: too many comments hold code, so `%%` in code counts as a comment too" }) }
     Article {
         title: w.title.clone(), description: w.description.clone(), html: text_of(w.out)

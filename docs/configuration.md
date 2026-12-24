@@ -64,9 +64,9 @@ HTML written in Markdown loses `class` and `data-*`. To keep them:
 keep = ["class", "data-*"]
 ```
 
-`keep` takes `class`, a `data-` name in lower case such as `data-tour`, and a `data-` prefix that ends in `*`, such as `data-tour-*`. Nothing else: `style`, `id` rules and event handlers do not change.
+`keep` takes `class`, a `data-` name in lower case such as `data-tour`, and a `data-` prefix that ends in `*`, such as `data-tour-*`. Nothing else: `style`, `id` rules and event handlers do not change. It takes 64 entries at most.
 
-An article can't use the names that hemadoc [reserves for itself](content-json.md#reserved-names): they are left out.
+An article can't use the names that hemadoc [reserves for itself](content-json.md#reserved-names): they are left out, and the report says which.
 
 ## Theme
 

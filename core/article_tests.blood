@@ -373,7 +373,7 @@ test "kept attributes cannot pose as a part of the site" {
     // Every separator a browser knows, written and as a reference.
     assert kept("<div class=\"code\ta\nsidebar&#12;bar&#13;b&Tab;menu\">t</div>") == "<div class=\"a b\">t</div>"
     assert kept("<div class=\"code\">t</div>") == "<div>t</div>"
-    for name in ["data-do", "DATA-DO", "Data-Do", "data-active", "data-wrap", "data-copied", "data-id", "data-md", "data-root", "data-mode", "data-js", "data-palette", "data-hd-x"] {
+    for name in ["data-do", "DATA-DO", "Data-Do", "data-active", "data-wrap", "data-copied", "data-md", "data-root", "data-mode", "data-js", "data-palette", "data-hd-x"] {
         assert kept("<div $name=\"copy\">t</div>") == "<div>t</div>"
     }
     // A theme finds a snippet by its placeholder, which no value can spell.
@@ -394,4 +394,28 @@ test "hostile kept names and values stay inside their attribute" {
     let many = std.text.join(["data-a$i=\"$i\"" for i in 0..200], " ")
     let out = kept("<div $many>t</div>")
     assert out.contains("data-a63=\"63\"") && !out.contains("data-a64=")
+}
+
+test "an everyday word that the built-in themes use only inside their own frame is the author's" {
+    assert kept("<details class=\"more\">t</details>") == "<details class=\"more\">t</details>"
+    for name in ["alone", "close", "copy", "done", "language", "more", "no-outline", "primary", "sub", "group"] {
+        assert kept("<div class=\"$name\">t</div>") == "<div class=\"$name\">t</div>"
+    }
+    assert kept("<div data-id=\"7\">t</div>") == "<div data-id=\"7\">t</div>"
+}
+
+test "a reserved name that was asked for is said, once on each page" {
+    let a = render_article("<div class=\"code mine Search code\" data-do=\"x\" data-hd-y>t</div>\n\n<p class=\"code\" data-do=\"z\">t</p>\n", "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), ["class", "data-*"], test_key())
+    assert a.hints == [Problem { code: "attribute-reserved", message: "docs/a.md: left out `code`, `Search`, `data-do`, `data-hd-y`: hemadoc reserves these names" }]
+    // What `keep` does not ask for is dropped as before, without a word.
+    assert article("<div class=\"code\" data-do=\"x\">t</div>\n").hints.is_empty()
+    let only = render_article("<div class=\"mine\" data-do=\"x\">t</div>\n", "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), ["class", "data-tour"], test_key())
+    assert only.hints.is_empty()
+}
+
+test "the report of reserved names stays short" {
+    let names = std.text.join(["hd-$i" for i in 10..99], " ")
+    let long = "hd-".repeat(1000)
+    let a = render_article("<div class=\"$long $names\">t</div>\n", "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), ["class"], test_key())
+    assert a.hints[0].message.len() < 700 && a.hints[0].message.contains("and more")
 }

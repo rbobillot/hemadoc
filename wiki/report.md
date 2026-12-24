@@ -21,6 +21,7 @@ The list, with levels and meanings, is in [docs/check.md](../docs/check.md). Wha
 | `image-unsafe` | `Links.resolve`, from the list `block_unsafe_images` makes | Also for an SVG that could not be read |
 | `anchor-missing` | `check_anchors` | Once per page and target |
 | `comment-unclosed`, `comment-unmatched` | `render_article`, from `without_comments` | Once per page. `comment-unmatched` also says when a comment ends at a `%%` in code, and when the reading limit (`MAX_READS`) was reached, so that `%%` in code was taken for a comment |
+| `attribute-reserved` | `render_article`, from `open_raw_tag` | Only with `html.keep`, and only for what it asks for. Once per page, with 8 names at most |
 | `page-skipped` | `choose_pages` | Two files want the same output path, also when they differ only in case or in Unicode form (`folded` in `core/text.blood`), the path is unsafe, or a folder holds the `.hemadoc` marker |
 | `page-unlisted` | `navigation_of` | Only when `[[navigation]]` is written by hand |
 | `snippet-unlinked`, `description-missing` | `build_site` | |

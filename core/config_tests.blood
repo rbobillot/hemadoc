@@ -58,7 +58,10 @@ test "html.keep takes class and data names only" {
     }
     assert config_error("[html]\nkeep = \"class\"").contains("`html.keep` must be a list")
     assert config_error("[html]\nkeeps = []").contains("unknown key `html.keeps`")
-    assert config_error("html = 1").contains("must be a table")
+    assert config_error("html = 1") == "`html` must be a table"
+    let many = std.text.join(["\"data-a$i\"" for i in 0..64], ",")
+    assert parse_config("[html]\nkeep = [$many]")?.keep.len() == 64
+    assert config_error("[html]\nkeep = [$many, \"class\"]") == "`html.keep` takes 64 entries at most"
 }
 
 test "globs" {

@@ -31,7 +31,7 @@ The tag must be allowed first: its name is in `ALLOWED_TAGS`, `core/raw_html.blo
 5. Add a normal case to `README HTML keeps its layout`, in the same file.
 6. Add the attribute to the generator in `scripts/test-fuzz.mjs` if it can interact with nesting.
 
-Never allow `style`, or a name that starts with `on`. `class` and `data-` names pass only through `html.keep`, minus the reserved ones ([decision 17](decisions/0017-kept-attributes.md)). A built-in theme that gains a class or a `data-` name must add it to `RESERVED_CLASSES` or `RESERVED_DATA` in `core/raw_html.blood`; `scripts/test-site.mjs` fails until then.
+Never allow `style`, or a name that starts with `on`. `class` and `data-` names pass only through `html.keep`, minus the reserved ones ([decision 17](decisions/0017-kept-attributes.md)). `scripts/test-site.mjs` derives the reserved names from the built themes, and fails when `RESERVED_CLASSES` or `RESERVED_DATA` in `core/raw_html.blood` differs: a new rule or script may need a name added or removed. It reads scripts as text, so a name built from pieces at run time escapes it.
 
 ## Allow an HTML tag
 
