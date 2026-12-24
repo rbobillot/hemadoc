@@ -76,8 +76,6 @@ The build fails when one of these no longer holds.
 
 ## Generated Markdown
 
-This needs a version of hemadoc after 0.5.0.
-
 A tool of your own can write a second version of your Markdown, for example with the output of each example added, into a folder that git ignores. Name that folder, and hemadoc reads the pages from it:
 
 ```toml
