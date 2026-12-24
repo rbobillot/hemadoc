@@ -7,9 +7,9 @@ checked: 49c5781
 
 # Status
 
-Updated 2026-12-23, after 0.3.2.
+Updated 2026-12-24, after 0.5.0.
 
-**Works.** hemadoc publishes its own docs at <https://rbobillot.github.io/hemadoc/>, with the released action, after each push to `main`. A release holds binaries for Linux x86-64 and arm64 (glibc 2.34 or newer) and macOS arm64, beside the images. Every build also writes a graph of the docs, `llms.txt` and the Markdown of each page ([decision 10](decisions/0010-files-for-agents.md)). A repository becomes a themed site with search, navigation and links from snippets to source. There are two presets, theme examples in JavaScript, TypeScript and Blood, a Docker image, an action definition and a GitHub Pages recipe. A [skill](../docs/agents.md) teaches a user's agent to set up a site and CI. `hemadoc check` reports without building, hints at pages older than their code, and `hemadoc serve` previews a site and reloads it on each change. `serve --theme` runs a theme of the user's own after the preset. Each page of the presets copies its Markdown for a reader's own agent ([decision 12](decisions/0012-copy-for-an-agent.md)). M0 to M3 and M5 are done, without the later ideas. M4 is done: releases are tagged `v*`, and the action and the Pages recipe work on GitHub ([hemadoc-test](https://github.com/rbobillot/hemadoc-test)). release-please prepares the next releases; a maintainer merges its pull request.
+**Works.** hemadoc publishes its own docs at <https://rbobillot.github.io/hemadoc/>, with the released action, after each push to `main`. A release holds binaries for Linux x86-64 and arm64 (glibc 2.34 or newer) and macOS arm64, beside the images. Every build also writes a graph of the docs, `llms.txt` and the Markdown of each page ([decision 10](decisions/0010-files-for-agents.md)). A repository becomes a themed site with search, navigation and links from snippets to source. A `[[page]]` link opens a page by its name ([decision 13](decisions/0013-page-name-links.md)), and Obsidian comments stay out of the site ([decision 14](decisions/0014-obsidian-comments.md)). [Knowledge base](../docs/knowledge-base.md) says how to publish one, or keep it private. There are two presets, theme examples in JavaScript, TypeScript and Blood, a Docker image, an action definition and a GitHub Pages recipe. A [skill](../docs/agents.md) teaches a user's agent to set up a site and CI. `hemadoc check` reports without building, hints at pages older than their code, and `hemadoc serve` previews a site and reloads it on each change. `serve --theme` runs a theme of the user's own after the preset. Each page of the presets copies its Markdown for a reader's own agent ([decision 12](decisions/0012-copy-for-an-agent.md)). M0 to M3 and M5 are done, without the later ideas. M4 is done: releases are tagged `v*`, and the action and the Pages recipe work on GitHub ([hemadoc-test](https://github.com/rbobillot/hemadoc-test)). release-please prepares the next releases; a maintainer merges its pull request.
 
 See it:
 
@@ -29,8 +29,12 @@ dist/hemadoc serve --root ../some-repository                  # http://127.0.0.1
 - Any old browser itself. The oldest versions in [themes](../docs/themes.md#browsers) come from published support tables, and the test only takes `light-dark()` away in a current Chromium.
 - The button for an agent with a real clipboard in Firefox and Safari (the test replaces it), and on a published site.
 
+- The comment rules against the Obsidian app: they follow its help page.
+
 **Decisions to check:**
 
+- The browsers the themes are made for, listed in [themes](../docs/themes.md#browsers).
+- Comments are hidden in every repository, with no option, so `%%` twice on a line outside code hides what is between them.
 - Short, ambiguous or edited snippets get no link ([decision 3](decisions/0003-source-links.md)). In a 60-page documentation tree, 3 of 290 snippets were linked.
 - An SVG file that could run script is left out, with a warning. So is any SVG with a DOCTYPE line ([decision 7](decisions/0007-svg-doctype.md)).
 - Only `github.com` repositories get source links.
