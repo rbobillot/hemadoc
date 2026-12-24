@@ -235,9 +235,9 @@ priv fn sidebar(mut out: std.bytes.Bytes, theme: Theme, site: hemadoc.content.Si
         // Each line with the subgroup it belongs to.
         let lines: Vec<(str, str)> = []
         if from > 0 { lines.push((group.items[0].group.clone(), sidebar_link(path, group.items[0], id))) }
-        if from > 1 { lines.push((shared_group(group.items, 0, from + 1), "<li class=\"more\">${from - 1} more</li>")) }
+        if from > 1 { lines.push((shared_group(group.items, 1, from), "<li class=\"more\">${from - 1} more</li>")) }
         for i in from..to { lines.push((group.items[i].group.clone(), sidebar_link(path, group.items[i], id))) }
-        if to < group.items.len() { lines.push((shared_group(group.items, to - 1, group.items.len()), "<li class=\"more\">${group.items.len() - to} more</li>")) }
+        if to < group.items.len() { lines.push((shared_group(group.items, to, group.items.len()), "<li class=\"more\">${group.items.len() - to} more</li>")) }
         push_lines(mut out, lines, g)
         out.push_str("</ul></details>")
     }

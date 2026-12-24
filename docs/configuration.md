@@ -41,7 +41,7 @@ pages = [
 
 - `label` replaces the title in the sidebar and in the previous and next links. The page keeps its title.
 - `icon` is an image of the repository, checked like the theme's `logo`: tracked, and for an SVG, inert. The presets draw it at 18 by 18 pixels, so choose one that reads on light and on dark.
-- `group` names a subgroup. A group can't hold another group.
+- `group` names a subgroup, in 200 bytes at most. A group can't hold another group.
 - `unlisted` takes patterns like `include`, and stands above the first `[[navigation]]`, as every top-level key does. A page can't be both listed and unlisted. An unlisted page has no previous and next links.
 
 ## Landing page cards

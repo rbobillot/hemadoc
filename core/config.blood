@@ -23,6 +23,9 @@ pub struct NavigationRule {
     pub pages: Vec<NavigationEntry>
 }
 
+/// In bytes. Each entry of a group carries its name, in memory and in `content.json`.
+const MAX_GROUP_NAME: u64 = 200
+
 /// A page by repository path. Empty text is none: `label` replaces the title in the menu, `icon`
 /// is an image of the repository, and entries in a row with the same `group` are a subgroup.
 pub struct NavigationEntry {
@@ -136,6 +139,7 @@ priv fn read_entries(table: toml.Value, prefix: str, group: str, mut out: Vec<Na
         if !group.is_empty() { fail ConfigError { message: "`navigation.pages.group`: a group can't hold another group" } }
         only_keys(item, "navigation.pages.", " group pages ")?
         let name = required(item, "navigation.pages.", "group")?
+        if name.len() > MAX_GROUP_NAME { fail ConfigError { message: "`navigation.pages.group` is longer than $MAX_GROUP_NAME bytes" } }
         if item.get("pages").is_none() { fail ConfigError { message: "`navigation.pages.pages` is required" } }
         read_entries(item, "navigation.pages.", name, mut out)?
     }

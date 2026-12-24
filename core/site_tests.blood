@@ -356,3 +356,10 @@ test "a sidebar icon is checked like the logo" {
     assert icon_error("README.md").contains("not a supported image")
     assert icon_error("art/run.svg").contains("could run script")
 }
+
+// The repeated lists make a file of about 1 MB. Matching each entry against each pattern takes minutes.
+test "a long sidebar and many unlisted patterns take linear time" {
+    let config = "unlisted = [${"\"**/z\",".repeat(70_000)}]\n[[navigation]]\ntitle = \"T\"\npages = [${"\"docs/a.md\",".repeat(70_000)}]\n"
+    let site = site_of([("README.md", "# T\n\nHi."), ("docs/a.md", "# A")], config, [])?
+    assert site.navigation[0].items.len() == 70_000 && site.checks.is_empty()
+}

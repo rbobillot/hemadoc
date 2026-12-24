@@ -80,6 +80,9 @@ test "a mistake in a sidebar entry names the key" {
     assert entry_error("{ group = \"g\", pages = \"a.md\" }").contains("`navigation.pages.pages` must be a list")
     assert entry_error("{ group = \"g\", pages = [3] }").contains("`navigation.pages.pages` must list")
     assert entry_error("{ group = \"g\", pages = [{ group = \"h\", pages = [] }] }").contains("`navigation.pages.group`: a group can't hold another group")
+    // Every entry of a group carries its name, so a long one is multiplied.
+    assert entry_error("{ group = \"${"g".repeat(200)}\", pages = [] }") == ""
+    assert entry_error("{ group = \"${"g".repeat(201)}\", pages = [] }").contains("`navigation.pages.group` is longer than 200 bytes")
     assert entry_error("3").contains("`navigation.pages` must list")
     assert entry_error("[\"a.md\"]").contains("`navigation.pages` must list")
     assert config_error("unlisted = \"a\"").contains("`unlisted` must be a list")

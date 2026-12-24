@@ -56,8 +56,8 @@ preset = "${preset}"
 [[navigation]]
 title = "Guides"
 pages = [
-  { page = "docs/guide.md", label = "Run it", icon = "docs/i.svg" },
   { group = "Far down the tree ${'and_a_very_long_name_'.repeat(3)}", pages = [{ page = "docs/deep/er/page.md", label = "<img src=x onerror=window.hacked=1>", icon = "docs/i.svg" }] },
+  { page = "docs/guide.md", label = "Run it", icon = "docs/i.svg" },
 ]
 [[navigation]]
 title = "Hostile"
@@ -84,6 +84,12 @@ for (const page of pages) {
     const there = existsSync(join(site, target))
     check(`${page}: ${url} exists`, there && (!hash || (html[target] ?? '').includes(` id="${decodeURIComponent(hash)}"`)))
   }
+}
+
+// A group first in two sections: their ids must still differ.
+for (const look of menus) for (const page of ['index.html', 'docs/guide.html']) {
+  const ids = [...readFileSync(join(work, 'www', look, page), 'utf8').matchAll(/ id="([^"]*)"/g)].map(m => m[1])
+  check(`${look} ${page}: ids are unique`, new Set(ids).size === ids.length, ids.join(' '))
 }
 
 // ---- Served below a sub-path, like a GitHub project page
@@ -410,20 +416,20 @@ for (const look of menus) {
           links: [...bar.querySelectorAll('li a')].map(a => a.textContent),
           icons: [...bar.querySelectorAll('img')].map(i => [i.alt, i.getAttribute('width'), i.getAttribute('height'), i.getBoundingClientRect().width, i.getBoundingClientRect().height, i.naturalWidth > 0].join()),
           groups: groups.map(g => { const list = g.querySelector('ul'), name = document.getElementById(list.getAttribute('aria-labelledby')); return [name?.textContent.slice(0, 12), list.children.length, name === g.firstElementChild] }),
-          indent: groups[0]?.querySelector('a').getBoundingClientRect().left - bar.querySelector('li a').getBoundingClientRect().left,
+          indent: groups[0]?.querySelector('a').getBoundingClientRect().left - [...bar.querySelectorAll('li a')].find(a => !a.closest('.group'))?.getBoundingClientRect().left,
           wide: [document.documentElement.scrollWidth, bar.scrollWidth - bar.clientWidth],
           made: bar.querySelectorAll('script, img[src="x"]').length + (typeof window.hacked === 'undefined' ? 0 : 1),
           small: [...bar.querySelectorAll('a')].filter(a => a.checkVisibility() && a.getBoundingClientRect().height < 43.5).length,
-          title: document.querySelector('h1').textContent, next: document.querySelector('.pager [rel=next]').textContent,
+          title: document.querySelector('h1').textContent, previous: document.querySelector('.pager [rel=prev]').textContent,
         }`)
-      check(`${what}: the labels are in the sidebar`, seen.links.join('|') === 'Run it|<img src=x onerror=window.hacked=1>|Pump', JSON.stringify(seen.links))
+      check(`${what}: the labels are in the sidebar`, seen.links.join('|') === '<img src=x onerror=window.hacked=1>|Run it|Pump', JSON.stringify(seen.links))
       check(`${what}: icons are decorative and keep their size`, seen.icons.join(' ') === ',18,18,18,18,true ,18,18,18,18,true', seen.icons.join(' '))
       check(`${what}: each group is a list that carries its name`, JSON.stringify(seen.groups) === JSON.stringify([['Far down the', 1, true], ['"><script>wi', 1, true]]), JSON.stringify(seen.groups))
       check(`${what}: a group is set in`, seen.indent >= 8, `${seen.indent}`)
       check(`${what}: nothing is wider than the screen or the sidebar`, seen.wide[0] <= width && seen.wide[1] <= 0, JSON.stringify(seen.wide))
       check(`${what}: markup in a label or a group stays text`, seen.made === 0)
       if (width < 700) check(`${what}: targets are 44 px high`, seen.small === 0)
-      check(`${what}: the label is in previous and next, not in the title`, seen.title === 'Guide' && seen.next === 'Next<img src=x onerror=window.hacked=1>', `${seen.title} / ${seen.next}`)
+      check(`${what}: the label is in previous and next, not in the title`, seen.title === 'Guide' && seen.previous === 'Previous<img src=x onerror=window.hacked=1>', `${seen.title} / ${seen.previous}`)
       const low = await tab.evaluate(contrast)
       check(`contrast: ${what}: the sidebar`, !low, low)
       await tab.open(host + look + '/docs/hostile.html')

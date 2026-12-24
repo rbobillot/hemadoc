@@ -81,5 +81,11 @@ assert.equal(shape(sidebarOf(many, many[100], split).bar), '{First 1} 49 more {S
 assert.equal(shape(sidebarOf(many, many[55], split).bar), '{First 6 +4} {Second 96} 195 more')
 assert.match(shape(sidebarOf(many, many[280], split).bar), /^\{First 1\} 229 more (<li><a  ){70}<li><a $/)
 assert.equal(shape(sidebarOf(many, many[100], grouped(`{ group = "Only", pages = [${listed(many)}] }`)).bar), '{Only 102 +49 +150}')
+// A "more" line belongs to the group of the entries it hides, whatever stands beside it.
+const two = first => grouped(`{ group = "First", pages = [${listed(many.slice(0, first))}] }, { group = "Second", pages = [${listed(many.slice(first))}] }`)
+assert.equal(shape(sidebarOf(many, many[100], two(50)).bar), '{First 1 +49} {Second 101 +150}')
+assert.equal(shape(sidebarOf(many, many[100], two(151)).bar), '{First 102 +49} {Second 0 +150}')
+const three = grouped(`{ group = "First", pages = [${listed(many.slice(0, 20))}] }, { group = "Second", pages = [${listed(many.slice(20, 200))}] }, { group = "Third", pages = [${listed(many.slice(200))}] }`)
+assert.equal(shape(sidebarOf(many, many[100], three).bar), '{First 1} 49 more {Second 101} 150 more')
 rmSync(work, { recursive: true, force: true })
 console.log('ok: test-themes')

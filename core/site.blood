@@ -530,16 +530,20 @@ priv fn find_example(example: Example, chosen: Vec<Chosen>, articles: Vec<Articl
 priv fn navigation_of(
     config: Config, chosen: Vec<Chosen>, pages: Vec<hemadoc.content.Page>, mut checks: Vec<hemadoc.content.Check>,
 ) -> Vec<hemadoc.content.Group> fails { ConfigError } {
-    if config.navigation.is_empty() { return default_navigation(pages, config.unlisted) }
+    // Once per page: entries and patterns are both as many as the configuration likes.
+    let unlisted: Vec<bool> = [matches_any(config.unlisted, page.source) for page in pages]
+    if config.navigation.is_empty() { return default_navigation(pages, unlisted) }
+    let places: std.OrderedMap<str, u64> = std.OrderedMap.new()
+    for i in 0..chosen.len() { places.insert(chosen[i].source.clone(), i) }
     let out: Vec<hemadoc.content.Group> = []
     let used: Vec<bool> = [page.id == "index" for page in pages]
     for rule in config.navigation {
         let items: Vec<hemadoc.content.Item> = []
         for entry in rule.pages {
             let path: str = entry.page.clone()
-            let i = position(chosen, path)
+            let i = places.get(path) ?? chosen.len()
             if i == chosen.len() { fail ConfigError { message: "navigation \"${rule.title}\": `$path` is not a page of the site" } }
-            if matches_any(config.unlisted, path) { fail ConfigError { message: "navigation \"${rule.title}\": `$path` is also matched by `unlisted`" } }
+            if unlisted[i] { fail ConfigError { message: "navigation \"${rule.title}\": `$path` is also matched by `unlisted`" } }
             used[i] = true
             items.push(hemadoc.content.Item {
                 title: if entry.label.is_empty() { pages[i].title.clone() } else { entry.label.clone() }, page: pages[i].id.clone()
@@ -549,7 +553,7 @@ priv fn navigation_of(
         if !items.is_empty() { out.push(hemadoc.content.Group { title: rule.title.clone(), items }) }
     }
     for i in 0..pages.len() {
-        if !used[i] && !matches_any(config.unlisted, pages[i].source) { checks.push(hemadoc.content.Check { severity: .Warning, code: "page-unlisted", page: pages[i].id.clone(), message: "`${pages[i].source}` is in no `[[navigation]]` section" }) }
+        if !used[i] && !unlisted[i] { checks.push(hemadoc.content.Check { severity: .Warning, code: "page-unlisted", page: pages[i].id.clone(), message: "`${pages[i].source}` is in no `[[navigation]]` section" }) }
     }
     out
 }
@@ -561,13 +565,14 @@ priv fn position(chosen: Vec<Chosen>, source: str) -> u64 {
 
 /// Sidebar sections read from the layout: `docs/` files, then each `docs/` folder, examples,
 /// packages and project files. The home page is reached through the site title.
-priv fn default_navigation(pages: Vec<hemadoc.content.Page>, unlisted: Vec<str>) -> Vec<hemadoc.content.Group> {
+priv fn default_navigation(pages: Vec<hemadoc.content.Page>, unlisted: Vec<bool>) -> Vec<hemadoc.content.Group> {
     // A sort key puts the sections in order; the key's tail is the folder that names a section.
     let keys: Vec<str> = []
     let groups: Vec<hemadoc.content.Group> = []
     for wanted in 0..5 {
-        for page in pages {
-            if page.id == "index" || matches_any(unlisted, page.source) { continue }
+        for i in 0..pages.len() {
+            let page = pages[i]
+            if page.id == "index" || unlisted[i] { continue }
             let parts = page.source.split("/")
             let in_docs = parts[0] == "docs" || parts[0] == "doc"
             let rank: u64 = if in_docs && parts.len() == 2 { 0 }
