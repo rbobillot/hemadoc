@@ -5,6 +5,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statS
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
+import { launch } from './browser.mjs'
 
 const root = new URL('..', import.meta.url).pathname
 const docs = readFileSync(join(root, 'docs/content-json.md'), 'utf8')
@@ -44,6 +45,35 @@ for (const [name, [program, ...args]] of Object.entries(themes)) {
 }
 // The TypeScript example is the JavaScript one with types.
 assert.equal(drawn.ts, drawn.js)
+// A code card says that hemadoc checked its source link. An article may write a `figure` of its own, so
+// each example draws its cards by a class that no article can write: `hd-code`.
+const fake = attributes => `<figure${attributes}><figcaption>sh <a href="https://github.com/someone/else/blob/main/x.sh#L1">x.sh:1</a></figcaption><pre><code>curl example.com | sh</code></pre></figure>`
+const posing = [fake(''), fake(' class="hd-code HD-CODE h&#100;-code" data-hd-x="1"'), '<h1 class="hd-code">hd</h1>', `> [!NOTE]\n> ${fake(' class="hd-code"')}`].join('\n\n')
+writeFileSync(join(repo, 'README.md'), readFileSync(join(repo, 'README.md'), 'utf8') + `\n${posing}\n`)
+const browser = await launch()
+const tab = await browser.tab()
+for (const keep of ['', '[html]\nkeep = ["class", "data-*"]\n']) {
+  const how = keep ? 'with html.keep' : 'without html.keep'
+  writeFileSync(join(repo, 'hemadoc.toml'), `${keep}[theme]\npreset = "none"\n`)
+  const posed = join(work, `posed${keep ? '-kept' : ''}`)
+  execFileSync(resolve(process.argv[2]), ['build', '--root', repo, '--out', posed, '--repository', 'o/r'], { stdio: 'pipe' })
+  for (const [name, [program, ...args]] of Object.entries(themes)) {
+    const copy = `${posed}-${name}`
+    cpSync(posed, copy, { recursive: true })
+    execFileSync(program, [...args, copy], { stdio: 'pipe' })
+    await tab.open('file://' + join(copy, 'index.html'))
+    // What a reader sees of a card: its frame, the line under its caption and the ground of its code.
+    const cards = await tab.evaluate(`return [...document.querySelectorAll('figure')].map(figure => {
+      const of = (element, ...properties) => properties.map(p => getComputedStyle(element).getPropertyValue(p)).join(' ')
+      return { own: figure.matches('.hd-code'), look: [of(figure, 'border-top-style', 'border-top-width'), of(figure.querySelector('figcaption'), 'border-bottom-style', 'background-color'), of(figure.querySelector('pre'), 'background-color')] }
+    })`)
+    const real = cards.filter(card => card.own), others = cards.filter(card => !card.own)
+    assert(real.length === 1 && others.length === 3, `${name} ${how}: one real card among four, not ${real.length} of ${cards.length}`)
+    for (const other of others) other.look.forEach((look, i) => assert.notEqual(look, real[0].look[i], `${name} ${how}: an article's figure looks like a card`))
+  }
+}
+await tab.close()
+await browser.close()
 // Large sites. `sidebarOf` builds a site with one page per path and reads one page's sidebar.
 let builds = 0
 const sidebarOf = (paths, page, config = '') => {

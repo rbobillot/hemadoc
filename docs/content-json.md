@@ -66,3 +66,5 @@ With [`html.keep`](configuration.md#classes-and-data-attributes), the elements a
 A class that the built-in themes style only inside their own frame, such as `more`, is yours. A later version of hemadoc may reserve more names. The [report](check.md) names them for each page.
 
 In a theme of your own, name classes `hd-...` and data attributes `data-hd-...`, or look for your controls outside the article only. Any other name can come from an article.
+
+The same holds for looks. An article may use plain elements such as `figure` and `figcaption`, so style what must not be imitated, such as a code card with its source link, by an `hd-` class alone. Pick one that hemadoc does not write itself, unlike `hd-h1`, `hd-anchor` and `hd-table`. The themes in `examples/` use `hd-code`.
