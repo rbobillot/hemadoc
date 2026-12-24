@@ -85,7 +85,7 @@ text = "Less than 20 dB."
 page = "docs/install.md"
 ```
 
-More: [configuration](https://github.com/rbobillot/hemadoc/blob/main/docs/configuration.md).
+In versions after 0.5.0, an entry of `pages` can carry a `label` and an `icon` or form a `group`, and `unlisted` keeps pages on the site but out of the sidebar. More: [configuration](https://github.com/rbobillot/hemadoc/blob/main/docs/configuration.md).
 
 ## 2. Fix the report
 

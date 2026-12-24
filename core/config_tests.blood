@@ -33,7 +33,7 @@ test "every key is read" {
         wide = true
         """)?
     assert c.title == "T" && c.repository == "o/r.x" && c.include[0] == "docs/**"
-    assert c.navigation[0].pages[0] == "docs/a.md" && c.features[0].href == "docs/a.md"
+    assert c.navigation[0].pages[0].page == "docs/a.md" && c.features[0].href == "docs/a.md"
     assert c.examples[0].from == "fn a" && c.examples[0].to == ""
     assert c.theme.preset == "plain" && c.theme.options[1].value == "true"
 }
@@ -45,6 +45,48 @@ test "mistakes are named" {
     assert config_error("title = ").contains("line 1")
     for wrong in ["https://github.com/o/r", "o/r\\n::error::x", "o/..", "o"] { assert config_error("repository = \"$wrong\"").contains("owner/name") }
     assert config_error("[example]\npage = \"a\"").contains("[[example]]")
+}
+
+test "a sidebar entry can have a label, an icon and a group of one level" {
+    let c = parse_config("""
+        unlisted = ["docs/old/*"]
+        [[navigation]]
+        title = "Guides"
+        pages = [
+          "docs/a.md",
+          { page = "docs/b.md", label = "Use it", icon = "art/b.svg" },
+          { group = "Adapters", pages = ["docs/c.md", { page = "docs/d.md", label = "D" }] },
+        ]
+        """)?
+    let seen = std.text.join(["${e.page}|${e.label}|${e.icon}|${e.group}" for e in c.navigation[0].pages], " ")
+    assert seen == "docs/a.md||| docs/b.md|Use it|art/b.svg| docs/c.md|||Adapters docs/d.md|D||Adapters"
+    assert c.unlisted[0] == "docs/old/*"
+}
+
+priv fn entry_error(entry: str) -> str { config_error("[[navigation]]\ntitle = \"G\"\npages = [$entry]") }
+
+test "a mistake in a sidebar entry names the key" {
+    assert entry_error("{ page = \"a.md\", lable = \"x\" }").contains("unknown key `navigation.pages.lable`")
+    assert entry_error("{ group = \"g\", pages = [], icon = \"a.svg\" }").contains("unknown key `navigation.pages.icon`")
+    assert entry_error("{ group = \"g\", page = \"a.md\", pages = [] }").contains("unknown key `navigation.pages.page`")
+    assert entry_error("{ label = \"x\" }").contains("`navigation.pages.page` is required")
+    assert entry_error("{}").contains("`navigation.pages.page` is required")
+    assert entry_error("{ page = 3 }").contains("`navigation.pages.page` must be text")
+    assert entry_error("{ page = \"a.md\", label = 3 }").contains("`navigation.pages.label` must be text")
+    assert entry_error("{ page = \"a.md\", icon = [\"a.svg\"] }").contains("`navigation.pages.icon` must be text")
+    assert entry_error("{ group = 3, pages = [] }").contains("`navigation.pages.group` must be text")
+    assert entry_error("{ group = \"\", pages = [] }").contains("`navigation.pages.group` is required")
+    assert entry_error("{ group = \"g\" }").contains("`navigation.pages.pages` is required")
+    assert entry_error("{ group = \"g\", pages = \"a.md\" }").contains("`navigation.pages.pages` must be a list")
+    assert entry_error("{ group = \"g\", pages = [3] }").contains("`navigation.pages.pages` must list")
+    assert entry_error("{ group = \"g\", pages = [{ group = \"h\", pages = [] }] }").contains("`navigation.pages.group`: a group can't hold another group")
+    // Every entry of a group carries its name, so a long one is multiplied.
+    assert entry_error("{ group = \"${"g".repeat(200)}\", pages = [] }") == ""
+    assert entry_error("{ group = \"${"g".repeat(201)}\", pages = [] }").contains("`navigation.pages.group` is longer than 200 bytes")
+    assert entry_error("3").contains("`navigation.pages` must list")
+    assert entry_error("[\"a.md\"]").contains("`navigation.pages` must list")
+    assert config_error("unlisted = \"a\"").contains("`unlisted` must be a list")
+    assert config_error("unlisted = [{}]").contains("`unlisted` must list text")
 }
 
 test "globs" {

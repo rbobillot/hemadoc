@@ -316,3 +316,50 @@ test "a name shared with a document that is not published opens nothing" {
     assert extra.contains("`[[plan]]`: several pages have this name, such as `docs/plan.md` and `team/Plan.md`")
     assert extra.contains("`[[secret]]`: `team/secret.md` is not on the site")
 }
+
+priv fn menu_text(site: hemadoc.content.Site) -> str {
+    std.text.join(["${g.title}[${std.text.join(["${i.title}|${i.icon}|${i.group}" for i in g.items], ",")}]" for g in site.navigation], " ")
+}
+
+priv const SHELF: Vec<(str, str)> = [("README.md", "# T\n\nHi."), ("docs/a.md", "# A"), ("docs/b.md", "# B"), ("docs/old.md", "# Old"), (".github/i.svg", "<svg/>"), ("art/run.svg", "<svg><script/></svg>")]
+
+test "the sidebar can name, mark and group its entries" {
+    let config = "unlisted = [\"docs/old.md\"]\n[[navigation]]\ntitle = \"Learn\"\npages = [{ page = \"docs/b.md\", label = \"Bee\", icon = \".github/i.svg\" }, { group = \"More\", pages = [\"docs/a.md\"] }]\n"
+    let site = site_of(SHELF, config, [])?
+    assert menu_text(site) == "Learn[Bee|dot-github/i.svg|,A||More]"
+    // The label is the menu's: the page keeps its own title.
+    let .Some(b) = site.page("docs/b") else { fail ConfigError { message: "no b" } }
+    assert b.title == "B"
+    assert site.assets.len() == 1 && site.assets[0].source == ".github/i.svg" && site.assets[0].path == "dot-github/i.svg"
+    assert site.pages.len() == 4 && site.page("docs/old").is_some() && site.checks.is_empty()
+}
+
+test "an unlisted page is left out of the sidebar made from folders" {
+    let site = site_of(SHELF, "unlisted = [\"docs/o*\"]\n", [])?
+    assert nav_text(site) == "Guides[docs/a,docs/b]"
+    assert site.page("docs/old").is_some()
+    assert site.home.cards.is_empty() || site.home.cards[0].href != "docs/old.html"
+    assert site_of(SHELF, "unlisted = [\"docs/**\"]\n", [])?.navigation.is_empty()
+}
+
+test "a page can't be both listed and unlisted" {
+    let config = "unlisted = [\"docs/*\"]\n[[navigation]]\ntitle = \"L\"\npages = [\"docs/a.md\"]\n"
+    assert error_of(SHELF, config) == "navigation \"L\": `docs/a.md` is also matched by `unlisted`"
+}
+
+priv fn icon_error(path: str) -> str { error_of(SHELF, "[[navigation]]\ntitle = \"L\"\npages = [{ page = \"docs/a.md\", icon = \"$path\" }]\n") }
+
+test "a sidebar icon is checked like the logo" {
+    assert icon_error("no.svg") == "`navigation.pages.icon`: `no.svg` is not a tracked file"
+    assert icon_error("../i.svg").contains("not a tracked file")
+    assert icon_error("https://example.com/a.png").contains("not a tracked file")
+    assert icon_error("README.md").contains("not a supported image")
+    assert icon_error("art/run.svg").contains("could run script")
+}
+
+// The repeated lists make a file of about 1 MB. Matching each entry against each pattern takes minutes.
+test "a long sidebar and many unlisted patterns take linear time" {
+    let config = "unlisted = [${"\"**/z\",".repeat(70_000)}]\n[[navigation]]\ntitle = \"T\"\npages = [${"\"docs/a.md\",".repeat(70_000)}]\n"
+    let site = site_of([("README.md", "# T\n\nHi."), ("docs/a.md", "# A")], config, [])?
+    assert site.navigation[0].items.len() == 70_000 && site.checks.is_empty()
+}

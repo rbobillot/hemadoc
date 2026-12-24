@@ -46,11 +46,12 @@ for (const [name, [program, ...args]] of Object.entries(themes)) {
 assert.equal(drawn.ts, drawn.js)
 // Large sites. `sidebarOf` builds a site with one page per path and reads one page's sidebar.
 let builds = 0
-const sidebarOf = (paths, page) => {
+const sidebarOf = (paths, page, config = '') => {
   const from = join(work, `large-${builds++}`)
   execFileSync('git', ['init', '-q', from])
   for (const path of ['README', ...paths]) { mkdirSync(join(from, path, '..'), { recursive: true }); writeFileSync(join(from, path + '.md'), `# ${path.split('/').pop()}\n`) }
   execFileSync('git', ['-C', from, 'add', '-A'])
+  writeFileSync(join(from, 'hemadoc.toml'), config)
   execFileSync(resolve(process.argv[2]), ['build', '--root', from, '--out', from + '-site'], { stdio: 'pipe' })
   const html = readFileSync(join(from + '-site', page + '.html'), 'utf8')
   return { html, bar: html.slice(html.indexOf('<nav class="sidebar"')).split('</nav>')[0] }
@@ -68,5 +69,23 @@ assert.match(long.html, /<a rel="prev" href="p1069.html">.*<a rel="next" href="p
 const wide = sidebarOf(Array.from({ length: 400 }, (_, i) => `docs/s${1000 + i}/a`), 'docs/s1070/a')
 assert.equal(count(wide.bar, /<svg/g) - 1, 102)
 assert.match(wide.bar, /S1000<.*<p class="more">19 more<\/p>.*<p class="more">279 more<\/p>/)
+// A shortened section keeps its groups: a run that goes on across "more" is named once.
+const listed = paths => paths.map(path => `"${path}.md"`).join(',')
+const many = pagesOf('g', 301)
+const grouped = entries => `[[navigation]]\ntitle = "All"\npages = [${entries}]\n`
+const split = grouped(`{ group = "First", pages = [${listed(many.slice(0, 10))}] }, { group = "Second", pages = [${listed(many.slice(10, 201))}] }, ${listed(many.slice(201))}`)
+// Each group as its name and what its list holds, and the "more" lines outside any.
+const shape = bar => bar.replace(/<li class="group"><span id="([^"]*)">([^<]*)<\/span><ul aria-labelledby="\1">((?:<li(?: class="more")?>(?:(?!<\/li>).)*<\/li>)*)<\/ul><\/li>/g, (_, id, name, list) => `{${name} ${count(list, /<li><a /g)}${[...list.matchAll(/(\d+) more/g)].map(m => ` +${m[1]}`).join('')}}`)
+  .match(/\{[^}]*\}|\d+ more|<li><a /g).join(' ')
+assert.equal(shape(sidebarOf(many, many[100], split).bar), '{First 1} 49 more {Second 101} 150 more')
+assert.equal(shape(sidebarOf(many, many[55], split).bar), '{First 6 +4} {Second 96} 195 more')
+assert.match(shape(sidebarOf(many, many[280], split).bar), /^\{First 1\} 229 more (<li><a  ){70}<li><a $/)
+assert.equal(shape(sidebarOf(many, many[100], grouped(`{ group = "Only", pages = [${listed(many)}] }`)).bar), '{Only 102 +49 +150}')
+// A "more" line belongs to the group of the entries it hides, whatever stands beside it.
+const two = first => grouped(`{ group = "First", pages = [${listed(many.slice(0, first))}] }, { group = "Second", pages = [${listed(many.slice(first))}] }`)
+assert.equal(shape(sidebarOf(many, many[100], two(50)).bar), '{First 1 +49} {Second 101 +150}')
+assert.equal(shape(sidebarOf(many, many[100], two(151)).bar), '{First 102 +49} {Second 0 +150}')
+const three = grouped(`{ group = "First", pages = [${listed(many.slice(0, 20))}] }, { group = "Second", pages = [${listed(many.slice(20, 200))}] }, { group = "Third", pages = [${listed(many.slice(200))}] }`)
+assert.equal(shape(sidebarOf(many, many[100], three).bar), '{First 1} 49 more {Second 101} 150 more')
 rmSync(work, { recursive: true, force: true })
 console.log('ok: test-themes')
