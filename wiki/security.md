@@ -47,7 +47,7 @@ Behind all this, the built-in themes set a content security policy (`POLICY` in 
 
 ## Accepted
 
-- **A hostile configuration can publish an untracked `.md` file.** `[content] overlay` names the folder, and a tracked page of the same name gets its text. Whoever writes both must know or guess the folder and the name. Files of another repository or of git stay out.
+- **A hostile configuration can publish an untracked Markdown file.** `[content] overlay` names the folder, and a tracked page of the same name gets its text. Whoever writes both must know or guess the folder and the name. Files of another repository or of git stay out.
 - A stylesheet named in the configuration can restyle or cover a page and load images from other hosts.
 - Images of any `https` host load, so that host sees the reader.
 - A theme command runs with the rights of the user, and can write anywhere they can. Its output is checked, not its actions.

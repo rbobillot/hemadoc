@@ -86,17 +86,23 @@ test "a generated file that appears or changes is a change" {
     }
 }
 
-test "a generated folder that goes or comes back is a change, even when empty" {
+test "of a generated folder only its being there counts" {
     provide { std.sys.MemFs } {
         std.sys.Fs.make_dir_all("/r/out")?
         std.sys.Fs.write("/r/hemadoc.toml", std.bytes.of_str("[content]\noverlay = { \"docs\" = \"out\" }\n"))?
         let checkout = checkout_of(["docs/a.md"], "/r/.git")
         let empty = hemadoc.app.stamp(checkout, "hemadoc.toml", "")
+        std.sys.Fs.write("/r/out/stray", std.bytes.of_str("1"))?
+        assert hemadoc.app.stamp(checkout, "hemadoc.toml", "") == empty
+        std.sys.Fs.remove("/r/out/stray")?
         std.sys.Fs.remove("/r/out")?
         let gone = hemadoc.app.stamp(checkout, "hemadoc.toml", "")
         assert gone != empty
         std.sys.Fs.make_dir_all("/r/out")?
-        assert hemadoc.app.stamp(checkout, "hemadoc.toml", "") != gone
+        assert hemadoc.app.stamp(checkout, "hemadoc.toml", "") == empty
+        std.sys.Fs.remove("/r/out")?
+        std.sys.Fs.write("/r/out", std.bytes.of_str(""))?
+        assert hemadoc.app.stamp(checkout, "hemadoc.toml", "") != empty
     }
 }
 

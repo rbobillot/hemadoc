@@ -248,7 +248,7 @@ priv fn is_absent(root: str, path: str) -> bool needs { std.sys.Fs } {
 }
 
 /// Whether `path` is a folder of the repository, reached through folders only.
-priv fn is_folder(root: str, path: str) -> bool needs { std.sys.Fs } {
+fn is_folder(root: str, path: str) -> bool needs { std.sys.Fs } {
     let at: str = root.clone()
     for part in path.split("/") {
         at = "$at/$part"
