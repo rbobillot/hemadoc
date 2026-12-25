@@ -91,9 +91,10 @@ pub fn Checkout.pin(mut checkout: Checkout, commit: str) needs { std.sys.Fs } fa
                 if entry.name.contains("\u{FFFD}") { continue }
                 // A tree can hold a name twice. Git takes the first, whether a file or a folder.
                 if there.contains(path) || there.contains("$path/") { continue }
-                if !entry.is_dir() { there.insert(path, entry.oid); continue }
+                // Only a regular file can be the one that was read: not a symbolic link or a submodule.
+                if entry.is_file() { there.insert(path, entry.oid); continue }
                 there.insert("$path/", entry.oid)
-                if wanted.contains("$path/") { folders.push(("$path/", entry.oid)) }
+                if entry.is_dir() && wanted.contains("$path/") { folders.push(("$path/", entry.oid)) }
             }
         }
     } catch {
