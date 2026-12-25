@@ -49,7 +49,7 @@ priv fn draw_page(site: hemadoc.content.Site, page: hemadoc.content.Page) -> str
     // Only `html` fields are safe to copy. Everything else is plain text and must be escaped.
     let title = hemadoc.content.escape(page.title)
     let style = hemadoc.content.relative_url(page.path, "theme.css")
-    "<!doctype html>\n<html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>$title</title><link rel=\"stylesheet\" href=\"$style\">\n<nav>${menu(site, page)?}</nav>\n<main><h1>$title</h1>${article(page)}</main></html>\n"
+    "<!doctype html>\n<html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>$title</title><link rel=\"stylesheet\" href=\"$style\">\n<nav>${menu(site, page)?}</nav>\n<main><h1>$title</h1>${article(page)?}</main></html>\n"
 }
 
 priv fn menu(site: hemadoc.content.Site, from: hemadoc.content.Page) -> str fails { Failure } {
@@ -66,20 +66,21 @@ priv fn menu(site: hemadoc.content.Site, from: hemadoc.content.Page) -> str fail
     out
 }
 
-/// The article with each snippet placeholder replaced, in one pass: the placeholders come in the
-/// order of `page.snippets`.
-priv fn article(page: hemadoc.content.Page) -> str {
+/// The article from its parts, in order, with a card for each code block. Every other part, also of
+/// a kind this theme does not know, is drawn by its `html`. The snippets come in the order of
+/// `page.snippets`.
+priv fn article(page: hemadoc.content.Page) -> str fails { Failure } {
+    if !page.html.is_empty() && page.parts.is_empty() { fail Failure { message: "${page.path} has no `parts`: build the site with a newer hemadoc" } }
     let out: str = ""
-    let from: u64 = 0
-    let close = "</hd-snippet>"
-    for snippet in page.snippets {
-        let start = std.text.find_from(page.html, "<hd-snippet data-id=\"${snippet.id}\"", from) ?? break
-        let end = std.text.find_from(page.html, close, start) ?? break
-        out.push(page.html[from..start])
-        out.push(figure(snippet))
-        from = end + close.len()
+    let next: u64 = 0
+    for part in page.parts {
+        if part.kind == "snippet" && next < page.snippets.len() && page.snippets[next].id == part.id {
+            out.push(figure(page.snippets[next]))
+            next += 1
+        } else {
+            out.push(part.html)
+        }
     }
-    out.push(page.html[from..page.html.len()])
     out
 }
 

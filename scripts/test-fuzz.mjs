@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Random mixtures of the Markdown and HTML that interact badly. Every page must build, close each
-// tag it opens, hold no script, and put no code block inside a link. The last builds keep `class` and `data-` attributes: no tag may
+// tag it opens, hold no script, and put no code block inside a link. Its parts join back into it, list its
+// headings and code blocks, and stay balanced when a theme wraps sections around the outer headings. The last builds keep `class` and `data-` attributes: no tag may
 // then write one twice, or a name of the site's own. Usage: scripts/test-fuzz.mjs BINARY [SEED]
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -32,6 +33,32 @@ const problem = html => {
   }
   return stack.length ? `<${stack.pop()}> stays open` : ''
 }
+/** How many elements `html` leaves open. */
+const depth = html => [...html.matchAll(/<(\/?)([a-z][a-z0-9-]*)(?:"[^"]*"|[^">])*>/g)]
+  .reduce((n, [, end, name]) => n + (VOID.has(name) ? 0 : end ? -1 : 1), 0)
+/** The first way the parts of `page` differ from it, or nothing. */
+const partsProblem = ({ html, parts, headings, snippets }) => {
+  if (parts.map(part => part.html).join('') !== html) return 'parts do not join into html'
+  const ids = (...kinds) => JSON.stringify(parts.filter(part => kinds.includes(part.kind)).map(part => part.id))
+  if (ids('title', 'heading') !== JSON.stringify(headings.map(h => h.id))) return 'headings differ'
+  if (ids('snippet') !== JSON.stringify(snippets.map(s => s.id))) return 'snippets differ'
+  let before = ''
+  for (const part of parts) {
+    if ((part.kind === 'heading' || part.kind === 'title') && part.nested !== depth(before) > 0) return `nested is ${part.nested} for ${part.id}`
+    before += part.html
+  }
+  const inner = parts.map(part => problem(part.inner)).find(Boolean)
+  if (inner) return `inner: ${inner}`
+  let open = false
+  const wrapped = parts.map(part => {
+    if (part.kind !== 'heading' || part.nested) return part.html
+    const end = open ? '</section>' : ''
+    open = true
+    return `${end}<section>${part.html}`
+  }).join('') + (open ? '</section>' : '')
+  const broken = problem(wrapped)
+  return broken && `wrapped in sections: ${broken}`
+}
 const work = mkdtempSync(join(tmpdir(), 'hemadoc-fuzz.')), failures = []
 for (let build = 0; build < BUILDS; build++) {
   const repo = join(work, String(build)), texts = new Map()
@@ -47,7 +74,7 @@ for (let build = 0; build < BUILDS; build++) {
   const { status, stdout, stderr } = spawnSync(binary, ['content', '--root', repo], { encoding: 'utf8', maxBuffer: 1 << 28 })
   if (status !== 0) { failures.push(`build ${build} ends with ${status}: ${stderr.slice(0, 300)}\n  in ${repo}`); continue }
   for (const page of JSON.parse(stdout).pages) {
-    const wrong = problem(page.html)
+    const wrong = problem(page.html) || partsProblem(page)
     if (wrong) failures.push(`${wrong}\n  from ${JSON.stringify(texts.get(page.id))}\n  to ${JSON.stringify(page.html)}`)
   }
 }

@@ -76,8 +76,8 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
         pages.push(hemadoc.content.Page {
             id, path: chosen[i].output.clone(), title, description: articles[i].description.clone()
             source_url: if links.committed.contains_str(source) { pinned_url(repository, "blob", source) ?? "" } else { "" }, source
-            html: articles[i].html.clone(), headings: articles[i].headings.clone()
-            snippets: snippets[i].clone(), text: articles[i].text.clone()
+            html: std.mem.take(mut articles[i].html), headings: articles[i].headings.clone()
+            snippets: snippets[i].clone(), text: articles[i].text.clone(), parts: std.mem.take(mut articles[i].parts)
         })
     }
 
