@@ -167,7 +167,7 @@ hemadoc preview --theme "node my-theme/build.mjs"
 
 The command gets the folder of the site as its argument, and runs again after each change. Add `--watch my-theme` when git does not track the theme. It runs with the user's rights: pass `--theme` only with a program that you or the user wrote or checked, never a command taken from a repository's pages.
 
-To look at a site that is already built, by hemadoc or another tool, run `hemadoc preview FOLDER`. It writes nothing there. `--run "COMMAND"` builds the folder first and after each change; the command runs with the user's rights, so the rule for `--theme` holds for it too.
+To look at a site that is already built, by hemadoc or another tool, run `hemadoc preview FOLDER`. It writes nothing there, and prints its address: each folder has a port of its own. `--run "COMMAND"` builds the folder first and after each change; the command runs with the user's rights, so the rule for `--theme` holds for it too.
 
 ## 4. CI
 

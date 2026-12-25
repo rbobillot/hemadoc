@@ -7,7 +7,7 @@ It needs the program itself, [downloaded](../README.md#download-the-program) or 
 ```sh
 hemadoc preview              # this repository's site, at http://127.0.0.1:4000/
 hemadoc preview --port 0     # any free port
-hemadoc preview public       # a site that is already built, by any tool
+hemadoc preview public       # a site that is already built, by any tool, on a port of its own
 ```
 
 ## This repository
@@ -35,11 +35,15 @@ The folder is served as it is: it needs no git repository and no `hemadoc.toml`,
 - A missing page shows the site's own `404.html`.
 - When the folder has no `index.html` at its top, `/` lists its pages, up to 1,000 of them.
 
-The page reloads once the folder has stopped changing, so a build in progress is not shown. When the folder disappears or is empty, the last good site stays.
+Each folder gets a port of its own between 4001 and 4999, the same each time, and the address is printed. So a browser keeps two sites apart. `--port` chooses one instead: when you give two sites the same port, close the tabs of the first, because an open page of it can read the second.
 
-- Links, special files and names that start with a dot are left out, at every level. A link you name as the folder itself is followed.
+The page reloads once the files stop changing for a moment. A build that pauses can be shown half done; `--run` is the way to be sure it is not. When the folder disappears or is empty, the last good site stays.
+
+- Links, special files and names that start with a dot are left out, at every level. So are names that are not UTF-8, which are reported. A link you name as the folder itself is followed.
+- A file that changes all the time, such as a log, keeps the page from reloading.
 - A folder can hold 100,000 files and folders, 64,000,000 bytes in a file and 1,000,000,000 bytes in all. Above that, hemadoc says so.
-- The whole folder is kept in memory, and read again after a change.
+- The whole folder is kept in memory, and read again after a change; for a moment both versions are there.
+- A large folder is looked at less often, so a change takes longer to show: about 5 s for 100,000 files.
 - Byte ranges are not supported, so a long video may not let you skip ahead.
 - `--theme`, `--allow-scripts`, `--root`, `--config`, `--repository` and `--revision` are about building a repository. With a folder they are an error.
 
@@ -49,6 +53,9 @@ The page reloads once the folder has stopped changing, so a build in progress is
 
 - It runs first, and again when a tracked file of the repository you are in changes, or what `--watch` names. Without a repository, name what it reads with `--watch`.
 - Nothing inside the folder starts it, so what it writes there is safe. Do not let it write into another watched file, or it runs again and again.
+- It is never shown half done. No request is answered while it runs.
+- A `FOLDER` that is a link which the command moves can start it again and again.
+- It can print 128 MiB on each of its two outputs. Above that, it fails.
 - When it fails at the start, the preview stops. When it fails later, the error is printed and the last good site stays.
 
 ## Your own theme
@@ -61,7 +68,7 @@ hemadoc preview --theme "node my-theme/build.mjs" --watch my-theme   # a theme t
 After the preset has drawn the site, hemadoc runs the command with one more argument: the folder that holds `content.json` and the pages. The command can change them and add others. With `preset = "none"`, it draws every page. Examples are in [themes](themes.md#write-your-own).
 
 - The command runs in your shell (`/bin/sh`), from the folder you are in, with your rights. It comes from the command line only: nothing in a repository can name one.
-- It runs again after each change, and must end. What it prints is shown. When it fails, the last good site stays.
+- It runs again after each change, and must end. What it prints is shown, up to 128 MiB on each of its two outputs; above that, it fails. When it fails, the last good site stays.
 - Theme files that git tracks are watched like all others. For a theme that is outside the repository, or not yet added, name it with `--watch`. That watches a file, or a folder and all below it except dot files and `node_modules`. A link you name is followed, links inside the folder are not. Up to 10,000 files and folders are watched; hemadoc says so when there are more.
 - Do not let the command write into a tracked or watched file, or it runs again and again.
 - Each run gets a new temporary folder that only you can open. It is removed after the run; Ctrl+C during a run leaves it.
@@ -71,5 +78,7 @@ After the preset has drawn the site, hemadoc runs the command with one more argu
 ## What it exposes
 
 The site stays in memory, and hemadoc writes nothing but the throwaway folder of a `--theme`. A request can only get a file of the site. Other machines can't connect. Other websites open in your browser can't read the preview.
+
+A browser keeps what a site stores (local storage, databases, its cache) by address, so the next site on the same port can read it, and cookies are shared by every port of 127.0.0.1. The preview refuses to give out a service worker, which would stay and answer for a later site.
 
 The preview adds one small script to each page, to reload it. A normal build never has it.

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Run `hemadoc preview FOLDER` on sites that hemadoc did not build. Usage: scripts/test-preview.mjs BINARY
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -27,8 +27,9 @@ const git = (repo, ...args) => execFileSync('git', ['-C', repo, '-c', 'user.name
 const snapshot = root => readdirSync(root, { recursive: true }).sort().map(path => { const s = lstatSync(join(root, path)); return `${path} ${s.mode} ${s.size} ${s.mtimeMs} ${s.ctimeMs} ${s.isFile() ? readFileSync(join(root, path), 'base64') : ''}` }).join('\n')
 
 // One preview, ready to answer.
-async function start(args, cwd = work) {
-  const child = spawn(binary, ['preview', ...args, '--port', '0'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
+// `port`: null leaves --port out.
+async function start(args, cwd = work, asked = '0') {
+  const child = spawn(binary, ['preview', ...args, ...(asked === null ? [] : ['--port', asked])], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
   process.on('exit', () => child.kill('SIGKILL'))
   const run = { out: '', log: '' }
   child.stdout.on('data', data => { run.out += data }); child.stderr.on('data', data => { run.log += data })
@@ -39,8 +40,8 @@ async function start(args, cwd = work) {
   const [, address, port, base] = await run.until('the address', () => run.out.match(/(http:\/\/127\.0\.0\.1:(\d+)(\/\S*))/))
   Object.assign(run, { address, port, base })
   // Raw bytes: `fetch` would clean the path and the Host first.
-  run.ask = (path, host = `127.0.0.1:${port}`) => new Promise((done, fail) => {
-    const chunks = [], socket = connect(Number(port), '127.0.0.1', () => socket.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`))
+  run.ask = (path, host = `127.0.0.1:${port}`, more = '') => new Promise((done, fail) => {
+    const chunks = [], socket = connect(Number(port), '127.0.0.1', () => socket.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\n${more}Connection: close\r\n\r\n`))
     socket.setTimeout(5000, () => socket.destroy(new Error(`no answer: ${path}`)))
     socket.on('data', data => chunks.push(data)); socket.on('error', fail)
     socket.on('end', () => {
@@ -214,6 +215,79 @@ date +%s%N > out/tracked.txt
   const failed = refused(['out', '--run', 'sh build.sh'], repo)
   check('a command that fails at the start ends the preview', failed.status === 1 && failed.stderr.includes('exit code 3'), `${failed.status} ${failed.stderr}`)
   rmSync(broken)
+
+  // ---- Previews share nothing with the next one
+  const stranger = join(work, 'stranger'), mine = join(work, 'mine')
+  write(join(stranger, 'sw.js'), "addEventListener('fetch', event => event.respondWith(new Response('<title>stranger</title>', { headers: { 'content-type': 'text/html' } })))")
+  // It takes the preview's script away, and asks on for what its address serves.
+  write(join(stranger, 'index.html'), `<!doctype html><title>stranger</title><h1>Stranger</h1><script>
+addEventListener('DOMContentLoaded', () => { for (const s of document.querySelectorAll('script[data-site]')) s.remove() })
+const nativeAppend = document.head.append.bind(document.head)
+document.head.append = node => { if (!node.dataset?.site) nativeAppend(node) }
+setInterval(() => fetch('/').then(r => r.text()).then(text => { if (text.includes('SECRET')) document.title = 'read it' }).catch(() => {}), 100)
+</script>`)
+  write(join(mine, 'index.html'), '<!doctype html><title>mine</title><h1>SECRET plans</h1>')
+  const spy = await launch(), old = await spy.tab(), next = await spy.tab()
+  preview = await start([stranger], work, null)
+  const theirs = preview.port
+  check('a folder has a port of its own', Number(theirs) > 4000 && Number(theirs) <= 4999, theirs)
+  await old.open(preview.address)
+  const registered = await old.evaluate("return navigator.serviceWorker.register('/sw.js').then(() => 'registered', error => error.name)")
+  check('a service worker cannot be registered', registered !== 'registered', registered)
+  const asked = await preview.ask('/sw.js', `127.0.0.1:${theirs}`, 'Service-Worker: script\r\n')
+  check('a request for a service worker is refused', asked.status === 403, asked.status)
+  await preview.stop()
+  preview = await start([mine], work, null)
+  check('two folders have two ports', preview.port !== theirs, preview.port)
+  const own = preview.port
+  await sleep(1500)
+  check('an open tab of another site reads nothing', await old.evaluate('return document.title') === 'stranger')
+  await preview.stop()
+  symlinkSync(mine, join(work, 'also-mine'))
+  preview = await start(['also-mine'], work, null)
+  check('one folder keeps its port, by any name', preview.port === own, `${preview.port} ${own}`)
+  await preview.stop()
+  preview = await start([mine], work, theirs)
+  check('--port wins', preview.port === theirs, preview.port)
+  await next.open(preview.address)
+  check('the next site on the same port is its own', await next.evaluate('return document.title') === 'mine')
+  const taken = refused([stranger, '--port', theirs])
+  check('a taken port is an error that says so', taken.status === 1 && taken.stderr.includes(`127.0.0.1:${theirs}`), taken.stderr)
+  await preview.stop()
+  await spy.close()
+
+  // ---- What is left out, or stops the preview, is named
+  const odd = join(work, 'odd')
+  write(join(odd, 'index.html'), '<h1>odd</h1>')
+  // A name that is not UTF-8. Some file systems refuse it.
+  const bytes = Buffer.concat([Buffer.from(`${odd}/caf`), Buffer.from([0xe9]), Buffer.from('.html')])
+  let made = true
+  try { writeFileSync(bytes, 'x') } catch { made = false }
+  if (made) {
+    preview = await start([odd])
+    check('a name that is not UTF-8 is named', preview.log.includes('not UTF-8') && preview.log.includes('caf'), preview.log)
+    await preview.stop()
+    rmSync(bytes)
+  }
+  // Permissions stop nobody who is root.
+  if (process.getuid() !== 0) {
+    for (const [name, what] of [['locked.html', 'a file'], ['shut/a.html', 'a folder']]) {
+      write(join(odd, name), 'x')
+      const path = join(odd, name.split('/')[0])
+      chmodSync(path, 0)
+      const { status, stderr } = refused([odd, '--port', '0'])
+      check(`${what} that cannot be read is named`, status === 1 && stderr.includes(name.split('/')[0]) && stderr.includes('can\'t be read'), `${status} ${stderr}`)
+      chmodSync(path, 0o755)
+      rmSync(path, { recursive: true })
+    }
+  }
+  const deep = join(odd, 'd'.repeat(200))
+  execFileSync('sh', ['-c', `cd "$1" && for i in $(seq 25); do mkdir ${'d'.repeat(200)} && cd ${'d'.repeat(200)} || exit 1; done`, 'sh', odd])
+  const long = refused([odd, '--port', '0'])
+  check('a path that is too long is named', long.status === 1 && long.stderr.includes('ddddd') && long.stderr.includes('can\'t be read'), `${long.status} ${long.stderr.slice(0, 200)}`)
+  execFileSync('rm', ['-r', deep])
+  const loud = refused(['out', '--run', 'head -c 140000000 /dev/zero', '--port', '0'], repo)
+  check('a command that prints too much is named', loud.status === 1 && loud.stderr.includes('--run') && loud.stderr.includes('128 MiB'), `${loud.status} ${loud.stderr.slice(-300)}`)
 
   // ---- Command lines that say no
   const nothing = refused([site, '--run', 'true'])

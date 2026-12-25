@@ -36,8 +36,8 @@ pub enum Cli {
         repository: Option<str>
         @cli.Command(value_name: "TAG|COMMIT", help: "Revision links are pinned to; default: the checked-out commit")
         revision: Option<str>
-        @cli.Command(value_name: "PORT", help: "Port on 127.0.0.1; 0 picks a free one", default: "4000")
-        port: u16
+        @cli.Command(value_name: "PORT", help: "Port on 127.0.0.1; 0 picks a free one; default: 4000, or with FOLDER one of its own")
+        port: Option<u16>
         @cli.Command(value_name: "COMMAND", help: "Your own theme: a shell command that runs after the preset, on the folder of the site")
         theme: Option<str>
         @cli.Command(value_name: "COMMAND", help: "With FOLDER: a shell command that builds it, run first and after each change outside it")
@@ -120,7 +120,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Rand
                     if folder is .None {
                         only_with_folder([("--run", !run.is_empty()), ("--base", !base.is_empty())])?
                         let request = Request { root: root.clone() ?? ".", config: config.clone() ?? "hemadoc.toml", repository: repository.clone(), revision: revision.clone(), allow_scripts }
-                        serve(request, Options { port, theme, watch })?
+                        serve(request, Options { port: port ?? 4000, theme, watch })?
                     } else {
                         only_without_folder([("--root", root.is_some()), ("--config", config.is_some()), ("--repository", repository.is_some()), ("--revision", revision.is_some()), ("--theme", !theme.is_empty()), ("--allow-scripts", allow_scripts)])?
                         if run.is_empty() && !watch.is_empty() { fail Failure { message: "--watch with a folder needs --run: the folder itself is always watched" } }

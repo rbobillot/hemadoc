@@ -15,7 +15,7 @@ priv fn run_theme(loaded: Loaded, command: str, mut files: std.SecureMap<str, Ve
     let site = "$folder/site"
     let _ = write_site(loaded, site)?
 
-    let output = run_shell("$command \"$$1\"", site)?
+    let output = run_shell("$command \"$$1\"", site, "the theme command")?
     show(output)?
     let problem = problem_of(output.status)
     if !problem.is_empty() { fail Failure { message: "the theme command failed with $problem" } }
@@ -33,7 +33,7 @@ priv fn problem_of(status: std.sys.Exit) -> str {
 
 /// No time limit: with one, `Process.run` gives the command a process group of its own, and Ctrl+C
 /// no longer stops it.
-priv fn run_shell(script: str, site: str) -> std.sys.Output needs { std.sys.Process } fails { Failure } {
+priv fn run_shell(script: str, site: str, who: str) -> std.sys.Output needs { std.sys.Process } fails { Failure } {
     let shell = std.sys.command("/bin/sh")
     std.sys.arg(mut shell, "-c")
     std.sys.arg(mut shell, script)
@@ -41,7 +41,12 @@ priv fn run_shell(script: str, site: str) -> std.sys.Output needs { std.sys.Proc
     std.sys.arg(mut shell, site)
     try { std.sys.Process.run(shell)? } catch {
         std.sys.Nonzero { output } => output
-        std.sys.IoError { kind, .. } => fail Failure { message: "the theme command could not run: ${kind.message()}" }
+        std.sys.IoError { kind, .. } => {
+            // What `Process.run` says when the command printed more than it keeps.
+            let too_much = if kind is .Other { code } { code == 27 } else { false }
+            if too_much { fail Failure { message: "$who printed more than ${std.sys.MAX_CAPTURE_BYTES / 1_048_576} MiB; send its output to a file" } }
+            fail Failure { message: "$who could not run: ${kind.message()}" }
+        }
     }
 }
 

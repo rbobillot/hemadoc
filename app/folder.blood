@@ -6,21 +6,24 @@ priv const MAX_LISTED: u64 = 1_000
 /// How many links and special files are named at each load.
 priv const MAX_NAMED: u64 = 10
 
-/// The files below a folder. `odd`: links and special files, which are left out.
+/// The files below a folder. Left out: `odd`, the links and special files, and `unnamed`, those
+/// whose name is not UTF-8.
 @derive(Eq)
 pub struct Listing {
     pub files: Vec<str>
     pub stats: Vec<std.sys.Stat>
     pub odd: Vec<str>
+    pub unnamed: Vec<str>
 }
 
 /// The files of a folder to preview: none with a name that starts with a dot, at any level.
-pub fn list_folder(root: str) -> Listing needs { std.sys.Fs } fails { Failure, std.sys.IoError } { walk(root, false, "the folder holds")? }
+pub fn list_folder(root: str) -> Listing needs { std.sys.Fs } fails { Failure } { walk(root, false, "the folder holds")? }
 
 /// The regular files below `root`. A link is never followed, so nothing leads out of the folder.
 /// Every limit is judged before a file is read. `who` starts the message for a limit.
-priv fn walk(root: str, dots: bool, who: str) -> Listing needs { std.sys.Fs } fails { Failure, std.sys.IoError } {
-    let out = Listing { files: [], stats: [], odd: [] }
+priv fn walk(root: str, dots: bool, who: str) -> Listing needs { std.sys.Fs } fails { Failure } {
+    let out = Listing { files: [], stats: [], odd: [], unnamed: [] }
+    let top = as_named(root)
     let folders: Vec<str> = [""]
     let entries: u64 = 0
     let bytes: u64 = 0
@@ -28,7 +31,19 @@ priv fn walk(root: str, dots: bool, who: str) -> Listing needs { std.sys.Fs } fa
     while next < folders.len() {
         let folder = folders[next].clone()
         next += 1
-        for entry in std.sys.Fs.list("$root/$folder")? {
+        // What a build removes while it is listed is not there, unless it is the folder itself.
+        let listed = try { std.sys.Fs.list_lossless("$root/$folder")? } catch {
+            std.sys.IoError { kind, .. } => {
+                if kind is .NotFound && !folder.is_empty() { continue }
+                fail unreadable("$top/$folder", kind)
+            }
+        }
+        for name in listed.invalid {
+            if !dots && name.len() > 0 && name[0] == '.' { continue }
+            entries += 1
+            out.unnamed.push("$folder${std.text.from_utf8_lossy(name)}")
+        }
+        for entry in listed.entries {
             if !dots && entry.name.starts_with(".") { continue }
             entries += 1
             if entries > MAX_SITE_ENTRIES { fail Failure { message: "$who more than $MAX_SITE_ENTRIES files and folders" } }
@@ -37,7 +52,12 @@ priv fn walk(root: str, dots: bool, who: str) -> Listing needs { std.sys.Fs } fa
                 .Dir => folders.push("$path/")
                 .File => {
                     if path == MARKER { continue }
-                    let stat = std.sys.Fs.stat("$root/$path")?
+                    let stat = try { std.sys.Fs.stat("$root/$path")? } catch {
+                        std.sys.IoError { kind, .. } => {
+                            if kind is .NotFound { continue }
+                            fail unreadable("$top/$path", kind)
+                        }
+                    }
                     if stat.len > MAX_SITE_FILE { fail Failure { message: "$who `${printable(path)}`, which is larger than $MAX_SITE_FILE bytes" } }
                     bytes += stat.len
                     if bytes > MAX_SITE_BYTES { fail Failure { message: "$who more than $MAX_SITE_BYTES bytes" } }
@@ -51,7 +71,19 @@ priv fn walk(root: str, dots: bool, who: str) -> Listing needs { std.sys.Fs } fa
     out
 }
 
-priv fn read_listed(root: str, listing: Listing, mut files: std.SecureMap<str, Vec<u8>>) needs { std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError } {
+/// A folder as the user named it, for messages.
+priv fn as_named(root: str) -> str { if root.ends_with("/.") { root[0..root.len() - 2].clone() } else { root.clone() } }
+
+priv fn unreadable(path: str, kind: std.sys.IoKind) -> Failure { Failure { message: "`$path` can't be read: ${kind.message()}" } }
+
+priv fn read_listed(root: str, listing: Listing, mut files: std.SecureMap<str, Vec<u8>>) needs { std.sys.Stdio, std.sys.Fs } fails { Failure } {
+    for i in 0..listing.unnamed.len() {
+        if i == MAX_NAMED {
+            std.sys.Stdio.eprintln("hemadoc: and ${listing.unnamed.len() - MAX_NAMED} more names that are not UTF-8 are not served")
+            break
+        }
+        std.sys.Stdio.eprintln("hemadoc: `${printable(listing.unnamed[i])}` has a name that is not UTF-8; it is not served")
+    }
     for i in 0..listing.odd.len() {
         if i == MAX_NAMED {
             std.sys.Stdio.eprintln("hemadoc: and ${listing.odd.len() - MAX_NAMED} more links or special files are not served")
@@ -60,7 +92,9 @@ priv fn read_listed(root: str, listing: Listing, mut files: std.SecureMap<str, V
         std.sys.Stdio.eprintln("hemadoc: `${printable(listing.odd[i])}` is a link or a special file; it is not served")
     }
     for path in listing.files {
-        let data = std.sys.Fs.read_regular_bounded_nofollow("$root/$path", MAX_SITE_FILE)?
+        let data = try { std.sys.Fs.read_regular_bounded_nofollow("$root/$path", MAX_SITE_FILE)? } catch {
+            std.sys.IoError { kind, .. } => fail unreadable("${as_named(root)}/$path", kind)
+        }
         files.insert(path.clone(), std.bytes.Bytes.into_vec(move data))
     }
 }
@@ -85,7 +119,7 @@ pub fn list_page(paths: Vec<str>) -> str {
     "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Pages</title></head><h1>Pages</h1><ul>${items.to_str() ?? ""}</ul>$rest</html>"
 }
 
-priv fn folder_site(root: str, listing: Listing) -> std.SecureMap<str, Vec<u8>> needs { std.sys.Stdio, std.sys.Fs, std.sys.Random } fails { std.sys.IoError } {
+priv fn folder_site(root: str, listing: Listing) -> std.SecureMap<str, Vec<u8>> needs { std.sys.Stdio, std.sys.Fs, std.sys.Random } fails { Failure, std.sys.IoError } {
     let files: std.SecureMap<str, Vec<u8>> = std.SecureMap.new()?
     read_listed(root, listing, mut files)?
     if !files.contains_str("index.html") { files.insert("index.html", std.bytes.of_str(list_page(listing.files))) }
@@ -138,10 +172,20 @@ priv fn real(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
     }
 }
 
+/// The port of a folder when none is asked for. Two folders get two origins, so that a browser
+/// keeps what one site stores, and its open pages, away from the other. 4000 is the repository's.
+pub fn folder_port(real: str) -> u16 {
+    let hash = std.hash.Xxh64.new(0)
+    hash.update(std.bytes.of_str(real))
+    let port = 4001 + (hash.finish() % 999).to_u16()
+    // Browsers refuse to open these two.
+    if port == 4045 || port == 4190 { port + 1 } else { port }
+}
+
 /// What `preview FOLDER` takes.
 pub struct FolderOptions {
     pub folder: str
-    pub port: u16
+    pub port: Option<u16>
     /// A command that builds the folder, or empty.
     pub run: str
     pub watch: str
@@ -165,7 +209,7 @@ pub fn base_path(text: str) -> str fails { Failure } {
 }
 
 priv fn run_command(command: str, folder: str) needs { std.sys.Stdio, std.sys.Process } fails { Failure, std.sys.IoError } {
-    let output = run_shell(command, folder)?
+    let output = run_shell(command, folder, "the --run command")?
     show(output)?
     let problem = problem_of(output.status)
     if !problem.is_empty() { fail Failure { message: "the --run command failed with $problem" } }
@@ -204,12 +248,18 @@ priv fn preview_folder(options: FolderOptions) needs { std.sys.Stdio, std.sys.Fs
         warn_cut(options.watch, sources.cut, mut warned)
         run_command(options.run, options.folder)?
     }
-    let is_folder = try { std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(options.folder))?.kind is .Dir } catch { std.sys.IoError { .. } => false }
+    let is_folder = try { std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(options.folder))?.kind is .Dir } catch {
+        std.sys.IoError { kind, .. } => {
+            if !(kind is .NotFound) { fail unreadable(options.folder, kind) }
+            false
+        }
+    }
     if !is_folder { fail Failure { message: "`${options.folder}` is not a folder" } }
 
     let shown = list_folder(root)?
     let last = shown.clone()
-    let preview = Preview { port: options.port, base: options.base.clone(), files: folder_site(root, shown)? }
+    let port = options.port ?? folder_port(real(options.folder)?)
+    let preview = Preview { port, base: options.base.clone(), files: folder_site(root, shown)? }
     let said: str = ""
     listen_and_serve<std.sys.IoError>(mut preview, { preview =>
         if !options.run.is_empty() {
@@ -241,9 +291,10 @@ priv fn preview_folder(options: FolderOptions) needs { std.sys.Stdio, std.sys.Fs
                     }
                     std.sys.IoError { kind, .. } => say(mut said, "`${options.folder}` can't be read: ${kind.message()}")
                 }
-                return
+                return true
             }
         }
+        let worked = false
         try {
             let now = list_folder(root)?
             let read = due(shown, last, now)
@@ -251,6 +302,7 @@ priv fn preview_folder(options: FolderOptions) needs { std.sys.Stdio, std.sys.Fs
             if read {
                 // Noted before the read, so that a folder that can't be read is tried once.
                 shown = last.clone()
+                worked = true
                 preview.files = folder_site(root, shown)?
             }
             said = ""
@@ -258,6 +310,7 @@ priv fn preview_folder(options: FolderOptions) needs { std.sys.Stdio, std.sys.Fs
             Failure { message } => say(mut said, message)
             std.sys.IoError { kind, .. } => say(mut said, "`${options.folder}` can't be read: ${kind.message()}")
         }
+        worked
     })?
 }
 
