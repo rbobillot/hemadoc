@@ -23,7 +23,7 @@ Copy `package.blood` and `main.blood` from a release, and take the contract from
 
 <!-- x-release-please-start-version -->
 
-The files to copy are in [examples/blood-theme at v0.6.0](https://github.com/rbobillot/hemadoc/tree/v0.6.0/examples/blood-theme).
+The files to copy are in [examples/blood-theme](https://github.com/rbobillot/hemadoc/tree/v0.6.0/examples/blood-theme).
 
 ```blood
 deps: [Dep { name: "hemadoc.content", source: .Git { url: "https://github.com/rbobillot/hemadoc", tag: "v0.6.0", path: "content" } }]
