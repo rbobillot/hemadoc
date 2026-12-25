@@ -1,10 +1,10 @@
 namespace hemadoc.app
 
-pub const VERSION: str = "0.7.0" // x-release-please-version
+pub const VERSION: str = "0.8.0" // x-release-please-version
 
 /// Turn a repository's READMEs, docs and code into a static documentation site.
 @derive(cli.Command)
-@cli.Command(name: "hemadoc", version: "0.7.0") // x-release-please-version
+@cli.Command(name: "hemadoc", version: "0.8.0") // x-release-please-version
 pub enum Cli {
     /// Build the site.
     Build {
@@ -20,6 +20,8 @@ pub enum Cli {
         revision: Option<str>
         @cli.Command(help: "Fail when the report has a warning")
         strict: bool
+        @cli.Command(help: "Publish the JavaScript files that `theme.scripts` names")
+        allow_scripts: bool
     }
     /// Preview the site on this machine and reload it on every change.
     Serve {
@@ -37,6 +39,8 @@ pub enum Cli {
         theme: Option<str>
         @cli.Command(value_name: "PATH", help: "A file or folder to watch as well, such as a theme that git does not track")
         watch: Option<str>
+        @cli.Command(help: "Publish the JavaScript files that `theme.scripts` names")
+        allow_scripts: bool
     }
     /// Check the docs against the repository and write nothing.
     Check {
@@ -52,6 +56,8 @@ pub enum Cli {
         format: str
         @cli.Command(help: "Fail when the report has a warning")
         strict: bool
+        @cli.Command(help: "Publish the JavaScript files that `theme.scripts` names")
+        allow_scripts: bool
     }
     /// Print content.json without rendering a site.
     Content {
@@ -63,6 +69,8 @@ pub enum Cli {
         repository: Option<str>
         @cli.Command(value_name: "TAG|COMMIT", help: "Revision links are pinned to; default: the checked-out commit")
         revision: Option<str>
+        @cli.Command(help: "Publish the JavaScript files that `theme.scripts` names")
+        allow_scripts: bool
     }
 }
 
@@ -75,12 +83,15 @@ pub struct Request {
     pub config: str
     pub repository: Option<str>
     pub revision: Option<str>
+    pub allow_scripts: bool
 }
 
 priv struct Loaded {
     priv checkout: Checkout
     priv config: str
     priv overlay: Vec<hemadoc.core.Overlay>
+    /// The scripts the configuration names, published or not.
+    priv scripts: Vec<str>
     priv site: hemadoc.content.Site
     /// The graph, `llms.txt` and the Markdown of each page.
     priv agents: Vec<hemadoc.core.TextFile>
@@ -90,22 +101,22 @@ priv struct Loaded {
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Process } {
     try {
         match cli.parse<Cli>(std.os.args())? {
-            .Build { root, out, config, repository, revision, strict } => {
-                build(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() }, out, strict)?
+            .Build { root, out, config, repository, revision, strict, allow_scripts } => {
+                build(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone(), allow_scripts }, out, strict)?
             }
-            .Serve { root, config, repository, revision, port, theme, watch } => {
-                let request = Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() }
+            .Serve { root, config, repository, revision, port, theme, watch, allow_scripts } => {
+                let request = Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone(), allow_scripts }
                 let options = Options { port, theme: given("--theme", "a command", theme)?, watch: given("--watch", "a path", watch)? }
                 try { serve(request, options)? } catch {
                     std.sys.IoError { kind, .. } => fail Failure { message: "the preview stopped: ${kind.message()}" }
                     _ => ?
                 }
             }
-            .Check { root, config, repository, revision, format, strict } => {
-                check(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() }, format, strict)?
+            .Check { root, config, repository, revision, format, strict, allow_scripts } => {
+                check(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone(), allow_scripts }, format, strict)?
             }
-            .Content { root, config, repository, revision } => {
-                let loaded = load(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone() }, false)?
+            .Content { root, config, repository, revision, allow_scripts } => {
+                let loaded = load(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone(), allow_scripts }, false)?
                 std.sys.Stdio.write_out(hemadoc.core.plain_json(hemadoc.content.encode(loaded.site)))?
             }
         }
@@ -132,6 +143,8 @@ pub fn load(request: Request, thorough: bool) -> Loaded needs { std.sys.Env, std
     try {
         let checkout = open_checkout(request.root)?
         let config = read_config(checkout, request.config)?
+        // As `--strict`: the GitHub Action sets a variable.
+        config.allow_scripts = request.allow_scripts || (std.sys.Env.var("HEMADOC_ALLOW_SCRIPTS") ?? "") == "true"
         let name: str = request.repository.clone() ?? ""
         if name.is_empty() { name = config.repository.clone() }
         if name.is_empty() { name = std.sys.Env.var("GITHUB_REPOSITORY") ?? "" }
@@ -141,10 +154,11 @@ pub fn load(request: Request, thorough: bool) -> Loaded needs { std.sys.Env, std
         let repository = hemadoc.content.Repository { url: if name.is_empty() { "" } else { "https://github.com/$name" }, revision }
         let key = std.crypto.SipKey.random()?
         let overlay = config.overlay.clone()
+        let scripts = config.scripts.clone()
         let (site, agents) = provide { hemadoc.core.Source.Git(checkout) } {
             hemadoc.core.build_docs(config, repository, "hemadoc $VERSION", key, thorough)?
         }
-        Loaded { checkout, config: request.config.clone(), overlay, site, agents }
+        Loaded { checkout, config: request.config.clone(), overlay, scripts, site, agents }
     } catch {
         CheckoutError { message } => fail Failure { message }
         hemadoc.core.ConfigError { message } => fail Failure { message: "${request.config}: $message" }
@@ -319,6 +333,8 @@ priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails 
     let plan = plan_site(loaded)?
     let sources: Vec<str> = [asset.source.clone() for asset in loaded.site.assets]
     sources.push(loaded.config.clone())
+    // Also those that are not published: an old output folder must not take one with it.
+    for script in loaded.scripts { sources.push(script.clone()) }
     for page in loaded.site.pages {
         sources.push(page.source.clone())
         if hemadoc.core.generated_twin(loaded.overlay, page.source) is .Some(twin) {

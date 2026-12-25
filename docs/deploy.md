@@ -27,7 +27,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - uses: rbobillot/hemadoc@v0.7.0
+      - uses: rbobillot/hemadoc@v0.8.0
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
@@ -40,7 +40,7 @@ The action runs the image of its own version, for x86-64 and arm64.
 To check pull requests without deploying, run the first two steps with `strict: true`:
 
 ```yaml
-      - uses: rbobillot/hemadoc@v0.7.0
+      - uses: rbobillot/hemadoc@v0.8.0
         with:
           strict: true
 ```
@@ -56,6 +56,23 @@ The upload action leaves out every file and folder whose name starts with a dot.
 | `config` | `hemadoc.toml` | Configuration file |
 | `revision` | the tag or commit being built | What source links are pinned to |
 | `strict` | `false` | Fail when the report has a warning |
+| `allow-scripts` | `false` | Publish the [scripts of the repository](themes.md#add-your-own-scripts) |
+
+### Scripts of your own
+
+A repository can name its own scripts, and they are on the site only with `allow-scripts: true`. Such a script can do anything on the origin of the site. On GitHub Pages all project sites of one owner share it.
+
+The recipe above runs only for what is on `main`, so it can publish the scripts you reviewed:
+
+<!-- x-release-please-start-version -->
+```yaml
+      - uses: rbobillot/hemadoc@v0.8.0
+        with:
+          allow-scripts: true
+```
+<!-- x-release-please-end -->
+
+Leave it off where you build pull requests. On the event `pull_request`, GitHub runs the workflow as the pull request has it, so its author can also turn the input on. Look at changes to `.github/workflows/` before you let such a run publish a preview.
 
 ### Generated Markdown
 
@@ -65,7 +82,7 @@ With a [`[content]` overlay](configuration.md#generated-markdown), run your tool
 ```yaml
       - uses: actions/checkout@v7
       - run: ./scripts/run-examples build/docs   # your own tool
-      - uses: rbobillot/hemadoc@v0.7.0
+      - uses: rbobillot/hemadoc@v0.8.0
 ```
 <!-- x-release-please-end -->
 
@@ -76,7 +93,7 @@ The tool runs with the rights of the job. On pull requests from strangers, give 
 <!-- x-release-please-start-version -->
 
 ```sh
-docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.7.0
+docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.8.0
 ```
 
 <!-- x-release-please-end -->

@@ -121,6 +121,36 @@ for (const keep of ['', '[html]\nkeep = ["class", "data-*"]\n']) {
 }
 await tab.close()
 await browser.close()
+// The examples load the scripts a build allows, from any folder, and no script otherwise.
+const own = join(work, 'own')
+mkdirSync(join(own, 'docs/my js'), { recursive: true })
+writeFileSync(join(own, 'README.md'), '# R\n')
+writeFileSync(join(own, 'docs/a.md'), '# A\n')
+writeFileSync(join(own, 'docs/my js/a&b.js'), '1\n')
+writeFileSync(join(own, 'hemadoc.toml'), '[theme]\npreset = "none"\nscripts = ["docs/my js/a&b.js"]\n')
+execFileSync('git', ['init', '-q', own])
+execFileSync('git', ['-C', own, 'add', '-A'])
+for (const allowed of [false, true]) {
+  const built = join(work, `own-${allowed}`)
+  execFileSync(resolve(process.argv[2]), ['build', '--root', own, '--out', built, ...(allowed ? ['--allow-scripts'] : [])], { stdio: 'pipe' })
+  for (const [name, [program, ...args]] of Object.entries(themes)) {
+    const copy = `${built}-${name}`
+    cpSync(built, copy, { recursive: true })
+    execFileSync(program, [...args, copy], { stdio: 'pipe' })
+    const tags = page => readFileSync(join(copy, page), 'utf8').match(/<script[^>]*>/g) ?? []
+    assert.deepEqual(tags('index.html'), allowed ? ['<script defer src="docs/my%20js/a%26b.js">'] : [], name)
+    assert.deepEqual(tags('docs/a.html'), allowed ? ['<script defer src="my%20js/a%26b.js">'] : [], name)
+  }
+}
+// A `content.json` written before `scripts` has none, and is drawn all the same.
+for (const [name, [program, ...args]] of Object.entries(themes)) {
+  const copy = `${work}/unlisted-${name}`
+  cpSync(join(work, 'own-false'), copy, { recursive: true })
+  const content = JSON.parse(readFileSync(join(copy, 'content.json'), 'utf8'))
+  delete content.scripts
+  writeFileSync(join(copy, 'content.json'), JSON.stringify(content))
+  execFileSync(program, [...args, copy], { stdio: 'pipe' })
+}
 // The recipes of docs/themes.md run as written, on a site whose folder names hold `%`.
 const recipes = readFileSync(join(root, 'docs/themes.md'), 'utf8').split('\n## Recipes\n')[1]
 const blocks = [...recipes.matchAll(/```js\n(.*?)```/gs)].map(m => m[1])

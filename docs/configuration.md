@@ -108,7 +108,7 @@ An article can't use the names that hemadoc [reserves for itself](content-json.m
 
 ## Theme
 
-[Themes](themes.md) lists the presets and options.
+[Themes](themes.md) lists the presets and options, and says how to [add your own scripts](themes.md#add-your-own-scripts).
 
 ## Page titles
 

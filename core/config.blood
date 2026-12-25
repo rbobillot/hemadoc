@@ -5,6 +5,9 @@ namespace hemadoc.core
 /// Every attribute of every page is compared with each entry of `html.keep`.
 const MAX_KEEP: u64 = 64
 
+/// Every page loads every script.
+const MAX_SCRIPTS: u64 = 16
+
 pub struct Config {
     pub title: str = ""
     pub description: str = ""
@@ -21,6 +24,10 @@ pub struct Config {
     pub theme: hemadoc.content.Theme = hemadoc.content.Theme {}
     /// What raw HTML keeps beyond the usual attributes: `[html] keep`.
     pub keep: Vec<str> = []
+    /// JavaScript files of the repository that pages load: `[theme] scripts`.
+    pub scripts: Vec<str> = []
+    /// Whether to publish them. The command line says so, never the file.
+    pub allow_scripts: bool = false
 }
 
 /// Markdown under the folder `tracked` is read from the same place under `generated`, where a tool
@@ -130,6 +137,8 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
     if root.get("theme") is .Some(theme) {
         let toml.Value.Table { entries } = theme else { fail ConfigError { message: "`theme` must be a table" } }
         for entry in entries {
+            // A list, and not an option: every option reaches `content.json`.
+            if entry.key == "scripts" { config.scripts = scripts_of(theme)?; continue }
             let value: str = match entry.value {
                 .Str { v } => v.clone()
                 .Bool { v } => if v { "true" } else { "false" }
@@ -141,6 +150,17 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
         }
     }
     config
+}
+
+priv fn scripts_of(theme: toml.Value) -> Vec<str> fails { ConfigError } {
+    let scripts = texts_at(theme, "theme.", "scripts")?
+    if scripts.len() > MAX_SCRIPTS { fail ConfigError { message: "`theme.scripts` takes $MAX_SCRIPTS entries at most" } }
+    for i in 0..scripts.len() {
+        for n in 0..i {
+            if scripts[n] == scripts[i] { fail ConfigError { message: "`theme.scripts`: `${scripts[i]}` is listed twice" } }
+        }
+    }
+    scripts
 }
 
 priv fn overlay_of(table: toml.Value) -> Vec<Overlay> fails { ConfigError } {

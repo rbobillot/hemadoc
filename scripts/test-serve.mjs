@@ -40,7 +40,7 @@ write('src/one.rs', code)
 git('commit', '-qam', 'x')
 
 const env = { ...process.env, TMPDIR: scratch }
-for (const name of ['GITHUB_REPOSITORY', 'GITHUB_REF_TYPE', 'GITHUB_REF_NAME']) delete env[name]
+for (const name of ['GITHUB_REPOSITORY', 'GITHUB_REF_TYPE', 'GITHUB_REF_NAME', 'HEMADOC_ALLOW_SCRIPTS']) delete env[name]
 const options = ['serve', '--root', repo, '--repository', 'owner/name']
 const preview = spawn(binary, [...options, '--port', '0'], { stdio: ['ignore', 'pipe', 'pipe'], env })
 process.on('exit', () => preview.kill('SIGKILL'))
@@ -209,6 +209,29 @@ try {
   // The same machine is the same site but another origin, which is the harder case.
   check('another website cannot load the search index', await stranger.evaluate(`${load}'${address}hemadoc-assets/search.js'; document.head.append(s) })`) === 'blocked')
   other.close(); other.closeAllConnections()
+
+  // ---- A script of the repository is served only with `--allow-scripts`
+  const before = readFileSync(join(repo, 'hemadoc.toml'), 'utf8')
+  write('site/own.js', 'document.title = "own"\n')
+  write('hemadoc.toml', `${before}scripts = ["site/own.js"]\n`)
+  git('add', 'site/own.js')
+  for (const allowed of [false, true]) {
+    const other = spawn(binary, [...options, '--port', '0', ...(allowed ? ['--allow-scripts'] : [])], { stdio: ['ignore', 'pipe', 'pipe'], env })
+    process.on('exit', () => other.kill('SIGKILL'))
+    let text = '', report = ''
+    other.stdout.on('data', data => { text += data }); other.stderr.on('data', data => { report += data })
+    const [, at] = await until('another preview', () => text.match(/(http:\/\/127\.0\.0\.1:\d+\/)/))
+    const script = await fetch(`${at}site/own.js`), home = await (await fetch(at)).text(), content = await (await fetch(`${at}content.json`)).json()
+    const how = allowed ? 'serve --allow-scripts' : 'serve'
+    check(`${how}: the script file`, script.status === (allowed ? 200 : 404), `${script.status}`)
+    check(`${how}: the script element`, home.includes('<script defer src="site/own.js">') === allowed, home.slice(0, 900))
+    check(`${how}: the list in content.json`, content.scripts.join() === (allowed ? 'site/own.js' : ''), `${content.scripts}`)
+    check(`${how}: the report`, report.includes('script-not-allowed') === !allowed, report)
+    other.kill('SIGKILL')
+    await new Promise(done => other.once('exit', done))
+  }
+  write('hemadoc.toml', before)
+  git('rm', '-qf', 'site/own.js')
 
   // ---- Stop it
   const started = Date.now()

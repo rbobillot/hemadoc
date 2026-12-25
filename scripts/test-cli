@@ -8,7 +8,7 @@ passed=0
 
 # Only the repositories below, never the caller's configuration or CI variables.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
-unset GITHUB_REPOSITORY GITHUB_REF_TYPE GITHUB_REF_NAME
+unset GITHUB_REPOSITORY GITHUB_REF_TYPE GITHUB_REF_NAME HEMADOC_ALLOW_SCRIPTS
 
 die() { echo "test-cli: $1" >&2; echo "  in $work" >&2; exit 1; }
 ok() { passed=$((passed + 1)); }
@@ -514,6 +514,75 @@ has "$work/treesite/docs/install.html" "IN-WORKTREE"
 mkdir -p "$repo/out/gen" && touch "$repo/out/.hemadoc" && overlay out/gen
 fails "holds \`out/gen/\`" build --root "$repo" --out "$repo/out"
 [ -d "$repo/out/gen" ] || die "a build deleted the generated folder"; ok
+
+# Scripts of the repository: published only when the person who runs the build says so.
+made=$repo repo=$work/scripts
+mkdir -p "$repo/site" && git -C "$repo" init -q -b main && git -C "$repo" remote add origin https://github.com/owner/name.git
+printf 'SCRIPT-BODY\n' >"$repo/site/chart.js"
+printf '# Own\n\nText. [the script](site/chart.js)\n' >"$repo/README.md"
+wanted() { printf '[theme]\nscripts = ["site/chart.js"]\n%s' "${1:-}" >"$repo/hemadoc.toml"; }
+wanted && save scripts
+# No file of the site holds the script, no page loads it, and content.json names no path of it.
+unpublished() {
+  [ -z "$(find "$1" -name '*.js' ! -path '*/hemadoc-assets/*')" ] || die "a script was published in $1"; ok
+  ! grep -rqF SCRIPT-BODY "$1" || die "the text of a script is in $1"; ok
+  ! grep -rqE --include=*.html --include=content.json '<script[^>]*chart\.js|"(\.\./)*site/chart\.js"' "$1" || die "$1 names the script as a file of the site"; ok
+  has "$1/content.json" '"scripts":[]'
+}
+"$hemadoc" build --root "$repo" --out "$work/noscript" --strict >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/log" 'info[script-not-allowed] `site/chart.js` is left out: the build was not run with `--allow-scripts`'
+has "$work/log" "0 warnings"
+unpublished "$work/noscript"
+"$hemadoc" check --root "$repo" --strict >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/log" "info[script-not-allowed]"
+"$hemadoc" content --root "$repo" >"$work/noscript.json" 2>"$work/log" || die "$(cat "$work/log")"
+has "$work/noscript.json" '"scripts":[]'
+has "$work/noscript.json" '"assets":[]'
+has "$work/noscript.json" '"code":"script-not-allowed"'
+lacks "$work/noscript.json" '"site/chart.js"'
+# With the option, in each command.
+"$hemadoc" build --root "$repo" --out "$work/withscript" --allow-scripts >"$work/log" 2>&1 || die "$(cat "$work/log")"
+lacks "$work/log" "script-not-allowed"
+cmp -s "$repo/site/chart.js" "$work/withscript/site/chart.js" || die "the script was not copied"; ok
+has "$work/withscript/index.html" 'hemadoc-assets/site.js"></script><script defer src="site/chart.js"></script></head>'
+has "$work/withscript/content.json" '"scripts":["site/chart.js"]'
+"$hemadoc" check --root "$repo" --allow-scripts >"$work/log" 2>&1 || die "$(cat "$work/log")"
+lacks "$work/log" "script-not-allowed"
+"$hemadoc" content --root "$repo" --allow-scripts >"$work/withscript.json" 2>"$work/log" || die "$(cat "$work/log")"
+has "$work/withscript.json" '"scripts":["site/chart.js"]'
+# The action sets a variable instead of the option.
+HEMADOC_ALLOW_SCRIPTS=true "$hemadoc" build --root "$repo" --out "$work/envscript" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+[ -f "$work/envscript/site/chart.js" ] || die "the variable of the action was not read"; ok
+HEMADOC_ALLOW_SCRIPTS=false "$hemadoc" build --root "$repo" --out "$work/envno" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+unpublished "$work/envno"
+# An allowed build leaves nothing behind in the folder of the next one.
+"$hemadoc" build --root "$repo" --out "$work/withscript" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+unpublished "$work/withscript"
+# A theme of one's own gets the same list.
+wanted 'preset = "none"'
+"$hemadoc" build --root "$repo" --out "$work/nonescript" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+unpublished "$work/nonescript"
+"$hemadoc" build --root "$repo" --out "$work/nonewith" --allow-scripts >"$work/log" 2>&1 || die "$(cat "$work/log")"
+[ -f "$work/nonewith/site/chart.js" ] || die "preset none lacks the script"; ok
+# The configuration cannot turn the option on.
+wanted 'allow_scripts = true'
+fails "unknown theme option \`allow_scripts\`" build --root "$repo" --out "$work/no"
+printf 'allow-scripts = true\n' >"$repo/hemadoc.toml"
+fails "unknown key \`allow-scripts\`" build --root "$repo" --out "$work/no"
+# An output folder that holds a script is not emptied, also when the script is left out.
+wanted && touch "$repo/site/.hemadoc"
+fails "holds \`site/chart.js\`" build --root "$repo" --out "$repo/site"
+[ -f "$repo/site/chart.js" ] || die "a build deleted a script"; ok
+unlink "$repo/site/.hemadoc"
+# A symbolic link and an untracked file are no scripts, allowed or not.
+ln -s "$work/secret.md" "$repo/site/leak.js" && save leak && touch "$repo/site/new.js"
+for script in site/leak.js site/new.js; do
+  printf '[theme]\nscripts = ["%s"]\n' "$script" >"$repo/hemadoc.toml"
+  fails "\`theme.scripts\`: \`$script\` is not a tracked file" build --root "$repo" --out "$work/no"
+  fails "\`theme.scripts\`: \`$script\` is not a tracked file" build --root "$repo" --out "$work/no" --allow-scripts
+done
+[ ! -e "$work/no" ] || die "a refused script left a site"; ok
+repo=$made
 
 fails "not in a readable git repository" build --root "$work/mine" --out "$work/no"
 cd / && rm -r -- "$work" </dev/null

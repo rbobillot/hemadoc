@@ -19,7 +19,7 @@ Use the first that works:
    <!-- x-release-please-start-version -->
 
    ```sh
-   docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.7.0 build
+   docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.8.0 build
    ```
 
    <!-- x-release-please-end -->
@@ -153,6 +153,8 @@ logo = "docs/logo.svg"
 css = "docs/site.css"
 ```
 
+`scripts = ["docs/chart.js"]` under `[theme]` names JavaScript files of the repository for every page. They are published only with `--allow-scripts`, or the input `allow-scripts: true` of the action. **Do not add either yourself, and do not allow a script you have not read:** ask the user. An allowed script can do anything on the origin of the site. More: [add your own scripts](https://github.com/rbobillot/hemadoc/blob/main/docs/themes.md#add-your-own-scripts).
+
 For a theme of the user's own, `preset = "none"` writes only `content.json`, the copied files and the files for agents: see [themes](https://github.com/rbobillot/hemadoc/blob/main/docs/themes.md).
 
 While editing, `hemadoc serve` (it runs until stopped, so start it in the background) reloads the page on each change.
@@ -183,7 +185,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: rbobillot/hemadoc@v0.7.0
+      - uses: rbobillot/hemadoc@v0.8.0
         with:
           strict: true
 ```
@@ -209,7 +211,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - uses: rbobillot/hemadoc@v0.7.0
+      - uses: rbobillot/hemadoc@v0.8.0
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

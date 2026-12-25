@@ -18,6 +18,7 @@ Only `html` fields hold HTML, already sanitised. Escape every other text.
 | `assets` | Images and the custom stylesheet, copied to the site: `source` in the repository, `path` in the site. They differ when a name starts with a dot: `.github/logo.png` becomes `dot-github/logo.png` |
 | `checks` | The build report: `severity` (`info` or `warning`), `code`, `page`, `message` |
 | `theme` | `preset` and `options` from the configuration, as `key` and `value`. The options `logo` and `css` are paths in the site |
+| `scripts` | [Scripts of the repository](themes.md#add-your-own-scripts) for every page to load, in this order, each a `path` among the `assets`. A theme loads them as classic scripts, with `defer`. Empty unless the build ran with `--allow-scripts` |
 
 Links in `home` start from the site root.
 

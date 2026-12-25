@@ -143,6 +143,10 @@ release-please rebuilt its pull request only when the changelog changed. A `docs
 
 A description starts with the problem and shows the change: the [pull-request skill](../.agents/skills/pull-request/SKILL.md). `scripts/capture.mjs` takes a picture or an animation of a built site, and `scripts/pr-media` keeps them on a branch of their own.
 
+## [2026-12-25] feat | A repository's own scripts, on request
+
+`[theme] scripts` names JavaScript files that pages load, published only with `--allow-scripts` ([decision 19](decisions/0019-own-scripts.md)). A page of the presets can no longer start a worker. `examples/chart/` draws a chart from a table.
+
 ## [2026-12-26] ci | A benchmark and a guard against getting slower
 
 `scripts/bench.mjs` builds the same repositories every time and compares two binaries; CI runs it on each pull request (#116). Under load, the median or the best run alone differs by half between two runs of one binary, so a time must be worse in both: [performance.md](performance.md#the-limits-of-the-check).

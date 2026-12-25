@@ -161,8 +161,9 @@ priv fn agent_button(path: str, source: str) -> str {
 // ---- Frame ---------------------------------------------------------------------------------------
 
 /// No inline script or style, and nothing from another host but images and media. Scripts fetch
-/// from the site alone. Whatever slips through the sanitizer still can't run.
-const POLICY: str = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https:; media-src 'self' https:; base-uri 'none'; form-action 'none'"
+/// from the site alone. Whatever slips through the sanitizer still can't run. No worker from
+/// a page, but an allowed script can still install one through a file that has no policy, such as an SVG.
+const POLICY: str = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https:; media-src 'self' https:; worker-src 'none'; base-uri 'none'; form-action 'none'"
 
 priv fn head(theme: Theme, site: hemadoc.content.Site, path: str, title: str, description: str) -> std.bytes.Bytes {
     let out = std.bytes.Bytes.with_capacity(32_768)
@@ -174,7 +175,10 @@ priv fn head(theme: Theme, site: hemadoc.content.Site, path: str, title: str, de
         else { "<link rel=\"icon\" href=\"${esc(hemadoc.content.relative_url(path, theme.logo))}\">" }
     // Last, so it wins over the built-in rules.
     let own: str = if theme.css.is_empty() { "" } else { "<link rel=\"stylesheet\" href=\"${esc(hemadoc.content.relative_url(path, theme.css))}\">" }
-    out.push_str("$icon<link rel=\"stylesheet\" href=\"$root$ASSETS/site.css\">$own<script src=\"$root$ASSETS/mode.js\"></script><script defer src=\"$root$ASSETS/site.js\"></script></head>")
+    out.push_str("$icon<link rel=\"stylesheet\" href=\"$root$ASSETS/site.css\">$own<script src=\"$root$ASSETS/mode.js\"></script><script defer src=\"$root$ASSETS/site.js\"></script>")
+    // The repository's own, after ours, and classic: a module does not load from `file://`.
+    for script in site.scripts { out.push_str("<script defer src=\"${esc(hemadoc.content.relative_url(path, script))}\"></script>") }
+    out.push_str("</head>")
     out.push_str("<body><a class=\"skip\" href=\"#hd:main\">Skip to content</a>$SPRITE")
     out
 }
