@@ -11,7 +11,7 @@ checked: 7bd4d5f
 - Work out an expected value by hand. Five wrong expectations on the first day were all guesses about trailing newlines and byte offsets.
 - A catch-all on git errors made a damaged repository look like "no link". Name the harmless cases and fail on the rest.
 - The first CI run was red because the gate had only been tried with a warm Blood store. Try a script from a clean checkout before trusting it.
-- A crash loses what only a worker or a running command knew. Commit often, and have reviewers write findings to a file as they go.
+- A crash loses what only a worker or a running command knew. Commit as soon as a worker reports, and have reviewers write findings to a file as they go.
 - Browser tests need a deadline on every call. The first version hung for minutes on a page with scripts disabled, where timers never fire.
 - A test suite that passes at once proves nothing yet. Breaking the theme on purpose showed that the phone overflow check could not fail.
 - `Fs.write` creates files with mode 0600. GitHub Pages refuses those, so output files are created explicitly.
