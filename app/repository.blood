@@ -11,6 +11,8 @@ pub struct Checkout {
     pub commit: str
     /// Tracked files that commit does not hold.
     pub missing: Vec<str>
+    /// The object that commit holds for each other tracked file.
+    pub pinned: Map<str, git.Oid>
     pub repo: git.Repo
 }
 
@@ -32,7 +34,7 @@ pub fn open_checkout(start: str) -> Checkout needs { std.sys.Fs } fails { Checko
         files.push(path)
     }
     files.sort()
-    Checkout { root: repo.root.clone(), files, commit: "", missing: [], repo }
+    Checkout { root: repo.root.clone(), files, commit: "", missing: [], pinned: Map.new(), repo }
 }
 
 /// The commit `name` stands for. Only a full hash or a tag is accepted, because a link must keep
@@ -64,10 +66,11 @@ pub fn head_commit(checkout: Checkout) -> Option<str> needs { std.sys.Fs } fails
     }
 }
 
-/// Pin the checkout to `commit` and note which tracked files are not in it: a link to one of those
-/// would open nothing.
+/// Pin the checkout to `commit` and note what it holds for each tracked file. A link to a file it
+/// doesn't hold would open nothing. Each folder is read once: in a packed repository, looking up a
+/// single path again is slow.
 pub fn Checkout.pin(mut checkout: Checkout, commit: str) needs { std.sys.Fs } fails { CheckoutError } {
-    let there: Map<str, ()> = Map.new()
+    let there: Map<str, git.Oid> = Map.new()
     // Only folders of tracked files are opened: a small repository can name a huge tree.
     let wanted: Map<str, ()> = Map.new()
     for file in checkout.files {
@@ -84,8 +87,13 @@ pub fn Checkout.pin(mut checkout: Checkout, commit: str) needs { std.sys.Fs } fa
             next += 1
             for entry in store.read_tree(id)?.entries {
                 let path = "$prefix${entry.name}"
-                if !entry.is_dir() { there.insert(path, ()) }
-                else if wanted.contains("$path/") { folders.push(("$path/", entry.oid)) }
+                // A name that isn't UTF-8 was decoded with U+FFFD, so it could be another file's name.
+                if entry.name.contains("\u{FFFD}") { continue }
+                // A tree can hold a name twice. Git takes the first, whether a file or a folder.
+                if there.contains(path) || there.contains("$path/") { continue }
+                if !entry.is_dir() { there.insert(path, entry.oid); continue }
+                there.insert("$path/", entry.oid)
+                if wanted.contains("$path/") { folders.push(("$path/", entry.oid)) }
             }
         }
     } catch {
@@ -93,7 +101,13 @@ pub fn Checkout.pin(mut checkout: Checkout, commit: str) needs { std.sys.Fs } fa
         _ => fail CheckoutError { message: "can't list the files of commit $commit: a git object is missing or damaged" }
     }
     checkout.commit = commit.clone()
-    checkout.missing = [file.clone() for file in checkout.files if !there.contains(file)]
+    let missing: Vec<str> = []
+    let pinned: Map<str, git.Oid> = Map.new()
+    for file in checkout.files {
+        if (try there.get(file)).ok() is .Some(id) { pinned.insert(file.clone(), id) } else { missing.push(file.clone()) }
+    }
+    checkout.missing = missing
+    checkout.pinned = pinned
 }
 
 pub fn is_full_hash(name: str) -> bool {
@@ -191,17 +205,8 @@ pub layer hemadoc.core.Source.Git(checkout: view Checkout): hemadoc.core.Source 
     }
 
     fn is_pinned(path: str, bytes: [u8]) -> bool fails { hemadoc.core.SourceError } {
-        if checkout.commit.is_empty() { return false }
-        try {
-            let store = git.object.Store.open(checkout.repo)?
-            let committed = git.rev.rev_parse(checkout.repo, mut store, "${checkout.commit}:$path")?
-            committed == git.Oid.hash_object(committed.format(), .Blob, bytes)
-        } catch {
-            // The path is not in that commit.
-            git.Error.PathNotFound => false
-            std.sys.IoError { kind, .. } => fail hemadoc.core.SourceError { path: path.clone(), reason: "can't read its git object: ${reason_of(kind)}" }
-            _ => fail hemadoc.core.SourceError { path: path.clone(), reason: "can't compare it with commit ${checkout.commit}: a git object is missing or damaged" }
-        }
+        let .Some(committed) = (try checkout.pinned.get(path)).ok() else { return false }
+        committed == git.Oid.hash_object(committed.format(), .Blob, bytes)
     }
 }
 
