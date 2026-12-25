@@ -14,6 +14,8 @@ for file in "$@"; do
   [ -f "$file" ] || die "no such file: $file"
   [ "$(wc -c < "$file")" -le 5000000 ] || die "over 5 MB, make it shorter or smaller: $file"
 done
+twice=$(for file in "$@"; do basename "$file"; done | sort | uniq -d)
+[ -z "$twice" ] || die "two files have the same name: $twice"
 name=$(git remote get-url origin | sed -E 's#\.git$##; s#^.*[:/]([^/:]+/[^/]+)$#\1#')
 
 # A private index: neither the working copy nor what is staged changes.

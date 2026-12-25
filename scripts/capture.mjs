@@ -4,14 +4,15 @@
 //   SITE is a folder that `hemadoc build` wrote, or the address of `hemadoc serve`.
 //   STEPS.mjs says where to look and what to do. Run the same file on two sites for a before and an after:
 //
-//     export const view = { page: 'docs/a.html', width: 1100, height: 700, mode: 'dark', crop: '.sidebar' }
+//     export const view = { page: 'docs/a.html', width: 1100, height: 700, mode: 'dark' }
 //     export default async ({ tab, open, say, click, wait }) => {
 //       await say('Press / to search')
 //       await tab.key('/', 'Slash', 191, '/')
 //       await wait(800)
 //     }
 //
-// A .png is taken after the last step, at twice the size; `crop` cuts it to one element. A .gif shows every step.
+// A .png is taken after the last step, at twice the size; `crop: '.sidebar'` in the view cuts it to
+// one element. A .gif shows every step.
 // Needs Chromium, and ffmpeg for a .gif.
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -48,7 +49,11 @@ const tab = await browser.tab({ width, height, mode, phone: width < 500 })
 await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: moving ? 1 : 2, mobile: width < 500 })
 // The driver asks for less motion. Here motion is the subject.
 if (moving) await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mode }] })
-const open = page => tab.open(host.replace(/\/?$/, '/') + page)
+const open = async page => {
+  await tab.open(host.replace(/\/?$/, '/') + page)
+  const status = await tab.evaluate(`return performance.getEntriesByType('navigation')[0].responseStatus`)
+  if (status !== 200) throw new Error(`${page} in ${site}: ${status}`)
+}
 await open(page)
 
 // The caption and the pointer lie in the top layer, above an open dialog. The page's policy allows styles set by script.
@@ -83,11 +88,11 @@ const frames = []
 let filming = moving
 const film = (async () => {
   while (filming) {
-    // A page that is replaced during the screenshot never answers: take the next one.
-    const at = Date.now(), data = await Promise.race([shoot(), wait(1000)])
+    await wait(40)
+    // A page that is replaced during the screenshot fails or never answers: take the next one.
+    const at = Date.now(), data = await Promise.race([shoot().catch(() => {}), wait(1000)])
     if (!data) continue
     if (!frames.length || !data.equals(frames.at(-1).data)) frames.push({ at, data })
-    await wait(40)
   }
 })()
 try {
