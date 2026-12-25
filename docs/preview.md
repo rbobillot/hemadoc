@@ -35,7 +35,7 @@ The folder is served as it is: it needs no git repository and no `hemadoc.toml`,
 - A missing page shows the site's own `404.html`.
 - When the folder has no `index.html` at its top, `/` lists its pages, up to 1,000 of them.
 
-Each folder gets a port of its own between 4001 and 4999, the same each time, and the address is printed. So a browser keeps two sites apart. A `FOLDER` that is a link gets the port of the folder behind it.
+Each folder gets a port of its own between 4001 and 4999, the same each time, and the address is printed. So a browser keeps two sites apart, unless two folders happen to get the same port, about once in 1,000. A `FOLDER` that is a link gets the port of the folder behind it.
 
 `--port` chooses one instead. Never give a site you do not trust a port that another site uses: its scripts can read that other site, in some browsers even after you closed its tabs.
 

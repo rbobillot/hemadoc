@@ -301,8 +301,8 @@ priv fn preview_folder(options: FolderOptions) needs { std.sys.Stdio, std.sys.Fs
             let read = due(shown, last, now)
             last = now
             // Until a change is shown, a long pause would let the next write come before the second
-            // look, again and again.
-            soon = last != shown
+            // look, again and again. A folder without a file is not shown, so it can wait.
+            soon = last != shown && !last.files.is_empty()
             if read {
                 // Noted before the read, so that a folder that can't be read is tried once.
                 shown = last.clone()

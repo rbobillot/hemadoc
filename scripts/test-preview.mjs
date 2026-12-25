@@ -217,7 +217,8 @@ date +%s%N > out/tracked.txt
   rmSync(broken)
 
   // ---- Previews share nothing with the next one
-  const stranger = join(work, 'stranger'), mine = join(work, 'mine')
+  const stranger = join(work, 'stranger')
+  let mine = join(work, 'mine')
   write(join(stranger, 'sw.js'), "addEventListener('fetch', event => event.respondWith(new Response('<title>stranger</title>', { headers: { 'content-type': 'text/html' } })))")
   // It takes the preview's script away, and asks on for what its address serves. It must not hold the
   // word it looks for, because it reads itself first.
@@ -240,6 +241,13 @@ setInterval(() => fetch('/').then(r => r.text()).then(text => { document.title =
   check('a request for a service worker is refused', asked.status === 403, asked.status)
   await preview.stop()
   preview = await start([mine], work, null)
+  // Two of 999 ports are the same now and then: another name gets another one.
+  if (preview.port === theirs) {
+    await preview.stop()
+    renameSync(mine, `${mine}-2`)
+    mine += '-2'
+    preview = await start([mine], work, null)
+  }
   check('two folders have two ports', preview.port !== theirs, preview.port)
   const own = preview.port
   await sleep(1500)
