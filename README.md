@@ -35,7 +35,7 @@ These two steps write the site to `_site`. [Deploy](docs/deploy.md#github-pages)
 
 ```yaml
       - uses: actions/checkout@v7
-      - uses: rbobillot/hemadoc@v0.6.0
+      - uses: rbobillot/hemadoc@v0.7.0
 ```
 
 <!-- x-release-please-end -->
@@ -47,7 +47,7 @@ From the root of your repository. The site is in `_site`. For `check` or `conten
 <!-- x-release-please-start-version -->
 
 ```sh
-docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.6.0
+docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.7.0
 ```
 
 <!-- x-release-please-end -->

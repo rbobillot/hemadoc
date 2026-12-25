@@ -27,7 +27,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - uses: rbobillot/hemadoc@v0.6.0
+      - uses: rbobillot/hemadoc@v0.7.0
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
@@ -40,7 +40,7 @@ The action runs the image of its own version, for x86-64 and arm64.
 To check pull requests without deploying, run the first two steps with `strict: true`:
 
 ```yaml
-      - uses: rbobillot/hemadoc@v0.6.0
+      - uses: rbobillot/hemadoc@v0.7.0
         with:
           strict: true
 ```
@@ -65,7 +65,7 @@ With a [`[content]` overlay](configuration.md#generated-markdown), run your tool
 ```yaml
       - uses: actions/checkout@v7
       - run: ./scripts/run-examples build/docs   # your own tool
-      - uses: rbobillot/hemadoc@v0.6.0
+      - uses: rbobillot/hemadoc@v0.7.0
 ```
 <!-- x-release-please-end -->
 
@@ -76,7 +76,7 @@ The tool runs with the rights of the job. On pull requests from strangers, give 
 <!-- x-release-please-start-version -->
 
 ```sh
-docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.6.0
+docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.7.0
 ```
 
 <!-- x-release-please-end -->

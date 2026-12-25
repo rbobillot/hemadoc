@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0](https://github.com/rbobillot/hemadoc/compare/v0.6.0...v0.7.0) (2026-12-25)
+
+
+### Features
+
+* give themes the folds of a page ([#108](https://github.com/rbobillot/hemadoc/issues/108)) ([07d1aed](https://github.com/rbobillot/hemadoc/commit/07d1aed0c74f1edcb1ecc739cfd384a5f5a683f8)), refs [#89](https://github.com/rbobillot/hemadoc/issues/89)
+* give themes the parts of a page ([#105](https://github.com/rbobillot/hemadoc/issues/105)) ([d6d857b](https://github.com/rbobillot/hemadoc/commit/d6d857b65c88f66ad0ef07a1dbb6707ade3f78b0)), refs [#89](https://github.com/rbobillot/hemadoc/issues/89)
+
+
+### Bug Fixes
+
+* check source files against the commit without reading it again ([#106](https://github.com/rbobillot/hemadoc/issues/106)) ([669ab22](https://github.com/rbobillot/hemadoc/commit/669ab228df24c3084ec0aa75f4473f7a8cfaaa78)), refs [#104](https://github.com/rbobillot/hemadoc/issues/104)
+
 ## [0.6.0](https://github.com/rbobillot/hemadoc/compare/v0.5.0...v0.6.0) (2026-12-24)
 
 
