@@ -12,6 +12,8 @@ For each finding:
 - **It holds**: write the failing test, fix, run `scripts/gate`.
 - **It does not**: answer in the pull request with the line that proves it.
 
+When the change touches code that runs for each page, file or snippet, ask for numbers from before and after ([performance](../performance/SKILL.md)).
+
 Then ask the same reviewer to look at the fixes. Stop after three rounds. Park what is left in `wiki/backlog.md` with its evidence.
 
 A pull request is ready when the gate and CI are green and no finding is open. Merging into `main` is a maintainer's decision: ask, unless your user already allowed it ([who decides](../../../wiki/goals.md#who-decides)).

@@ -150,3 +150,7 @@ A description starts with the problem and shows the change: the [pull-request sk
 ## [2026-12-25] feat | Preview any built site
 
 `hemadoc serve` is now `hemadoc preview`, and both names work. With a folder it serves a site that any tool built, and `--run` builds it on each change ([decision 20](decisions/0020-built-folders.md)). Both modes find `guide.html` for `/guide` and show a site's `404.html`.
+
+## [2026-12-26] ci | A benchmark and a guard against getting slower
+
+`scripts/bench.mjs` builds the same repositories every time and compares two binaries; CI runs it on each pull request (#116). Under load, the median or the best run alone differs by half between two runs of one binary, so a time must be worse in both: [performance.md](performance.md#the-limits-of-the-check).

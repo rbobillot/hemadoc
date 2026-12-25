@@ -30,9 +30,15 @@ It has three stages and stops after a red one: `check` alone, then five steps to
 | self | `dist/hemadoc build --strict --out dist/site` | This repository's own docs have no warning | The wiki: `hemadoc.toml` excludes it |
 | wiki | `dist/hemadoc check --strict --config wiki/hemadoc.toml` | No dead link or heading in the wiki, the skills and `AGENTS.md` | That a sentence is true, or that a page [is up to date](../.agents/skills/wiki-maintain/SKILL.md#check) |
 
-Not covered by any step: the action on GitHub ([issue 13](https://github.com/rbobillot/hemadoc/issues/13)), the [performance budgets](performance.md), the Docker image. CI builds the image on both Linux processors and runs it with `scripts/test-image`.
+Not covered by any step: the action on GitHub ([issue 13](https://github.com/rbobillot/hemadoc/issues/13)), speed and memory, the Docker image. CI builds the image on both Linux processors and runs it with `scripts/test-image`.
 
 CI runs the gate on Linux x86-64, Linux arm64 and macOS on Apple silicon.
+
+## Speed and memory
+
+Not a gate step: times on a busy machine would make it fail by chance. On a pull request, the `speed` job of CI builds the base and the change on one runner and runs `scripts/bench.mjs BASE CHANGE --check`, which fails on a clear loss. The limits and their evidence are in [performance.md](performance.md#the-limits-of-the-check). It does not catch a slow loss spread over several pull requests, nor hold the absolute budgets.
+
+A cost that is meant goes through with a line `Performance-cost: REASON` in a commit message of the pull request. The job then passes with a warning.
 
 ## Package boundaries
 

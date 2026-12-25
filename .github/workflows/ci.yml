@@ -73,3 +73,50 @@ jobs:
           docker create --name packed hemadoc
           docker cp packed:/usr/local/bin/hemadoc dist/hemadoc
           scripts/package dist/hemadoc "linux-$(dpkg --print-architecture)"
+  # Builds the base of a pull request and the change on one runner, and compares them there.
+  speed:
+    # On main there is no base to compare with.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BLOOD_CPU: generic
+    steps:
+      # The whole history: the base is built too, and the commit messages are read.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.blood/toolchains
+          key: blood-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-blood') }}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang lld
+      # `HEAD^1` is the base: the checkout is the merge of the change into it. Each is built with the
+      # toolchain that it names itself.
+      - name: Build the base and the change
+        shell: bash
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+          for dir in "$RUNNER_TEMP/base" .; do
+            (
+              cd "$dir"
+              scripts/install-blood
+              blood="$HOME/.blood/toolchains/v$(sed -n 's/^version=//p' scripts/install-blood)/blood"
+              "$blood" pkg fetch
+              "$blood" build hemadoc.app.main -o dist/hemadoc
+            )
+          done
+      # A change that is meant to cost something says so in a commit: `Performance-cost: REASON`.
+      # The table is still made, and the reason is in the history of the pull request.
+      - name: Compare
+        shell: bash
+        run: |
+          status=0
+          scripts/bench.mjs "$RUNNER_TEMP/base/dist/hemadoc" dist/hemadoc --check | tee -a "$GITHUB_STEP_SUMMARY" || status=$?
+          reason=$(git log --format=%B HEAD^1..HEAD^2 | grep '^Performance-cost: .' || true)
+          if [ "$status" = 3 ] && [ -n "$reason" ]; then
+            echo "::warning title=Slower or heavier, on purpose::${reason//$'\n'/; }"
+            status=0
+          fi
+          exit "$status"
