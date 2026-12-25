@@ -40,12 +40,15 @@ Tests in `*_tests.blood` are named by title. `scripts/test-cli` has no titles, s
 | Requests to `hemadoc serve` | `app/serve.blood`: listens on 127.0.0.1, refuses a foreign `Host`, answers from a table in memory, and forbids other websites to load its files | `only requests that name this machine are answered`, `a request path is a name in a table, so it leads nowhere else`, `scripts/test-serve.mjs` |
 | The output of a theme command | `read_site` in `app/theme_command.blood`: regular files and real folders only, in a folder only the user can open, with limits on number and size | `scripts/test-theme-command.mjs` (`leak.html is not served`, `a folder that became a link is not read`) |
 | Who names a theme command | Only `--theme`. The configuration has no key for it | `scripts/test-theme-command.mjs` (`a command in hemadoc.toml does not run`) |
+| Scripts that `theme.scripts` names | Published only with `--allow-scripts` or `HEMADOC_ALLOW_SCRIPTS=true`, which `load` in `app/main.blood` reads; the configuration has no key for it. `add_scripts` in `core/site.blood` adds a file and a path only then, and requires a tracked `.js` file either way ([decision 19](decisions/0019-own-scripts.md)) | `a script is published only when the build allows it`, `a wrong script is an error, allowed or not`, `the configuration cannot allow its own scripts`, `scripts/test-cli` (`a script was published`), `scripts/test-serve.mjs` |
+| A script published another way: a link or image in Markdown, `css`, `logo`, a sidebar `icon` | A link to a `.js` file leads to GitHub and copies nothing. The other three take their own file types only | `no other key and no link publishes a script` |
+| An old copy of a script in the output folder, or a script inside it | A build empties the folder before it writes, and refuses a folder that holds a script the configuration names, published or not | `scripts/test-cli` (`a build deleted a script`) |
 | Text in messages | `printable` removes control and reordering characters, so a CI log takes no command | `repository text cannot command a terminal or a CI log`, `a file name wrote a command`, `a control character reached the terminal`, `the configuration wrote a CI command` |
 | Git trees | `Checkout.pin` opens only folders of tracked files | `a repeating tree stalls the build` |
 | Size and nesting | Named limits at the top of `core/site.blood`, `core/raw_html.blood`, `core/article.blood` and `core/highlight.blood` | `deeply nested input stays bounded and balanced`, `a tag keeps its first 64 attributes`. `hostile repetition takes linear time` checks results and measures no time |
 | Chosen hash keys | `std.SecureMap` in the core, with a random key from `load` | No test |
 
-Behind all this, the built-in themes set a content security policy (`POLICY` in `theme/theme.blood`): no inline script or style, nothing from another host but images and media. Scripts may fetch from the site's own origin only. `policy: an injected script does not run` and `policy: a page cannot fetch from another origin` in `scripts/test-site.mjs` prove those parts. Search results are built from text nodes, never markup.
+Behind all this, the built-in themes set a content security policy (`POLICY` in `theme/theme.blood`): no inline script or style, nothing from another host but images and media, and no worker started by a page. Scripts may fetch from the site's own origin only. `policy: an injected script does not run`, `policy: a page cannot fetch from another origin` and `scripts: a page cannot register a service worker` in `scripts/test-site.mjs` prove those parts. Search results are built from text nodes, never markup.
 
 ## Accepted
 
@@ -53,6 +56,7 @@ Behind all this, the built-in themes set a content security policy (`POLICY` in 
 - A stylesheet named in the configuration can restyle or cover a page and load images from other hosts.
 - With `html.keep`, an article can use any class that is not reserved, and so take the look that a named stylesheet or a custom theme gives it, or set off a script of a custom theme that looks in the article.
 - Images of any `https` host load, so that host sees the reader.
+- A script that the person who runs the build allowed can do anything on the site's origin, which all project sites of one owner share on GitHub Pages. The page policy does not stop it from sending what it reads elsewhere, for example by leaving the page, or from installing a service worker through a published SVG. Such a worker stays in the reader's browser after the script is gone.
 - A theme command runs with the rights of the user, and can write anywhere they can. Its output is checked, not its actions.
 - A custom theme must escape every field except `html` itself: see [content-json.md](../docs/content-json.md).
 

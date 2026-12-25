@@ -18,6 +18,7 @@ priv fn sample() -> Site {
         }]
         assets: [], checks: [Check { severity: .Warning, code: "c", page: "index", message: "m" }]
         theme: Theme {}
+        scripts: ["a.js"]
     }
 }
 
@@ -31,6 +32,7 @@ test "wire names are the documented ones" {
     assert text.starts_with("{\"schema\":1,")
     assert text.contains("\"kind\":\"exact\"")
     assert text.contains("\"severity\":\"warning\"")
+    assert text.contains("\"scripts\":[\"a.js\"]")
 }
 
 test "a newer schema is named, not misread" {

@@ -52,6 +52,9 @@ const index = (page, all) => all.map(({ heading, parts }) => ({
 const menu = from => site.navigation.map(group => `<h2>${escape(group.title)}</h2><ul>${group.items
   .map(item => `<li><a href="${url(from.path, pages.get(item.page).path)}">${escape(item.title)}</a></li>`).join('')}</ul>`).join('')
 
+// Empty unless the build allows the scripts of the repository. They are classic scripts, in order.
+const scripts = from => (site.scripts ?? []).map(path => `<script defer src="${url(from.path, path)}"></script>`).join('')
+
 const search = []
 for (const page of site.pages) {
   const all = sections(page)
@@ -60,7 +63,7 @@ for (const page of site.pages) {
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escape(page.title)}</title><link rel="stylesheet" href="${url(page.path, 'theme.css')}">
+<title>${escape(page.title)}</title><link rel="stylesheet" href="${url(page.path, 'theme.css')}">${scripts(page)}
 <nav>${menu(page)}</nav>
 <main><h1>${escape(page.title)}</h1>${article(page, all)}</main></html>
 `)

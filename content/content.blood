@@ -19,6 +19,9 @@ pub struct Site {
     pub assets: Vec<Asset>
     pub checks: Vec<Check>
     pub theme: Theme
+    /// Scripts that every page loads, in this order, as paths in the site of files among the assets.
+    /// Empty unless the build allows the scripts of the repository.
+    pub scripts: Vec<str> = []
 }
 
 /// Where the sources live. Both fields are empty when no GitHub repository is known, and then no

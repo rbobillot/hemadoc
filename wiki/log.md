@@ -142,3 +142,7 @@ release-please rebuilt its pull request only when the changelog changed. A `docs
 ## [2026-12-25] build | Pull requests with pictures
 
 A description starts with the problem and shows the change: the [pull-request skill](../.agents/skills/pull-request/SKILL.md). `scripts/capture.mjs` takes a picture or an animation of a built site, and `scripts/pr-media` keeps them on a branch of their own.
+
+## [2026-12-25] feat | A repository's own scripts, on request
+
+`[theme] scripts` names JavaScript files that pages load, published only with `--allow-scripts` ([decision 19](decisions/0019-own-scripts.md)). A page of the presets can no longer start a worker. `examples/chart/` draws a chart from a table.

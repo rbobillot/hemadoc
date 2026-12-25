@@ -27,6 +27,7 @@ pages = [
   "examples/js-theme/README.md",
   "examples/ts-theme/README.md",
   "examples/blood-theme/README.md",
+  "examples/chart/README.md",
 ]
 
 [[navigation]]

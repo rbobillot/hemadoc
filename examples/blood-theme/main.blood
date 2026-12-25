@@ -49,7 +49,14 @@ priv fn draw_page(site: hemadoc.content.Site, page: hemadoc.content.Page) -> str
     // Only `html` fields are safe to copy. Everything else is plain text and must be escaped.
     let title = hemadoc.content.escape(page.title)
     let style = hemadoc.content.relative_url(page.path, "theme.css")
-    "<!doctype html>\n<html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>$title</title><link rel=\"stylesheet\" href=\"$style\">\n<nav>${menu(site, page)?}</nav>\n<main><h1>$title</h1>${article(page)?}</main></html>\n"
+    "<!doctype html>\n<html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>$title</title><link rel=\"stylesheet\" href=\"$style\">${scripts(site, page)}\n<nav>${menu(site, page)?}</nav>\n<main><h1>$title</h1>${article(page)?}</main></html>\n"
+}
+
+/// Empty unless the build allows the scripts of the repository. They are classic scripts, in order.
+priv fn scripts(site: hemadoc.content.Site, from: hemadoc.content.Page) -> str {
+    let out: str = ""
+    for script in site.scripts { out.push("<script defer src=\"${hemadoc.content.relative_url(from.path, script)}\"></script>") }
+    out
 }
 
 priv fn menu(site: hemadoc.content.Site, from: hemadoc.content.Page) -> str fails { Failure } {

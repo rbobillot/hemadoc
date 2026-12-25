@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 const binary = resolve(process.argv[2])
 // Only the repositories made here, never the caller's git configuration or CI variables.
 Object.assign(process.env, { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' })
-for (const name of ['GITHUB_REPOSITORY', 'GITHUB_REF_TYPE', 'GITHUB_REF_NAME', 'HEMADOC_STRICT']) delete process.env[name]
+for (const name of ['GITHUB_REPOSITORY', 'GITHUB_REF_TYPE', 'GITHUB_REF_NAME', 'HEMADOC_STRICT', 'HEMADOC_ALLOW_SCRIPTS']) delete process.env[name]
 const root = fileURLToPath(new URL('..', import.meta.url))
 const read = path => readFileSync(join(root, path), 'utf8')
 const skill = read('skills/hemadoc/SKILL.md')

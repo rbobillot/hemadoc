@@ -162,6 +162,19 @@ check('keep: nothing of the themes acts on data-id, which passes', !data.include
 const survivors = readFileSync(join(work, 'www/kept/docs/names.html'), 'utf8').match(/<div [^>]*>names<\/div>/)?.[0]
 check('keep: exactly the names that nothing of the themes acts on pass', survivors === `<div class="mine ${free.join(' ')}" data-tour="7" data-id="s1">names</div>`, `${survivors}, expected ${free.join(' ')}; reserved ${[...reserved].sort().join(' ')}; data ${data.join(' ')}`)
 
+// ---- With `--allow-scripts`: the chart of examples/chart, drawn from a table
+const widget = join(work, 'widget')
+mkdirSync(join(widget, 'docs'), { recursive: true })
+writeFileSync(join(widget, 'docs/chart.js'), readFileSync(new URL('../examples/chart/chart.js', import.meta.url)))
+// A file that would do as a service worker. Its names are also those of the chart.
+writeFileSync(join(widget, 'docs/sw.js'), 'const line = 1; self.addEventListener("fetch", () => {})\n')
+writeFileSync(join(widget, 'README.md'), '# Water\n\nHi.\n')
+writeFileSync(join(widget, 'docs/use.md'), '# Use\n\n<div data-chart>\n\n| Month | Litres |\n|---|---|\n| May | 20 |\n| <img src=x onerror=window.hacked=1> June | 40 |\n\n</div>\n\n<div data-chart>\n\n| Month | Litres |\n|---|---|\n| May | not yet |\n\n</div>\n\n' + ['<tr><td>May</td><td>20</td><td>keep me</td></tr>', '<tr></tr><tr><td>May</td><td>20</td></tr>', '', '<tr><td>May</td><td>1e308</td></tr><tr><td>June</td><td>1e308</td></tr>'].map(rows => `<div data-chart><table><thead></thead><tbody>${rows}</tbody></table></div>\n\n`).join('') + '<div data-chart><div data-chart><table><tbody><tr><td>May</td><td>20</td></tr></tbody></table></div></div>\n')
+writeFileSync(join(widget, 'hemadoc.toml'), '[html]\nkeep = ["data-chart"]\n[theme]\nscripts = ["docs/chart.js", "docs/sw.js"]\n')
+execFileSync('git', ['init', '-q', widget])
+execFileSync('git', ['-C', widget, 'add', '-A'])
+execFileSync(binary, ['build', '--root', widget, '--out', join(work, 'www/widget'), '--allow-scripts'], { stdio: 'pipe' })
+
 // ---- Served below a sub-path, like a GitHub project page
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.md': 'text/markdown; charset=utf-8' }
 const server = createServer((request, response) => {
@@ -219,6 +232,39 @@ part(async () => {
   check('policy: an injected script does not run', await tab.evaluate(`const s = document.createElement('script'); s.textContent = 'window.injected = 1'; document.body.append(s); const b = document.createElement('button'); b.setAttribute('onclick', 'window.injected = 1'); document.body.append(b); b.click(); return typeof window.injected`) === 'undefined')
   // Another name of this same server is another origin, so nothing leaves the machine.
   check('policy: a page cannot fetch from another origin', await tab.evaluate(`return await fetch('${base.replace('127.0.0.1', 'localhost')}llms.txt', { mode: 'no-cors' }).then(() => 'fetched', () => 'blocked')`) === 'blocked')
+  await tab.close()
+})
+
+const chart = `[...document.querySelectorAll('.article [data-chart]')].map(box => ({
+  bars: [...box.querySelectorAll('div > div')].filter(line => !line.textContent && line.style.width).map(bar => Math.round(bar.getBoundingClientRect().width)),
+  table: box.querySelector('table').checkVisibility(), text: box.innerText.split('\\n').filter(Boolean).join(' | ') }))`
+part(async () => {
+  const tab = await browser.tab({ width: 1280, height: 800 })
+  await tab.open(`${host}widget/docs/use.html`)
+  const [drawn, words, ...odd] = await tab.evaluate(`return ${chart}`)
+  check('scripts: a chart is drawn from the table', drawn.bars.length === 2 && drawn.bars[0] > 20 && Math.abs(drawn.bars[1] - 2 * drawn.bars[0]) <= 2 && !drawn.table, JSON.stringify(drawn))
+  check('scripts: the chart says what the table said', drawn.text === 'Month: Litres | May: 20 | <img src=x onerror=window.hacked=1> June: 40', drawn.text)
+  check('scripts: a table that is not numbers stays', words.bars.length === 0 && words.table, JSON.stringify(words))
+  const [outer] = odd.splice(-2)
+  check('scripts: a box inside a box is drawn once', outer.bars.length === 1, JSON.stringify(outer))
+  const last = odd.pop()
+  check('scripts: a table the chart would lose a part of stays', odd.length === 3 && odd.every(box => box.bars.length === 0 && box.table), JSON.stringify(odd))
+  check('scripts: a chart after odd tables is drawn, with huge numbers too', last.bars.length === 2 && last.bars[0] > 20 && last.bars[0] === last.bars[1] && !last.table, JSON.stringify(last))
+  clean('scripts: the page policy allows the chart', tab)
+  // Allowed scripts of the site do not allow others.
+  check('scripts: an inline script still does not run', await tab.evaluate(`const s = document.createElement('script'); s.textContent = 'window.injected = 1'; document.body.append(s); return typeof window.injected + typeof window.hacked`) === 'undefinedundefined')
+  const worker = await tab.evaluate(`return await navigator.serviceWorker.register('sw.js').then(() => 'registered', error => error.name)`)
+  check('scripts: a page cannot register a service worker', worker === 'SecurityError', worker)
+  await tab.close()
+})
+
+if (!browser.lacks?.scripts) part(async () => {
+  const tab = await browser.tab({ width: 1280, scripts: false })
+  await tab.send('Emulation.setScriptExecutionDisabled', { value: true })
+  await tab.open(`${host}widget/docs/use.html`, { settle: false })
+  await tab.send('Emulation.setScriptExecutionDisabled', { value: false })
+  const [drawn] = await tab.evaluate(`return ${chart}`)
+  check('scripts, no JavaScript: the table is there', drawn.table && drawn.bars.length === 0, JSON.stringify(drawn))
   await tab.close()
 })
 
