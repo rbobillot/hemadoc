@@ -48,7 +48,7 @@ Tests in `*_tests.blood` are named by title. `scripts/test-cli` has no titles, s
 | Size and nesting | Named limits at the top of `core/site.blood`, `core/raw_html.blood`, `core/article.blood` and `core/highlight.blood` | `deeply nested input stays bounded and balanced`, `a tag keeps its first 64 attributes`. `hostile repetition takes linear time` checks results and measures no time |
 | Chosen hash keys | `std.SecureMap` in the core, with a random key from `load` | No test |
 
-Behind all this, the built-in themes set a content security policy (`POLICY` in `theme/theme.blood`): no inline script or style, nothing from another host but images and media, and no worker. Scripts may fetch from the site's own origin only. `policy: an injected script does not run`, `policy: a page cannot fetch from another origin` and `scripts: a service worker cannot be registered` in `scripts/test-site.mjs` prove those parts. Search results are built from text nodes, never markup.
+Behind all this, the built-in themes set a content security policy (`POLICY` in `theme/theme.blood`): no inline script or style, nothing from another host but images and media, and no worker started by a page. Scripts may fetch from the site's own origin only. `policy: an injected script does not run`, `policy: a page cannot fetch from another origin` and `scripts: a page cannot register a service worker` in `scripts/test-site.mjs` prove those parts. Search results are built from text nodes, never markup.
 
 ## Accepted
 
@@ -56,7 +56,7 @@ Behind all this, the built-in themes set a content security policy (`POLICY` in 
 - A stylesheet named in the configuration can restyle or cover a page and load images from other hosts.
 - With `html.keep`, an article can use any class that is not reserved, and so take the look that a named stylesheet or a custom theme gives it, or set off a script of a custom theme that looks in the article.
 - Images of any `https` host load, so that host sees the reader.
-- A script that the person who runs the build allowed can do anything on the site's origin, which all project sites of one owner share on GitHub Pages. The page policy does not stop it from sending what it reads elsewhere, for example by leaving the page.
+- A script that the person who runs the build allowed can do anything on the site's origin, which all project sites of one owner share on GitHub Pages. The page policy does not stop it from sending what it reads elsewhere, for example by leaving the page, or from installing a service worker through a published SVG. Such a worker stays in the reader's browser after the script is gone.
 - A theme command runs with the rights of the user, and can write anywhere they can. Its output is checked, not its actions.
 - A custom theme must escape every field except `html` itself: see [content-json.md](../docs/content-json.md).
 

@@ -145,4 +145,4 @@ A description starts with the problem and shows the change: the [pull-request sk
 
 ## [2026-12-25] feat | A repository's own scripts, on request
 
-`[theme] scripts` names JavaScript files that pages load, published only with `--allow-scripts` ([decision 19](decisions/0019-own-scripts.md)). The presets now forbid workers. `examples/chart/` draws a chart from a table.
+`[theme] scripts` names JavaScript files that pages load, published only with `--allow-scripts` ([decision 19](decisions/0019-own-scripts.md)). A page of the presets can no longer start a worker. `examples/chart/` draws a chart from a table.

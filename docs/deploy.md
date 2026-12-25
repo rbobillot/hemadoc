@@ -62,15 +62,17 @@ The upload action leaves out every file and folder whose name starts with a dot.
 
 A repository can name its own scripts, and they are on the site only with `allow-scripts: true`. Such a script can do anything on the origin of the site. On GitHub Pages all project sites of one owner share it.
 
-So set it where you publish what you reviewed, and leave it off for previews of pull requests from strangers. In a workflow that runs for both:
+The recipe above runs only for what is on `main`, so it can publish the scripts you reviewed:
 
 <!-- x-release-please-start-version -->
 ```yaml
       - uses: rbobillot/hemadoc@v0.7.0
         with:
-          allow-scripts: ${{ github.event_name == 'push' }}
+          allow-scripts: true
 ```
 <!-- x-release-please-end -->
+
+Leave it off where you build pull requests. On the event `pull_request`, GitHub runs the workflow as the pull request has it, so its author can also turn the input on. Look at changes to `.github/workflows/` before you let such a run publish a preview.
 
 ### Generated Markdown
 

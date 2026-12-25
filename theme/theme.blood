@@ -161,8 +161,8 @@ priv fn agent_button(path: str, source: str) -> str {
 // ---- Frame ---------------------------------------------------------------------------------------
 
 /// No inline script or style, and nothing from another host but images and media. Scripts fetch
-/// from the site alone. Whatever slips through the sanitizer still can't run. No worker: a service
-/// worker would go on answering after the script that registered it left the site.
+/// from the site alone. Whatever slips through the sanitizer still can't run. No worker from
+/// a page, but an allowed script can still install one through a file that has no policy, such as an SVG.
 const POLICY: str = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https:; media-src 'self' https:; worker-src 'none'; base-uri 'none'; form-action 'none'"
 
 priv fn head(theme: Theme, site: hemadoc.content.Site, path: str, title: str, description: str) -> std.bytes.Bytes {

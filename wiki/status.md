@@ -31,7 +31,6 @@ dist/hemadoc serve --root ../some-repository                  # http://127.0.0.1
 - The comment rules against the Obsidian app: they follow its help page.
 - The sidebar groups with a real screen reader.
 - The input `allow-scripts` in a real GitHub workflow: the action runs the image of the last release, which does not know it yet.
-- The chart example on paper.
 - Generated Markdown in a real GitHub workflow with the action, on macOS where `.GIT` and `.git` are one folder, and with a bare repository inside the checkout.
 
 **Decisions to check:**

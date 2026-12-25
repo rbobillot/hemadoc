@@ -76,13 +76,14 @@ The presets load the scripts on every page with `<script defer>`, in the order g
 
 **An allowed script can do anything on the origin of your site.** It can read and change every page, and whatever the browser keeps for that origin. On GitHub Pages all project sites of one owner share one origin. hemadoc never runs, checks or changes your scripts: read them as you would read any code you publish.
 
-The page policy of the presets still holds: no inline script or `eval`, no `fetch` to another origin, no worker and no WebAssembly. A script also can't count on `fetch` from a page opened from the disk, on a `<style>` element or `style` attribute that it writes as markup (set `element.style` instead), or on `data:` images.
+The page policy of the presets still holds: no inline script or `eval`, no `fetch` to another origin, and no WebAssembly. A page can't start a worker either, which stops a mistake and not a script that means harm: that one can still install a service worker, which goes on answering in the browsers of your readers after you remove the script. A script also can't count on `fetch` from a page opened from the disk, on a `<style>` element or `style` attribute that it writes as markup (set `element.style` instead), or on `data:` images.
 
 A component must live with the page around it:
 
 - Take colours from `currentColor` or from the [colour variables](#change-the-look-with-css). `data-mode` on the `html` element says which mode is on, and changes with the button.
 - Keep working when the mode changes, on paper, and when a link leads to a heading that your component hid, for example in a closed tab.
-- The presets draw every `svg` as a small icon. Set the size of yours on the element, as the example does.
+- The presets draw every `svg` as a small icon. Set the size of yours with `element.style`.
+- All the scripts of a page share the names declared outside a block. Put braces around yours, as the example does, or two scripts can stop each other.
 - Put text into the page with `textContent`, never as markup.
 
 ## Write your own

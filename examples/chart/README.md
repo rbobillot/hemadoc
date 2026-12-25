@@ -31,4 +31,4 @@ Then build with [`--allow-scripts`](../../docs/themes.md#add-your-own-scripts):
 hemadoc build --allow-scripts
 ```
 
-The first column is the label, the second a number of zero or more. A table with anything else stays a table.
+Each row has a label and a number of zero or more. A table with anything else stays a table. The chart shows the text of the cells, without their links and images.
