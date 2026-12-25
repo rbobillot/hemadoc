@@ -8,7 +8,7 @@ checked: 7bd4d5f
 # Backlog
 
 - Hold the absolute performance budgets. CI only compares a change with its base, so small losses can add up.
-- Make large builds lighter. 5,000 pages take 612 MiB, and `content.json` is half of the 407 MB written: each article is in it as `html` and again as `parts`. `blood profile --alloc` shows copies of whole texts in `text_of`, `keep_footnotes`, `without_comments` and `published_markdown`, and many small allocations in `escapes_bracket` and `read_cell` ([performance.md](performance.md#the-benchmark)).
+- Make large builds lighter. 5,000 pages take 776 MiB, and `content.json` is 240 of the 508 MB written: each article is in it as `html` and again as `parts`. `blood profile --alloc` shows copies of whole texts in `text_of`, `keep_footnotes`, `without_comments` and `published_markdown`, and many small allocations in `escapes_bracket` and `read_cell` ([performance.md](performance.md#the-benchmark)).
 - Compress or split the search index of large sites.
 - Render Mermaid blocks at build time with `pkg/mermaid`.
 - API outline from `blood map` and other tools, as a new `content.json` section.

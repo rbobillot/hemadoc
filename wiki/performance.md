@@ -11,22 +11,24 @@ Speed and low memory are key features. How to measure: the [performance skill](.
 
 ## The benchmark
 
-Measured 2026-12-26 with `scripts/bench.mjs dist/hemadoc`, release build of the code of commit `3dde8f6`, AMD Ryzen 5 6600H, Linux, load 1 to 2.4. Five timed runs each, one more for memory. The whole run took 59 s. [scripts/bench-repos.mjs](../scripts/bench-repos.mjs) makes the repositories: the same on every machine, committed and packed.
+Measured 2026-12-26 with `scripts/bench.mjs dist/hemadoc`, release build of the code of commit `422ec08`, AMD Ryzen 5 6600H, Linux, load 2.2 to 2.6. Five timed runs each, one more for memory. The whole run took about a minute. [scripts/bench-repos.mjs](../scripts/bench-repos.mjs) makes the repositories: the same on every machine, committed and packed.
 
 | Measure | 10 pages | 1,000 pages | 5,000 pages | 1,000 pages, 5,000 source files |
 |---|---|---|---|---|
-| Markdown, source files | 63 kB | 6.3 MB | 31 MB | 8.8 MB, 20 MB |
-| Build time, median (best to worst) | 0.007 s (0.007 to 0.008) | 0.47 s (0.46 to 0.48) | 2.74 s (2.72 to 3.68) | 0.88 s (0.87 to 0.89) |
-| Peak memory | 6.6 MiB | 128 MiB | 612 MiB | 258 MiB |
-| Output | 0.74 MB | 75 MB | 407 MB | 146 MB |
-| `content.json` (gzip) | 0.36 MB (34 kB) | 36 MB (3.3 MB) | 181 MB (16.5 MB) | 72 MB (6.9 MB) |
-| Search index (gzip) | 58 kB (16 kB) | 5.8 MB (1.4 MB) | 29 MB (7.2 MB) | 5.8 MB (1.4 MB) |
-| One page and what it loads (gzip) | 54 kB (15 kB) | 59 kB (16 kB) | 67 kB (17 kB) | 89 kB (17 kB) |
-| `serve`, from a save to the new page | | | | 1.11 s (1.05 to 1.28) |
+| Markdown, source files | 93 kB | 9.4 MB | 47 MB | 11.8 MB, 20 MB |
+| Build time, median (best to worst) | 0.008 s (0.008 to 0.008) | 0.59 s (0.59 to 0.60) | 3.52 s (3.48 to 4.18) | 0.98 s (0.95 to 0.98) |
+| Peak memory | 7.0 MiB | 168 MiB | 776 MiB | 281 MiB |
+| Output | 0.93 MB | 95.6 MB | 508 MB | 167 MB |
+| `content.json` (gzip) | 0.48 MB (55 kB) | 48 MB (5.4 MB) | 240 MB (27 MB) | 84 MB (11 MB) |
+| Search index (gzip) | 82 kB (31 kB) | 8.3 MB (2.9 MB) | 41 MB (14.6 MB) | 8.3 MB (2.9 MB) |
+| One page and what it loads (gzip) | 57 kB (17 kB) | 62 kB (18 kB) | 71 kB (19 kB) | 93 kB (19 kB) |
+| `serve`, from a save to the new page | | | | 1.06 s (0.97 to 1.40) |
 
 5,000 pages is the most hemadoc takes (`MAX_PAGES`). The snippets of the last repository are all linked (12,000); those of the others have no source.
 
-Peak memory is `VmHWM`, read until the process ends. A small C program that reads `ru_maxrss` from `wait4` gave 6.59, 128.59, 612.15 and 257.58 MiB.
+Peak memory is `VmHWM`, read until the process ends. `ru_maxrss` from `wait4` gave 7.0, 168.0, 776.7 and 281.0 MiB.
+
+A page has 9.4 kB of Markdown on average, against 3.6 kB in our own `docs/`. The words are made up, and chosen so that the text compresses like prose: the search index 2.8 to 1, as on our own site, and `content.json` 8.9 to 1, where our own gives 8.1. Not in these repositories, so a slower path there is not seen: `[[page]]` links, images, a configuration, a theme of the user's own, a history of more than one commit, and snippets without a match.
 
 ## Budgets
 
@@ -41,7 +43,7 @@ Proposed from the table, with room for a slower machine. Nothing enforces these 
 
 With `serve`, a save shows within 2 s on the last one.
 
-The budget set before, 5 s and 250 MB for 1,000 pages with 5,000 source files, was measured on another synthetic repository. This one is over its memory: 258 MiB is 270 MB.
+The budget set before, 5 s and 250 MB for 1,000 pages with 5,000 source files, was measured on another synthetic repository. This one is over its memory: 281 MiB is 295 MB.
 
 ## The limits of the check
 
@@ -53,9 +55,11 @@ The budget set before, 5 s and 250 MB for 1,000 pages with 5,000 source files, w
 | Peak memory | +10% and 8 MiB | 0.4%; 1.6% on 10 pages |
 | Sizes | +5% and 2 kB | 0: the same bytes |
 
-The evidence is 14 comparisons of one binary with a copy of itself, 2026-12-25 and 26, same machine: eight on all cores (load 1.7 to 4.4), six held to four CPUs of which two ran busy loops. Those six are why a time needs both numbers: the median alone differed by up to 54% and the best run alone by up to 58%, when one side got a free core more often. Both together differed by 1.4% at most on 1,000 pages and more. The table's second column is from the eight, and from all 14 for memory and sizes.
+The evidence is 14 comparisons of one binary with a copy of itself, 2026-12-25 and 26, same machine, on repositories with shorter pages and fewer words: eight on all cores (load 1.7 to 4.4), six held to four CPUs of which two ran busy loops. Those six are why a time needs both numbers: the median alone differed by up to 54% and the best run alone by up to 58%, when one side got a free core more often. Both together differed by 1.4% at most on 1,000 pages and more. The table's second column is from the eight, and from all 14 for memory and sizes. The raw results were not kept. A reviewer compared eight more times, seven of them under load: both together differed by 1.6% at most, and the large swings of one number did not come back.
 
-Seen failing on purpose: every page rendered twice (+28% time on 1,000 pages), every page's HTML kept four more times (+41% memory), and a file added to a site of 10 pages (+8.1% output). Rendering twice is only just above the limit, so a loss of a fifth passes. So does a slow loss over several pull requests.
+Seen failing on purpose, on the same repositories: every page rendered twice (+28% time on 1,000 pages), every page's HTML kept four more times (+41% memory), and a file added to a site of 10 pages (+8.1% output). Rendering twice is only just above the limit, so a loss of a fifth passes. So does a slow loss over several pull requests. So does almost any loss on 10 pages: 40 ms more on each build is six times as long, and below the floor.
+
+The script runs the binary of the base too. A pull request that renames a file it measures, or an option it uses, must teach `bench.mjs` both names, or the job fails. A `Performance-cost` line does not help there.
 
 The time of `serve` is shown and not checked: the preview looks for changes every half second, so it varies by that much.
 
