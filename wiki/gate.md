@@ -61,7 +61,7 @@ The gate prints the last 60 lines of the failed step and the folder with full lo
 | Red | Look at |
 |---|---|
 | embed | You edited `theme/assets/` without `scripts/embed.mjs`, or edited the generated file |
-| site, but `blood test` is green | `theme/theme.blood` and `theme/assets/`: no unit test reaches them. Each `FAIL` line names the check, most with the look, page or width. The last line names the work folder; open `www/LOOK/` in it. `scripts/shot.mjs SITE OUT PAGE...` takes screenshots |
+| site, but `blood test` is green | `theme/theme.blood` and `theme/assets/`: no unit test reaches them. Each `FAIL` line names the check, most with the look, page or width. The last line names the work folder; open `www/LOOK/` in it. `scripts/shot.mjs SITE OUT PAGE...` takes screenshots, `scripts/capture.mjs` records one page while you use it |
 | site, with `Chromium stopped`, `Firefox stopped` or `no answer in 60 s` | The environment, not the site. Set `CHROMIUM` to the binary, and `CHROMIUM_FLAGS` for extra flags. Chromium did not start inside an agent's command sandbox |
 | themes, `does not mention` | A field of `content/content.blood` is missing in `docs/content-json.md` |
 | fuzz | The failure prints the Markdown that caused it. Reduce it and make it a test in `core/article_tests.blood` |

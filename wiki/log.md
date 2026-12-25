@@ -134,3 +134,7 @@ The check that a source file equals its commit looked each path up again in git'
 ## [2026-12-25] feat | Folds are parts too
 
 A theme can draw its own `<details>`: parts of kind `fold` and `fold-end` ([decision 18](decisions/0018-page-parts.md)). `page.html` did not change.
+
+## [2026-12-25] build | Pull requests with pictures
+
+A description starts with the problem and shows the change: the [pull-request skill](../.agents/skills/pull-request/SKILL.md). `scripts/capture.mjs` takes a picture or an animation of a built site, and `scripts/pr-media` keeps them on a branch of their own.

@@ -40,7 +40,7 @@ Each folder declares the third column in its `package.blood`. Blood does not enf
 
 1. Write a failing test, then the smallest code that passes it. `blood test` is the fast loop; `blood test -k NAME` runs some.
 2. Run `scripts/gate`. CI runs the same script.
-3. Commit with [Conventional Commits](https://www.conventionalcommits.org/) and open a pull request that says what changed and how you checked it.
+3. Commit with [Conventional Commits](https://www.conventionalcommits.org/) and open a pull request: the problem, the solution, pictures of what someone can see, then how you checked it. The [pull-request skill](.agents/skills/pull-request/SKILL.md) shows how to make them.
 
 Changing `content.json` in a way that breaks a theme needs a new `SCHEMA` number and a note in the wiki.
 
