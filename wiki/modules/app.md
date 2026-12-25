@@ -57,8 +57,8 @@ The only code that writes the site, and `open_output` is the only code that dele
 `preview FOLDER` ([decision 20](../decisions/0020-built-folders.md)). It never loads a repository and never writes.
 
 - **`walk` is a wall**, shared with the output of a theme command. It never follows a link and judges every limit before a file is read. Only the folder the user named may be a link: the root is `FOLDER/.`.
-- A check that found nothing to do is followed by a wait of ten times its length (`pause_after`, 500 ms to 10 s), in both modes.
-- Every 500 ms the folder is listed with one `stat` per file. It is read again when the listing differs from what is served and equals the last one (`due`). A build that pauses that long is shown half done: only `--run`, which loads after the command ended, never does. An empty or missing folder keeps the last good site.
+- A check that found nothing new is followed by a wait of ten times its length (`pause_after`, 500 ms to 10 s), in both modes. While a folder differs from what is served the wait is 500 ms, or a file written every few seconds would hold back a change for ever.
+- Every 500 ms the folder is listed with one `stat` per file. It is read again when the listing differs from what is served and equals the last one (`due`). A build that pauses that long is shown half done: `--run` loads after the command ended. An empty or missing folder keeps the last good site.
 - A listing is noted before its files are read, so a folder that can't be read is tried once, and a change during the read is seen.
 - `--run` watches `source_stamp`: tracked files and `--watch`, less all below the folder. Folders themselves do not count, or a command that removes and remakes one would start itself again. The index only says when to list the tracked files again: `git status` rewrites it.
 

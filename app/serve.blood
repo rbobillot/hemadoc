@@ -224,7 +224,7 @@ priv fn generated_of(checkout: Checkout, config: str) -> Generated needs { std.s
 }
 
 /// Listen on this machine and answer until the process is stopped. `check` runs every
-/// `CHECK_MS` or less often, can change what is served, and says whether it had work to do.
+/// `CHECK_MS` or less often, can change what is served, and says whether to look again soon.
 priv fn listen_and_serve<E>(mut preview: Preview, check: |mut Preview| -> bool fails E) needs { std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock } fails { Failure, std.sys.IoError, E } {
     let port = preview.port
     let listener = try { http.listen(port)? } catch {
@@ -249,9 +249,9 @@ priv fn listen_and_serve<E>(mut preview: Preview, check: |mut Preview| -> bool f
         reactor.dispatch_with_sockets(sockets, mut preview, now)?
         if now.ms < next { continue }
         let started = now.ms
-        let worked = check(mut preview)?
+        let soon = check(mut preview)?
         now = dates.now()
-        next = now.ms + if worked { CHECK_MS } else { pause_after(now.ms - started) }
+        next = now.ms + if soon { CHECK_MS } else { pause_after(now.ms - started) }
     }
 }
 

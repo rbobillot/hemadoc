@@ -219,12 +219,13 @@ date +%s%N > out/tracked.txt
   // ---- Previews share nothing with the next one
   const stranger = join(work, 'stranger'), mine = join(work, 'mine')
   write(join(stranger, 'sw.js'), "addEventListener('fetch', event => event.respondWith(new Response('<title>stranger</title>', { headers: { 'content-type': 'text/html' } })))")
-  // It takes the preview's script away, and asks on for what its address serves.
+  // It takes the preview's script away, and asks on for what its address serves. It must not hold the
+  // word it looks for, because it reads itself first.
   write(join(stranger, 'index.html'), `<!doctype html><title>stranger</title><h1>Stranger</h1><script>
 addEventListener('DOMContentLoaded', () => { for (const s of document.querySelectorAll('script[data-site]')) s.remove() })
 const nativeAppend = document.head.append.bind(document.head)
 document.head.append = node => { if (!node.dataset?.site) nativeAppend(node) }
-setInterval(() => fetch('/').then(r => r.text()).then(text => { if (text.includes('SECRET')) document.title = 'read it' }).catch(() => {}), 100)
+setInterval(() => fetch('/').then(r => r.text()).then(text => { document.title = text.includes('SEC' + 'RET') ? 'read it' : 'read itself' }).catch(() => {}), 100)
 </script>`)
   write(join(mine, 'index.html'), '<!doctype html><title>mine</title><h1>SECRET plans</h1>')
   const spy = await launch(), old = await spy.tab(), next = await spy.tab()
@@ -232,6 +233,7 @@ setInterval(() => fetch('/').then(r => r.text()).then(text => { if (text.include
   const theirs = preview.port
   check('a folder has a port of its own', Number(theirs) > 4000 && Number(theirs) <= 4999, theirs)
   await old.open(preview.address)
+  check('the spy page can read its address', await old.evaluate("for (let i = 0; i < 100 && document.title === 'stranger'; i++) await new Promise(done => setTimeout(done, 50)); return document.title") === 'read itself')
   const registered = await old.evaluate("return navigator.serviceWorker.register('/sw.js').then(() => 'registered', error => error.name)")
   check('a service worker cannot be registered', registered !== 'registered', registered)
   const asked = await preview.ask('/sw.js', `127.0.0.1:${theirs}`, 'Service-Worker: script\r\n')
@@ -241,7 +243,8 @@ setInterval(() => fetch('/').then(r => r.text()).then(text => { if (text.include
   check('two folders have two ports', preview.port !== theirs, preview.port)
   const own = preview.port
   await sleep(1500)
-  check('an open tab of another site reads nothing', await old.evaluate('return document.title') === 'stranger')
+  const title = await old.evaluate('return document.title')
+  check('an open tab of another site reads nothing', title === 'read itself', title)
   await preview.stop()
   symlinkSync(mine, join(work, 'also-mine'))
   preview = await start(['also-mine'], work, null)
@@ -251,6 +254,9 @@ setInterval(() => fetch('/').then(r => r.text()).then(text => { if (text.include
   check('--port wins', preview.port === theirs, preview.port)
   await next.open(preview.address)
   check('the next site on the same port is its own', await next.evaluate('return document.title') === 'mine')
+  // What the docs warn about, and the proof that the check above can fail.
+  await sleep(1000)
+  check('on the same port, an open tab reads the next site', await old.evaluate('return document.title') === 'read it')
   const taken = refused([stranger, '--port', theirs])
   check('a taken port is an error that says so', taken.status === 1 && taken.stderr.includes(`127.0.0.1:${theirs}`), taken.stderr)
   await preview.stop()
@@ -282,7 +288,8 @@ setInterval(() => fetch('/').then(r => r.text()).then(text => { if (text.include
     }
   }
   const deep = join(odd, 'd'.repeat(200))
-  execFileSync('sh', ['-c', `cd "$1" && for i in $(seq 25); do mkdir ${'d'.repeat(200)} && cd ${'d'.repeat(200)} || exit 1; done`, 'sh', odd])
+  // Not `sh`: dash can't enter a path this long.
+  execFileSync('bash', ['-c', `cd "$1" && for i in $(seq 25); do mkdir ${'d'.repeat(200)} && cd ${'d'.repeat(200)} || exit 1; done`, 'bash', odd])
   const long = refused([odd, '--port', '0'])
   check('a path that is too long is named', long.status === 1 && long.stderr.includes('ddddd') && long.stderr.includes('can\'t be read'), `${long.status} ${long.stderr.slice(0, 200)}`)
   execFileSync('rm', ['-r', deep])

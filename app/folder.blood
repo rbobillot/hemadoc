@@ -41,6 +41,7 @@ priv fn walk(root: str, dots: bool, who: str) -> Listing needs { std.sys.Fs } fa
         for name in listed.invalid {
             if !dots && name.len() > 0 && name[0] == '.' { continue }
             entries += 1
+            if entries > MAX_SITE_ENTRIES { fail Failure { message: "$who more than $MAX_SITE_ENTRIES files and folders" } }
             out.unnamed.push("$folder${std.text.from_utf8_lossy(name)}")
         }
         for entry in listed.entries {
@@ -294,15 +295,17 @@ priv fn preview_folder(options: FolderOptions) needs { std.sys.Stdio, std.sys.Fs
                 return true
             }
         }
-        let worked = false
+        let soon = false
         try {
             let now = list_folder(root)?
             let read = due(shown, last, now)
             last = now
+            // Until a change is shown, a long pause would let the next write come before the second
+            // look, again and again.
+            soon = last != shown
             if read {
                 // Noted before the read, so that a folder that can't be read is tried once.
                 shown = last.clone()
-                worked = true
                 preview.files = folder_site(root, shown)?
             }
             said = ""
@@ -310,7 +313,7 @@ priv fn preview_folder(options: FolderOptions) needs { std.sys.Stdio, std.sys.Fs
             Failure { message } => say(mut said, message)
             std.sys.IoError { kind, .. } => say(mut said, "`${options.folder}` can't be read: ${kind.message()}")
         }
-        worked
+        soon
     })?
 }
 
