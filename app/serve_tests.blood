@@ -151,3 +151,28 @@ test "on a page of a user's theme the reload script comes at the end" {
     let text = std.bytes.to_str(page) ?? ""
     assert text.starts_with("<!-- </head> --><p>x<script src=")
 }
+
+test "no script is given to a service worker, which would answer for the next preview" {
+    assert hemadoc.app.refusal_of("127.0.0.1:4000", 4000, true, "") == 0
+    assert hemadoc.app.refusal_of("127.0.0.1:4000", 4000, true, "script") == 403
+    assert hemadoc.app.refusal_of("127.0.0.1:4000", 4000, true, " SCRIPT ") == 403
+    assert hemadoc.app.refusal_of("evil.example:4000", 4000, true, "") == 403
+    assert hemadoc.app.refusal_of("127.0.0.1:4000", 4000, false, "") == 405
+}
+
+test "a folder has one port, above the repository's own and one that browsers open" {
+    for i in 0..5000 {
+        let port = hemadoc.app.folder_port("/home/u/site$i")
+        assert port > 4000 && port <= 4999
+        assert port != 4045 && port != 4190
+    }
+    assert hemadoc.app.folder_port("/a/site") == hemadoc.app.folder_port("/a/site")
+    assert hemadoc.app.folder_port("/a/site") != hemadoc.app.folder_port("/b/site")
+}
+
+test "a listing that takes long is made less often" {
+    assert hemadoc.app.pause_after(0) == 500
+    assert hemadoc.app.pause_after(50) == 500
+    assert hemadoc.app.pause_after(200) == 2000
+    assert hemadoc.app.pause_after(3_600_000) == 10_000
+}

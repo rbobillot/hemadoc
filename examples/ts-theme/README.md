@@ -5,7 +5,7 @@ One file, no dependency, no build step. It reads `content.json` and writes a pag
 While you write your theme, from the root of this repository:
 
 ```sh
-hemadoc serve --theme "node examples/ts-theme/build.ts"
+hemadoc preview --theme "node examples/ts-theme/build.ts"
 ```
 
 Save the theme, a page or `hemadoc.toml`, and the open page reloads. See [preview](../../docs/preview.md#your-own-theme).

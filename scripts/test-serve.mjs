@@ -113,6 +113,8 @@ try {
     const { status, body } = await ask(path)
     check(`${path.slice(0, 40)} leads nowhere`, (status === 404 || status === 400) && !body.includes('TOP-SECRET'), status)
   }
+  const worker = await ask('/hemadoc-assets/preview.js', { more: 'Service-Worker: script\r\n' })
+  check('a request for a service worker is refused', worker.status === 403, worker.status)
   check('garbage is refused', (await send('\x00\x01\r\n\r\n')).status === 400)
   // Linux answers on all of 127.x, so a server on every address would answer here too.
   const elsewhere = process.platform === 'linux' ? '127.0.0.2' : Object.values(networkInterfaces()).flat().find(a => a.family === 'IPv4' && !a.internal)?.address

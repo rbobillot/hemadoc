@@ -53,6 +53,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | [0017](decisions/0017-kept-attributes.md) | Raw HTML keeps `class` and `data-` only on request, and never hemadoc's own names |
 | [0018](decisions/0018-page-parts.md) | An article also comes as a list of parts, not as offsets |
 | [0019](decisions/0019-own-scripts.md) | Scripts of the repository are published only when the build allows them |
+| [0020](decisions/0020-built-folders.md) | A built folder is previewed from memory, never from the disk |
 
 ## What we learned
 

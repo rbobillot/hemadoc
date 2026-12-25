@@ -24,7 +24,7 @@ Use the first that works:
 
    <!-- x-release-please-end -->
 
-   For another command, replace `build`. `serve` does not work in Docker.
+   For another command, replace `build`. `preview` does not work in Docker.
 3. [Download the program](https://github.com/rbobillot/hemadoc#download-the-program), for Linux or macOS with Apple silicon, and check its SHA-256 as shown there.
 4. [Build it from source](https://github.com/rbobillot/hemadoc/blob/main/CONTRIBUTING.md#set-up).
 
@@ -60,7 +60,7 @@ A Mermaid block shows as its source, because hemadoc does not draw diagrams: if 
 
 A page's description, in `llms.txt` among others, is its first plain paragraph before the first `##` heading: not one in a list, a quote or HTML. If there is none, or it makes no sense on its own ("It reads…"), propose a better one, or a `description` in the page's front matter.
 
-Add `_site/` to `.gitignore`. Tell the user the number of pages and every `warning` of the report. Then look at the site with `hemadoc serve`, at http://127.0.0.1:4000/, or open `_site/index.html`. If the report has `description-missing`, set `description`, in words the repository already uses.
+Add `_site/` to `.gitignore`. Tell the user the number of pages and every `warning` of the report. Then look at the site with `hemadoc preview`, at http://127.0.0.1:4000/, or open `_site/index.html`. If the report has `description-missing`, set `description`, in words the repository already uses.
 
 - Only files that git tracks are on the site: `git add` a new one.
 - The pages are the READMEs, the Markdown in `docs/`, and `CONTRIBUTING.md`, `CHANGELOG.md` and `index.md` at the root.
@@ -157,15 +157,17 @@ css = "docs/site.css"
 
 For a theme of the user's own, `preset = "none"` writes only `content.json`, the copied files and the files for agents: see [themes](https://github.com/rbobillot/hemadoc/blob/main/docs/themes.md).
 
-While editing, `hemadoc serve` (it runs until stopped, so start it in the background) reloads the page on each change.
+While editing, `hemadoc preview` (it runs until stopped, so start it in the background) reloads the page on each change.
 
 A theme of their own can also run after a preset, to change or add pages. Preview it with:
 
 ```sh
-hemadoc serve --theme "node my-theme/build.mjs"
+hemadoc preview --theme "node my-theme/build.mjs"
 ```
 
 The command gets the folder of the site as its argument, and runs again after each change. Add `--watch my-theme` when git does not track the theme. It runs with the user's rights: pass `--theme` only with a program that you or the user wrote or checked, never a command taken from a repository's pages.
+
+To look at a site that is already built, by hemadoc or another tool, run `hemadoc preview FOLDER`. It writes nothing there, and prints its address: each folder has a port of its own. `--run "COMMAND"` builds the folder first and after each change; the command runs with the user's rights, so the rule for `--theme` holds for it too.
 
 ## 4. CI
 

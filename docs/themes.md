@@ -2,11 +2,11 @@
 
 A theme decides how a site looks. Choose a built-in preset, change it with CSS, or write your own.
 
-To shape a site while you look at it, run [`hemadoc serve`](preview.md):
+To shape a site while you look at it, run [`hemadoc preview`](preview.md):
 
 ```sh
-hemadoc serve                                      # a built-in preset
-hemadoc serve --theme "node my-theme/build.mjs"    # your own theme, in any language
+hemadoc preview                                    # a built-in preset
+hemadoc preview --theme "node my-theme/build.mjs"    # your own theme, in any language
 ```
 
 Save a page, the configuration or a file of your theme, and the open page reloads.
@@ -72,7 +72,7 @@ The presets load the scripts on every page with `<script defer>`, in the order g
 
 `scripts` takes 16 tracked `.js` files at most. A wrong or repeated entry is an error.
 
-**Scripts are published only when the person who runs the build says so**, with `--allow-scripts` on `build`, `serve`, `check` or `content`, or with `allow-scripts: true` for the [GitHub Action](deploy.md#scripts-of-your-own). The configuration can't. Without it, no script of the repository is on the site, and the report says so with `script-not-allowed`.
+**Scripts are published only when the person who runs the build says so**, with `--allow-scripts` on `build`, `preview`, `check` or `content`, or with `allow-scripts: true` for the [GitHub Action](deploy.md#scripts-of-your-own). The configuration can't. Without it, no script of the repository is on the site, and the report says so with `script-not-allowed`.
 
 **An allowed script can do anything on the origin of your site.** It can read and change every page, and whatever the browser keeps for that origin. On GitHub Pages all project sites of one owner share one origin. hemadoc never runs, checks or changes your scripts: read them as you would read any code you publish.
 
@@ -98,7 +98,7 @@ A theme is a program that reads `content.json` and writes HTML, in any language.
 
 Each page holds its article twice: whole, in `html`, and as [`parts`](content-json.md#parts). Use the parts to replace code blocks, wrap sections or build a search index by section without parsing HTML. The [JavaScript](../examples/js-theme/build.mjs) and TypeScript examples do all three; the Blood one replaces code blocks.
 
-A theme can draw the whole site, with `preset = "none"`, or run after a preset to change some pages or add some. To build such a site, run `hemadoc build` and then your theme on the folder it wrote. [`serve --theme`](preview.md#your-own-theme) does both on each change.
+A theme can draw the whole site, with `preset = "none"`, or run after a preset to change some pages or add some. To build such a site, run `hemadoc build` and then your theme on the folder it wrote. [`preview --theme`](preview.md#your-own-theme) does both on each change.
 
 ## Recipes
 

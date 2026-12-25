@@ -1,0 +1,325 @@
+/// `hemadoc preview FOLDER`: a site that is already built, served as GitHub Pages would. The files
+/// are read into memory, so a request reaches no disk, and nothing in the folder is written.
+namespace hemadoc.app
+
+priv const MAX_LISTED: u64 = 1_000
+/// How many links and special files are named at each load.
+priv const MAX_NAMED: u64 = 10
+
+/// The files below a folder. Left out: `odd`, the links and special files, and `unnamed`, those
+/// whose name is not UTF-8.
+@derive(Eq)
+pub struct Listing {
+    pub files: Vec<str>
+    pub stats: Vec<std.sys.Stat>
+    pub odd: Vec<str>
+    pub unnamed: Vec<str>
+}
+
+/// The files of a folder to preview: none with a name that starts with a dot, at any level.
+pub fn list_folder(root: str) -> Listing needs { std.sys.Fs } fails { Failure } { walk(root, false, "the folder holds")? }
+
+/// The regular files below `root`. A link is never followed, so nothing leads out of the folder.
+/// Every limit is judged before a file is read. `who` starts the message for a limit.
+priv fn walk(root: str, dots: bool, who: str) -> Listing needs { std.sys.Fs } fails { Failure } {
+    let out = Listing { files: [], stats: [], odd: [], unnamed: [] }
+    let top = as_named(root)
+    let folders: Vec<str> = [""]
+    let entries: u64 = 0
+    let bytes: u64 = 0
+    let next: u64 = 0
+    while next < folders.len() {
+        let folder = folders[next].clone()
+        next += 1
+        // What a build removes while it is listed is not there, unless it is the folder itself.
+        let listed = try { std.sys.Fs.list_lossless("$root/$folder")? } catch {
+            std.sys.IoError { kind, .. } => {
+                if kind is .NotFound && !folder.is_empty() { continue }
+                fail unreadable("$top/$folder", kind)
+            }
+        }
+        for name in listed.invalid {
+            if !dots && name.len() > 0 && name[0] == '.' { continue }
+            entries += 1
+            if entries > MAX_SITE_ENTRIES { fail Failure { message: "$who more than $MAX_SITE_ENTRIES files and folders" } }
+            out.unnamed.push("$folder${std.text.from_utf8_lossy(name)}")
+        }
+        for entry in listed.entries {
+            if !dots && entry.name.starts_with(".") { continue }
+            entries += 1
+            if entries > MAX_SITE_ENTRIES { fail Failure { message: "$who more than $MAX_SITE_ENTRIES files and folders" } }
+            let path = "$folder${entry.name}"
+            match entry.kind {
+                .Dir => folders.push("$path/")
+                .File => {
+                    if path == MARKER { continue }
+                    let stat = try { std.sys.Fs.stat("$root/$path")? } catch {
+                        std.sys.IoError { kind, .. } => {
+                            if kind is .NotFound { continue }
+                            fail unreadable("$top/$path", kind)
+                        }
+                    }
+                    if stat.len > MAX_SITE_FILE { fail Failure { message: "$who `${printable(path)}`, which is larger than $MAX_SITE_FILE bytes" } }
+                    bytes += stat.len
+                    if bytes > MAX_SITE_BYTES { fail Failure { message: "$who more than $MAX_SITE_BYTES bytes" } }
+                    out.files.push(path.clone())
+                    out.stats.push(stat)
+                }
+                _ => out.odd.push(path.clone())
+            }
+        }
+    }
+    out
+}
+
+/// A folder as the user named it, for messages.
+priv fn as_named(root: str) -> str { if root.ends_with("/.") { root[0..root.len() - 2].clone() } else { root.clone() } }
+
+priv fn unreadable(path: str, kind: std.sys.IoKind) -> Failure { Failure { message: "`$path` can't be read: ${kind.message()}" } }
+
+priv fn read_listed(root: str, listing: Listing, mut files: std.SecureMap<str, Vec<u8>>) needs { std.sys.Stdio, std.sys.Fs } fails { Failure } {
+    for i in 0..listing.unnamed.len() {
+        if i == MAX_NAMED {
+            std.sys.Stdio.eprintln("hemadoc: and ${listing.unnamed.len() - MAX_NAMED} more names that are not UTF-8 are not served")
+            break
+        }
+        std.sys.Stdio.eprintln("hemadoc: `${printable(listing.unnamed[i])}` has a name that is not UTF-8; it is not served")
+    }
+    for i in 0..listing.odd.len() {
+        if i == MAX_NAMED {
+            std.sys.Stdio.eprintln("hemadoc: and ${listing.odd.len() - MAX_NAMED} more links or special files are not served")
+            break
+        }
+        std.sys.Stdio.eprintln("hemadoc: `${printable(listing.odd[i])}` is a link or a special file; it is not served")
+    }
+    for path in listing.files {
+        let data = try { std.sys.Fs.read_regular_bounded_nofollow("$root/$path", MAX_SITE_FILE)? } catch {
+            std.sys.IoError { kind, .. } => fail unreadable("${as_named(root)}/$path", kind)
+        }
+        files.insert(path.clone(), std.bytes.Bytes.into_vec(move data))
+    }
+}
+
+/// Whether to read the folder again: it differs from what is served, and it is as at the last
+/// check, so no build is half done. An empty folder is one that a build has just cleared.
+pub fn due(shown: Listing, last: Listing, now: Listing) -> bool { !now.files.is_empty() && now != shown && now == last }
+
+/// The page at `/` of a folder that has no `index.html`, as a partial build can leave it.
+pub fn list_page(paths: Vec<str>) -> str {
+    let items = std.bytes.Bytes.new()
+    let pages: u64 = 0
+    for path in paths {
+        if !path.ends_with(".html") { continue }
+        pages += 1
+        if pages > MAX_LISTED { continue }
+        items.push_str("<li><a href=\"${hemadoc.content.encode_url_path(path)}\">${hemadoc.content.escape(path)}</a></li>")
+    }
+    let rest: str = if pages > MAX_LISTED { "<p>And ${pages - MAX_LISTED} more.</p>" }
+        else if pages == 0 { "<p>The folder has no page.</p>" }
+        else { "" }
+    "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Pages</title></head><h1>Pages</h1><ul>${items.to_str() ?? ""}</ul>$rest</html>"
+}
+
+priv fn folder_site(root: str, listing: Listing) -> std.SecureMap<str, Vec<u8>> needs { std.sys.Stdio, std.sys.Fs, std.sys.Random } fails { Failure, std.sys.IoError } {
+    let files: std.SecureMap<str, Vec<u8>> = std.SecureMap.new()?
+    read_listed(root, listing, mut files)?
+    if !files.contains_str("index.html") { files.insert("index.html", std.bytes.of_str(list_page(listing.files))) }
+    // Pages that are not ours: the script goes to their end.
+    add_reload(mut files, true)
+    std.sys.Stdio.write_out("Loaded ${listing.files.len()} files.\n")?
+    files
+}
+
+/// The files that start `--run` again: what `seen` holds differs when one was written, added or
+/// removed. Folders do not count, because a command can remove and remake them.
+@derive(Eq)
+pub struct Sources {
+    pub paths: Vec<str>
+    priv stats: Vec<std.sys.Stat>
+    pub cut: bool
+}
+
+/// The tracked `files` of the repository at `root`, and what `watch` names. Either can be empty.
+/// Nothing inside `folder` is one of them.
+pub fn source_stamp(root: str, files: Vec<str>, watch: str, folder: str) -> Sources needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out = real(folder)?
+    let below = "$out/"
+    let found: Vec<str> = []
+    if !root.is_empty() {
+        let base = real(root)?
+        for file in files { found.push("$base/$file") }
+    }
+    let cut = false
+    if !watch.is_empty() {
+        let theme = watched_without(real(watch)?, out)
+        cut = theme.cut
+        for path in theme.paths { found.push(path.clone()) }
+    }
+    let seen = Sources { paths: [], stats: [], cut }
+    for path in found {
+        if path == out || path.starts_with(below) { continue }
+        let stat = try { std.sys.Fs.stat(path)? } catch { std.sys.IoError { .. } => continue }
+        if stat.kind is .Dir { continue }
+        seen.paths.push(path.clone())
+        seen.stats.push(stat)
+    }
+    seen
+}
+
+/// The path without links, so that two spellings of a folder compare. It need not exist yet.
+priv fn real(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    try { std.path.resolve(path)? } catch {
+        std.sys.IoError { .. } => std.path.normalize(if path.starts_with("/") { path.clone() } else { std.path.join(std.path.resolve(".")?, path) })
+    }
+}
+
+/// The port of a folder when none is asked for. Two folders get two origins, so that a browser
+/// keeps what one site stores, and its open pages, away from the other. 4000 is the repository's.
+pub fn folder_port(real: str) -> u16 {
+    let hash = std.hash.Xxh64.new(0)
+    hash.update(std.bytes.of_str(real))
+    let port = 4001 + (hash.finish() % 999).to_u16()
+    // Browsers refuse to open these two.
+    if port == 4045 || port == 4190 { port + 1 } else { port }
+}
+
+/// What `preview FOLDER` takes.
+pub struct FolderOptions {
+    pub folder: str
+    pub port: Option<u16>
+    /// A command that builds the folder, or empty.
+    pub run: str
+    pub watch: str
+    /// As `base_path` gives it.
+    pub base: str
+}
+
+/// `/a/b/` from any spelling of `a/b`, or empty for none.
+pub fn base_path(text: str) -> str fails { Failure } {
+    if text.is_empty() || text == "/" { return "" }
+    let inner: str = text.clone()
+    if inner.starts_with("/") { inner = inner[1..inner.len()].clone() }
+    if inner.ends_with("/") { inner = inner[0..inner.len() - 1].clone() }
+    for name in inner.split("/") {
+        // Only what a browser sends as it is, and no name that it would fold away.
+        if name.is_empty() || name == "." || name == ".." || name.contains("%") || hemadoc.content.encode_url_path(name) != name {
+            fail Failure { message: "--base `$text` is not a path such as /project/" }
+        }
+    }
+    "/$inner/"
+}
+
+priv fn run_command(command: str, folder: str) needs { std.sys.Stdio, std.sys.Process } fails { Failure, std.sys.IoError } {
+    let output = run_shell(command, folder, "the --run command")?
+    show(output)?
+    let problem = problem_of(output.status)
+    if !problem.is_empty() { fail Failure { message: "the --run command failed with $problem" } }
+}
+
+/// The repository around the current folder, when there is one.
+priv fn repository_here() -> Option<Checkout> needs { std.sys.Fs } { (try open_checkout(".")).ok() }
+
+/// The index says which files are tracked.
+priv fn index_stat(checkout: Option<Checkout>) -> Option<std.sys.Stat> needs { std.sys.Fs } {
+    let .Some(found) = checkout else { return .None }
+    (try std.sys.Fs.stat("${found.repo.git_dir}/index")).ok()
+}
+
+priv fn stamp_of(checkout: Option<Checkout>, options: FolderOptions) -> Sources needs { std.sys.Fs } fails { std.sys.IoError } {
+    if checkout is .Some(found) { return source_stamp(found.root, found.files, options.watch, options.folder)? }
+    source_stamp("", [], options.watch, options.folder)?
+}
+
+/// Serve a built folder, and read it again when it changed, until the process is stopped.
+priv fn preview_folder(options: FolderOptions) needs { std.sys.Stdio, std.sys.Fs, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Process } fails { Failure, std.sys.IoError } {
+    require_watch(options.watch)?
+    // The trailing name follows a link that the user gave as the folder.
+    let root = "${options.folder}/."
+    let checkout: Option<Checkout> = .None
+    let index: Option<std.sys.Stat> = .None
+    let sources = Sources { paths: [], stats: [], cut: false }
+    let warned = false
+    if !options.run.is_empty() {
+        checkout = repository_here()
+        index = index_stat(checkout)
+        sources = stamp_of(checkout, options)?
+        if sources.paths.is_empty() {
+            fail Failure { message: "--run would never run again: no tracked file is outside `${options.folder}`; name what it reads with --watch" }
+        }
+        warn_cut(options.watch, sources.cut, mut warned)
+        run_command(options.run, options.folder)?
+    }
+    let is_folder = try { std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(options.folder))?.kind is .Dir } catch {
+        std.sys.IoError { kind, .. } => {
+            if !(kind is .NotFound) { fail unreadable(options.folder, kind) }
+            false
+        }
+    }
+    if !is_folder { fail Failure { message: "`${options.folder}` is not a folder" } }
+
+    let shown = list_folder(root)?
+    let last = shown.clone()
+    let port = options.port ?? folder_port(real(options.folder)?)
+    let preview = Preview { port, base: options.base.clone(), files: folder_site(root, shown)? }
+    let said: str = ""
+    listen_and_serve<std.sys.IoError>(mut preview, { preview =>
+        if !options.run.is_empty() {
+            if index_stat(checkout) != index {
+                checkout = repository_here()
+                index = index_stat(checkout)
+            }
+            // Taken before the command runs, so an edit during it is seen next time.
+            let now = stamp_of(checkout, options)?
+            if now != sources {
+                sources = now
+                said = ""
+                warn_cut(options.watch, sources.cut, mut warned)
+                try {
+                    run_command(options.run, options.folder)?
+                    // The command has ended, so there is nothing to wait for.
+                    let built = list_folder(root)?
+                    last = built.clone()
+                    if !built.files.is_empty() && built != shown {
+                        shown = built
+                        preview.files = folder_site(root, shown)?
+                    }
+                } catch {
+                    Failure { message } => {
+                        say(mut said, message)
+                        // What a failed build left in the folder is not to be shown.
+                        shown = list_folder(root) ?? shown.clone()
+                        last = shown.clone()
+                    }
+                    std.sys.IoError { kind, .. } => say(mut said, "`${options.folder}` can't be read: ${kind.message()}")
+                }
+                return true
+            }
+        }
+        let soon = false
+        try {
+            let now = list_folder(root)?
+            let read = due(shown, last, now)
+            last = now
+            // Until a change is shown, a long pause would let the next write come before the second
+            // look, again and again. A folder without a file is not shown, so it can wait.
+            soon = last != shown && !last.files.is_empty()
+            if read {
+                // Noted before the read, so that a folder that can't be read is tried once.
+                shown = last.clone()
+                preview.files = folder_site(root, shown)?
+            }
+            said = ""
+        } catch {
+            Failure { message } => say(mut said, message)
+            std.sys.IoError { kind, .. } => say(mut said, "`${options.folder}` can't be read: ${kind.message()}")
+        }
+        soon
+    })?
+}
+
+/// Say a problem that lasts over many checks once.
+priv fn say(mut said: str, message: str) needs { std.sys.Stdio } {
+    if said == message { return }
+    std.sys.Stdio.eprintln("hemadoc: ${printable(message)}\nStill serving the last good site.")
+    said = message.clone()
+}

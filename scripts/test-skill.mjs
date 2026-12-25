@@ -28,7 +28,8 @@ const help = command => {
   const run = spawnSync(binary, [...command, '--help'], { encoding: 'utf8' })
   return run.status === 0 ? run.stdout + run.stderr : null
 }
-const commands = [...help([]).matchAll(/^ {2}(\w+) /gm)].map(m => m[1]).filter(name => name !== 'help')
+// A command with a second name shows as `preview, serve`.
+const commands = [...help([]).matchAll(/^ {2}(\w+(?:, \w+)*) /gm)].flatMap(m => m[1].split(', ')).filter(name => name !== 'help')
 const flags = new Map(commands.map(name => [name, new Set(help([name]).match(/--[a-z-]+/g))]))
 const anyFlag = new Set([...flags.values()].flatMap(set => [...set]))
 for (const line of code) {
