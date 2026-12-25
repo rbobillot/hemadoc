@@ -42,6 +42,7 @@ Also here: `is_image`, `pinned_url` and `is_safe_svg`, used by `core/site.blood`
 - **One stack, `open`, holds Markdown and raw elements.** `close_raw` stops at the first Markdown element, so a raw end tag cannot leave its container. Every element you write must be pushed on it, as `open_tag` does, or the page can end unbalanced. `close_all` closes the rest.
 - Emphasis and links remember their depth in the stack, because a raw tag may have closed them already (`close_inline`).
 - **Only one heading is lifted** as the title. The rules (front matter, raw `<h1>`, centred headers) are in `heading` and `close_raw_tag`. Test: `only one heading becomes the title, and no words are lost`.
+- `open` also carries what folds need: push and pop only through `push_open`, `close_top` and `unlink`, which keep `inline`, the count of elements that stop a fold from being cut.
 - Placeholders are numbered `s1`, `s2` in order, and `build_site` matches fences to snippets by that order. An author cannot write one, since `hd-snippet` is not an allowed tag.
 - `keep_footnotes` parses the document twice, on purpose. Scanning for fences instead broke code blocks ([lessons.md](../lessons.md)).
 - Fence lines count from the start of the file, front matter included. `LineCounter` only moves forward.

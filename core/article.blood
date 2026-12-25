@@ -26,7 +26,7 @@ pub struct Article {
     pub title: str
     pub description: str
     pub html: str
-    /// `html` cut at its headings and code blocks.
+    /// `html` cut at its headings, folds and code blocks.
     pub parts: Vec<hemadoc.content.Part>
     pub headings: Vec<hemadoc.content.Heading>
     pub fences: Vec<Fence>
@@ -69,6 +69,11 @@ priv struct Open {
     priv heading_from: Option<u64> = .None
     /// For a raw `<a>`, its start tag.
     priv link: Option<StartTag> = .None
+    /// For a raw `<details>`, where its `fold` cut is in `cuts`. For a `<summary>` that its
+    /// `<details>` starts with, the same.
+    priv fold: Option<u64> = .None
+    /// For a `<details>`, whether a `<summary>` was seen in it.
+    priv summed: bool = false
 }
 
 /// Where a start tag stands in the output, and the id it carries, or empty.
@@ -83,7 +88,8 @@ priv struct Cut {
     priv at: u64
     priv text_at: u64
     priv part: hemadoc.content.Part
-    /// How many elements of the page are open around a title or a heading.
+    /// How many elements of the page are open around a title or a heading. For a fold, only those
+    /// that no cut may fall inside: with any, the two parts are not cut.
     priv around: u64 = 0
     /// For a heading, the bytes of `out` it holds. `part.inner` has the end tags they lack.
     priv inner_from: u64 = 0
@@ -97,6 +103,8 @@ priv struct Writer {
     priv out: std.bytes.Bytes
     priv text: std.bytes.Bytes
     priv open: Vec<Open>
+    /// How many of `open` are no block container, so that no fold inside them is cut.
+    priv inline: u64
     priv raw_depth: u64
     /// The start tags of links that reached a code block, in the order they stand in.
     priv unlinked: Vec<StartTag>
@@ -158,7 +166,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
         cuts: [Cut { at: 0, text_at: 0, part: hemadoc.content.Part { kind: "html" } }]
         source: source.clone(), page: page.clone()
         out: std.bytes.Bytes.with_capacity(body.len() * 2), text: std.bytes.Bytes.new()
-        open: [], raw_depth: 0, unlinked: [], unlinked_line: 0, keep: keep.clone(), reserved: std.OrderedMap.new(), slugs: std.SecureMap.with_key(key)
+        open: [], inline: 0, raw_depth: 0, unlinked: [], unlinked_line: 0, keep: keep.clone(), reserved: std.OrderedMap.new(), slugs: std.SecureMap.with_key(key)
         title: front.title.clone(), title_from: .None, titled: false, sections: false, description: front.description.clone()
         headings: [], fences: [], images: [], problems: [], unmatched: std.OrderedMap.new(), run: std.bytes.Bytes.new(), escaped: false, literal: 0, ids: [], written: std.SecureMap.with_key(key), jumps: [], codes: []
         files: [], heading_lines: [], fence_sections: [], line: 0, section: ""
@@ -338,9 +346,11 @@ priv fn open_tag(mut w: Writer, tag: str, attributes: str) {
 }
 
 const LITERAL_TAGS: str = " a code pre "
+const CONTAINER_TAGS: str = " blockquote dd details div dl figure li ol ul "
 
 priv fn push_open(mut w: Writer, move element: Open) {
     if listed(LITERAL_TAGS, element.tag) { w.literal += 1 }
+    if !listed(CONTAINER_TAGS, element.tag) { w.inline += 1 }
     w.open.push(element)
 }
 
@@ -352,10 +362,24 @@ priv fn close_top(mut w: Writer) {
         // Nobody links to a longer one, and nested headings would each repeat it.
         if !label.is_empty() && label.len() <= 200 { put_anchor(mut w, unique_slug(mut w, label)) }
     }
+    let fold = w.open[last].fold
+    let ends_fold = fold.is_some() && w.open[last].tag == "details"
+    if ends_fold { start_part(mut w, hemadoc.content.Part { kind: "fold-end" }) }
     w.out.push_str("</${w.open[last].tag}>")
     if w.open[last].raw { w.raw_depth -= 1 }
     if listed(LITERAL_TAGS, w.open[last].tag) { w.literal -= 1 }
+    if !listed(CONTAINER_TAGS, w.open[last].tag) { w.inline -= 1 }
     w.open.truncate(last)
+    if ends_fold { start_html(mut w) }
+    else if fold is .Some(n) { take_summary(mut w, n) }
+}
+
+/// Put the summary that just closed into the fold of cut `n`, unless a part starts inside it.
+priv fn take_summary(mut w: Writer, n: u64) {
+    if w.cuts.len() != n + 2 { return }
+    w.cuts[n].part.text = squeeze(text_of(w.text.view_of()[w.cuts[n].text_at..w.text.len()]))
+    w.cuts[n + 1].at = w.out.len()
+    w.cuts[n + 1].text_at = w.text.len()
 }
 
 /// An empty element that links can lead to, unless the page already has that id.
@@ -415,13 +439,14 @@ priv fn unlink(mut w: Writer) {
             w.unlinked.push(tag.clone())
             w.raw_depth -= 1
             w.literal -= 1
+            w.inline -= 1
         } else {
             left.push(element.clone())
         }
     }
     w.open = move left
-    // A link taken back was never around the headings that follow it. Each later link starts after
-    // this code block, so no cut is looked at twice.
+    // A link taken back was never around the headings and folds that follow it. Each later link
+    // starts after this code block, so no cut is looked at twice.
     let i = w.cuts.len()
     while i > 0 && w.cuts[i - 1].at > w.unlinked[taken].from {
         i -= 1
@@ -438,12 +463,21 @@ priv fn unlink(mut w: Writer) {
 
 /// Start a part here. It ends where the next one starts.
 priv fn start_part(mut w: Writer, move part: hemadoc.content.Part) {
-    let around: u64 = if part.kind == "title" || part.kind == "heading" { w.open.len() } else { 0 }
+    let around: u64 = match part.kind {
+        "title" | "heading" => w.open.len()
+        "fold-end" => w.inline
+        _ => 0
+    }
     w.cuts.push(Cut { at: w.out.len(), text_at: w.text.len(), part, around })
 }
 
 /// What follows a heading or a code block.
 priv fn start_html(mut w: Writer) { start_part(mut w, hemadoc.content.Part { kind: "html" }) }
+
+/// Whether `cut` is one side of a fold that stands inside something a cut would break.
+priv fn is_uncut(cut: Cut) -> bool {
+    cut.around > 0 && (cut.part.kind == "fold" || cut.part.kind == "fold-end")
+}
 
 /// `out` cut into parts, without the start tags taken back. An id they carried stays, for the links
 /// that lead to it. No cut falls inside a tag, so each one lies in a single part.
@@ -452,10 +486,16 @@ priv fn parts_of(w: Writer) -> Vec<hemadoc.content.Part> {
     let text: [u8] = w.text.view_of()
     let parts: Vec<hemadoc.content.Part> = []
     let taken: u64 = 0
+    // An uncut fold and the HTML after it stay in the part before.
+    let kept: Vec<u64> = []
     for i in 0..w.cuts.len() {
-        let last = i + 1 == w.cuts.len()
-        let end = if last { bytes.len } else { w.cuts[i + 1].at }
-        let text_end = if last { text.len } else { w.cuts[i + 1].text_at }
+        if !is_uncut(w.cuts[i]) && !(i > 0 && is_uncut(w.cuts[i - 1])) { kept.push(i) }
+    }
+    for k in 0..kept.len() {
+        let i = kept[k]
+        let last = k + 1 == kept.len()
+        let end = if last { bytes.len } else { w.cuts[kept[k + 1]].at }
+        let text_end = if last { text.len } else { w.cuts[kept[k + 1]].text_at }
         let html = std.bytes.Bytes.with_capacity(end - w.cuts[i].at)
         let from = w.cuts[i].at
         while taken < w.unlinked.len() && w.unlinked[taken].from < end {

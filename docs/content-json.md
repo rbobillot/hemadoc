@@ -82,15 +82,43 @@ A local image in `html` has as `src` the relative address from the page to the `
 
 | Part | |
 |---|---|
-| `kind` | `title`, `html`, `heading` or `snippet`. Draw a kind you do not know by its `html` |
+| `kind` | `title`, `html`, `heading`, `snippet`, `fold` or `fold-end`. Draw a kind you do not know by its `html` |
 | `html` | The piece of the article, already sanitised |
 | `inner` | For a `heading`: what it holds, without its tag and without the anchor link, balanced on its own. Already sanitised. Else empty |
-| `id` | For a `title` or a `heading`, its id in `headings`. For a `snippet`, its id in `snippets`. Else empty |
+| `id` | For a `title` or a `heading`, its id in `headings`. For a `snippet`, its id in `snippets`. For a `fold`, the id of its `<details>`, if it has one. Else empty |
 | `level` | For a `title` or a `heading`, from 1 to 6. Else 0 |
 | `nested` | For a `title` or a `heading`: whether another element is open around it, such as a quote, a list, `<details>` or an element the author did not close. Else false |
-| `text` | Plain text, without code blocks. It is not HTML: escape it |
+| `text` | Plain text, without code blocks. For a `fold`, that of its summary. It is not HTML: escape it |
 
 The `title` part is the place of the heading that gave the page its name: its `html` holds the empty element that links to the title lead to (nothing, if the page already had that id), and its `text` is the heading as written, also when front matter gave the page another `title`. A heading written as HTML, such as `<h2>`, is in an `html` part, as it is absent from `headings`.
+
+A `<details>` comes as two parts around what it holds, so that a theme can draw its own. A `fold` holds the start tag and, when a `<summary>` is the first thing inside, the whole summary. A `fold-end` holds `</details>`. Each `fold` has one `fold-end`, also when the author never closed the element, and folds nest. Between the two are ordinary parts. For
+
+```html
+<details>
+<summary>More on <b>seeds</b></summary>
+
+Water them.
+
+</details>
+```
+
+the parts are these, with only `kind`, `html` and `text` shown:
+
+```json
+[
+  { "kind": "fold", "html": "<details>\n<summary>More on <b>seeds</b></summary>", "text": "More on seeds" },
+  { "kind": "html", "html": "\n<p>Water them.</p>", "text": "Water them." },
+  { "kind": "fold-end", "html": "</details>", "text": "" },
+  { "kind": "html", "html": "\n", "text": "" }
+]
+```
+
+Three cases differ:
+
+- A summary that holds a Markdown heading (`### Title`), a code block or a `<details>` stays in the parts after the `fold`. The `fold` is then the start tag alone, with an empty `text`, as for a `<details>` without a summary. A heading written as `<h3>` in the summary is no such case.
+- A `<details>` is not cut, and stays in the `html` of the part around it, unless every element open around it in `html` is a `<blockquote>`, `<ul>`, `<ol>`, `<li>`, `<div>`, `<dl>`, `<dd>`, `<figure>` or `<details>`. So one in a table, a paragraph or a link is not cut, nor is one after a `<p>` that the author never closed.
+- `text` leaves out a `<br>` without a space in its place, and keeps rarer entities such as `&eacute;` as written. To show the summary exactly, use the `html`.
 
 To wrap sections, start one at each `heading` whose `nested` is false, and end it before the next such heading or at the end of the article. The HTML then stays balanced.
 

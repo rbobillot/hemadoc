@@ -405,10 +405,38 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
     w.out.push_byte('>')
     if void { return }
     let is_heading = name.len() == 2 && name.byte(0) == 'h' && is_digit(name.byte(1))
-    let link: Option<StartTag> = if name == "a" { .Some(StartTag { from, to: w.out.len(), id }) } else { .None }
-    push_open(mut w, Open { tag, raw: true, heading_from: if is_heading { .Some(w.text.len()) } else { .None }, link })
+    let link: Option<StartTag> = if name == "a" { .Some(StartTag { from, to: w.out.len(), id: id.clone() }) } else { .None }
+    let fold: Option<u64> = if name == "details" {
+        .Some(start_fold(mut w, from, id))
+    } else if name == "summary" {
+        summary_of(mut w, from)
+    } else { .None }
+    push_open(mut w, Open { tag, raw: true, heading_from: if is_heading { .Some(w.text.len()) } else { .None }, link, fold })
     w.raw_depth += 1
     if is_title && w.title_from.is_none() { w.title_from = .Some(w.text.len()) }
+}
+
+/// Cut before the `<details>` written at `from`, and again after it. Returns where the first cut is.
+priv fn start_fold(mut w: Writer, from: u64, id: str) -> u64 {
+    let at = w.cuts.len()
+    let part = hemadoc.content.Part { kind: "fold", id: id.clone() }
+    w.cuts.push(Cut { at: from, text_at: w.text.len(), part, around: w.inline })
+    start_html(mut w)
+    at
+}
+
+/// The fold that the `<summary>` written at `from` goes with: the one of the `<details>` around it,
+/// when only whitespace stands between the two.
+priv fn summary_of(mut w: Writer, from: u64) -> Option<u64> {
+    if w.open.is_empty() { return .None }
+    let last = w.open.len() - 1
+    let .Some(n) = w.open[last].fold else { return .None }
+    // Only the first one is looked at, so the bytes between are read once.
+    if w.open[last].tag != "details" || w.open[last].summed { return .None }
+    w.open[last].summed = true
+    let bytes: [u8] = w.out.view_of()
+    for i in w.cuts[n + 1].at..from { if bytes[i] > ' ' { return .None } }
+    .Some(n)
 }
 
 priv fn close_raw_tag(mut w: Writer, name: str) {

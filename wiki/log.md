@@ -126,3 +126,7 @@ An attempt to redraw a hand-made docs site with 0.5.0 listed what was missing. 0
 ## [2026-12-25] feat | An article also comes as parts
 
 Themes no longer take the HTML apart to wrap or index sections ([decision 18](decisions/0018-page-parts.md)). Measuring it showed that builds are slow on a packed repository, before the change too (#104).
+
+## [2026-12-25] feat | Folds are parts too
+
+A theme can draw its own `<details>`: parts of kind `fold` and `fold-end` ([decision 18](decisions/0018-page-parts.md)). `page.html` did not change.
