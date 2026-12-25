@@ -114,6 +114,44 @@ mv "$repo/docs" "$work/moved" && ln -s "$work/moved" "$repo/docs"
 fails "not a regular file inside the repository" build --root "$repo" --out "$work/no"
 unlink "$repo/docs" && mv "$work/moved" "$repo/docs"
 
+# Trees that name a file in more than one way. A link needs proof that it opens these lines, so none of them gets one.
+odd=$work/odd
+code() { printf 'fn %s() {\n    a();\n    b();\n    c();\n}\n' "$1"; }
+blob() { git -C "$odd" hash-object -w --stdin; }
+# tree MODE NAME HASH ... : a tree object as written, which git's own commands would refuse to make.
+tree() {
+  while [ $# -gt 0 ]; do printf "$1 $2\\0"; printf "$(sed 's/../\\x&/g' <<<"$3")"; shift 3; done |
+    git -C "$odd" hash-object -t tree -w --stdin --literally
+}
+# unproven FILE TREE : FILE on disk holds the quoted code, and the commit's tree is TREE.
+unproven() {
+  git -C "$odd" update-ref HEAD "$(git -C "$odd" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit-tree -m odd "$2")"
+  mkdir -p "$(dirname "$odd/$1")" && code two >"$odd/$1"
+  git -C "$odd" rm -rq --cached --ignore-unmatch a.rs d "$lossy" && git -C "$odd" add "$1"
+  "$hemadoc" content --root "$odd" --repository o/r >"$work/odd.json" 2>"$work/log" || die "$(cat "$work/log")"
+  lacks "$work/odd.json" ".rs#L"
+  unlink "$odd/$1"
+}
+mkdir "$odd" && git -C "$odd" init -q -b main
+lossy=$(printf 'x\357\277\275.rs')
+{ printf '# Odd\n\n```rust\n'; code two; printf '```\n'; } >"$odd/README.md"
+git -C "$odd" add README.md
+readme=$(blob <"$odd/README.md") one=$(code one | blob) two=$(code two | blob)
+# A name that isn't UTF-8 reads as the name with U+FFFD, whichever of the two git sorts first.
+unproven "$lossy" "$(tree 100644 README.md "$readme" 100644 "$lossy" "$one" 100644 'x\377.rs' "$two")"
+unproven "$lossy" "$(tree 100644 README.md "$readme" 100644 'x\200.rs' "$two" 100644 "$lossy" "$one")"
+# git takes the first of two entries with one name.
+unproven a.rs "$(tree 100644 README.md "$readme" 100644 a.rs "$one" 100644 a.rs "$two")"
+unproven d/a.rs "$(tree 100644 README.md "$readme" 40000 d "$(tree 100644 b.rs "$one")" 40000 d "$(tree 100644 a.rs "$two")")"
+# A submodule or a symbolic link of the commit is no file, even with the hash of one.
+unproven a.rs "$(tree 100644 README.md "$readme" 160000 a.rs "$two")"
+unproven a.rs "$(tree 100644 README.md "$readme" 120000 a.rs "$two")"
+# The same steps with a plain tree do give a link.
+git -C "$odd" update-ref HEAD "$(git -C "$odd" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit-tree -m plain "$(tree 100644 README.md "$readme" 100644 a.rs "$two")")"
+code two >"$odd/a.rs" && git -C "$odd" rm -rq --cached --ignore-unmatch d "$lossy" && git -C "$odd" add a.rs
+"$hemadoc" content --root "$odd" --repository o/r >"$work/odd.json" 2>"$work/log"
+has "$work/odd.json" "/a.rs#L1-L5"
+
 # Configuration.
 printf 'titel = "x"\n' >"$repo/hemadoc.toml"
 fails "titel" build --root "$repo" --out "$work/no"
