@@ -40,25 +40,35 @@ The only code that writes the site, and `open_output` is the only code that dele
 
 ## Preview: `app/serve.blood`
 
-The only file that opens a socket. How to use it: [docs/preview.md](../../docs/preview.md).
+`hemadoc preview`, or `serve`. The only file that opens a socket. How to use it: [docs/preview.md](../../docs/preview.md).
 
 - **The site is a table in memory.** `file_of` turns a request into a key of that table, so no request reaches the disk. Do not add a fallback that reads a file.
 - **`is_local_host` is a wall, not a convenience.** A website can point its own name at 127.0.0.1; its requests still carry that name in `Host`. `Cross-Origin-Resource-Policy` stops the rest: another website loading the search index as a script.
+- `answer` finds `guide.html` for `/guide`, redirects `/docs` to `/docs/` and takes `404.html`, for both modes. A redirect is built from a name of the table, percent-encoded: never from the request as sent.
 - The reload script is a file that loads itself again, because the page policy allows no inline script and no connection. Only `add_reload` adds it, so a build never has it.
 - `stamp` compares file times every 500 ms, and the HEAD commit too: `git commit --amend` can leave the index as it was. It is taken before a rebuild reads the files, so that an edit during the build is seen next time.
 - Without `--theme` it uses `plan_site` and `each_file`, like `write_site`, and writes nothing.
-- `package.blood` and `workspace.blood` approve more for `http` than `serve` uses, because that package also holds a client, TLS and workers. Only `main` and `serve` declare `Net`, so the compiler refuses a socket in `build`.
+- `package.blood` and `workspace.blood` approve more for `http` than the preview uses, because that package also holds a client, TLS and workers. Only `main` and the preview declare `Net`, so the compiler refuses a socket in `build`.
 - Known gaps: [issue 16](https://github.com/rbobillot/hemadoc/issues/16).
+
+## Built folders: `app/folder.blood`
+
+`preview FOLDER` ([decision 20](../decisions/0020-built-folders.md)). It never loads a repository and never writes.
+
+- **`walk` is a wall**, shared with the output of a theme command. It never follows a link and judges every limit before a file is read. Only the folder the user named may be a link: the root is `FOLDER/.`.
+- Every 500 ms the folder is listed with one `stat` per file. It is read again when the listing differs from what is served and equals the last one (`due`), so a build in progress is not shown. An empty or missing folder keeps the last good site.
+- A listing is noted before its files are read, so a folder that can't be read is tried once, and a change during the read is seen.
+- `--run` watches `source_stamp`: tracked files and `--watch`, less all below the folder. Folders themselves do not count, or a command that removes and remakes one would start itself again. The index only says when to list the tracked files again: `git status` rewrites it.
 
 ## Theme commands: `app/theme_command.blood`
 
 Why it works this way: [decision 11](../decisions/0011-theme-commands.md).
 
-- The only code that starts a program. Only `main` and `serve` declare `Process`, so the compiler refuses one in `build`.
+- The only code that starts a program. Only `main` and the preview declare `Process`, so the compiler refuses one in `build`.
 - `run_theme` calls `write_site` on a new folder, so the theme gets what a build gives it, `preset = "none"` included.
-- **`read_site` is a wall.** It checks that the folder is still a folder, never follows a link, opens regular files only (a pipe would block), and bounds the number and size of files before it reads any. The limits are at the top of the file.
+- **`read_site` is a wall.** It checks that the folder is still a folder, then reads it through `walk` of `app/folder.blood`: no link followed, regular files only (a pipe would block), and number and size bounded before any read. The limits are at the top of the file.
 - `Process.run` with a time limit would take the command out of hemadoc's process group. `scripts/test-theme-command.mjs` sends Ctrl+C to the group and checks that the theme stops.
-- `watched` lists what `--watch` names. `stamp` compares the names too, so a new or removed file counts, and follows the one link the user named.
+- `watched` lists what `--watch` names, and `run_shell` starts `--run` too. `stamp` compares the names too, so a new or removed file counts, and follows the one link the user named.
 
 ## Command line: `app/main.blood`
 

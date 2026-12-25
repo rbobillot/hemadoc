@@ -5,7 +5,7 @@ A small program that reads `content.json` and writes a page per document. It use
 While you write your theme, from the root of this repository:
 
 ```sh
-hemadoc serve --theme "blood run hemadoc.example_theme.main --"
+hemadoc preview --theme "blood run hemadoc.example_theme.main --"
 ```
 
 Save the theme, a page or `hemadoc.toml`, and Blood compiles it again and the open page reloads. See [preview](../../docs/preview.md#your-own-theme).

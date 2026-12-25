@@ -1,0 +1,23 @@
+---
+kind: decision
+description: How preview serves a folder that is already built, and what --run watches.
+paths: [app/folder.blood, app/serve.blood, scripts/test-preview.mjs]
+checked: 7dbd61e
+---
+
+# 20. A built folder is previewed from memory
+
+**Context.** [Issue 118](https://github.com/rbobillot/hemadoc/issues/118): look at a site that any tool built, with the reload and the safety of the preview of a repository.
+
+**Decision.** `hemadoc preview FOLDER` reads the folder into a table in memory and answers from the table, as GitHub Pages would. `serve` stays as a second name. `--run COMMAND` builds the folder first and after each change to a tracked file or to what `--watch` names, never to the folder.
+
+| Chosen | Instead of | Why |
+|---|---|---|
+| Files in memory | Reading the disk for each request | A request can't reach the disk, whatever its path holds. The cost is memory, bounded by the limits |
+| One listing every 500 ms, read after it stays the same once | A watch of the file system, or a read at each change | A build in progress is not shown half done |
+| Finding `guide.html` and `404.html` | Exact paths only | Sites are written for hosts that do it |
+| Building options are errors with a folder | Ignoring them | An ignored `--allow-scripts` or `--theme` would look as if it worked |
+
+**Consequences.** A folder over the limits is refused, and there are no byte ranges. A change shows after up to one second.
+
+**Evidence.** `scripts/test-preview.mjs`. On 5,000 pages (51.3 MB) with a release build of this change on `7dbd61e`, 12 cores, Linux, warm cache, three runs: serving after 0.11 s, 57 MB of memory, 109 MB after a reload, about 3% of a core while nothing changes, and a change shown 0.93 to 0.94 s after it.

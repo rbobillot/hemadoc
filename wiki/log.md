@@ -146,3 +146,7 @@ A description starts with the problem and shows the change: the [pull-request sk
 ## [2026-12-25] feat | A repository's own scripts, on request
 
 `[theme] scripts` names JavaScript files that pages load, published only with `--allow-scripts` ([decision 19](decisions/0019-own-scripts.md)). A page of the presets can no longer start a worker. `examples/chart/` draws a chart from a table.
+
+## [2026-12-25] feat | Preview any built site
+
+`hemadoc serve` is now `hemadoc preview`, and both names work. With a folder it serves a site that any tool built, and `--run` builds it on each change ([decision 20](decisions/0020-built-folders.md)). Both modes find `guide.html` for `/guide` and show a site's `404.html`.

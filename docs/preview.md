@@ -1,15 +1,18 @@
 # Preview
 
-`hemadoc serve` shows a repository's site on your machine and reloads it as you edit.
+`hemadoc preview` shows a documentation site on your machine and reloads the open page when it changes: the site of your repository, or any folder that holds a built one.
 
-It needs the program itself, [downloaded](../README.md#download-the-program) or built: it does not work in Docker.
+It needs the program itself, [downloaded](../README.md#download-the-program) or built: it does not work in Docker. `hemadoc serve` is the same command.
 
 ```sh
-hemadoc serve              # http://127.0.0.1:4000/
-hemadoc serve --port 0     # any free port
+hemadoc preview              # this repository's site, at http://127.0.0.1:4000/
+hemadoc preview --port 0     # any free port
+hemadoc preview public       # a site that is already built, by any tool
 ```
 
-It builds the site, serves it to this machine, and watches the repository. Save a page, a quoted code file, the logo, the CSS, `hemadoc.toml` or a [generated page](configuration.md#generated-markdown), and the open page reloads. `--root`, `--config`, `--repository` and `--revision` work as in a build. Ctrl+C stops it.
+## This repository
+
+Without a folder, it builds the site, serves it to this machine, and watches the repository. Save a page, a quoted code file, the logo, the CSS, `hemadoc.toml` or a [generated page](configuration.md#generated-markdown), and the open page reloads. `--root`, `--config`, `--repository` and `--revision` work as in a build. Ctrl+C stops it.
 
 - [Scripts of the repository](themes.md#add-your-own-scripts) are served only with `--allow-scripts`. Read them first, above all in a repository that is not yours.
 - The build report is printed on each rebuild. When a build fails, the last good site stays and the error is printed.
@@ -17,11 +20,42 @@ It builds the site, serves it to this machine, and watches the repository. Save 
 - A snippet has no source link while its file differs from the revision that links open, because the link would show other lines. After an edit, the commit brings the link back, unless `--revision` names another one.
 - The first build must succeed, and the preset `none` has no pages to preview without `--theme`.
 
+## A built site
+
+```sh
+hemadoc preview public
+hemadoc preview public --base /bluebird/                # a site made to live below a path
+hemadoc preview site --run "mkdocs build"               # build it first, and after each change
+hemadoc preview site --run "make site" --watch theme    # watch files that git does not track, too
+```
+
+The folder is served as it is: it needs no git repository and no `hemadoc.toml`, and nothing is written in it. Requests are answered as GitHub Pages answers them:
+
+- `/guide` finds `guide.html`, and `/docs` goes to `/docs/` when `docs/index.html` exists.
+- A missing page shows the site's own `404.html`.
+- When the folder has no `index.html` at its top, `/` lists its pages, up to 1,000 of them.
+
+The page reloads once the folder has stopped changing, so a build in progress is not shown. When the folder disappears or is empty, the last good site stays.
+
+- Links, special files and names that start with a dot are left out, at every level. A link you name as the folder itself is followed.
+- A folder can hold 100,000 files and folders, 64,000,000 bytes in a file and 1,000,000,000 bytes in all. Above that, hemadoc says so.
+- The whole folder is kept in memory, and read again after a change.
+- Byte ranges are not supported, so a long video may not let you skip ahead.
+- `--theme`, `--allow-scripts`, `--root`, `--config`, `--repository` and `--revision` are about building a repository. With a folder they are an error.
+
+### Build it with `--run`
+
+`--run` takes a command that builds the folder. It runs in your shell (`/bin/sh`), from the folder you are in, with your rights. Only the command line can name it.
+
+- It runs first, and again when a tracked file of the repository you are in changes, or what `--watch` names. Without a repository, name what it reads with `--watch`.
+- Nothing inside the folder starts it, so what it writes there is safe. Do not let it write into another watched file, or it runs again and again.
+- When it fails at the start, the preview stops. When it fails later, the error is printed and the last good site stays.
+
 ## Your own theme
 
 ```sh
-hemadoc serve --theme "node my-theme/build.mjs"
-hemadoc serve --theme "node my-theme/build.mjs" --watch my-theme   # a theme that git does not track
+hemadoc preview --theme "node my-theme/build.mjs"
+hemadoc preview --theme "node my-theme/build.mjs" --watch my-theme   # a theme that git does not track
 ```
 
 After the preset has drawn the site, hemadoc runs the command with one more argument: the folder that holds `content.json` and the pages. The command can change them and add others. With `preset = "none"`, it draws every page. Examples are in [themes](themes.md#write-your-own).
@@ -36,6 +70,6 @@ After the preset has drawn the site, hemadoc runs the command with one more argu
 
 ## What it exposes
 
-Without `--theme`, the site stays in memory and nothing is written. A request can only get a file of the site. Other machines can't connect. Other websites open in your browser can't read the preview.
+The site stays in memory, and hemadoc writes nothing but the throwaway folder of a `--theme`. A request can only get a file of the site. Other machines can't connect. Other websites open in your browser can't read the preview.
 
 The preview adds one small script to each page, to reload it. A normal build never has it.

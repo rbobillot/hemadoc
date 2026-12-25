@@ -83,7 +83,7 @@ A tool of your own can write a second version of your Markdown, for example with
 overlay = { "docs" = "build/docs" }  # docs/install.md is read from build/docs/install.md
 ```
 
-- hemadoc never runs the tool. Run it before `build`, `check`, `content` or `serve`. A missing folder is an error.
+- hemadoc never runs the tool. Run it before `build`, `check`, `content` or `preview`. A missing folder is an error.
 - Only a file with the same path as a tracked Markdown page is read. Other files in the folder are not published.
 - hemadoc can't tell what a tool wrote from any other file that git does not track. Whoever edits `hemadoc.toml` can publish an untracked Markdown file whose folder and name they know or guess, by naming its folder here and tracking a page of the same name. Read a change to `[content]` as you would a change to what is published.
 - A page without a generated file keeps the tracked text, and the report says so with `generated-missing`. A generated file that is a symbolic link, too large or not UTF-8 stops the build.

@@ -1,4 +1,4 @@
-/// `hemadoc serve`: the site in memory, on this machine only. A request finds a file by its exact
+/// `hemadoc preview`: the site in memory, on this machine only. A request finds a file by its exact
 /// path in a table, so it can't reach the disk. Only this file opens a socket.
 namespace hemadoc.app
 
@@ -30,6 +30,8 @@ priv const RELOAD: str = r"{
 
 pub struct Preview {
     pub port: u16
+    /// The path the site is served below, such as `/project/`, or empty.
+    pub base: str
     pub files: std.SecureMap<str, Vec<u8>>
 }
 
@@ -79,6 +81,36 @@ pub fn file_of(path: str) -> str {
     if file.is_empty() || file.ends_with("/") { "${file}index.html" } else { file }
 }
 
+/// What a request path gets.
+pub enum Answer {
+    /// The file of the table.
+    File { key: str }
+    /// A redirect on this host.
+    Moved { to: str }
+    Missing
+}
+
+/// Find a page as GitHub Pages does: `/guide` is `guide.html`, and `/docs` goes to `/docs/`.
+pub fn answer(files: std.SecureMap<str, Vec<u8>>, base: str, path: str) -> Answer {
+    let inner: str = path.clone()
+    // The reload script is not part of the site, so every page asks for it at the root.
+    if !base.is_empty() && path != "/$RELOAD_PATH" {
+        if path == "/" || "$path/" == base { return .Moved { to: base.clone() } }
+        if !path.starts_with(base) { return .Missing }
+        inner = path[base.len() - 1..path.len()].clone()
+    }
+    let file = file_of(inner)
+    if files.contains_str(file) { return .File { key: file.clone() } }
+    if file.is_empty() { return .Missing }
+    let page = "$file.html"
+    if files.contains_str(page) { return .File { key: page.clone() } }
+    if !files.contains_str("$file/index.html") { return .Missing }
+    // `file` is the start of a path in the table, so it starts with a name. Encoded, it holds no
+    // backslash, which a browser reads as a slash, so it can't name another host.
+    let start: str = if base.is_empty() { "/" } else { base.clone() }
+    .Moved { to: "$start${hemadoc.content.encode_url_path(file)}/" }
+}
+
 priv fn type_of(path: str) -> str {
     let kind = std.mime.from_path(path) ?? "application/octet-stream"
     if kind.starts_with("text/") || kind == "application/json" { "$kind; charset=utf-8" } else { kind.clone() }
@@ -102,9 +134,15 @@ impl http.Handler for Preview {
     }
 
     fn handle(mut preview: Self, request: http.WireRequest, rx: [u8], date: [u8], close: bool, mut tx: std.bytes.Bytes) {
-        let path = file_of(http.path(rx, request.head))
-        let response = if preview.files.get_cloned(path) is .Some(bytes) { http.Response.bytes(200, move bytes).with_content_type(type_of(path)) }
-            else { http.Response.bytes(404, preview.files.get_cloned(NOT_FOUND) ?? []).with_content_type("text/html; charset=utf-8") }
+        let response = match answer(preview.files, preview.base, http.path(rx, request.head)) {
+            .File { key } => http.Response.bytes(200, preview.files.get_cloned(key) ?? []).with_content_type(type_of(key))
+            .Moved { to } => http.Response.status(301).with_header("Location", to)
+            .Missing => {
+                // The site's own page for what is missing, if it has one.
+                let page = preview.files.get_cloned("404.html") ?? preview.files.get_cloned(NOT_FOUND) ?? []
+                http.Response.bytes(404, move page).with_content_type("text/html; charset=utf-8")
+            }
+        }
         http.write_response(mut tx, guarded(move response), date, close, .Full)
     }
 }
@@ -165,24 +203,18 @@ priv fn generated_of(checkout: Checkout, config: str) -> Generated needs { std.s
     out
 }
 
-/// Build the site, serve it, and build it again when its sources change, until the process is stopped.
-priv fn serve(request: Request, options: Options) needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Process } fails { Failure, std.sys.IoError } {
-    let checkout = try { open_checkout(request.root)? } catch { CheckoutError { message } => fail Failure { message } }
-    let port = options.port
-    let present = options.watch.is_empty() || (try { std.sys.Fs.exists(options.watch)? } catch { std.sys.IoError { .. } => false })
-    if !present { fail Failure { message: "--watch `${options.watch}` does not exist" } }
-    let seen = stamp(checkout, request.config, options.watch)
-    let explained = false
-    let warned = false
-    warn_cut(options.watch, seen.cut, mut warned)
-    let preview = Preview { port, files: preview_site(request, options.theme, mut explained)? }
+/// Listen on this machine and answer until the process is stopped. `check` runs every
+/// `CHECK_MS`, and can change what is served.
+priv fn listen_and_serve<E>(mut preview: Preview, check: |mut Preview| -> () fails E) needs { std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock } fails { Failure, std.sys.IoError, E } {
+    let port = preview.port
     let listener = try { http.listen(port)? } catch {
         std.sys.IoError { kind, .. } => fail Failure { message: "can't listen on 127.0.0.1:$port: ${kind.message()}; choose another --port" }
     }
     defer std.sys.Net.close_quiet(move listener)
     std.sys.Net.set_nonblocking(listener, true)?
     preview.port = std.sys.Net.local_port(listener)?
-    std.sys.Stdio.write_out("Serving http://127.0.0.1:${preview.port}/ and watching for changes. Ctrl+C stops it.\n")?
+    let at: str = if preview.base.is_empty() { "/" } else { preview.base.clone() }
+    std.sys.Stdio.write_out("Serving http://127.0.0.1:${preview.port}$at and watching for changes. Ctrl+C stops it.\n")?
 
     let raw = listener.borrow().raw_fd()
     let sockets = http.SocketTransport { listener: raw }
@@ -197,7 +229,26 @@ priv fn serve(request: Request, options: Options) needs { std.sys.Env, std.sys.S
         reactor.dispatch_with_sockets(sockets, mut preview, now)?
         if now.ms < next { continue }
         next = now.ms + CHECK_MS
-        if stamp(checkout, request.config, options.watch) == seen { continue }
+        check(mut preview)?
+    }
+}
+
+priv fn require_watch(watch: str) needs { std.sys.Fs } fails { Failure } {
+    let present = watch.is_empty() || (try { std.sys.Fs.exists(watch)? } catch { std.sys.IoError { .. } => false })
+    if !present { fail Failure { message: "--watch `$watch` does not exist" } }
+}
+
+/// Build the site, serve it, and build it again when its sources change, until the process is stopped.
+priv fn serve(request: Request, options: Options) needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Process } fails { Failure, std.sys.IoError } {
+    let checkout = try { open_checkout(request.root)? } catch { CheckoutError { message } => fail Failure { message } }
+    require_watch(options.watch)?
+    let seen = stamp(checkout, request.config, options.watch)
+    let explained = false
+    let warned = false
+    warn_cut(options.watch, seen.cut, mut warned)
+    let preview = Preview { port: options.port, base: "", files: preview_site(request, options.theme, mut explained)? }
+    listen_and_serve<std.sys.IoError>(mut preview, { preview =>
+        if stamp(checkout, request.config, options.watch) == seen { return }
         // Taken before the build reads the files, so an edit during the build is seen next time.
         checkout = open_checkout(request.root) ?? checkout
         seen = stamp(checkout, request.config, options.watch)
@@ -206,7 +257,7 @@ priv fn serve(request: Request, options: Options) needs { std.sys.Env, std.sys.S
             Failure { message } => std.sys.Stdio.eprintln("hemadoc: ${printable(message)}\nStill serving the last good site.")
             _ => ?
         }
-    }
+    })?
 }
 
 /// Say once that changes beyond the limit are not seen.

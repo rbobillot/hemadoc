@@ -140,3 +140,126 @@ test "output paths that differ only in Unicode form collide on every platform" {
     // Another accent, a ligature or a wide letter is another name.
     assert plan_error(["\u{E9}.png", "\u{E8}.png", "e.png", "\u{FF25}.png"]) == ""
 }
+
+fn table(paths: Vec<str>) -> std.SecureMap<str, Vec<u8>> {
+    let files: std.SecureMap<str, Vec<u8>> = std.SecureMap.with_key(std.crypto.SipKey.from_bytes(b"0123456789abcdef"))
+    for path in paths { files.insert(path.clone(), std.bytes.of_str(path)) }
+    files
+}
+
+fn answered(files: std.SecureMap<str, Vec<u8>>, base: str, path: str) -> str {
+    match hemadoc.app.answer(files, base, path) {
+        .File { key } => key.clone()
+        .Moved { to } => "-> $to"
+        .Missing => "404"
+    }
+}
+
+test "a page is found as GitHub Pages finds it" {
+    let files = table(["index.html", "guide.html", "docs/index.html", "a b/index.html"])
+    assert answered(files, "", "/") == "index.html"
+    assert answered(files, "", "/guide") == "guide.html"
+    assert answered(files, "", "/guide.html") == "guide.html"
+    assert answered(files, "", "/docs") == "-> /docs/"
+    assert answered(files, "", "/docs/") == "docs/index.html"
+    assert answered(files, "", "/a%20b") == "-> /a%20b/"
+    assert answered(files, "", "/nope") == "404"
+}
+
+test "a redirect stays on this host" {
+    let files = table(["index.html", "evil.example/index.html", "\\evil.example/index.html", "a\r\nb/index.html"])
+    for path in ["//evil.example", "//evil.example/..", "/%2Fevil.example", "/%2F%2Fevil.example", "/evil.example/..", "/%2e%2e", "/.."] {
+        assert answered(files, "", path) == "404"
+    }
+    assert answered(files, "", "/%5Cevil.example") == "-> /%5Cevil.example/"
+    assert answered(files, "", "/\\evil.example") == "-> /%5Cevil.example/"
+    assert answered(files, "", "/a%0D%0Ab") == "-> /a%0D%0Ab/"
+}
+
+test "below a base path only that part of the server holds the site" {
+    let files = table(["index.html", "docs/index.html"])
+    assert answered(files, "/p/", "/p/") == "index.html"
+    assert answered(files, "/p/", "/p/docs") == "-> /p/docs/"
+    assert answered(files, "/p/", "/p") == "-> /p/"
+    assert answered(files, "/p/", "/") == "-> /p/"
+    assert answered(files, "/p/", "/docs/") == "404"
+    assert answered(files, "/p/", "/pp/") == "404"
+    assert answered(files, "/p/", "/p//docs/") == "404"
+}
+
+fn base_of(text: str) -> str {
+    try { hemadoc.app.base_path(text)? } catch { hemadoc.app.Failure { .. } => "refused" }
+}
+
+test "a base path is plain names between slashes" {
+    for text in ["project", "/project", "project/", "/project/"] { assert base_of(text) == "/project/" }
+    assert base_of("/a/b-1_2.~/") == "/a/b-1_2.~/"
+    assert base_of("") == ""
+    assert base_of("/") == ""
+    for text in ["//evil.example/", "/a//b", "/../", "/./", "/a b/", "/a%2e/", "/a?x", "/a\\b", "https://x/y"] { assert base_of(text) == "refused" }
+}
+
+test "a folder lists its files, but no dot name and no marker" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/s/.git")?
+        std.sys.Fs.make_dir_all("/s/a/.cache")?
+        std.sys.Fs.write("/s/.git/config", std.bytes.of_str("secret"))?
+        std.sys.Fs.write("/s/a/.cache/x", std.bytes.of_str("secret"))?
+        std.sys.Fs.write("/s/a/.env", std.bytes.of_str("secret"))?
+        std.sys.Fs.write("/s/a/b.html", std.bytes.of_str("b"))?
+        std.sys.Fs.write("/s/c.css", std.bytes.of_str("c"))?
+        let listing = hemadoc.app.list_folder("/s")?
+        assert listing.files == ["c.css", "a/b.html"]
+        assert hemadoc.app.list_folder("/s")? == listing
+    }
+}
+
+test "a folder is read again when it changed and then stayed the same" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/s")?
+        std.sys.Fs.write("/s/a.html", std.bytes.of_str("1"))?
+        let shown = hemadoc.app.list_folder("/s")?
+        assert !hemadoc.app.due(shown, shown, shown)
+        std.sys.Fs.write("/s/a.html", std.bytes.of_str("22"))?
+        let changed = hemadoc.app.list_folder("/s")?
+        assert !hemadoc.app.due(shown, shown, changed)
+        assert hemadoc.app.due(shown, changed, changed)
+        std.sys.Fs.remove("/s/a.html")?
+        let empty = hemadoc.app.list_folder("/s")?
+        assert !hemadoc.app.due(shown, empty, empty)
+    }
+}
+
+test "the list of pages escapes file names and has a limit" {
+    let page = hemadoc.app.list_page(["<img src=x onerror=alert(1)>.html", "a&\"b.html", "docs/index.html", "site.css"])
+    assert !page.contains("<img")
+    assert page.contains("&lt;img src=x onerror=alert(1)&gt;.html")
+    assert page.contains("href=\"%3Cimg%20src%3Dx%20onerror%3Dalert%281%29%3E.html\"")
+    assert page.contains("a&amp;&quot;b.html")
+    assert !page.contains("site.css")
+    let many: Vec<str> = []
+    for i in 0..1500 { many.push("p$i.html") }
+    let long = hemadoc.app.list_page(many)
+    assert long.split("<li>").len() == 1001
+    assert long.contains("500 more")
+}
+
+test "what the run command writes in the folder starts nothing" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/r/theme")?
+        std.sys.Fs.write("/r/a.md", std.bytes.of_str("1"))?
+        std.sys.Fs.write("/r/theme/x", std.bytes.of_str("1"))?
+        // The folder is not there before the first run.
+        let before = hemadoc.app.source_stamp("/r", ["a.md", "out/tracked.html"], "/r", "/r/out")?
+        std.sys.Fs.make_dir_all("/r/out")?
+        std.sys.Fs.write("/r/out/tracked.html", std.bytes.of_str("made"))?
+        assert hemadoc.app.source_stamp("/r", ["a.md", "out/tracked.html"], "/r", "/r/out")? == before
+        std.sys.Fs.write("/r/a.md", std.bytes.of_str("22"))?
+        let edited = hemadoc.app.source_stamp("/r", ["a.md", "out/tracked.html"], "/r", "/r/out")?
+        assert edited != before
+        std.sys.Fs.write("/r/theme/new", std.bytes.of_str("1"))?
+        assert hemadoc.app.source_stamp("/r", ["a.md", "out/tracked.html"], "/r", "/r/out")? != edited
+        // The folder holds all of it: nothing could ever start the command.
+        assert hemadoc.app.source_stamp("/r", ["a.md"], "", "/r")?.paths.is_empty()
+    }
+}

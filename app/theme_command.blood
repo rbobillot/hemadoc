@@ -1,10 +1,10 @@
-/// `serve --theme`: a program of the user's own, run on the site after the preset. It comes from the
+/// `preview --theme`: a program of the user's own, run on the site after the preset. It comes from the
 /// command line alone, never from the repository.
 namespace hemadoc.app
 
-priv const MAX_THEME_ENTRIES: u64 = 100_000
-priv const MAX_THEME_FILE: u64 = 64_000_000
-priv const MAX_THEME_BYTES: u64 = 1_000_000_000
+priv const MAX_SITE_ENTRIES: u64 = 100_000
+priv const MAX_SITE_FILE: u64 = 64_000_000
+priv const MAX_SITE_BYTES: u64 = 1_000_000_000
 pub const MAX_WATCHED: u64 = 10_000
 
 /// Write the site to a new folder that only this user can open, run the theme on it, and read the
@@ -17,13 +17,18 @@ priv fn run_theme(loaded: Loaded, command: str, mut files: std.SecureMap<str, Ve
 
     let output = run_shell("$command \"$$1\"", site)?
     show(output)?
-    let problem: str = match output.status {
+    let problem = problem_of(output.status)
+    if !problem.is_empty() { fail Failure { message: "the theme command failed with $problem" } }
+    read_site(site, mut files)?
+}
+
+/// Why a command failed, or empty.
+priv fn problem_of(status: std.sys.Exit) -> str {
+    match status {
         .Code { code } => if code == 0 { "" } else { "exit code $code" }
         .Signal { number } => "signal $number"
         .Unknown => "an unknown status"
     }
-    if !problem.is_empty() { fail Failure { message: "the theme command failed with $problem" } }
-    read_site(site, mut files)?
 }
 
 /// No time limit: with one, `Process.run` gives the command a process group of its own, and Ctrl+C
@@ -63,41 +68,10 @@ priv fn show(output: std.sys.Output) needs { std.sys.Stdio } fails { std.sys.IoE
     for line in output.stderr.lines() { std.sys.Stdio.eprintln(printable(line)) }
 }
 
-/// Read the files below `root`. A link or anything else that is not a regular file or a folder is
-/// left out, so the theme's output can't lead out of the folder.
+/// Read what a theme command left below `root`.
 priv fn read_site(root: str, mut files: std.SecureMap<str, Vec<u8>>) needs { std.sys.Stdio, std.sys.Fs } fails { Failure, std.sys.IoError } {
     if !(std.sys.Fs.stat(root)?.kind is .Dir) { fail Failure { message: "the theme command replaced the site folder" } }
-    // Every limit is judged before a file is read.
-    let found: Vec<str> = []
-    let folders: Vec<str> = [""]
-    let entries: u64 = 0
-    let bytes: u64 = 0
-    let next: u64 = 0
-    while next < folders.len() {
-        let folder = folders[next].clone()
-        next += 1
-        for entry in std.sys.Fs.list("$root/$folder")? {
-            entries += 1
-            if entries > MAX_THEME_ENTRIES { fail Failure { message: "the theme left more than $MAX_THEME_ENTRIES files and folders" } }
-            let path = "$folder${entry.name}"
-            match entry.kind {
-                .Dir => folders.push("$path/")
-                .File => {
-                    if path == MARKER { continue }
-                    let size = std.sys.Fs.stat("$root/$path")?.len
-                    if size > MAX_THEME_FILE { fail Failure { message: "the theme left `${printable(path)}`, which is larger than $MAX_THEME_FILE bytes" } }
-                    bytes += size
-                    if bytes > MAX_THEME_BYTES { fail Failure { message: "the theme left more than $MAX_THEME_BYTES bytes" } }
-                    found.push(path.clone())
-                }
-                _ => std.sys.Stdio.eprintln("hemadoc: `${printable(path)}` is a link or a special file; it is not served")
-            }
-        }
-    }
-    for path in found {
-        let data = std.sys.Fs.read_regular_bounded_nofollow("$root/$path", MAX_THEME_FILE)?
-        files.insert(path.clone(), std.bytes.Bytes.into_vec(move data))
-    }
+    read_listed(root, walk(root, true, "the theme left")?, mut files)?
 }
 
 /// What `--watch` names: the file, or the folder and what is below it except dot files and
@@ -108,7 +82,10 @@ pub struct Watched {
     pub cut: bool
 }
 
-pub fn watched(path: str) -> Watched needs { std.sys.Fs } {
+pub fn watched(path: str) -> Watched needs { std.sys.Fs } { watched_without(path, "") }
+
+/// As `watched`, and nothing at or below `skip` is listed or counted.
+priv fn watched_without(path: str, skip: str) -> Watched needs { std.sys.Fs } {
     let found: Vec<str> = [path.clone()]
     let folders: Vec<str> = [path.clone()]
     let next: u64 = 0
@@ -118,6 +95,7 @@ pub fn watched(path: str) -> Watched needs { std.sys.Fs } {
         let entries = try { std.sys.Fs.list(folder)? } catch { std.sys.IoError { .. } => continue }
         for entry in entries {
             if entry.name.starts_with(".") || entry.name == "node_modules" { continue }
+            if "$folder/${entry.name}" == skip { continue }
             // `found` holds `path` too.
             if found.len() > MAX_WATCHED { return Watched { paths: found, cut: true } }
             found.push("$folder/${entry.name}")
