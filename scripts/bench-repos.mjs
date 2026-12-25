@@ -25,7 +25,7 @@ function random(seed) {
   }
 }
 
-// Words of two to four syllables, one in twenty with an accent. The first ones come up most, as
+// Words of two to four syllables, about one in thirty with an accent. The first ones come up most, as
 // in prose: text from a few dozen words would compress far better than a real page.
 const VOCABULARY = 6000
 const SYLLABLES = 'a an ar be ca con de di en er fi for ge in is ko la le lo ma mi mo na ne no or pa per po pro ra re ri ro sa se si so sta ta te ter ti to tra tu un ur ve vi'.split(' ')

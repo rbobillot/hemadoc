@@ -28,7 +28,7 @@ Measured 2026-12-26 with `scripts/bench.mjs dist/hemadoc`, release build of the 
 
 Peak memory is `VmHWM`, read until the process ends. `ru_maxrss` from `wait4` gave 7.0, 168.0, 776.7 and 281.0 MiB.
 
-A page has 9.4 kB of Markdown on average, against 3.6 kB in our own `docs/`. The words are made up, and chosen so that the text compresses like prose: the search index 2.8 to 1, as on our own site, and `content.json` 8.9 to 1, where our own gives 8.1. Not in these repositories, so a slower path there is not seen: `[[page]]` links, images, a configuration, a theme of the user's own, a history of more than one commit, and snippets without a match.
+A page has 9.4 kB of Markdown on average, against 6.3 kB in our own `docs/`. The words are made up, and chosen so that the text compresses like prose: the search index 2.8 to 1, as on our own site, and `content.json` 8.9 to 1, where our own gives 8.1. Not in these repositories, so a slower path there is not seen: `[[page]]` links, images, a configuration, a theme of the user's own, a history of more than one commit, and snippets without a match among 5,000 source files.
 
 ## Budgets
 
@@ -56,6 +56,8 @@ The budget set before, 5 s and 250 MB for 1,000 pages with 5,000 source files, w
 | Sizes | +5% and 2 kB | 0: the same bytes |
 
 The evidence is 14 comparisons of one binary with a copy of itself, 2026-12-25 and 26, same machine, on repositories with shorter pages and fewer words: eight on all cores (load 1.7 to 4.4), six held to four CPUs of which two ran busy loops. Those six are why a time needs both numbers: the median alone differed by up to 54% and the best run alone by up to 58%, when one side got a free core more often. Both together differed by 1.4% at most on 1,000 pages and more. The table's second column is from the eight, and from all 14 for memory and sizes. The raw results were not kept. A reviewer compared eight more times, seven of them under load: both together differed by 1.6% at most, and the large swings of one number did not come back.
+
+The [first run on GitHub](https://github.com/rbobillot/hemadoc/actions/runs/51866079412/job/160352027490) compared two builds of the same product code: medians within 0.1% from 1,000 pages up and 2.3% on 10 pages, memory within 1.2%, in 3 min 15 s with both builds.
 
 Seen failing on purpose, on the same repositories: every page rendered twice (+28% time on 1,000 pages), every page's HTML kept four more times (+41% memory), and a file added to a site of 10 pages (+8.1% output). Rendering twice is only just above the limit, so a loss of a fifth passes. So does a slow loss over several pull requests. So does almost any loss on 10 pages: 40 ms more on each build is six times as long, and below the floor.
 

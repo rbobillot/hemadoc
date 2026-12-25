@@ -22,7 +22,6 @@ dist/hemadoc preview --root ../some-repository                # http://127.0.0.1
 
 **Not verified:**
 
-- The `speed` job of CI on GitHub's runners: its limits come from runs on one machine ([performance.md](performance.md#the-limits-of-the-check)).
 - That `code-changed` is useful: in a trial on eight public repositories it spoke twice, and neither page needed a change.
 - A real GitHub Pages deployment of an image from a dot folder: the test imitates what the upload action leaves out.
 - The macOS binary on a macOS 15 older than the one that builds it, and one downloaded by a browser (its signature is ad hoc only, and it is not notarised).
