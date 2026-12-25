@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/rbobillot/hemadoc/compare/v0.7.0...v0.8.0) (2026-12-25)
+
+
+### Features
+
+* publish a repository's own scripts on request ([#115](https://github.com/rbobillot/hemadoc/issues/115)) ([5463aa6](https://github.com/rbobillot/hemadoc/commit/5463aa6a20863a34c7dbc23724dcb7ee19c8c663)), refs [#91](https://github.com/rbobillot/hemadoc/issues/91)
+
 ## [0.7.0](https://github.com/rbobillot/hemadoc/compare/v0.6.0...v0.7.0) (2026-12-25)
 
 
