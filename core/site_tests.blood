@@ -151,6 +151,17 @@ test "images are listed once, and unsafe SVG never" {
     assert site.checks.len() == 1 && site.checks[0].code == "image-unsafe"
 }
 
+test "a local image address is encoded from the page to its asset" {
+    let site = site_of([
+        ("docs/a.md", "# A\n\n![x](<../.art/é t!'()*~.svg>)\n\n<img src=\"../.art/%C3%A9%20t!'()*~.svg\" alt=\"y\">\n")
+        (".art/é t!'()*~.svg", "<svg/>")
+    ], "", [])?
+    assert site.assets.len() == 1 && site.assets[0].source == ".art/é t!'()*~.svg" && site.assets[0].path == "dot-art/é t!'()*~.svg"
+    // More is encoded than JavaScript's `encodeURIComponent` does: it leaves `!'()*`.
+    let src = "src=\"../dot-art/%C3%A9%20t%21%27%28%29%2A~.svg\""
+    assert site.pages[0].html.split(src).len() == 3
+}
+
 test "two files can't share an output page" {
     let site = site_of([("docs/README.md", "# R"), ("docs/index.md", "# I")], "", [])?
     assert site.pages.len() == 1 && site.pages[0].title == "R" && site.checks[0].code == "page-skipped"

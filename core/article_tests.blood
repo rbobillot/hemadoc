@@ -22,6 +22,28 @@ test "front matter names the page and never shows" {
     assert html("---\nnot front matter\n").contains("not front matter")
 }
 
+/// What docs/themes.md tells a theme: the heading that front matter replaced is `headings[0]` when
+/// that is a level 1 heading which `html` does not hold.
+priv fn replaced_heading(markdown: str) -> str {
+    let a = article("---\ntitle: Short\n---\n$markdown")
+    if a.headings.is_empty() || a.headings[0].level != 1 { return "" }
+    if a.html.contains("<h1 id=\"${a.headings[0].id}\"") { return "" }
+    a.headings[0].text.clone()
+}
+
+test "a heading that front matter replaced is still the first of the headings" {
+    for markdown in ["# As *written*\n", "Lead.\n\n# As written\n", "<div>\n\n# As written\n\n</div>\n", "<h2>Raw</h2>\n\n# As written\n", "<center>\n\n# As written\n\n</center>\n", "<h1><img src=\"https://x.io/a.png\"></h1>\n\n# As written\n"] {
+        assert replaced_heading(markdown) == "As written"
+    }
+    // Nothing was replaced, or what was is not in `headings`.
+    for markdown in ["", "Text.\n", "## Sub\n\n# Big\n", "> # Quoted\n", "- # Listed\n", "<details>\n\n# Folded\n\n</details>\n", "<h1>Raw</h1>\n\n# Next\n"] {
+        assert replaced_heading(markdown) == ""
+    }
+    // A raw `<h1>` is never replaced: it stays in `html`, and so does the heading after it.
+    let raw = article("---\ntitle: Short\n---\n<h1>Raw</h1>\n\n# Next\n")
+    assert raw.html.contains("<div class=\"hd-h1\">Raw") && raw.html.contains("<h1 id=\"next\"") && raw.headings.len() == 1
+}
+
 test "repeated headings get GitHub's numbered anchors" {
     let a = article("## A\n## A\n## A-1\n## A\n## !\n")
     let ids = std.text.join([h.id.clone() for h in a.headings], " ")

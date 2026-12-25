@@ -30,6 +30,42 @@ test "YAML keys are properties and a URL is not a comment" {
     assert html.contains("<span class=\"tok-comment\"># note</span>")
 }
 
+/// Whether `html` is escaped text and flat `<span class="tok-X">..</span>` runs, with `X` a documented class.
+priv fn flat_runs(html: str) -> bool {
+    let classes = ["keyword", "string", "comment", "number", "type", "function", "property", "variable", "constant", "operator", "punctuation", "addition", "deletion", "info"]
+    let parts = html.split("<")
+    if parts.len() % 2 == 0 { return false }
+    for i in 1..parts.len() {
+        if i % 2 == 0 {
+            if !parts[i].starts_with("/span>") { return false }
+        } else if !classes.any({ class => parts[i].starts_with("span class=\"tok-$class\">") }) {
+            return false
+        }
+    }
+    true
+}
+
+test "highlighted code is flat runs, so a theme can rename the classes" {
+    let code = "fn f(a: u8) { a.b(\"<span class=\\\"tok-x\\\">\") } // </span>\n/* two\nlines */ X = 1\n+a\n-b\n@@ -1 +1 @@\nk: v\n"
+    for language in ["rust", "ts", "sh", "python", "json", "c", "sql", "diff", "blood", "go", "yaml", "toml", "css", "html", "nope", ""] {
+        assert flat_runs(highlight(language, code))
+    }
+    assert highlight("go", "/* a\nb */") == "<span class=\"tok-comment\">/* a\nb */</span>"
+}
+
+test "every documented class can be written" {
+    let samples: Vec<(str, str, str, str)> = [
+        ("rust", "fn", "keyword", "fn"), ("rust", "\"a\"", "string", "&quot;a&quot;"), ("rust", "// c", "comment", "// c")
+        ("rust", "12", "number", "12"), ("rust", "u32", "type", "u32"), ("rust", "f()", "function", "f")
+        ("rust", "a.b", "property", "b"), ("rust", "a", "variable", "a"), ("rust", "true", "constant", "true")
+        ("rust", "a = b", "operator", "="), ("rust", "()", "punctuation", "()")
+        ("diff", "+a", "addition", "+a"), ("diff", "-a", "deletion", "-a"), ("diff", "@@ -1 +1 @@", "info", "@@ -1 +1 @@")
+    ]
+    for sample in samples {
+        assert highlight(sample.0, sample.1).contains("<span class=\"tok-${sample.2}\">${sample.3}</span>")
+    }
+}
+
 test "an unknown language is only escaped" {
     assert highlight("nope", "a<b") == "a&lt;b"
 }

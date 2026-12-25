@@ -52,7 +52,28 @@ A code block appears in `html` as `<hd-snippet data-id="s1"><pre><code>...</code
 | `source` | Null, or `kind`, `path`, `start`, `end` and `url`. `kind` is `exact` for the same lines and `example` for a mapped, fuller version |
 | `reason` | Why there is no source, or empty |
 
-The classes are `tok-keyword`, `tok-string`, `tok-comment`, `tok-number`, `tok-type`, `tok-function`, `tok-property`, `tok-variable`, `tok-constant`, `tok-operator`, `tok-punctuation`, `tok-addition`, `tok-deletion` and `tok-info`.
+A snippet's `html` is escaped text, with some runs in `<span class="tok-X">...</span>`, written exactly so. A span holds no other span, and may hold line breaks. Text outside a span has no class, and a snippet may have no span at all. So a theme can [rename the classes](themes.md#use-the-colours-of-your-stylesheet) with a plain replacement.
+
+| Class | What it mostly marks |
+|---|---|
+| `tok-keyword` | A word of the language, such as `fn` or `if` |
+| `tok-string` | A string or a character |
+| `tok-comment` | A comment |
+| `tok-number` | A number |
+| `tok-type` | A type name, often guessed from a capital letter |
+| `tok-function` | A name followed by `(` |
+| `tok-property` | A name after a dot, or a key in a configuration file |
+| `tok-variable` | Another name |
+| `tok-constant` | A fixed value such as `true` |
+| `tok-operator` | An operator, such as `=` |
+| `tok-punctuation` | Brackets and separators |
+| `tok-addition` | An added line of a diff |
+| `tok-deletion` | A removed line of a diff |
+| `tok-info` | A header line of a diff |
+
+The highlighter is small and reads one token at a time, so it can be wrong about what a name is.
+
+A local image in `html` has as `src` the relative address from the page to the `path` of an asset. Each part of it is percent-encoded: everything but ASCII letters, digits, `-`, `_`, `.` and `~`.
 
 ## Reserved names
 
