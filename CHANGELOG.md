@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/rbobillot/hemadoc/compare/v0.8.0...v0.9.0) (2026-12-25)
+
+
+### Features
+
+* preview any built site with hemadoc preview ([#119](https://github.com/rbobillot/hemadoc/issues/119)) ([422ec08](https://github.com/rbobillot/hemadoc/commit/422ec08f3f1a34b40cbc1e1fb0f27915487fef9b)), refs [#118](https://github.com/rbobillot/hemadoc/issues/118)
+
 ## [0.8.0](https://github.com/rbobillot/hemadoc/compare/v0.7.0...v0.8.0) (2026-12-25)
 
 
