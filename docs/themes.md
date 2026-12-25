@@ -28,6 +28,7 @@ palette = "violet"
 | `landing` | `hero`: title, cards, then the README. `readme`: the README alone, good when it opens with a banner | `hero` |
 | `logo` | An image in the repository, for the header and the browser tab | The first letter of the title; `paper` shows it in the tab only |
 | `css` | A `.css` file in the repository, loaded after the preset's own | None |
+| `scripts` | [Your own `.js` files](#add-your-own-scripts), published only with `--allow-scripts` | None |
 
 Each palette has a light and a dark side. The reader's system decides, and a button in the header overrides it.
 
@@ -54,6 +55,35 @@ Colours are custom properties, listed at the top of [site.css](../theme/assets/s
 ```
 
 Class names can change between versions. Only this one file is copied: images, fonts and other stylesheets it names are not, and web fonts do not load.
+
+## Add your own scripts
+
+A component of your own, such as a chart or a set of tabs, is HTML that you [keep](configuration.md#classes-and-data-attributes) and a script that finds it:
+
+```toml
+[html]
+keep = ["data-chart"]
+
+[theme]
+scripts = ["docs/chart.js"]
+```
+
+The presets load the scripts on every page with `<script defer>`, in the order given, after their own. A theme of your own gets the list in [`content.json`](content-json.md). The [chart from a table](../examples/chart/README.md) is a complete example.
+
+`scripts` takes 16 tracked `.js` files at most. A wrong or repeated entry is an error.
+
+**Scripts are published only when the person who runs the build says so**, with `--allow-scripts` on `build`, `serve`, `check` or `content`, or with `allow-scripts: true` for the [GitHub Action](deploy.md#scripts-of-your-own). The configuration can't. Without it, no script of the repository is on the site, and the report says so with `script-not-allowed`.
+
+**An allowed script can do anything on the origin of your site.** It can read and change every page, and whatever the browser keeps for that origin. On GitHub Pages all project sites of one owner share one origin. hemadoc never runs, checks or changes your scripts: read them as you would read any code you publish.
+
+The page policy of the presets still holds: no inline script or `eval`, no `fetch` to another origin, no worker and no WebAssembly. A script also can't count on `fetch` from a page opened from the disk, on a `<style>` element or `style` attribute that it writes as markup (set `element.style` instead), or on `data:` images.
+
+A component must live with the page around it:
+
+- Take colours from `currentColor` or from the [colour variables](#change-the-look-with-css). `data-mode` on the `html` element says which mode is on, and changes with the button.
+- Keep working when the mode changes, on paper, and when a link leads to a heading that your component hid, for example in a closed tab.
+- The presets draw every `svg` as a small icon. Set the size of yours on the element, as the example does.
+- Put text into the page with `textContent`, never as markup.
 
 ## Write your own
 

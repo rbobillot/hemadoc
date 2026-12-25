@@ -33,6 +33,7 @@ test "every key is read" {
         preset = "plain"
         accent = "#123456"
         wide = true
+        scripts = ["docs/a.js", "b.js"]
         """)?
     assert c.title == "T" && c.repository == "o/r.x" && c.include[0] == "docs/**"
     assert c.navigation[0].pages[0].page == "docs/a.md" && c.features[0].href == "docs/a.md"
@@ -42,6 +43,8 @@ test "every key is read" {
     assert generated_twin(c.overlay, "packages/a/README.md") == .Some("out/README.md")
     assert generated_twin(c.overlay, "docsx/a.md") == .None && generated_twin(c.overlay, "README.md") == .None
     assert c.theme.preset == "plain" && c.theme.options[1].value == "true"
+    // The list has its own field: an option is text, and reaches `content.json` as it is.
+    assert std.text.join(c.scripts, " ") == "docs/a.js b.js" && c.theme.options.len() == 2 && !c.allow_scripts
 }
 
 test "mistakes are named" {
@@ -51,6 +54,27 @@ test "mistakes are named" {
     assert config_error("title = ").contains("line 1")
     for wrong in ["https://github.com/o/r", "o/r\\n::error::x", "o/..", "o"] { assert config_error("repository = \"$wrong\"").contains("owner/name") }
     assert config_error("[example]\npage = \"a\"").contains("[[example]]")
+}
+
+priv fn scripts(n: u64) -> str {
+    let names = std.text.join(["\"a$i.js\"" for i in 0..n], ", ")
+    "[theme]\nscripts = [$names]"
+}
+
+test "the list of scripts has a limit and no repeats" {
+    assert config_error(scripts(16)) == ""
+    assert config_error(scripts(17)) == "`theme.scripts` takes 16 entries at most"
+    assert config_error("[theme]\nscripts = [\"a.js\", \"b.js\", \"a.js\"]") == "`theme.scripts`: `a.js` is listed twice"
+    assert config_error("[theme]\nscripts = \"a.js\"") == "`theme.scripts` must be a list"
+    assert config_error("[theme]\nscripts = [1]") == "`theme.scripts` must list text only"
+}
+
+test "the configuration cannot allow its own scripts" {
+    for key in ["allow_scripts", "allow-scripts"] {
+        assert config_error("$key = true").contains("unknown key `$key`")
+        let c = parse_config("[theme]\nscripts = [\"a.js\"]\n$key = true\n[html]\nkeep = [\"data-x\"]")?
+        assert !c.allow_scripts
+    }
 }
 
 test "an overlay names folders inside the repository only" {

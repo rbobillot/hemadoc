@@ -11,7 +11,7 @@ type Part = { kind: string; html: string; id: string; nested: boolean; text: str
 type Section = { heading?: Part; parts: Part[] }
 type Page = { id: string; path: string; title: string; html: string; parts?: Part[]; snippets: Snippet[] }
 type Group = { title: string; items: { title: string; page: string }[] }
-type Site = { schema: number; navigation: Group[]; pages: Page[] }
+type Site = { schema: number; navigation: Group[]; pages: Page[]; scripts?: string[] }
 
 const dir = process.argv[2] ?? '_site'
 const site: Site = JSON.parse(readFileSync(join(dir, 'content.json'), 'utf8'))
@@ -63,6 +63,9 @@ const index = (page: Page, all: Section[]) => all.map(({ heading, parts }) => ({
 const menu = (from: Page): string => site.navigation.map(group => `<h2>${escape(group.title)}</h2><ul>${group.items
   .map(item => `<li><a href="${url(from.path, pages.get(item.page)!.path)}">${escape(item.title)}</a></li>`).join('')}</ul>`).join('')
 
+// Empty unless the build allows the scripts of the repository. They are classic scripts, in order.
+const scripts = (from: Page): string => (site.scripts ?? []).map(path => `<script defer src="${url(from.path, path)}"></script>`).join('')
+
 const search: object[] = []
 for (const page of site.pages) {
   const all = sections(page)
@@ -71,7 +74,7 @@ for (const page of site.pages) {
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escape(page.title)}</title><link rel="stylesheet" href="${url(page.path, 'theme.css')}">
+<title>${escape(page.title)}</title><link rel="stylesheet" href="${url(page.path, 'theme.css')}">${scripts(page)}
 <nav>${menu(page)}</nav>
 <main><h1>${escape(page.title)}</h1>${article(page, all)}</main></html>
 `)

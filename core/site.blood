@@ -85,6 +85,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     let home = home_of(config, pages, navigation, chosen)?
     add_theme_files(config.theme, links, mut images)?
     add_icons(config.navigation, links, mut images)?
+    let scripts = add_scripts(config, links, mut images, mut checks)?
     let assets: Vec<hemadoc.content.Asset> = [hemadoc.content.Asset { source: path.clone(), path: asset_path(path) } for path in images.keys_view()]
     let title: str = if !config.title.is_empty() { config.title.clone() } else { page_text(pages, home.page).0 }
     let description: str = if !config.description.is_empty() { config.description.clone() } else { page_text(pages, home.page).1 }
@@ -101,7 +102,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     }
     let site = hemadoc.content.Site {
         schema: hemadoc.content.SCHEMA, generator: generator.clone(), title, description
-        repository: move repository, home, navigation, pages, assets, checks, theme: placed(config.theme)
+        repository: move repository, home, navigation, pages, assets, checks, theme: placed(config.theme), scripts
     }
     let files = agent_files(config, site, articles, move copies, links, key)
     (site, files)
@@ -283,6 +284,26 @@ priv fn add_theme_files(theme: hemadoc.content.Theme, links: Links, mut publishe
         if option.key != "logo" && option.key != "css" { continue }
         add_named_file("theme.${option.key}", option.value, option.key == "css", links, mut published)?
     }
+}
+
+/// Check every script the configuration names, and publish them only when the command line allows
+/// it: without that, a script must be neither a file of the site nor a path in `content.json`.
+priv fn add_scripts(config: Config, links: Links, mut published: std.SecureMap<str, ()>, mut checks: Vec<hemadoc.content.Check>) -> Vec<str> fails { ConfigError } {
+    let out: Vec<str> = []
+    for path in config.scripts {
+        let problem: str = if !links.files.contains_str(path) || !is_safe_path(path) { "is not a tracked file" }
+            else if extension_of(path) != "js" { "is not a .js file" }
+            else { "" }
+        if !problem.is_empty() { fail ConfigError { message: "`theme.scripts`: `$path` $problem" } }
+        if !config.allow_scripts {
+            // Not a warning: a check of pull requests with scripts off is the safe setup.
+            checks.push(hemadoc.content.Check { severity: .Info, code: "script-not-allowed", page: "", message: "`$path` is left out: the build was not run with `--allow-scripts`" })
+            continue
+        }
+        published.insert(path.clone(), ())
+        out.push(asset_path(path))
+    }
+    out
 }
 
 /// The theme settings, with `logo` and `css` as paths in the site.

@@ -20,11 +20,15 @@ inputs:
   strict:
     description: Set to true to fail when the build report has a warning.
     default: "false"
+  allow-scripts:
+    description: Set to true to publish the scripts that `theme.scripts` names. A script can do anything on the origin of the site, so leave it off for changes you have not reviewed.
+    default: "false"
 runs:
   using: docker
   image: docker://ghcr.io/rbobillot/hemadoc:0.7.0 # x-release-please-version
   env:
     HEMADOC_STRICT: ${{ inputs.strict }}
+    HEMADOC_ALLOW_SCRIPTS: ${{ inputs.allow-scripts }}
   args:
     - build
     - --root

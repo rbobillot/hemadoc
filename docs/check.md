@@ -25,6 +25,7 @@ It reads the repository the way a build does, and reports what the files can pro
 | `attribute-reserved` | info | A class or `data-` name that `html.keep` asks for is one hemadoc [reserves](content-json.md#reserved-names), so it was left out |
 | `link-removed` | info | An `<a>` in HTML is still open at a code block, so it is no link: a code card holds only the source link that hemadoc checked |
 | `snippet-unlinked` | info | A code block has no source link, and why |
+| `script-not-allowed` | info | A [script of the repository](themes.md#add-your-own-scripts) is left out, because the run has no `--allow-scripts` |
 | `file-unsearched` | info | A file was not compared with the snippets |
 | `description-missing` | info | The site has no introduction |
 | `path-missing` | info, check only | Inline code names a path that is not tracked. It can be a mistake, or a generated file, a symbolic link, a submodule or an example |

@@ -162,6 +162,19 @@ check('keep: nothing of the themes acts on data-id, which passes', !data.include
 const survivors = readFileSync(join(work, 'www/kept/docs/names.html'), 'utf8').match(/<div [^>]*>names<\/div>/)?.[0]
 check('keep: exactly the names that nothing of the themes acts on pass', survivors === `<div class="mine ${free.join(' ')}" data-tour="7" data-id="s1">names</div>`, `${survivors}, expected ${free.join(' ')}; reserved ${[...reserved].sort().join(' ')}; data ${data.join(' ')}`)
 
+// ---- With `--allow-scripts`: the chart of examples/chart, drawn from a table
+const widget = join(work, 'widget')
+mkdirSync(join(widget, 'docs'), { recursive: true })
+writeFileSync(join(widget, 'docs/chart.js'), readFileSync(new URL('../examples/chart/chart.js', import.meta.url)))
+// A file that would do as a service worker.
+writeFileSync(join(widget, 'docs/sw.js'), 'self.addEventListener("fetch", () => {})\n')
+writeFileSync(join(widget, 'README.md'), '# Water\n\nHi.\n')
+writeFileSync(join(widget, 'docs/use.md'), '# Use\n\n<div data-chart>\n\n| Month | Litres |\n|---|---|\n| May | 20 |\n| <img src=x onerror=window.hacked=1> June | 40 |\n\n</div>\n\n<div data-chart>\n\n| Month | Litres |\n|---|---|\n| May | not yet |\n\n</div>\n')
+writeFileSync(join(widget, 'hemadoc.toml'), '[html]\nkeep = ["data-chart"]\n[theme]\nscripts = ["docs/chart.js", "docs/sw.js"]\n')
+execFileSync('git', ['init', '-q', widget])
+execFileSync('git', ['-C', widget, 'add', '-A'])
+execFileSync(binary, ['build', '--root', widget, '--out', join(work, 'www/widget'), '--allow-scripts'], { stdio: 'pipe' })
+
 // ---- Served below a sub-path, like a GitHub project page
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.md': 'text/markdown; charset=utf-8' }
 const server = createServer((request, response) => {
@@ -219,6 +232,34 @@ part(async () => {
   check('policy: an injected script does not run', await tab.evaluate(`const s = document.createElement('script'); s.textContent = 'window.injected = 1'; document.body.append(s); const b = document.createElement('button'); b.setAttribute('onclick', 'window.injected = 1'); document.body.append(b); b.click(); return typeof window.injected`) === 'undefined')
   // Another name of this same server is another origin, so nothing leaves the machine.
   check('policy: a page cannot fetch from another origin', await tab.evaluate(`return await fetch('${base.replace('127.0.0.1', 'localhost')}llms.txt', { mode: 'no-cors' }).then(() => 'fetched', () => 'blocked')`) === 'blocked')
+  await tab.close()
+})
+
+const chart = `[...document.querySelectorAll('.article [data-chart]')].map(box => ({
+  bars: [...box.querySelectorAll('svg rect')].map(bar => Math.round(bar.getBoundingClientRect().width)),
+  table: box.querySelector('table').checkVisibility(), name: box.querySelector('svg')?.getAttribute('aria-label') ?? '' }))`
+part(async () => {
+  const tab = await browser.tab({ width: 1280, height: 800 })
+  await tab.open(`${host}widget/docs/use.html`)
+  const [drawn, words] = await tab.evaluate(`return ${chart}`)
+  check('scripts: a chart is drawn from the table', drawn.bars.length === 2 && drawn.bars[0] > 20 && Math.abs(drawn.bars[1] - 2 * drawn.bars[0]) <= 2 && !drawn.table, JSON.stringify(drawn))
+  check('scripts: the chart says what the table said', drawn.name === 'Litres: May 20, <img src=x onerror=window.hacked=1> June 40', drawn.name)
+  check('scripts: a table that is not numbers stays', words.bars.length === 0 && words.table, JSON.stringify(words))
+  clean('scripts: the page policy allows the chart', tab)
+  // Allowed scripts of the site do not allow others.
+  check('scripts: an inline script still does not run', await tab.evaluate(`const s = document.createElement('script'); s.textContent = 'window.injected = 1'; document.body.append(s); return typeof window.injected + typeof window.hacked`) === 'undefinedundefined')
+  const worker = await tab.evaluate(`return await navigator.serviceWorker.register('sw.js').then(() => 'registered', error => error.name)`)
+  check('scripts: a service worker cannot be registered', worker === 'SecurityError', worker)
+  await tab.close()
+})
+
+if (!browser.lacks?.scripts) part(async () => {
+  const tab = await browser.tab({ width: 1280, scripts: false })
+  await tab.send('Emulation.setScriptExecutionDisabled', { value: true })
+  await tab.open(`${host}widget/docs/use.html`, { settle: false })
+  await tab.send('Emulation.setScriptExecutionDisabled', { value: false })
+  const [drawn] = await tab.evaluate(`return ${chart}`)
+  check('scripts, no JavaScript: the table is there', drawn.table && drawn.bars.length === 0, JSON.stringify(drawn))
   await tab.close()
 })
 

@@ -56,6 +56,21 @@ The upload action leaves out every file and folder whose name starts with a dot.
 | `config` | `hemadoc.toml` | Configuration file |
 | `revision` | the tag or commit being built | What source links are pinned to |
 | `strict` | `false` | Fail when the report has a warning |
+| `allow-scripts` | `false` | Publish the [scripts of the repository](themes.md#add-your-own-scripts) |
+
+### Scripts of your own
+
+A repository can name its own scripts, and they are on the site only with `allow-scripts: true`. Such a script can do anything on the origin of the site. On GitHub Pages all project sites of one owner share it.
+
+So set it where you publish what you reviewed, and leave it off for previews of pull requests from strangers. In a workflow that runs for both:
+
+<!-- x-release-please-start-version -->
+```yaml
+      - uses: rbobillot/hemadoc@v0.7.0
+        with:
+          allow-scripts: ${{ github.event_name == 'push' }}
+```
+<!-- x-release-please-end -->
 
 ### Generated Markdown
 

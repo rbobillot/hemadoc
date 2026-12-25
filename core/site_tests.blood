@@ -271,6 +271,65 @@ test "a logo and a stylesheet are published for the theme" {
     assert error_of(files, "[theme]\ncss = \"README.md\"").contains("not a .css file")
 }
 
+/// Build with `--allow-scripts`.
+priv fn allowed_site(files: Vec<(str, str)>, config: str) -> hemadoc.content.Site fails { SourceError, ConfigError } {
+    let tree: Map<str, str> = Map.new()
+    for file in files { tree.insert(file.0.clone(), file.1.clone()) }
+    let none: Vec<str> = []
+    let parsed = parse_config(config)?
+    parsed.allow_scripts = true
+    provide { Source.Memory(tree, none, none) } { build_site(parsed, github(), "test", test_key(), false)? }
+}
+
+priv fn script_files() -> Vec<(str, str)> {
+    [("README.md", "# T\n\nHi."), ("docs/chart.js", "draw()"), (".github/w.js", "w()"), ("docs/x.css", "a{}"), ("docs/x.txt", "x")]
+}
+
+priv fn listing(script: str) -> str { "[theme]\nscripts = [\"$script\"]" }
+
+test "a script is published only when the build allows it" {
+    let config = "[theme]\nscripts = [\"docs/chart.js\", \".github/w.js\"]"
+    let off = site_of(script_files(), config, [])?
+    assert off.scripts.is_empty() && off.assets.is_empty() && off.theme.options.is_empty()
+    assert !hemadoc.content.encode(off).contains("chart.js\",")
+    let told = ["${c.message}" for c in off.checks if c.code == "script-not-allowed" && c.severity is .Info]
+    assert told.len() == 2
+    assert told[0] == "`docs/chart.js` is left out: the build was not run with `--allow-scripts`"
+
+    let on = allowed_site(script_files(), config)?
+    // In the order of the configuration, and at a place that GitHub Pages keeps.
+    assert std.text.join(on.scripts, " ") == "docs/chart.js dot-github/w.js"
+    assert on.assets.len() == 2 && on.assets.any({ a => a.source == ".github/w.js" && a.path == "dot-github/w.js" })
+    assert on.assets.any({ a => a.path == "docs/chart.js" })
+    assert !on.checks.any({ c => c.code == "script-not-allowed" })
+    assert site_of(script_files(), "", [])?.scripts.is_empty()
+}
+
+test "a wrong script is an error, allowed or not" {
+    for wrong in ["docs/no.js", "../chart.js", "docs/../docs/chart.js", "/etc/x.js", "https://example.com/a.js", "docs/x.css", "docs/x.txt", "README.md"] {
+        let why: str = if wrong.ends_with("x.css") || wrong.ends_with("x.txt") || wrong == "README.md" { "is not a .js file" } else { "is not a tracked file" }
+        let want = "`theme.scripts`: `$wrong` $why"
+        assert error_of(script_files(), listing(wrong)) == want
+        let message: str = try { let _ = allowed_site(script_files(), listing(wrong))?; "" } catch {
+            ConfigError { message } => message
+            SourceError { path, reason } => "$path: $reason"
+        }
+        assert message == want
+    }
+}
+
+test "no other key and no link publishes a script" {
+    assert error_of(script_files(), "[theme]\ncss = \"docs/chart.js\"") == "`theme.css`: `docs/chart.js` is not a .css file"
+    assert error_of(script_files(), "[theme]\nlogo = \"docs/chart.js\"") == "`theme.logo`: `docs/chart.js` is not a supported image"
+    let entry = "[[navigation]]\ntitle = \"T\"\npages = [{ page = \"README.md\", icon = \"docs/chart.js\" }]"
+    assert error_of(script_files(), entry) == "`navigation.pages.icon`: `docs/chart.js` is not a supported image"
+    let page = "# T\n\n[a](docs/chart.js) ![b](docs/chart.js)\n\n<img src=\"docs/chart.js\" alt=\"\"><video src=\"docs/chart.js\"></video><picture><source srcset=\"docs/chart.js\"></picture><script src=\"docs/chart.js\"></script>\n"
+    let site = site_of([("README.md", page), ("docs/chart.js", "draw()")], listing("docs/chart.js"), [])?
+    assert site.assets.is_empty() && site.scripts.is_empty()
+    assert !site.pages[0].html.contains("<script") && !site.pages[0].html.contains("src=\"docs/chart.js\"")
+    assert site.pages[0].html.contains("href=\"https://github.com/o/r/blob/abc123/docs/chart.js\"")
+}
+
 /// What only `hemadoc check` reports, as `code page message`.
 priv fn extra_checks(files: Vec<(str, str)>) -> Vec<str> fails { SourceError, ConfigError } {
     let tree: Map<str, str> = Map.new()

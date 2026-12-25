@@ -43,7 +43,7 @@ Edit `Links.resolve` in `core/links.blood`, the only judge of URLs in articles. 
 
 ## Add a theme option
 
-A key under `[theme]` needs no change in the core: `parse_config` passes every one as text, and `build_site` copies them to `theme.options` in the contract.
+A key under `[theme]` needs no change in the core (`scripts` is the exception: a list with its own field, [decision 19](decisions/0019-own-scripts.md)): `parse_config` passes every other one as text, and `build_site` copies them to `theme.options` in the contract.
 
 1. In `theme/theme.blood`, add a field to `Theme` and a case to the `match` in `Theme.new`. Refuse a wrong value there by name. Add the option to the message for unknown options.
 2. Use the field where the page is drawn, for example in `head` for a `data-` attribute that `theme/assets/site.css` reads. After editing that file, run `scripts/embed.mjs` and build again, or the binary keeps the old one.
