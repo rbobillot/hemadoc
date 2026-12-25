@@ -67,7 +67,7 @@ test "a change is a file that was written, added or removed" {
 }
 
 fn checkout_of(files: Vec<str>, git_dir: str) -> hemadoc.app.Checkout {
-    hemadoc.app.Checkout { root: "/r", files: files.clone(), commit: "", missing: [], repo: git.Repo { root: "/r", git_dir: git_dir.clone(), common_dir: "/r/.git", prefix: "" } }
+    hemadoc.app.Checkout { root: "/r", files: files.clone(), commit: "", missing: [], pinned: Map.new(), repo: git.Repo { root: "/r", git_dir: git_dir.clone(), common_dir: "/r/.git", prefix: "" } }
 }
 
 test "a generated file that appears or changes is a change" {
