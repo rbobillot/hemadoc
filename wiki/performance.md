@@ -55,7 +55,7 @@ The budget set before, 5 s and 250 MB for 1,000 pages with 5,000 source files, w
 
 The evidence is 14 comparisons of one binary with a copy of itself, 2026-12-25 and 26, same machine: eight on all cores (load 1.7 to 4.4), six held to four CPUs of which two ran busy loops. Those six are why a time needs both numbers: the median alone differed by up to 54% and the best run alone by up to 58%, when one side got a free core more often. Both together differed by 1.4% at most on 1,000 pages and more. The table's second column is from the eight, and from all 14 for memory and sizes.
 
-Seen failing on two binaries made slower on purpose: every page rendered twice (+28% time on 1,000 pages), and every page's HTML kept four more times (+41% memory). Rendering twice is only just above the limit, so a loss of a fifth passes. So does a slow loss over several pull requests.
+Seen failing on purpose: every page rendered twice (+28% time on 1,000 pages), every page's HTML kept four more times (+41% memory), and a file added to a site of 10 pages (+8.1% output). Rendering twice is only just above the limit, so a loss of a fifth passes. So does a slow loss over several pull requests.
 
 The time of `serve` is shown and not checked: the preview looks for changes every half second, so it varies by that much.
 

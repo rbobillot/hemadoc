@@ -132,7 +132,7 @@ for (const name of names) {
   const time = binaries.map(() => []), memory = [], size = []
   for (const binary of binaries) timed(binary, repo, out)
   for (let round = 0; round < runs; round++) for (const i of turns(round)) time[i].push(timed(binaries[i], repo, out))
-  // Memory varies by less than 1% between runs, so once is enough. The site it wrote is measured.
+  // Memory varies by less than 2% between runs, so once is enough. The site it wrote is measured.
   for (const [i, binary] of binaries.entries()) { memory[i] = await peak(binary, repo, out); size[i] = sizes(out, REPOSITORIES[name].pages) }
   results.repositories[name] = { time, memory, sizes: size }
   rmSync(out, { recursive: true, force: true })

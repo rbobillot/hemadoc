@@ -15,8 +15,6 @@ export const REPOSITORIES = {
   'code-1000': { title: '1,000 pages, 5,000 source files', pages: 1000, files: 5000 },
 }
 
-const WORDS = 'the a of to and in is for with on each this that page build site link code source file block reader writer server cache index query token value table list path name line test config output input search theme contract request response error report version branch commit object record field option default limit order group entry label'.split(' ')
-
 // mulberry32: small, seeded, and the same everywhere.
 function random(seed) {
   return limit => {
@@ -27,13 +25,26 @@ function random(seed) {
   }
 }
 
+// Words of two to four syllables, one in twenty with an accent. The first ones come up most, as
+// in prose: text from a few dozen words would compress far better than a real page.
+const VOCABULARY = 6000
+const SYLLABLES = 'a an ar be ca con de di en er fi for ge in is ko la le lo ma mi mo na ne no or pa per po pro ra re ri ro sa se si so sta ta te ter ti to tra tu un ur ve vi'.split(' ')
+const WORDS = (() => {
+  const rand = random(0), found = new Set()
+  while (found.size < VOCABULARY) {
+    const word = Array.from({ length: 2 + rand(3) }, () => SYLLABLES[rand(SYLLABLES.length)]).join('')
+    found.add(rand(20) ? word : word.replace('e', 'é'))
+  }
+  return [...found]
+})()
+
 const many = (count, make) => Array.from({ length: count }, (_, i) => make(i))
 const two = n => String(n).padStart(2, '0')
 const four = n => String(n).padStart(4, '0')
 const pagePath = n => `docs/section-${two(Math.floor(n / 50))}/page-${four(n)}.md`
 const filePath = n => `src/module-${two(n % 100)}/file_${four(n)}.rs`
 
-const words = (rand, count) => many(count, () => WORDS[rand(WORDS.length)]).join(' ')
+const words = (rand, count) => many(count, () => WORDS[rand(1 + rand(1 + rand(WORDS.length)))]).join(' ')
 const sentence = rand => { const text = words(rand, 8 + rand(12)); return `${text[0].toUpperCase()}${text.slice(1)}.` }
 
 // One function of a source file, eight lines that no other function holds.
@@ -69,7 +80,10 @@ function page(n, { pages, files }) {
     many(4, () => `- ${sentence(rand)}`).join('\n'),
     `| Option | Default | Meaning |\n|---|---|---|\n${many(4, () => `| \`${words(rand, 1)}\` | ${rand(100)} | ${sentence(rand)} |`).join('\n')}`,
     ...many(files === 0 ? 1 : 3, i => code(s * 3 + i)),
-    `${sentence(rand)} ${sentence(rand)} ${sentence(rand)}`,
+    `${sentence(rand)} ${sentence(rand)} ${sentence(rand)}[^${s + 1}]`,
+    `<!-- ${sentence(rand)} -->`,
+    `<details>\n<summary>${words(rand, 3)}</summary>\n\n${sentence(rand)}\n\n</details>`,
+    `[^${s + 1}]: ${sentence(rand)}`,
   ].join('\n\n'))
   return `# Page ${n}: ${words(rand, 3)}\n\n${sentence(rand)} [Next](${link()}).\n\n${sections.join('\n\n')}\n`
 }
