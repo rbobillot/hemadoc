@@ -13,7 +13,8 @@
 
   for (const box of document.querySelectorAll('[data-chart]')) {
     const table = box.querySelector('table')
-    if (!table) continue
+    // Already drawn, when one box is inside another.
+    if (!table || table.hidden) continue
     const texts = rows => [...rows].map(row => [...row.cells].map(cell => cell.textContent.trim()))
     const head = texts(table.tHead?.rows ?? [])
     const rows = texts(table.rows).slice(head.length)
@@ -21,7 +22,7 @@
     // Anything else than a label and a number on each row would be lost, so the table stays.
     if (!rows.length || !numbers.every(number => number >= 0 && number < Infinity)) continue
 
-    const largest = Math.max(...numbers) || 1
+    const largest = numbers.reduce((a, b) => Math.max(a, b)) || 1
     const chart = document.createElement('div')
     for (const cells of head) line(chart, cells.join(': ')).style.fontWeight = 'bold'
     rows.forEach((cells, i) => {

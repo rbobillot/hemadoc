@@ -169,7 +169,7 @@ writeFileSync(join(widget, 'docs/chart.js'), readFileSync(new URL('../examples/c
 // A file that would do as a service worker. Its names are also those of the chart.
 writeFileSync(join(widget, 'docs/sw.js'), 'const line = 1; self.addEventListener("fetch", () => {})\n')
 writeFileSync(join(widget, 'README.md'), '# Water\n\nHi.\n')
-writeFileSync(join(widget, 'docs/use.md'), '# Use\n\n<div data-chart>\n\n| Month | Litres |\n|---|---|\n| May | 20 |\n| <img src=x onerror=window.hacked=1> June | 40 |\n\n</div>\n\n<div data-chart>\n\n| Month | Litres |\n|---|---|\n| May | not yet |\n\n</div>\n\n' + ['<tr><td>May</td><td>20</td><td>keep me</td></tr>', '<tr></tr><tr><td>May</td><td>20</td></tr>', '', '<tr><td>May</td><td>1e308</td></tr><tr><td>June</td><td>1e308</td></tr>'].map(rows => `<div data-chart><table><thead></thead><tbody>${rows}</tbody></table></div>\n\n`).join(''))
+writeFileSync(join(widget, 'docs/use.md'), '# Use\n\n<div data-chart>\n\n| Month | Litres |\n|---|---|\n| May | 20 |\n| <img src=x onerror=window.hacked=1> June | 40 |\n\n</div>\n\n<div data-chart>\n\n| Month | Litres |\n|---|---|\n| May | not yet |\n\n</div>\n\n' + ['<tr><td>May</td><td>20</td><td>keep me</td></tr>', '<tr></tr><tr><td>May</td><td>20</td></tr>', '', '<tr><td>May</td><td>1e308</td></tr><tr><td>June</td><td>1e308</td></tr>'].map(rows => `<div data-chart><table><thead></thead><tbody>${rows}</tbody></table></div>\n\n`).join('') + '<div data-chart><div data-chart><table><tbody><tr><td>May</td><td>20</td></tr></tbody></table></div></div>\n')
 writeFileSync(join(widget, 'hemadoc.toml'), '[html]\nkeep = ["data-chart"]\n[theme]\nscripts = ["docs/chart.js", "docs/sw.js"]\n')
 execFileSync('git', ['init', '-q', widget])
 execFileSync('git', ['-C', widget, 'add', '-A'])
@@ -245,6 +245,8 @@ part(async () => {
   check('scripts: a chart is drawn from the table', drawn.bars.length === 2 && drawn.bars[0] > 20 && Math.abs(drawn.bars[1] - 2 * drawn.bars[0]) <= 2 && !drawn.table, JSON.stringify(drawn))
   check('scripts: the chart says what the table said', drawn.text === 'Month: Litres | May: 20 | <img src=x onerror=window.hacked=1> June: 40', drawn.text)
   check('scripts: a table that is not numbers stays', words.bars.length === 0 && words.table, JSON.stringify(words))
+  const [outer] = odd.splice(-2)
+  check('scripts: a box inside a box is drawn once', outer.bars.length === 1, JSON.stringify(outer))
   const last = odd.pop()
   check('scripts: a table the chart would lose a part of stays', odd.length === 3 && odd.every(box => box.bars.length === 0 && box.table), JSON.stringify(odd))
   check('scripts: a chart after odd tables is drawn, with huge numbers too', last.bars.length === 2 && last.bars[0] > 20 && last.bars[0] === last.bars[1] && !last.table, JSON.stringify(last))

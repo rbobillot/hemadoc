@@ -31,4 +31,4 @@ Then build with [`--allow-scripts`](../../docs/themes.md#add-your-own-scripts):
 hemadoc build --allow-scripts
 ```
 
-Each row has a label and a number of zero or more. A table with anything else stays a table. The chart shows the text of the cells, without their links and images.
+Each row has a label and a number of zero or more. A table with anything else stays a table. The chart shows the text of the cells, without their links and images, and a link to an `id` inside the table leads nowhere once the chart is drawn.
