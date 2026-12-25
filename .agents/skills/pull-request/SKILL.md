@@ -45,6 +45,8 @@ What a reader must act on is never folded: a breaking change, a question, a risk
 
 Write a real description between the brackets of each picture.
 
+In a table with two columns, GitHub shrinks a picture to about 400 pixels. Cut it to what changed: `crop` in the steps file.
+
 ## Charts
 
 - Only numbers that were measured, with the machine and the command in the `<details>`.
