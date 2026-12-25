@@ -26,6 +26,8 @@ pub struct Article {
     pub title: str
     pub description: str
     pub html: str
+    /// `html` cut at its headings and code blocks.
+    pub parts: Vec<hemadoc.content.Part>
     pub headings: Vec<hemadoc.content.Heading>
     pub fences: Vec<Fence>
     pub text: str
@@ -76,7 +78,20 @@ priv struct StartTag { priv from: u64, priv to: u64, priv id: str }
 const MAX_RAW_DEPTH: u64 = 64
 const MAX_DESCRIPTION: u64 = 280
 
+/// Where a part starts in `out` and `text`. Its `html` is filled in once the page is written.
+priv struct Cut {
+    priv at: u64
+    priv text_at: u64
+    priv part: hemadoc.content.Part
+    /// How many elements of the page are open around a title or a heading.
+    priv around: u64 = 0
+    /// For a heading, the bytes of `out` it holds. `part.inner` has the end tags they lack.
+    priv inner_from: u64 = 0
+    priv inner_to: u64 = 0
+}
+
 priv struct Writer {
+    priv cuts: Vec<Cut>
     priv source: str
     priv page: str
     priv out: std.bytes.Bytes
@@ -140,6 +155,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
     let open = without_comments(markdown[front.body..markdown.len()].clone())
     let (body, _) = keep_footnotes(open.text)
     let w = Writer {
+        cuts: [Cut { at: 0, text_at: 0, part: hemadoc.content.Part { kind: "html" } }]
         source: source.clone(), page: page.clone()
         out: std.bytes.Bytes.with_capacity(body.len() * 2), text: std.bytes.Bytes.new()
         open: [], raw_depth: 0, unlinked: [], unlinked_line: 0, keep: keep.clone(), reserved: std.OrderedMap.new(), slugs: std.SecureMap.with_key(key)
@@ -166,8 +182,11 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
         hints.push(Problem { code: "attribute-reserved", message: "$source: left out $shown$more: hemadoc reserves these names" })
     }
     if open.gave_up { hints.push(Problem { code: "comment-unmatched", message: "$source: too many comments hold code, so `%%` in code counts as a comment too" }) }
+    let parts = parts_of(w)
+    let html = std.bytes.Bytes.with_capacity(w.out.len())
+    for part in parts { html.push_str(part.html) }
     Article {
-        title: w.title.clone(), description: w.description.clone(), html: without_links(text_of(w.out), w.unlinked)
+        parts, title: w.title.clone(), description: w.description.clone(), html: text_of(html)
         headings: w.headings.clone(), fences: w.fences.clone(), text: squeeze(text_of(w.text))
         images: w.images.clone(), hints, problems: w.problems.clone(), unmatched: [text.clone() for text in w.unmatched.keys()]
         ids: w.ids.clone(), jumps: w.jumps.clone(), codes: w.codes.clone(), files: w.files.clone()
@@ -389,6 +408,7 @@ priv fn close_raw(mut w: Writer, tag: str) {
 priv fn unlink(mut w: Writer) {
     if !w.open.view_of().any({ element => element.link.is_some() }) { return }
     if w.unlinked.is_empty() { w.unlinked_line = w.line }
+    let taken = w.unlinked.len()
     let left: Vec<Open> = []
     for element in w.open {
         if element.link is .Some(tag) {
@@ -400,21 +420,65 @@ priv fn unlink(mut w: Writer) {
         }
     }
     w.open = move left
+    // A link taken back was never around the headings that follow it. Each later link starts after
+    // this code block, so no cut is looked at twice.
+    let i = w.cuts.len()
+    while i > 0 && w.cuts[i - 1].at > w.unlinked[taken].from {
+        i -= 1
+        if w.cuts[i].around == 0 { continue }
+        let n = taken
+        while n < w.unlinked.len() && w.unlinked[n].from < w.cuts[i].at {
+            w.cuts[i].around -= 1
+            n += 1
+        }
+    }
 }
 
-/// `html` without those start tags. An id they carried stays, for the links that lead to it.
-priv fn without_links(html: str, unlinked: Vec<StartTag>) -> str {
-    if unlinked.is_empty() { return html.clone() }
-    let bytes: [u8] = html
-    let out = std.bytes.Bytes.with_capacity(bytes.len)
-    let from: u64 = 0
-    for tag in unlinked {
-        out.push_bytes(bytes[from..tag.from])
-        if !tag.id.is_empty() { out.push_str("<span id=\"${hemadoc.content.escape(tag.id)}\"></span>") }
-        from = tag.to
+// ---- Parts ----------------------------------------------------------------------------------------
+
+/// Start a part here. It ends where the next one starts.
+priv fn start_part(mut w: Writer, move part: hemadoc.content.Part) {
+    let around: u64 = if part.kind == "title" || part.kind == "heading" { w.open.len() } else { 0 }
+    w.cuts.push(Cut { at: w.out.len(), text_at: w.text.len(), part, around })
+}
+
+/// What follows a heading or a code block.
+priv fn start_html(mut w: Writer) { start_part(mut w, hemadoc.content.Part { kind: "html" }) }
+
+/// `out` cut into parts, without the start tags taken back. An id they carried stays, for the links
+/// that lead to it. No cut falls inside a tag, so each one lies in a single part.
+priv fn parts_of(w: Writer) -> Vec<hemadoc.content.Part> {
+    let bytes: [u8] = w.out.view_of()
+    let text: [u8] = w.text.view_of()
+    let parts: Vec<hemadoc.content.Part> = []
+    let taken: u64 = 0
+    for i in 0..w.cuts.len() {
+        let last = i + 1 == w.cuts.len()
+        let end = if last { bytes.len } else { w.cuts[i + 1].at }
+        let text_end = if last { text.len } else { w.cuts[i + 1].text_at }
+        let html = std.bytes.Bytes.with_capacity(end - w.cuts[i].at)
+        let from = w.cuts[i].at
+        while taken < w.unlinked.len() && w.unlinked[taken].from < end {
+            html.push_bytes(bytes[from..w.unlinked[taken].from])
+            if !w.unlinked[taken].id.is_empty() { html.push_str("<span id=\"${hemadoc.content.escape(w.unlinked[taken].id)}\"></span>") }
+            from = w.unlinked[taken].to
+            taken += 1
+        }
+        html.push_bytes(bytes[from..end])
+        let part = w.cuts[i].part.clone()
+        if part.kind == "html" {
+            if html.len() == 0 { continue }
+            part.text = squeeze(text_of(text[w.cuts[i].text_at..text_end]))
+        }
+        if part.kind == "heading" {
+            let inner = text_of(bytes[w.cuts[i].inner_from..w.cuts[i].inner_to])
+            part.inner = "$inner${part.inner}"
+        }
+        part.nested = w.cuts[i].around > 0
+        part.html = text_of(html)
+        parts.push(move part)
     }
-    out.push_bytes(bytes[from..bytes.len])
-    text_of(out)
+    parts
 }
 
 // ---- Blocks ---------------------------------------------------------------------------------------
@@ -532,18 +596,32 @@ priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, co
         if w.title.is_empty() { w.title = label }
         w.titled = true
         // Themes draw the title, so links to it land here.
+        start_part(mut w, hemadoc.content.Part { kind: "title", id: id.clone(), level, text: w.headings[w.headings.len() - 1].text.clone() })
         put_anchor(mut w, id)
+        start_html(mut w)
         keep_ids(mut w, mut inl, content)
         return
     }
     w.section = id.clone()
     let tag: str = "h$level"
+    let around = w.open.len()
+    start_part(mut w, hemadoc.content.Part { kind: "heading", id: id.clone(), level, text: w.headings[w.headings.len() - 1].text.clone() })
+    let at = w.cuts.len() - 1
     open_tag(mut w, tag, " id=\"${hemadoc.content.escape(id)}\"")
+    w.cuts[at].inner_from = w.out.len()
     inline_into(mut w, mut inl, links, content)
+    w.cuts[at].inner_to = w.out.len()
+    // The page closes these after the anchor, so `inner` needs its own end tags.
+    let i = w.open.len()
+    while i > around + 1 {
+        i -= 1
+        w.cuts[at].part.inner.push("</${w.open[i].tag}>")
+    }
     w.out.push_str("<a class=\"hd-anchor\" href=\"#${hemadoc.content.encode_url_path(id)}\" aria-hidden=\"true\" tabindex=\"-1\"></a>")
     close_tag(mut w, tag)
     w.out.push_byte('\n')
     w.text.push_byte(' ')
+    start_html(mut w)
 }
 
 /// Keep the ids written inside a lifted title, such as `<a name="top"></a>`, but not what it shows.
@@ -626,9 +704,11 @@ priv fn fence(mut w: Writer, info: str, code: str) {
     let language = if words.is_empty() { "" } else { language_of(words[0]) }
     let text = if code.ends_with("\n") { code[0..code.len() - 1].clone() } else { code.clone() }
     unlink(mut w)
+    start_part(mut w, hemadoc.content.Part { kind: "snippet", id: "s${w.fences.len() + 1}" })
     w.out.push_str("<hd-snippet data-id=\"s${w.fences.len() + 1}\"><pre><code>")
     hemadoc.content.escape_into(mut w.out, text)
     w.out.push_str("</code></pre></hd-snippet>\n")
+    start_html(mut w)
     w.fences.push(Fence { language, code: text, line: w.line })
     w.fence_sections.push(w.section.clone())
 }

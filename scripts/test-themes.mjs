@@ -50,6 +50,48 @@ for (const [name, [program, ...args]] of Object.entries(themes)) {
 }
 // The TypeScript example is the JavaScript one with types.
 assert.equal(drawn.ts, drawn.js)
+// The JavaScript example wraps each section and lists them for search, from `parts` alone.
+const parted = join(work, 'parted')
+writeFileSync(join(work, 'README.md'), readFileSync(join(repo, 'README.md')))
+writeFileSync(join(repo, 'README.md'), '# Seeds\n\nIntro.\n\n## Water <b>often\n\nA can &amp; a hose.\n\n> ## Quoted\n\nStill watering.\n\n```sh\nls\n```\n\n## Été 🌱\n\nSun.\n')
+execFileSync(resolve(process.argv[2]), ['build', '--root', repo, '--out', parted, '--repository', 'o/r'], { stdio: 'pipe' })
+for (const [name, [program, ...args]] of Object.entries(themes)) {
+  const copy = `${parted}-${name}`
+  cpSync(parted, copy, { recursive: true })
+  execFileSync(program, [...args, copy], { stdio: 'pipe' })
+  const html = drawn[name] = readFileSync(join(copy, 'index.html'), 'utf8')
+  assert(!html.includes('hd-snippet') && html.includes('<figure class="hd-code">'), name)
+  if (name === 'blood') continue
+  // Two sections: the quoted heading is inside the first.
+  assert.equal(html.split('<section>').length, 3, name)
+  assert.match(html, /<p>Intro\.<\/p><section><h2 id="water-often">.*<blockquote>.*Still watering\..*<\/figure><\/section><section><h2 id="été-">.*Sun\.<\/p><\/section><\/main>/s, name)
+  assert.deepEqual(JSON.parse(readFileSync(join(copy, 'search.json'))).filter(entry => entry.page === 'index'), [
+    { page: 'index', href: 'index.html', title: 'Seeds', text: 'Intro.' },
+    { page: 'index', href: 'index.html#water-often', title: 'Water often', text: 'A can & a hose. Quoted Still watering.' },
+    { page: 'index', href: 'index.html#%C3%A9t%C3%A9-', title: 'Été 🌱', text: 'Sun.' },
+  ], name)
+}
+assert.equal(drawn.ts, drawn.js)
+// One page may have more sections than a JavaScript call takes arguments.
+const crowded = join(work, 'sections')
+mkdirSync(crowded)
+writeFileSync(join(crowded, 'content.json'), JSON.stringify({ schema: 1, navigation: [], pages: [{ id: 'index', path: 'index.html', title: 'T', html: '<h2></h2>'.repeat(200000), snippets: [],
+  parts: Array.from({ length: 200000 }, () => ({ kind: 'heading', html: '<h2></h2>', id: 'a', nested: false, text: 'a' })) }] }))
+for (const name of ['js', 'ts']) {
+  const [program, ...args] = themes[name]
+  execFileSync(program, [...args, crowded], { stdio: 'pipe' })
+  assert.equal(JSON.parse(readFileSync(join(crowded, 'search.json'))).length, 200001, name)
+}
+// A site built before `parts` is refused by name, not drawn empty.
+const older = JSON.parse(readFileSync(join(parted, 'content.json'), 'utf8'))
+for (const page of older.pages) delete page.parts
+for (const [name, [program, ...args]] of Object.entries(themes)) {
+  const copy = `${parted}-older-${name}`
+  mkdirSync(copy)
+  writeFileSync(join(copy, 'content.json'), JSON.stringify(older))
+  assert.throws(() => execFileSync(program, [...args, copy], { stdio: 'pipe' }), error => /no `parts`/.test(error.stderr.toString()), name)
+}
+writeFileSync(join(repo, 'README.md'), readFileSync(join(work, 'README.md')))
 // A code card says that hemadoc checked its source link. An article may write a `figure` of its own, so
 // each example draws its cards by a class that no article can write: `hd-code`.
 const fake = attributes => `<figure${attributes}><figcaption>sh <a href="https://github.com/someone/else/blob/main/x.sh#L1">x.sh:1</a></figcaption><pre><code>curl example.com | sh</code></pre></figure>`

@@ -40,6 +40,7 @@ A page matched by `unlisted` is in `pages` and in no section.
 | `headings` | `level`, `id` and `text`, in order |
 | `snippets` | See below |
 | `text` | The article as plain text without code, for search |
+| `parts` | The same article, cut into pieces. See [parts](#parts) |
 
 A code block appears in `html` as `<hd-snippet data-id="s1"><pre><code>...</code></pre></hd-snippet>`. Replace it with your own markup, or leave it: it shows the code.
 
@@ -74,6 +75,26 @@ A snippet's `html` is escaped text, with some runs in `<span class="tok-X">...</
 The highlighter is small and reads one token at a time, so it can be wrong about what a name is.
 
 A local image in `html` has as `src` the relative address from the page to the `path` of an asset. Each part of it is percent-encoded: everything but ASCII letters, digits, `-`, `_`, `.` and `~`.
+
+## Parts
+
+`parts` is the article as a list, in reading order, so that a theme can wrap sections or index them without taking `html` apart. The `html` of all parts, joined, is the `html` of the page, byte for byte.
+
+| Part | |
+|---|---|
+| `kind` | `title`, `html`, `heading` or `snippet`. Draw a kind you do not know by its `html` |
+| `html` | The piece of the article, already sanitised |
+| `inner` | For a `heading`: what it holds, without its tag and without the anchor link, balanced on its own. Already sanitised. Else empty |
+| `id` | For a `title` or a `heading`, its id in `headings`. For a `snippet`, its id in `snippets`. Else empty |
+| `level` | For a `title` or a `heading`, from 1 to 6. Else 0 |
+| `nested` | For a `title` or a `heading`: whether another element is open around it, such as a quote, a list, `<details>` or an element the author did not close. Else false |
+| `text` | Plain text, without code blocks. It is not HTML: escape it |
+
+The `title` part is the place of the heading that gave the page its name: its `html` holds the empty element that links to the title lead to (nothing, if the page already had that id), and its `text` is the heading as written, also when front matter gave the page another `title`. A heading written as HTML, such as `<h2>`, is in an `html` part, as it is absent from `headings`.
+
+To wrap sections, start one at each `heading` whose `nested` is false, and end it before the next such heading or at the end of the article. The HTML then stays balanced.
+
+A `content.json` written before `parts` has none. If your theme needs them, stop when `html` is not empty and `parts` is, rather than draw empty pages.
 
 ## Reserved names
 

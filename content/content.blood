@@ -90,6 +90,24 @@ pub struct Page {
     pub snippets: Vec<Snippet>
     /// Plain text of the article without code, for search.
     pub text: str
+    /// `html` cut into pieces, in order: their `html` joined is `html`.
+    pub parts: Vec<Part> = []
+}
+
+/// A piece of an article. `kind` is `title`, `html`, `heading` or `snippet`, and text rather than
+/// an enum so that a theme still reads a later one: it draws a kind it doesn't know by its `html`.
+@derive(std.Json, Eq)
+pub struct Part {
+    pub kind: str
+    pub html: str = ""
+    /// What a heading holds, without its tag and anchor. Balanced on its own.
+    pub inner: str = ""
+    pub id: str = ""
+    pub level: u64 = 0
+    /// Whether an element is open around a heading or a title.
+    pub nested: bool = false
+    /// Plain text, not escaped.
+    pub text: str = ""
 }
 
 @derive(std.Json, Eq)

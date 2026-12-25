@@ -51,6 +51,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | [0014](decisions/0014-obsidian-comments.md) | `%% … %%` is taken out before anything reads the text |
 | [0015](decisions/0015-generated-markdown.md) | A generated file may stand in for a tracked page |
 | [0017](decisions/0017-kept-attributes.md) | Raw HTML keeps `class` and `data-` only on request, and never hemadoc's own names |
+| [0018](decisions/0018-page-parts.md) | An article also comes as a list of parts, not as offsets |
 
 ## What we learned
 

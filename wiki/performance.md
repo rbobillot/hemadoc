@@ -23,6 +23,24 @@ Commit `9e44eac` is on the branch `feat/themes`, not in the history of the integ
 
 The budgets are goals. Nothing enforces them yet.
 
+## Page parts
+
+Measured 2026-12-25 for [decision 18](decisions/0018-page-parts.md), before and after `page.parts`, by the reviewer of the change. Release builds of commit `6695e3e` and of the change on it, run alternately, AMD Ryzen 5 6600H, load 0.8 to 1.5. The repository is synthetic: 1,000 pages (7.9 MB), 5,000 source files (20.3 MB), 12,000 snippets, all linked. It is not the one of the first table.
+
+| Git objects, source layout | Runs each | Before | After |
+|---|---|---|---|
+| Loose, 100 folders | 5 | 0.94 to 0.95 s | 1.00 to 1.01 s |
+| Loose, one folder | 5 | 2.72 to 2.75 s | 2.77 to 2.80 s |
+| Packed, 100 folders | 3 | 5.83 to 6.34 s | 6.00 to 6.11 s |
+| Packed, one folder | 5 | 8.54 to 9.36 s | 8.59 to 9.18 s |
+
+| | Before | After |
+|---|---|---|
+| Peak memory | 154 to 155 MB | 187 to 188 MB |
+| `content.json` | 33.7 to 33.8 MB | 53.9 to 54.0 MB |
+
+Memory is within budget. The 5 s are missed on packed repositories, before and after. The cause is older than this change: `is_pinned`, `app/repository.blood`, opens the object store and resolves the path again for each source file ([issue 104](https://github.com/rbobillot/hemadoc/issues/104)).
+
 ## History of `hemadoc check`
 
 Measured 2026-12-23 on an Apple silicon Mac, `/usr/bin/time`, three runs, with `hemadoc check --root REPO`.
