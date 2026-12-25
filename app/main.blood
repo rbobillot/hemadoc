@@ -23,22 +23,29 @@ pub enum Cli {
         @cli.Command(help: "Publish the JavaScript files that `theme.scripts` names")
         allow_scripts: bool
     }
-    /// Preview the site on this machine and reload it on every change.
-    Serve {
-        @cli.Command(value_name: "DIR", help: "A directory inside the git repository", default: ".")
-        root: str
-        @cli.Command(value_name: "FILE", help: "Configuration, relative to the repository root", default: "hemadoc.toml")
-        config: str
+    /// Preview a site on this machine and reload it on every change.
+    @cli.Command(alias: "serve")
+    Preview {
+        @cli.Command(positional: true, value_name: "FOLDER", help: "A built site to serve as it is; without it, this repository's site is built")
+        folder: Option<str>
+        @cli.Command(value_name: "DIR", help: "A directory inside the git repository; default: the current one")
+        root: Option<str>
+        @cli.Command(value_name: "FILE", help: "Configuration, relative to the repository root; default: hemadoc.toml")
+        config: Option<str>
         @cli.Command(value_name: "OWNER/NAME", help: "GitHub repository; default: config, GITHUB_REPOSITORY, then origin")
         repository: Option<str>
         @cli.Command(value_name: "TAG|COMMIT", help: "Revision links are pinned to; default: the checked-out commit")
         revision: Option<str>
-        @cli.Command(value_name: "PORT", help: "Port on 127.0.0.1; 0 picks a free one", default: "4000")
-        port: u16
+        @cli.Command(value_name: "PORT", help: "Port on 127.0.0.1; 0 picks a free one; default: 4000, or with FOLDER one of its own")
+        port: Option<u16>
         @cli.Command(value_name: "COMMAND", help: "Your own theme: a shell command that runs after the preset, on the folder of the site")
         theme: Option<str>
-        @cli.Command(value_name: "PATH", help: "A file or folder to watch as well, such as a theme that git does not track")
+        @cli.Command(value_name: "COMMAND", help: "With FOLDER: a shell command that builds it, run first and after each change outside it")
+        run: Option<str>
+        @cli.Command(value_name: "PATH", help: "A file or folder to watch as well, such as one that git does not track")
         watch: Option<str>
+        @cli.Command(value_name: "PATH", help: "With FOLDER: serve the site below this path, such as /project/")
+        base: Option<str>
         @cli.Command(help: "Publish the JavaScript files that `theme.scripts` names")
         allow_scripts: bool
     }
@@ -97,17 +104,29 @@ priv struct Loaded {
     priv agents: Vec<hemadoc.core.TextFile>
 }
 
-/// The sockets, the clock and processes are for `serve` alone: no other command declares them.
+/// The sockets, the clock and processes are for `preview` alone: no other command declares them.
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Process } {
     try {
         match cli.parse<Cli>(std.os.args())? {
             .Build { root, out, config, repository, revision, strict, allow_scripts } => {
                 build(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone(), allow_scripts }, out, strict)?
             }
-            .Serve { root, config, repository, revision, port, theme, watch, allow_scripts } => {
-                let request = Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone(), allow_scripts }
-                let options = Options { port, theme: given("--theme", "a command", theme)?, watch: given("--watch", "a path", watch)? }
-                try { serve(request, options)? } catch {
+            .Preview { folder, root, config, repository, revision, port, theme, run, watch, base, allow_scripts } => {
+                let theme = given("--theme", "a command", theme)?
+                let run = given("--run", "a command", run)?
+                let watch = given("--watch", "a path", watch)?
+                let base = given("--base", "a path", base)?
+                try {
+                    if folder is .None {
+                        only_with_folder([("--run", !run.is_empty()), ("--base", !base.is_empty())])?
+                        let request = Request { root: root.clone() ?? ".", config: config.clone() ?? "hemadoc.toml", repository: repository.clone(), revision: revision.clone(), allow_scripts }
+                        serve(request, Options { port: port ?? 4000, theme, watch })?
+                    } else {
+                        only_without_folder([("--root", root.is_some()), ("--config", config.is_some()), ("--repository", repository.is_some()), ("--revision", revision.is_some()), ("--theme", !theme.is_empty()), ("--allow-scripts", allow_scripts)])?
+                        if run.is_empty() && !watch.is_empty() { fail Failure { message: "--watch with a folder needs --run: the folder itself is always watched" } }
+                        preview_folder(FolderOptions { folder: given("FOLDER", "a path", folder)?, port, run, watch, base: base_path(base)? })?
+                    }
+                } catch {
                     std.sys.IoError { kind, .. } => fail Failure { message: "the preview stopped: ${kind.message()}" }
                     _ => ?
                 }
@@ -129,6 +148,14 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Rand
         std.sys.IoError { .. } => 1
         u => cli.report(u)
     }
+}
+
+priv fn only_with_folder(given: [(str, bool); 2]) fails { Failure } {
+    for (flag, set) in given { if set { fail Failure { message: "$flag works with a folder only: hemadoc preview FOLDER" } } }
+}
+
+priv fn only_without_folder(given: [(str, bool); 6]) fails { Failure } {
+    for (flag, set) in given { if set { fail Failure { message: "$flag does not work with a folder, which is served as it is" } } }
 }
 
 /// An option that is given must say something: an empty one would be dropped without a word.

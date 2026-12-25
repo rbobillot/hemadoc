@@ -5,7 +5,7 @@ One file, no dependency. It reads `content.json` and writes a page per document.
 While you write your theme, from the root of this repository:
 
 ```sh
-hemadoc serve --theme "node examples/js-theme/build.mjs"
+hemadoc preview --theme "node examples/js-theme/build.mjs"
 ```
 
 Save the theme, a page or `hemadoc.toml`, and the open page reloads. See [preview](../../docs/preview.md#your-own-theme).

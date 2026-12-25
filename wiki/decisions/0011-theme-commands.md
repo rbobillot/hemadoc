@@ -9,7 +9,7 @@ checked: ec71617
 
 **Context.** [Issue 21](https://github.com/rbobillot/hemadoc/issues/21) confirmed that a theme command comes only from the command line, and runs after the preset so that it can change or add pages. The preview keeps the site in memory, and a theme is a program that needs files.
 
-**Decision.** `hemadoc serve --theme COMMAND` writes the site into a new folder, runs `COMMAND FOLDER` with `/bin/sh`, reads the regular files back into memory and removes the folder. `--watch PATH` adds a theme that git does not track.
+**Decision.** `hemadoc preview --theme COMMAND` (first named `serve`) writes the site into a new folder, runs `COMMAND FOLDER` with `/bin/sh`, reads the regular files back into memory and removes the folder. `--watch PATH` adds a theme that git does not track.
 
 | Chosen | Instead of | Why |
 |---|---|---|

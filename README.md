@@ -42,7 +42,7 @@ These two steps write the site to `_site`. [Deploy](docs/deploy.md#github-pages)
 
 ### Docker
 
-From the root of your repository. The site is in `_site`. For `check` or `content`, add the word after the image name; `serve` does not work in Docker.
+From the root of your repository. The site is in `_site`. For `check` or `content`, add the word after the image name; `preview` does not work in Docker.
 
 <!-- x-release-please-start-version -->
 
@@ -54,7 +54,7 @@ docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc
 
 ### Download the program
 
-For Linux (x86-64 or arm64, with glibc 2.34 or newer) and macOS 15 or newer on Apple silicon. It needs `git`, and it is what [`serve`](docs/preview.md) needs.
+For Linux (x86-64 or arm64, with glibc 2.34 or newer) and macOS 15 or newer on Apple silicon. It needs `git`, and it is what [`preview`](docs/preview.md) needs.
 
 ```sh
 os=linux-amd64   # or linux-arm64, macos-arm64
@@ -111,7 +111,7 @@ The build fails when the mapping no longer holds.
 | [GitHub Action, Docker image and Pages recipe](docs/deploy.md) | Done |
 | [Two presets, and your own theme in JavaScript, TypeScript or Blood](docs/themes.md) | Done |
 | [Check the docs against the code](docs/check.md), on their own or in CI | Done |
-| [Preview on your machine](docs/preview.md) that reloads while you edit | Done |
+| [Preview on your machine](docs/preview.md), your repository or any built site, reloading while you edit | Done |
 | [Links by page name](docs/knowledge-base.md#links-by-page-name), `[[Set up]]`, for a wiki or an Obsidian vault you already have | Done |
 | [A skill](docs/agents.md) that teaches your agent to set up a site | Done |
 | [A graph of the docs, `llms.txt` and the Markdown of each page](docs/agents.md#files-an-agent-can-read), for agents | Done |
