@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Random mixtures of the Markdown and HTML that interact badly. Every page must build, close each
-// tag it opens, hold no script, and put no code block inside a link. Its parts join back into it, list its
-// headings and code blocks, and stay balanced when a theme wraps sections around the outer headings. The last builds keep `class` and `data-` attributes: no tag may
+// tag it opens, hold no script, and put no code block inside a link. Its parts join back into it, are cut
+// between tags, list its headings and code blocks, balance its folds, and stay balanced when a theme
+// wraps sections around the outer headings. The last builds keep `class` and `data-` attributes: no tag may
 // then write one twice, or a name of the site's own. Usage: scripts/test-fuzz.mjs BINARY [SEED]
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -13,7 +14,7 @@ let state = seed
 const random = n => { state = (Math.imul(state, 1103515245) + 12345) >>> 0; return (state >>> 8) % n }
 const tags = ['h1', 'h2', 'div', 'b', 'a', 'details', 'summary', 'table', 'td', 'p', 'center', 'script', 'svg', 'pre']
 const open = () => { const t = tags[random(tags.length)]; return `<${t}${['', ' id="x"', ' name=y', ' align="center"', ' onclick=z', ' id="a" name="b"', ' class="code mine" CLASS=x', ' Data-Do=copy data-x="&#34;>"', " class='\"><script>' data-y='<hd-snippet'", ' data-"z=1 class="c&#111;de&#9;hd-h1"'][random(10)]}>` }
-const pieces = [open, open, open, () => `</${tags[random(tags.length)]}>`, () => `</${tags[random(tags.length)]}>`, () => '# ', () => '## ', () => '> ', () => '- ', () => '1. ',
+const pieces = [open, open, open, () => `</${tags[random(tags.length)]}>`, () => `</${tags[random(tags.length)]}>`, () => '<details>', () => '<details>\n<summary>s</summary>\n\n', () => '<summary>', () => '</summary>', () => '</details>', () => '# ', () => '## ', () => '> ', () => '- ', () => '1. ',
   () => '<a href="#word">', () => '<a href="#word">\n\n', () => '```\nls\n```\n', () => '\n', () => '\n\n', () => '\n\n', () => 'word ', () => 'word ', () => '&amp;', () => '&#39;', () => '[^1]: x', () => '[l](#word)', () => '[', () => '](#word)', () => '*', () => '![i](x.svg)', () => '`', () => '```\n', () => '**', () => '| a | b |\n|---|---|\n', () => '    ', () => '\t', () => '<!--', () => '-->', () => 'é', () => '<']
 const VOID = new Set(['br', 'hr', 'img', 'source', 'wbr', 'input'])
 /** The first problem in `html`, or nothing. */
@@ -36,12 +37,44 @@ const problem = html => {
 /** How many elements `html` leaves open. */
 const depth = html => [...html.matchAll(/<(\/?)([a-z][a-z0-9-]*)(?:"[^"]*"|[^">])*>/g)]
   .reduce((n, [, end, name]) => n + (VOID.has(name) ? 0 : end ? -1 : 1), 0)
+/** The elements that a fold may stand in. */
+const CONTAINERS = new Set(['blockquote', 'dd', 'details', 'div', 'dl', 'figure', 'li', 'ol', 'ul'])
+/** The first thing wrong with the folds of `parts`, or nothing. */
+const foldsProblem = parts => {
+  const stack = [], folds = []
+  let before = ''
+  for (const part of parts) {
+    if (/[<>]/.test(part.html.replace(/<\/?[a-z][a-z0-9-]*(?:"[^"]*"|[^"<>])*>/g, ''))) return `a cut inside a tag in ${part.kind}`
+    if (part.kind === 'fold') {
+      if (!part.html.startsWith('<details')) return 'a fold without <details>'
+      for (const [, end, name] of before.matchAll(/<(\/?)([a-z][a-z0-9-]*)(?:"[^"]*"|[^">])*>/g)) {
+        if (VOID.has(name)) continue
+        if (end) stack.pop()
+        else stack.push(name)
+      }
+      before = ''
+      const inline = stack.find(name => !CONTAINERS.has(name))
+      if (inline) return `a fold inside <${inline}>`
+      folds.push('')
+    }
+    if (part.kind === 'fold-end' && (part.html !== '</details>' || !folds.length)) return 'a fold-end that ends no fold'
+    before += part.html
+    for (let i = 0; i < folds.length; i++) folds[i] += part.html
+    if (part.kind === 'fold-end') {
+      const broken = problem(folds.pop())
+      if (broken) return `inside a fold: ${broken}`
+    }
+  }
+  return folds.length ? 'a fold without fold-end' : ''
+}
 /** The first way the parts of `page` differ from it, or nothing. */
 const partsProblem = ({ html, parts, headings, snippets }) => {
   if (parts.map(part => part.html).join('') !== html) return 'parts do not join into html'
   const ids = (...kinds) => JSON.stringify(parts.filter(part => kinds.includes(part.kind)).map(part => part.id))
   if (ids('title', 'heading') !== JSON.stringify(headings.map(h => h.id))) return 'headings differ'
   if (ids('snippet') !== JSON.stringify(snippets.map(s => s.id))) return 'snippets differ'
+  const folds = foldsProblem(parts)
+  if (folds) return folds
   let before = ''
   for (const part of parts) {
     if ((part.kind === 'heading' || part.kind === 'title') && part.nested !== depth(before) > 0) return `nested is ${part.nested} for ${part.id}`

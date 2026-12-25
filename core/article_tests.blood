@@ -596,3 +596,97 @@ test "the id of a link taken back is escaped" {
     assert a.parts[0].html == span
     assert a.html == "$span<hd-snippet data-id=\"s1\"><pre><code>ls</code></pre></hd-snippet>\n"
 }
+
+priv fn folds(a: Article) -> Vec<hemadoc.content.Part> {
+    [p.clone() for p in a.parts if p.kind == "fold"]
+}
+
+test "a fold opens with its summary and closes with its end tag" {
+    let a = article("<details>\n<summary>More on <b>seeds</b></summary>\n\nBody.\n\n</details>\n")
+    assert kinds(a) == "fold html fold-end html"
+    assert a.parts[0] == hemadoc.content.Part { kind: "fold", html: "<details>\n<summary>More on <b>seeds</b></summary>", text: "More on seeds" }
+    assert a.parts[1].html == "\n<p>Body.</p>" && a.parts[1].text == "Body."
+    assert a.parts[2] == hemadoc.content.Part { kind: "fold-end", html: "</details>" }
+    assert joined(a) == a.html
+}
+
+test "a fold without a summary first is its start tag alone" {
+    for markdown in ["<details>\nx\n</details>\n", "<details>\nx <summary>s</summary></details>\n", "<details>\n\nx\n\n<summary>s</summary>\n\n</details>\n"] {
+        let a = article(markdown)
+        assert a.parts[0] == hemadoc.content.Part { kind: "fold", html: "<details>", text: "" }
+        assert joined(a) == a.html
+    }
+    // Only the first summary goes with the fold.
+    let two = article("<details><summary>a</summary><summary>b</summary></details>\n")
+    assert two.parts[0].html == "<details><summary>a</summary>" && two.parts[0].text == "a"
+    assert two.parts[1].html == "<summary>b</summary>"
+}
+
+test "the text of a summary is plain, with its code and links" {
+    let a = article("<details><summary>Run <code>ls</code> <a href=\"https://x.io\">&lt;here&gt;</a></summary></details>\n")
+    assert kinds(a) == "fold fold-end html"
+    assert a.parts[0].text == "Run ls <here>"
+    assert a.parts[0].html == "<details><summary>Run <code>ls</code> <a href=\"https://x.io\">&lt;here&gt;</a></summary>"
+}
+
+test "a summary that holds a snippet or a heading is left in ordinary parts" {
+    let code = article("<details>\n<summary>\n\n```\nls\n```\n\n</summary>\n</details>\n")
+    assert kinds(code) == "fold html snippet html fold-end html"
+    assert code.parts[0].html == "<details>" && code.parts[0].text == ""
+    assert joined(code) == code.html
+    let heading = article("<details>\n<summary>\n\n## a\n\n</summary>\n</details>\n")
+    assert kinds(heading) == "fold html heading html fold-end html"
+    assert heading.parts[2].nested && joined(heading) == heading.html
+    // A heading written as HTML has no part of its own, so the summary stays whole.
+    let raw = article("<details>\n<summary><h3>T</h3></summary>\n\nx\n\n</details>\n")
+    assert kinds(raw) == "fold html fold-end html" && raw.parts[0].text == "T"
+}
+
+test "folds nest, and an unclosed or stray end tag leaves them balanced" {
+    let a = article("<details>\n<details>\n\nx\n\n</details>\n</details>\n")
+    assert kinds(a) == "fold html fold html fold-end html fold-end html"
+    assert kinds(article("<details>\n\nx\n")) == "fold html fold-end"
+    assert kinds(article("> <details>\n\ny\n")) == "html fold html fold-end html"
+    assert kinds(article("x\n\n</details>\n")) == "html"
+}
+
+test "a fold has the id and the kept attributes of its element" {
+    let a = render_article("<details open id=\"a\" class=\"mine\" data-x=\"1\">\n<summary class=\"s\">t</summary>\n</details>\n", "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), ["class", "data-*"], test_key())
+    assert a.parts[0].id == "a"
+    assert a.parts[0].html == "<details class=\"mine\" open id=\"a\" data-x=\"1\">\n<summary class=\"s\">t</summary>"
+}
+
+test "a fold in an element that holds blocks is cut" {
+    for markdown in ["<dl><dd><details>x</details></dd></dl>\n", "<figure><details>x</details></figure>\n", "1. <details>x</details>\n", "- <details><summary>s</summary></details>\n", "> <details><summary>s</summary></details>\n", "<div>\n\n<details>\n\nx\n\n</details>\n"] {
+        let a = article(markdown)
+        assert folds(a).len() == 1
+        assert joined(a) == a.html
+    }
+}
+
+test "a fold inside a heading, a cell or a paragraph is not cut" {
+    for markdown in [
+        "## a <details>b</details>\n"
+        "| a |\n|---|\n| <details>b</details> |\n"
+        "a <details>b</details>\n"
+        "<table><tr><td>\n\n<details>\n\nx\n\n</details>\n\n</td></tr></table>\n"
+        "<h2>\n\n<details>\n\n```\nls\n```\n\n</details>\n"
+        "<a href=\"https://x.io\">\n\n<details>\n\nx\n\n</details>\n\n</a>\n"
+    ] {
+        let a = article(markdown)
+        assert a.parts.find({ p => p.kind == "fold" || p.kind == "fold-end" }).is_none()
+        assert joined(a) == a.html
+    }
+}
+
+test "a link taken back at a code block was never around a fold" {
+    for markdown in [
+        "<a href=\"https://x.io\">\n\n<details>\n<summary>s</summary>\n\n```\nls\n```\n\n</details>\n"
+        "<a href=\"https://x.io\">\n\n<details>\n<summary>s</summary>\n</details>\n\n```\nls\n```\n"
+    ] {
+        let a = article(markdown)
+        assert folds(a).len() == 1 && folds(a)[0].text == "s"
+        assert a.parts.filter({ p => p.kind == "fold-end" }).len() == 1
+        assert joined(a) == a.html && !a.html.contains("x.io")
+    }
+}

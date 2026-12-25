@@ -18,4 +18,8 @@ checked: 6695e3e
 - The writer records where each part starts while it writes. The output is never parsed to find them.
 - `inner` adds the end tags that the heading's own HTML places after its anchor, so that `page.html` did not change.
 
-**Consequences.** A new kind of part needs a cut in `core/article.blood`, and must be drawable by its `html`. A cut may only fall between two tags, or a link taken back at a code block would be cut in two. Tests: `a page comes as parts in reading order` in `core/article_tests.blood`, and the invariants in `scripts/test-fuzz.mjs`.
+- **A fold is two parts**, `fold` and `fold-end`, not one part with parts inside: the list stays flat, and joining it still gives the page.
+- A fold is cut only when nothing but block containers is open around it. The writer counts the other open elements, and `parts_of` drops the two cuts if there were any. It decides at the end, because a link taken back at a later code block was never around the fold.
+- A summary goes into its `fold` only when no part starts inside it, so that every heading and code block keeps its own part.
+
+**Consequences.** A new kind of part needs a cut in `core/article.blood`, and must be drawable by its `html`. A cut may only fall between two tags, or a link taken back at a code block would be cut in two. Tests: `a page comes as parts in reading order` and the tests about folds in `core/article_tests.blood`, and the invariants in `scripts/test-fuzz.mjs`.

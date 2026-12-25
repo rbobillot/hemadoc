@@ -26,7 +26,7 @@ This breaks themes. Raise `SCHEMA`, write a [decision](../../.agents/skills/wiki
 
 - `html` fields are safe as they are. Every other text is plain and a theme must escape it.
 - A snippet has a `source` or a `reason`, never both and never neither.
-- The `html` of `Page.parts` joined is `Page.html` ([decision 18](../decisions/0018-page-parts.md)). `Part.kind` is text, so that a later kind still decodes.
+- The `html` of `Page.parts` joined is `Page.html` ([decision 18](../decisions/0018-page-parts.md)). Each `fold` part has one `fold-end`, properly nested. `Part.kind` is text, so that a later kind still decodes.
 - `Page.path` is part of the contract: links inside `html` are relative to it.
 - `Group.items` stays one flat list, and a subgroup is a run of items with the same `group`. A tree would have changed `items` and so `SCHEMA`; this way a theme that does not know the field still draws every page.
 - `escape_into` is right for text and for double-quoted attributes only. It leaves `'` alone.
