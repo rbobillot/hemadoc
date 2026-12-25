@@ -134,3 +134,7 @@ The check that a source file equals its commit looked each path up again in git'
 ## [2026-12-25] feat | Folds are parts too
 
 A theme can draw its own `<details>`: parts of kind `fold` and `fold-end` ([decision 18](decisions/0018-page-parts.md)). `page.html` did not change.
+
+## [2026-12-25] ci | The release pull request follows every change
+
+release-please rebuilt its pull request only when the changelog changed. A `docs:` fix (#110) left the one for 0.7.0 with the old text and in conflict. `always-update` rebuilds it after each push to `main`.
