@@ -23,9 +23,27 @@ Commit `9e44eac` is on the branch `feat/themes`, not in the history of the integ
 
 The budgets are goals. Nothing enforces them yet.
 
+## Page parts
+
+Measured 2026-12-25 for [decision 18](decisions/0018-page-parts.md), before and after `page.parts`, by the reviewer of the change. Release builds of commit `6695e3e` and of the change on it, run alternately, AMD Ryzen 5 6600H, load 0.8 to 1.5. The repository is synthetic: 1,000 pages (7.9 MB), 5,000 source files (20.3 MB), 12,000 snippets, all linked. It is not the one of the first table.
+
+| Git objects, source layout | Runs each | Before | After |
+|---|---|---|---|
+| Loose, 100 folders | 5 | 0.94 to 0.95 s | 1.00 to 1.01 s |
+| Loose, one folder | 5 | 2.72 to 2.75 s | 2.77 to 2.80 s |
+| Packed, 100 folders | 3 | 5.83 to 6.34 s | 6.00 to 6.11 s |
+| Packed, one folder | 5 | 8.54 to 9.36 s | 8.59 to 9.18 s |
+
+| | Before | After |
+|---|---|---|
+| Peak memory | 154 to 155 MB | 187 to 188 MB |
+| `content.json` | 33.7 to 33.8 MB | 53.9 to 54.0 MB |
+
+Memory is within budget. The 5 s were missed on packed repositories, before and after. The cause was older than this change, and is gone: see the next section.
+
 ## Loose and packed git objects
 
-Measured 2026-12-25, release builds, AMD Ryzen 5 6600H, Linux, best and worst of three runs. Clones are normally packed. "After" is the change for issue [104](https://github.com/rbobillot/hemadoc/issues/104), on top of `330b352`; "before" is the released 0.6.0. Each repository has 1,000 pages, 5,000 source files and 12,000 snippets, all linked, and both versions write the same site.
+Measured 2026-12-25, release builds, AMD Ryzen 5 6600H, Linux, best and worst of three runs. Clones are normally packed. "After" is the change for issue [104](https://github.com/rbobillot/hemadoc/issues/104), on top of `330b352`, so without `page.parts`; "before" is the released 0.6.0. Each repository has 1,000 pages, 5,000 source files and 12,000 snippets, all linked, and both versions write the same site.
 
 | Source files | Objects | Before | After |
 |---|---|---|---|
@@ -34,7 +52,7 @@ Measured 2026-12-25, release builds, AMD Ryzen 5 6600H, Linux, best and worst of
 | in one folder | loose | 3.31 to 3.39 s | 0.62 to 0.66 s |
 | in one folder | packed | 5.03 to 5.36 s | 0.61 to 0.66 s |
 
-Peak memory is 183 MB in all of them. The time went into looking up each source file in the pinned commit again; `Checkout.pin` now keeps what it read. The issue has slower figures for the same shape, from another synthetic repository.
+Peak memory is 183 MB in all of them. Together with `page.parts`, the packed repository with 100 folders takes 0.72 to 0.78 s and 202 MB. The time went into looking up each source file in the pinned commit again; `Checkout.pin` now keeps what it read. The issue has slower figures for the same shape, from another synthetic repository.
 
 ## History of `hemadoc check`
 

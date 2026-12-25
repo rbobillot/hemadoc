@@ -1,6 +1,6 @@
 # A theme in JavaScript
 
-One file, no dependency. It reads `content.json` and writes a page per document.
+One file, no dependency. It reads `content.json` and writes a page per document. It works from the [`parts`](../../docs/content-json.md#parts) of each page: it wraps each section in a `<section>`, and writes `search.json` with the plain text of each.
 
 While you write your theme, from the root of this repository:
 

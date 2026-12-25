@@ -471,6 +471,7 @@ test "no link of an author is around a code block" {
     ] {
         let out = html(markdown)
         assert out.contains("<hd-snippet") && !linked_code(out)
+        assert joined(article(markdown)).trim() == out
     }
     // Every tag still closes, and the end tag of an unlinked one closes nothing.
     assert html("<a href=\"https://x.io\">\n\n> ```\n> ls\n> ```\n\n</a>\n\nafter\n").ends_with("</hd-snippet>\n</blockquote>\n<p>after</p>")
@@ -501,4 +502,97 @@ test "a link taken back is said, once on each page" {
     let linked = "<a href=\"https://x.io\">\n\n```\nls\n```\n\n</a>\n"
     assert article("# T\n\n$linked\n$linked").hints == [Problem { code: "link-removed", message: "docs/a.md:5: an `<a>` is still open at this code block, so it was taken out" }]
     assert article("<a href=\"https://x.io\">t</a>\n\n```\nls\n```\n").hints.is_empty()
+}
+
+priv fn joined(a: Article) -> str {
+    let out: str = ""
+    for part in a.parts { out.push(part.html) }
+    out
+}
+
+priv fn kinds(a: Article) -> str { std.text.join([p.kind.clone() for p in a.parts], " ") }
+
+test "a page comes as parts in reading order" {
+    let a = article("# 🌱 Seeds\n\nIntro.\n\n## Watering `can`\n\n```\nls\n```\n\nAfter *é*.\n")
+    assert kinds(a) == "title html heading snippet html"
+    let anchor = "<a class=\"hd-anchor\" href=\"#watering-can\" aria-hidden=\"true\" tabindex=\"-1\"></a>"
+    assert a.parts[0] == hemadoc.content.Part { kind: "title", html: "<span id=\"-seeds\"></span>", id: "-seeds", level: 1, text: "🌱 Seeds" }
+    assert a.parts[1] == hemadoc.content.Part { kind: "html", html: "<p>Intro.</p>", text: "Intro." }
+    assert a.parts[2] == hemadoc.content.Part {
+        kind: "heading", html: "<h2 id=\"watering-can\">Watering <code>can</code>$anchor</h2>\n"
+        inner: "Watering <code>can</code>", id: "watering-can", level: 2, text: "Watering can"
+    }
+    assert a.parts[3] == hemadoc.content.Part { kind: "snippet", html: "<hd-snippet data-id=\"s1\"><pre><code>ls</code></pre></hd-snippet>\n", id: "s1" }
+    assert a.parts[4].html == "<p>After <em>é</em>.</p>" && a.parts[4].text == "After é."
+    assert joined(a) == a.html
+}
+
+test "no part stands where the page has nothing" {
+    assert article("").parts.is_empty()
+    assert kinds(article("## A\n## B\n")) == "heading heading"
+    assert kinds(article("```\nls\n```\n")) == "snippet"
+}
+
+test "a title that front matter replaced is kept as written" {
+    let a = article("---\ntitle: Set up\n---\n# Café & co\n")
+    assert a.title == "Set up" && a.parts[0].kind == "title" && a.parts[0].text == "Café & co"
+}
+
+test "a heading says whether something is open around it" {
+    for (markdown, nested) in [
+        ("## a\n", false)
+        ("> x\n\n- y\n\n## a\n", false)
+        ("<div>\n\nx\n\n</div>\n\n## a\n", false)
+        ("> ## a\n", true)
+        ("- ## a\n", true)
+        ("<details>\n\n## a\n\n</details>\n", true)
+        ("<div>\n\n## a\n", true)
+        ("<div align=\"center\">\n\n# a\n\n</div>\n", true)
+        ("<a href=\"https://x.io\">\n\n## a\n", true)
+        // A link taken back at a later code block was never around the heading.
+        ("<a href=\"https://x.io\">\n\n## a\n\n```\nls\n```\n", false)
+        ("<a href=\"https://x.io\">\n\n<a href=\"https://y.io\">\n\n# a\n\n```\nls\n```\n", false)
+        ("<div>\n\n<a href=\"https://x.io\">\n\n## a\n\n```\nls\n```\n", true)
+        ("<a href=\"https://x.io\">\n\n<div>\n\n## a\n\n```\nls\n```\n", true)
+    ] {
+        let a = article(markdown)
+        let found = a.parts.find({ p => p.kind == "heading" || p.kind == "title" })
+        assert found is .Some(part) && part.nested == nested
+        assert joined(a) == a.html
+    }
+}
+
+test "the inside of a heading closes what its author left open" {
+    let a = article("## x <em><b>y\n\nz\n")
+    assert a.parts[0].inner == "x <em><b>y</b></em>"
+    // The page itself is as it was.
+    assert a.parts[0].html.ends_with("tabindex=\"-1\"></a></b></em></h2>\n")
+    assert joined(a) == a.html
+}
+
+test "a part holds nothing hostile, and its text is not escaped" {
+    let a = article("## <script>x</script> \"<b onclick=y>&lt;i&gt;\n\n<h2 id='\"><script>'>r</h2>\n")
+    assert kinds(a) == "heading html"
+    assert !joined(a).contains("<script") && !a.parts[0].inner.contains("onclick")
+    assert a.parts[0].text.contains("<i>")
+    assert a.parts[0].id == a.headings[0].id
+    assert joined(a) == a.html
+}
+
+test "a link taken back leaves the parts too" {
+    let a = article("<a id=\"top\" href=\"https://x.io\">\n\n## A\n\n```\nls\n```\n\n</a>\n")
+    assert joined(a) == a.html && !a.html.contains("x.io")
+    assert a.parts[0].html.starts_with("<span id=\"top\"></span>")
+    // The line break of the raw `</a>` is all that is left of it.
+    assert kinds(a) == "html heading snippet html" && a.parts[3].html == "\n"
+    // Without an id, only the line break after the tag is left.
+    let bare = article("<a href=\"https://x.io\">\n\n```\nls\n```\n")
+    assert kinds(bare) == "html snippet" && bare.parts[0].html == "\n"
+}
+
+test "the id of a link taken back is escaped" {
+    let a = article("<a id=\"a&quot;><i>\" href=\"https://x.io\">\n\n```\nls\n```\n")
+    let span = "<span id=\"a&quot;&gt;&lt;i&gt;\"></span>\n"
+    assert a.parts[0].html == span
+    assert a.html == "$span<hd-snippet data-id=\"s1\"><pre><code>ls</code></pre></hd-snippet>\n"
 }
