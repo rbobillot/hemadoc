@@ -33,8 +33,6 @@ Read this page, then the one page your task needs. The code wins over anything w
 
 ## Why is it like this?
 
-[Issue 20](https://github.com/rbobillot/hemadoc/issues/20) asks a maintainer to confirm 0003, 0006 and 0007.
-
 | Decision | In short |
 |---|---|
 | [0001](decisions/0001-four-packages.md) | Four packages around one contract |

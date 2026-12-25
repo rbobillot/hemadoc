@@ -118,3 +118,7 @@ Trials on four public knowledge bases (#44) led to `[[page]]` links and a guide 
 ## [2026-12-24] feat | Obsidian comments are left out
 
 `%% … %%` was on 3,889 of 3,894 pages of a public vault (#82). It is now on 8, all of them in code ([decision 14](decisions/0014-obsidian-comments.md)).
+
+## [2026-12-24] feat | Adapting the sidebar, raw HTML and page text
+
+An attempt to redraw a hand-made docs site with 0.5.0 listed what was missing. 0.6.0 has the first three: sidebar entries with a label, an icon or a group (#87), kept classes and data attributes (#88, [decision 17](decisions/0017-kept-attributes.md)) and generated Markdown (#86, [decision 15](decisions/0015-generated-markdown.md)). The reviews found a menu that took 246 s to read and a `keep` list that took 117 s; both are now fast or refused.

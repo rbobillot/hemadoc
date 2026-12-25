@@ -59,8 +59,6 @@ The upload action leaves out every file and folder whose name starts with a dot.
 
 ### Generated Markdown
 
-This needs a version of hemadoc after 0.5.0.
-
 With a [`[content]` overlay](configuration.md#generated-markdown), run your tool between the checkout and hemadoc, in the publishing job and in the check on pull requests:
 
 <!-- x-release-please-start-version -->
