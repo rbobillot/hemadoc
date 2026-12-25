@@ -66,3 +66,49 @@ A theme is a program that reads `content.json` and writes HTML, in any language.
 [The contract](content-json.md) describes the file, and the [names an article can't use](content-json.md#reserved-names).
 
 A theme can draw the whole site, with `preset = "none"`, or run after a preset to change some pages or add some. To build such a site, run `hemadoc build` and then your theme on the folder it wrote. [`serve --theme`](preview.md#your-own-theme) does both on each change.
+
+## Recipes
+
+What a theme can read from `content.json` today. The examples are JavaScript, with `site` the parsed file. The headings and sources they return are plain text: escape them before they go into HTML.
+
+### Use the colours of your stylesheet
+
+Rename the [`tok-` classes](content-json.md) of a snippet to yours:
+
+```js
+const names = { keyword: 'my-kw', string: 'my-str', comment: 'my-note' }
+const recolour = html => html.replace(/<span class="tok-(\w+)">/g,
+  (span, kind) => names[kind] ? `<span class="${names[kind]}">` : span)
+```
+
+The colours come close to those of another highlighter, not identical: the two do not cut code into the same tokens.
+
+### Show the heading that front matter replaced
+
+When front matter has a `title`, the page's first Markdown heading can give way to it. It is then left out of `html`, and `headings[0].text` still holds it:
+
+```js
+const replaced = page => {
+  const first = page.headings[0]
+  return first?.level === 1 && !page.html.includes(`<h1 id="${first.id}"`) && first.text !== page.title
+    ? first.text : ''
+}
+```
+
+Not every page has one. A first heading of level 2, or one in a list or a quote, stays in `html`, and so does the heading after an `<h1>` with text written in HTML. A heading written in HTML is never in `headings`, and an `<h1>` in HTML stays in `html` as a `<div>`.
+
+### Find the images of a page
+
+```js
+import { posix } from 'node:path'
+
+const images = page => [...page.html.matchAll(/<img\b[^>]*? src="([^"]*)"/g)]
+  .map(match => match[1])
+  .filter(src => !/^https?:/i.test(src))
+  .map(src => {
+    const path = posix.join(posix.dirname(page.path), decodeURIComponent(src))
+    return { src, source: site.assets.find(asset => asset.path === path)?.source }
+  })
+```
+
+Decode `src` alone, as above: `page.path` is not encoded. Do not encode `asset.path` with `encodeURIComponent` and compare: it leaves `!`, `'`, `(`, `)` and `*` as they are, and hemadoc encodes them. A remote image keeps its address. A `<source>` in a `<picture>` names its images in `srcset`, which this does not read.

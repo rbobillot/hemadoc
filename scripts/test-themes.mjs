@@ -11,7 +11,12 @@ const root = new URL('..', import.meta.url).pathname
 const docs = readFileSync(join(root, 'docs/content-json.md'), 'utf8')
 const contract = readFileSync(join(root, 'content/content.blood'), 'utf8').split('pub enum DecodeError')[0]
 for (const [, field] of contract.matchAll(/^    pub (\w+):/gm)) assert(docs.includes(`\`${field}\``), `docs/content-json.md does not mention ${field}`)
-for (const [, name] of readFileSync(join(root, 'core/highlight.blood'), 'utf8').matchAll(/"(?:tok-)?(keyword|string|comment|number|type|function|property|variable|constant|operator|punctuation|addition|deletion|info)"/g)) assert(docs.includes(`\`tok-${name}\``), name)
+// The table of classes is what the highlighter can write: no more, no less.
+const highlighter = readFileSync(join(root, 'core/highlight.blood'), 'utf8')
+const tones = highlighter.split('fn tone_class')[1].split('\n}\n')[0]
+const written = [...tones.matchAll(/=> "(\w+)"/g), ...highlighter.matchAll(/\bclass = "(\w+)"/g)].map(m => m[1])
+const tabled = [...docs.matchAll(/^\| `tok-(\w+)` \|/gm)].map(m => m[1])
+assert.deepEqual([...tabled].sort(), [...new Set(written)].sort(), 'the classes in docs/content-json.md')
 
 const work = mkdtempSync(join(tmpdir(), 'hemadoc-themes-'))
 const repo = join(work, 'repo'), site = join(work, 'site')
@@ -74,6 +79,33 @@ for (const keep of ['', '[html]\nkeep = ["class", "data-*"]\n']) {
 }
 await tab.close()
 await browser.close()
+// The recipes of docs/themes.md run as written, on a site whose folder names hold `%`.
+const recipes = readFileSync(join(root, 'docs/themes.md'), 'utf8').split('\n## Recipes\n')[1]
+const blocks = [...recipes.matchAll(/```js\n(.*?)```/gs)].map(m => m[1])
+assert.equal(blocks.length, 3, 'the examples under Recipes in docs/themes.md')
+const imports = /^import .*\n/gm, module = join(work, 'recipes.mjs')
+writeFileSync(module, `${blocks.flatMap(b => b.match(imports) ?? []).join('')}export default site => {\n${blocks.join('').replace(imports, '')}\nreturn { recolour, replaced, images }\n}\n`)
+const from = join(work, 'recipes'), made = join(work, 'recipes-site')
+// Each image lies under its page's folder, so that the folder stays in the address a theme works out.
+for (const folder of ['docs/100% done', 'docs/a%20b']) {
+  mkdirSync(join(from, folder, 'art'), { recursive: true })
+  writeFileSync(join(from, folder, 'art/é t.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+}
+writeFileSync(join(from, 'docs/100% done/a.md'), '---\ntitle: Short\n---\n# As written\n\n![i](<art/é t.svg>) ![r](https://x.io/a%20b.png)\n\n```js\nconst a = "<b>" // c\n```\n')
+writeFileSync(join(from, 'docs/a%20b/b.md'), '---\ntitle: Short\n---\n## Not replaced\n\n![i](<art/é t.svg>)\n')
+execFileSync('git', ['init', '-q', from])
+execFileSync('git', ['-C', from, 'add', '-A'])
+execFileSync(resolve(process.argv[2]), ['build', '--root', from, '--out', made, '--repository', 'o/r'], { stdio: 'pipe' })
+const content = JSON.parse(readFileSync(join(made, 'content.json')))
+const recipe = (await import(module)).default(content)
+const [first, second] = ['docs/100% done/a', 'docs/a%20b/b'].map(id => content.pages.find(page => page.id === id))
+assert.equal(recipe.replaced(first), 'As written')
+assert.equal(recipe.replaced(second), '')
+for (const page of [first, second]) assert.deepEqual(recipe.images(page).map(image => image.source), [page.source.replace(/[^/]+$/, 'art/é t.svg')], page.id)
+const code = first.snippets[0].html, recoloured = recipe.recolour(code)
+assert(recoloured.includes('class="my-kw"') && recoloured.includes('class="my-str"') && recoloured.includes('class="my-note"'), recoloured)
+assert.equal(recoloured.replace(/<[^>]*>/g, ''), code.replace(/<[^>]*>/g, ''))
+
 // Large sites. `sidebarOf` builds a site with one page per path and reads one page's sidebar.
 let builds = 0
 const sidebarOf = (paths, page, config = '') => {

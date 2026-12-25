@@ -82,7 +82,7 @@ See [modules/content.md](modules/content.md). The themes in `examples/` read it 
 
 ## Colour another language
 
-If `pkg/syntax` does not know it, add a `Grammar` in `grammar_of`, `core/highlight.blood`. Add the name to the list in `highlighting never changes the code`. A new `tok-` class must be documented in `docs/content-json.md` and styled in `theme/assets/site.css`. `scripts/test-themes.mjs` looks for the present names only, so it does not notice a new one.
+If `pkg/syntax` does not know it, add a `Grammar` in `grammar_of`, `core/highlight.blood`. Add the name to the list in `highlighting never changes the code`. A new `tok-` class must be documented in `docs/content-json.md` and styled in `theme/assets/site.css`. `scripts/test-themes.mjs` fails until the table of classes there holds the new one.
 
 ## Change what is written or deleted
 
