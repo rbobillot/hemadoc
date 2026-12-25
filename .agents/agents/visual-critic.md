@@ -14,4 +14,4 @@ Check, in this order:
 4. Code blocks: legible, source link visible, actions out of the way.
 5. Phone: reachable navigation, touch targets of 44 px, nothing hidden for good.
 
-For each problem name the screenshot, the place and a concrete fix. At most ten, worst first. Say when it is good enough to ship.
+For each problem worth fixing before shipping, name the screenshot, the place and a concrete fix, worst first. Say when it is good enough to ship.

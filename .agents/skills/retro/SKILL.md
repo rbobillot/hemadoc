@@ -1,11 +1,11 @@
 ---
 name: retro
-description: Use after each milestone, before starting the next.
+description: Use after each release, before starting the next piece of work.
 ---
 
 # Retro
 
-Ten minutes, with changes to show for it.
+Short, with changes to show for it.
 
 1. What cost the most time? What was found late?
 2. Improve **one** skill, script or check so that it cannot cost as much again.

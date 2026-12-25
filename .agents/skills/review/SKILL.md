@@ -14,7 +14,7 @@ For each finding:
 
 Then ask the same reviewer to look at the fixes. Stop after three rounds. Park what is left in `wiki/backlog.md` with its evidence.
 
-Merge when the gate and CI are green and no finding is open.
+A pull request is ready when the gate and CI are green and no finding is open. Merging into `main` is a maintainer's decision: ask, unless your user already allowed it ([who decides](../../../wiki/goals.md#who-decides)).
 
 ## After the merge
 
