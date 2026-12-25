@@ -138,3 +138,7 @@ A theme can draw its own `<details>`: parts of kind `fold` and `fold-end` ([deci
 ## [2026-12-25] ci | The release pull request follows every change
 
 release-please rebuilt its pull request only when the changelog changed. A `docs:` fix (#110) left the one for 0.7.0 with the old text and in conflict. `always-update` rebuilds it after each push to `main`.
+
+## [2026-12-25] build | Pull requests with pictures
+
+A description starts with the problem and shows the change: the [pull-request skill](../.agents/skills/pull-request/SKILL.md). `scripts/capture.mjs` takes a picture or an animation of a built site, and `scripts/pr-media` keeps them on a branch of their own.
