@@ -91,6 +91,8 @@ Each step against the one before it, peak memory in MiB:
 
 No step made the build slower beyond the noise. One binary against itself differed by 0.1 MiB at most. Tried and undone: `escapes_bracket` without a list, 80.1 to 79.5 and 137.5 to 137.8 MiB.
 
+`preview` gains little, because it keeps the whole site in memory: 241 to 222 MiB for 1,000 pages after the first build, and 336 to 314 MiB after a rebuild (two runs each, by the reviewer). `hemadoc content` went from 238 to 80 MiB.
+
 Also tried and undone: every file written under another name and then renamed. 1,000 pages took 0.596 s instead of 0.546 s, so only the two files written in pieces are.
 
 What is left is mostly the `Site` itself, which holds each article as `html` and again as `parts`. The bytes written did not change ([proposals](backlog.md#fewer-bytes)):

@@ -36,7 +36,7 @@ Every build writes `content.json`, and it is half of the output. Sizes in MB, gz
 
 | `content.json` | 1,000 pages | and 5,000 source files | Cost |
 |---|---|---|---|
-| Today | 47.9 (5.40) | 83.6 (10.97) | |
+| Today | 48.0 (5.40) | 83.6 (10.97) | |
 | Schema 2, without `page.html`: the parts joined are the same text | 36.2 (5.02) | 68.9 (7.20) | Every theme that reads `html` breaks |
 | Schema 2, or without `html` in the parts | 35.8 (4.89) | 68.4 (9.75) | Undoes [decision 18](decisions/0018-page-parts.md) |
 | Without `text` on parts of kind `html` | 40.2 | 75.9 | Breaks a documented field |
@@ -46,7 +46,7 @@ Schema 2 is one of the first two, never both. It needs a decision.
 
 | Whole site | 1,000 pages | and 5,000 source files | Cost |
 |---|---|---|---|
-| Today | 95.6 (20.6) | 166.5 (28.0) | |
+| Today | 95.6 (20.6) | 166.7 (28.0) | |
 | No spans for `tok-variable` and `tok-punctuation`, which no preset colours | 92.8 (20.5) | 138.9 (24.5) | Two documented classes go; a theme or `css` that colours them sees it |
 | A preset publishes no `content.json` unless asked | 47.6 (15.3) | 82.8 (17.0) | See below |
 | Both | 46.2 (15.2) | 69.4 (16.7) | |

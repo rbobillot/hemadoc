@@ -36,7 +36,9 @@ pub fn open_output(root: str) -> Output needs { std.sys.Fs } fails { OutputError
                 fail OutputError { message: "`$root` is not empty and was not made by hemadoc; choose another --out or empty it yourself" }
             }
             for entry in entries { if entry.name == ".git" { fail OutputError { message: "`$root` holds a git repository; choose another --out" } } }
-            for entry in entries { std.sys.Fs.remove_tree("$root/${entry.name}")? }
+            // The marker goes last: a build that stops here leaves a folder the next one still knows.
+            for entry in entries { if entry.name != MARKER { std.sys.Fs.remove_tree("$root/${entry.name}")? } }
+            if ours { std.sys.Fs.remove_tree("$root/$MARKER")? }
         }
         std.sys.Fs.make_dir_all(root)?
         let fd = create("$root/$MARKER")?

@@ -36,7 +36,7 @@ The only code that writes the site, and `open_output` is the only code that dele
 - `check_paths` compares paths through `folded`, in `core/text.blood`, as `choose_pages` does, so that the answer is the same on every system. `Output.write` compares exact names.
 - `folded` follows the case folding of the macOS default, short of rare letters. It normalizes first (form NFD), with the tables in `core/unicode.blood`, because `std` cannot.
 - Folders that differ only in case (`docs/a.html`, `Docs/b.html`) are not refused. A system that ignores case puts both in one folder.
-- **No half file keeps its name.** `Output.write` removes a file it could not finish. `Output.open`, `append` and `finish` write a large one in pieces as `.hemadoc.part`, which gets its name at the end, so a build that is killed leaves no half of it either. That name is refused for files of the site, like the marker. `scripts/test-cli` limits the size of a file to prove both.
+- **No half file keeps its name after a failed write.** `Output.write` removes a file it could not finish. A kill can still leave one small file cut short; the next build replaces it. `Output.open`, `append` and `finish` write a large one in pieces as `.hemadoc.part`, which gets its name at the end, so not even a kill leaves half of it. That name is refused for files of the site, like the marker. `scripts/test-cli` limits the size of a file to prove both.
 - `finish` looks before it renames, because a rename replaces what is there. Exclusive creation does that for `write`.
 - A path given to `Output.write` or `Output.open` but not to `check_paths` can fail after the old site is gone.
 
