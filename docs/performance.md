@@ -88,7 +88,7 @@ With the sidebar limited to the section, MkDocs Material built in 77 s with 314 
 
 ## What the rule costs
 
-The same tools with their search and colours off, as they come.
+What the rule turned on, taken out again: all of it where a row says "its default", else only the search.
 
 | Tool | Pages | Build | Peak memory | Output |
 |---|---|---|---|---|
