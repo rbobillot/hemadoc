@@ -6,8 +6,8 @@ logs=$(mktemp -d "${TMPDIR:-/tmp}/hemadoc-gate.XXXXXX")
 mkdir -p dist
 failed=0
 
-# Run each "name: command", as many at once as there are cores, then report in order. Ten steps with
-# their browsers at once gave a machine with 3 cores a load of 60, and pages that never loaded (#125).
+# Run each "name: command", as many at once as there are cores, then report in order. With ten
+# steps and their browsers at once, pages went silent at a load of about 60 on 3 cores (#125).
 cores=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
 together() {
   local step name
