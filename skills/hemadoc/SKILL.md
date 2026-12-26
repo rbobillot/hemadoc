@@ -138,6 +138,8 @@ from = "fn main() {"
 to = "} // main"
 ```
 
+If the snippet was also changed, so that no line has the same text on both sides, keep `contains` for the snippet and add `file_contains`: a text of the linked lines. The page then says "adapted". Choose the text that would change if the example became wrong, such as the call it shows.
+
 **Never add a mapping only to silence a message.** A mapping says that this code is what the snippet shows. If you are not sure, leave the snippet without a link.
 
 ## 3. Look and feel

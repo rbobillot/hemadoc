@@ -46,6 +46,16 @@ test "a mapping that holds gives its lines" {
     assert example_place(example_of("main", "fn main", ""), "fn main() {}\n")?.end == 1
 }
 
+test "an adapted snippet is tied to its lines by a text of their own" {
+    let adapted = example_of("run(1)", "fn main", "// end")
+    adapted.file_contains = "run(config)"
+    assert example_place(adapted, "fn main() {\n run(config)\n} // end\n")? == Place { path: "x.rs", start: 1, end: 3 }
+    // The snippet's own text proves nothing about the file.
+    let message = mapping_error(adapted, "fn main() {\n run(1)\n} // end\n")
+    assert message.contains("no longer contain \"run(config)\"") && message.contains("example for \"run(1)\"")
+    assert mapping_error(adapted, "run(config)\nfn main() {\n} // end\n").contains("no longer contain")
+}
+
 test "a mapping that no longer holds says why" {
     let text = "fn main() {\n run()\n}\nfn main2() {}\n"
     assert mapping_error(example_of("run", "fn main", "run"), text).contains("on 2 lines")

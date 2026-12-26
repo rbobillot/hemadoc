@@ -27,6 +27,7 @@ test "every key is read" {
         contains = "x"
         file = "a.rs"
         from = "fn a"
+        file_contains = "y"
         [content]
         overlay = { "docs" = "build/docs", "packages/a" = "out" }
         [theme]
@@ -37,7 +38,7 @@ test "every key is read" {
         """)?
     assert c.title == "T" && c.repository == "o/r.x" && c.include[0] == "docs/**"
     assert c.navigation[0].pages[0].page == "docs/a.md" && c.features[0].href == "docs/a.md"
-    assert c.examples[0].from == "fn a" && c.examples[0].to == ""
+    assert c.examples[0].from == "fn a" && c.examples[0].to == "" && c.examples[0].file_contains == "y"
     assert c.overlay.len() == 2 && c.overlay[0].tracked == "docs" && c.overlay[0].generated == "build/docs"
     assert generated_twin(c.overlay, "docs/a/b.md") == .Some("build/docs/a/b.md")
     assert generated_twin(c.overlay, "packages/a/README.md") == .Some("out/README.md")

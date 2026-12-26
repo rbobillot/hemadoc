@@ -449,6 +449,7 @@ priv struct Finding {
     priv ticket: Option<u64>
     priv place: Option<Place>
     priv kind: hemadoc.content.SourceKind
+    priv adapted: bool = false
     priv reason: str
 }
 
@@ -466,6 +467,7 @@ priv fn link_snippets(
         if findings[page][n].place.is_some() { fail stale(example, "another example already maps this snippet") }
         findings[page][n].place = .Some(example_place(example, read_code(example, files)?)?)
         findings[page][n].kind = .Example
+        findings[page][n].adapted = !example.file_contains.is_empty()
     }
 
     let can_link = !repository.url.is_empty() && !repository.revision.is_empty()
@@ -552,7 +554,7 @@ priv fn snippet_of(mut block: Fence, number: u64, finding: Finding, repository: 
             if pinned_url(repository, "blob", place.path) is .Some(url) {
                 let lines = if place.start == place.end { "L${place.start}" } else { "L${place.start}-L${place.end}" }
                 source = .Some(hemadoc.content.SnippetSource {
-                    kind: finding.kind, path: place.path.clone(), start: place.start, end: place.end, url: "$url#$lines"
+                    kind: finding.kind, path: place.path.clone(), start: place.start, end: place.end, url: "$url#$lines", adapted: finding.adapted
                 })
             }
         }

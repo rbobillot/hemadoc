@@ -368,9 +368,8 @@ priv fn code_block(snippet: hemadoc.content.Snippet) -> str {
     let out: str = "<figure class=\"code\"><figcaption><span class=\"language\">${esc(if snippet.language.is_empty() { "text" } else { snippet.language })}</span>"
     if snippet.source is .Some(source) {
         let lines: str = if source.start == source.end { "${source.start}" } else { "${source.start}-${source.end}" }
-        let hint: str = if source.kind is .Exact { "These lines on GitHub" } else { "The full example on GitHub" }
-        let label: str = if source.kind is .Exact { "" } else { "full example" }
-        out.push("<a href=\"${esc(source.url)}\" title=\"$hint: ${esc(source.path)}, lines $lines\">${use_icon("github")}<span>${esc(name_of(source.path))}</span><small>${if label.is_empty() { "L$lines" } else { label }}</small></a>")
+        let (hint, label): (str, str) = if source.kind is .Exact { ("These lines on GitHub", "L$lines") } else if source.adapted { ("Adapted from this code on GitHub", "adapted") } else { ("The full example on GitHub", "full example") }
+        out.push("<a href=\"${esc(source.url)}\" title=\"$hint: ${esc(source.path)}, lines $lines\">${use_icon("github")}<span>${esc(name_of(source.path))}</span><small>$label</small></a>")
     }
     out.push("<button class=\"needs-js\" data-do=\"wrap\" aria-pressed=\"false\" aria-label=\"Wrap long lines\" title=\"Wrap long lines\">${use_icon("wrap")}</button>")
     out.push("<button class=\"needs-js\" data-do=\"copy\" aria-label=\"Copy the code\"><svg class=\"copy\" aria-hidden=\"true\"><use href=\"#hd:i-copy\"/></svg><svg class=\"done\" aria-hidden=\"true\"><use href=\"#hd:i-check\"/></svg><span>Copy</span></button>")

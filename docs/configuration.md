@@ -73,6 +73,20 @@ from = "fn main() {"        # on exactly one line of the file
 to = "} // main"            # the same, for the last line
 ```
 
+If you also changed the code, for example to show a plain value where the real code reads its settings, the two may share no text. Name one for each side:
+
+```toml
+[[example]]
+page = "README.md"
+contains = "pump.start(5)"             # in the snippet
+file_contains = "pump.start(settings"  # in the linked lines
+file = "src/main.rs"
+from = "fn main() {"
+to = "} // main"
+```
+
+The page then says "adapted", not "full example".
+
 The build fails when one of these no longer holds.
 
 ## Generated Markdown
