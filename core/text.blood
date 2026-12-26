@@ -30,10 +30,11 @@ priv fn is_symbol(c: u32) -> bool {
         || c >= 0x1F000
 }
 
-/// The anchor GitHub gives a heading, so links written for GitHub keep working.
+/// The anchor GitHub gives a heading, so links written for GitHub keep working. GitHub turns every
+/// space into a dash, also at the ends, so pass the text as it is.
 pub fn slug(heading: str) -> str {
     let out: str = ""
-    for c in std.text.lower(heading.trim()).chars() {
+    for c in std.text.lower(heading).chars() {
         if c == ' ' { out.push("-") }
         else if is_ascii_word(c) || (c >= 0x80 && !is_symbol(c)) { std.text.push_char(mut out, c) }
     }

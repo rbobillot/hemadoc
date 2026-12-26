@@ -89,6 +89,8 @@ const MAX_DESCRIPTION: u64 = 280
 /// a few bytes a heading would make a huge site. The most seen on a real page is 3,820 headings, and 934
 /// code blocks.
 const MAX_MARKED: u64 = 10_000
+/// The longest text of a raw heading that gets an anchor, with the indentation of its lines.
+const MAX_RAW_HEADING: u64 = 1_000
 
 /// Where a part starts in `out` and `text`. Its `html` is filled in once the page is written.
 priv struct Cut {
@@ -324,6 +326,10 @@ priv fn line_at(mut counter: LineCounter, text: str, offset: u64) -> u64 {
     counter.line
 }
 
+/// Stands between two pieces of text that the page shows apart, such as the lines around a `<br>`.
+/// `squeeze` makes a space of it, and `slug` leaves it out, as GitHub does in an anchor.
+const GAP: u8 = 0x1F
+
 /// Runs of whitespace become one space.
 priv fn squeeze(bytes: [u8]) -> str {
     let out = std.bytes.Bytes.with_capacity(bytes.len)
@@ -369,10 +375,10 @@ priv fn close_top(mut w: Writer) {
     let last = w.open.len() - 1
     if w.open[last].heading_from is .Some(from) {
         // Raw headings get GitHub's anchor too. Their text is only known here, at the end.
-        let label = squeeze(w.text.view_of()[from..w.text.len()])
-        // Nobody links to a longer one, and nested headings would each repeat it. Once a heading went
-        // without an anchor, the number GitHub gives to a repeated one is not known.
-        if !label.is_empty() && label.len() <= 200 && w.plain_heading == 0 { put_anchor(mut w, unique_slug(mut w, label)) }
+        let label: str = text_of(w.text.view_of()[from..w.text.len()])
+        // One that shows no text has no name to link to. Nested headings would each repeat a long one.
+        // Once a heading went without an anchor, the number GitHub gives to a repeated one is not known.
+        if label.len() <= MAX_RAW_HEADING && !squeeze(label).is_empty() && w.plain_heading == 0 { put_anchor(mut w, unique_slug(mut w, label)) }
     }
     let fold = w.open[last].fold
     let ends_fold = fold.is_some() && w.open[last].tag == "details"
@@ -580,7 +586,7 @@ priv fn write_batch(mut w: Writer, batch: md.Batch, mut inl: md.Inlines, links: 
                 if intro {
                     w.description = shorten(without_announcement(squeeze(w.text.view_of()[from..w.text.len()])), MAX_DESCRIPTION)
                 }
-                w.text.push_byte(' ')
+                w.text.push_byte(GAP)
             }
             .Rule => w.out.push_str("<hr>\n")
             .Code { info, text } => fence(mut w, text_of(info.slice(batch.text)), text_of(text.slice(batch.text)))
@@ -644,11 +650,12 @@ priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, co
         inline_into(mut w, mut inl, links, content)
         close_tag(mut w, "h$level")
         w.out.push_byte('\n')
-        w.text.push_byte(' ')
+        w.text.push_byte(GAP)
         return
     }
-    let label = plain_text(mut inl, links, w.source, w.page, content)
-    let id = unique_slug(mut w, label)
+    let written = plain_text(mut inl, links, w.source, w.page, content)
+    let id = unique_slug(mut w, written)
+    let label = squeeze(written)
     w.headings.push(hemadoc.content.Heading { level, id: id.clone(), text: label.clone() })
     w.heading_lines.push(w.line)
     // A title from the front matter replaces the heading that opens the page.
@@ -681,7 +688,7 @@ priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, co
     w.out.push_str("<a class=\"hd-anchor\" href=\"#${hemadoc.content.encode_url_path(id)}\" aria-hidden=\"true\" tabindex=\"-1\"></a>")
     close_tag(mut w, tag)
     w.out.push_byte('\n')
-    w.text.push_byte(' ')
+    w.text.push_byte(GAP)
     start_html(mut w)
 }
 
@@ -728,7 +735,7 @@ priv fn unique_slug(mut w: Writer, label: str) -> str {
     id
 }
 
-/// The text a reader sees, without markup or image descriptions.
+/// The text a reader sees, without markup or image descriptions, and with its spaces as written.
 priv fn plain_text(mut inl: md.Inlines, links: Links, source: str, page: str, content: [u8]) -> str {
     let out = std.bytes.Bytes.new()
     let run = std.bytes.Bytes.new()
@@ -745,12 +752,13 @@ priv fn plain_text(mut inl: md.Inlines, links: Links, source: str, page: str, co
             .Autolink { text, .. } => out.push_bytes(text)
             .Image { .. } => images += 1
             .EndImage => images -= 1
-            .Break { .. } => out.push_byte(' ')
+            .Break { .. } => out.push_byte(GAP)
+            .Html { text } => if images == 0 && splits_text(text) { out.push_byte(GAP) }
             _ => ()
         }
     }
     put_labels(mut out, mut run, links, source, page, escaped)
-    squeeze(out.view_of())
+    into_text(move out)
 }
 
 priv fn put_labels(mut out: std.bytes.Bytes, mut run: std.bytes.Bytes, links: Links, source: str, page: str, literal: bool) {
@@ -839,7 +847,7 @@ priv fn cell(mut w: Writer, mut inl: md.Inlines, links: Links, tag: str, align: 
     inl.parse_cell(content) { ev => inline_event(mut w, links, ev) }
     write_run(mut w, links)
     close_tag(mut w, tag)
-    w.text.push_byte(' ')
+    w.text.push_byte(GAP)
 }
 
 // ---- Inlines --------------------------------------------------------------------------------------
@@ -974,7 +982,7 @@ priv fn inline_event(mut w: Writer, links: Links, ev: md.Inline) {
         .Break { kind } => {
             if w.image_depth > 0 { w.alt.push_byte(' '); return }
             w.out.push_str(if kind is .Hard { "<br>\n" } else { "\n" })
-            w.text.push_byte(' ')
+            w.text.push_byte(GAP)
         }
     }
 }

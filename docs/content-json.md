@@ -115,11 +115,10 @@ the parts are these, with only `kind`, `html` and `text` shown:
 ]
 ```
 
-Three cases differ:
+Two cases differ:
 
 - A summary that holds a Markdown heading (`### Title`), a code block or a `<details>` stays in the parts after the `fold`. The `fold` is then the start tag alone, with an empty `text`, as for a `<details>` without a summary. A heading written as `<h3>` in the summary is no such case.
 - A `<details>` is not cut, and stays in the `html` of the part around it, unless every element open around it in `html` is a `<blockquote>`, `<ul>`, `<ol>`, `<li>`, `<div>`, `<dl>`, `<dd>`, `<figure>` or `<details>`. So one in a table, a paragraph or a link is not cut, nor is one after a `<p>` that the author never closed.
-- `text` leaves out a `<br>` without a space in its place, and keeps rarer entities such as `&eacute;` as written. To show the summary exactly, use the `html`.
 
 To wrap sections, start one at each `heading` whose `nested` is false, and end it before the next such heading or at the end of the article. The HTML then stays balanced.
 
