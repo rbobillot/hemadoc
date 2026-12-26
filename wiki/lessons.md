@@ -28,3 +28,4 @@ checked: 7bd4d5f
 - A site test failed only on a busy machine, because the address changes before the new page has loaded. Wait for the page, and never rerun until green.
 - A program can exit before its last output is read. In Node, wait for `close`, not `exit`, before looking at the text: `scripts/test-serve.mjs` failed on macOS because of it.
 - A test that imitates a program at work can be held up itself on a busy machine. Let it measure its own longest pause and repeat the round when that made it meaningless. `a build in progress is not shown` failed that way on macOS.
+- A check that hangs at random may have no fault of its own: count what runs beside it. The browser test opened 50 tabs at once, and a browser on 3 cores went silent for a minute (#125). When a call gets no answer, ask the browser itself something and look at the load before suspecting the page. Start as many parts as there are cores.

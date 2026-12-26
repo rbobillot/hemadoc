@@ -174,3 +174,7 @@ Of 41 headings rendered by GitHub, 14 had the same anchor on a site; now 40 do. 
 ## [2026-12-26] fix | The small leftovers of the menu
 
 A page can stand only once in a section, and the start button of the landing page passes over `unlisted` pages (#95). Cards, menu entries and folder sections are found by key instead of by reading all pages: reading a site of 5,000 pages in 5,000 folders takes 0.18 s instead of 0.50 s, and one with a plain menu 0.16 s instead of 0.23 s (`hemadoc content`, middle of three runs). The browser test now has two groups in one section.
+
+## [2026-12-26] test | The browser test no longer overloads a small machine
+
+A page sometimes stopped answering in the macOS job (#125). The test opened all of its 50 tabs at once: load averages of 100 to 226 on 3 cores, and the browser itself gave no answer. Now one part runs per core. On five macOS runners, with the other gate steps beside it: 34 runs with 89 pauses of 20 s or more and 3 failures before, 70 runs with none after, in about half the time.
