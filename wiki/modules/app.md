@@ -77,6 +77,7 @@ Why it works this way: [decision 11](../decisions/0011-theme-commands.md).
 ## Command line: `app/main.blood`
 
 - `plan_site`, then `write_site`, hold the order that protects the old site. Read [build.md](../build.md#what-holds) before moving a line in it.
+- A build writes `content.json` only when `Plan.content` says so ([decision 22](../decisions/0022-content-on-request.md)); `run_theme` sets `publish` so that a theme command always gets it. `plan_site` keeps the name in its list of paths either way.
 - `write_site` writes `content.json` and the search index one page at a time, because each is as large as all pages together ([numbers](../performance.md#lighter-builds)). `plan_site` names both paths itself, since no list of files has them: `scripts/test-cli` puts a script at the place of the search index.
 - All repository text goes through `printable` before it reaches the terminal: in `main`, `report` and `command_text`. JSON goes through `plain_json` in `core/text.blood`, `graph.json` included, which escapes the same characters instead of removing them.
 - With `--format json` or `github`, `check` keeps stdout for the report alone, so that a program can read it. The summary of `github` goes to stderr. The last line of a build prints only numbers and `--out`.

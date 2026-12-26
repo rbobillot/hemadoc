@@ -39,7 +39,10 @@ first=$(git -C "$repo" rev-parse HEAD)
 # A build with no configuration, from a subdirectory, with the repository name read from origin.
 "$hemadoc" build --root "$repo/docs" --out "$work/site" >"$work/log" 2>&1 || die "$(cat "$work/log")"
 has "$work/log" "1 of 1 snippets link to source"
-has "$work/site/content.json" "https://github.com/owner/name/blob/$first/src/one.rs#L1-L5"
+"$hemadoc" content --root "$repo/docs" >"$work/site.json" 2>"$work/log" || die "$(cat "$work/log")"
+has "$work/site.json" "https://github.com/owner/name/blob/$first/src/one.rs#L1-L5"
+lacks "$work/site.json" "TOP-SECRET"
+[ ! -e "$work/site/content.json" ] || die "a preset published content.json"; ok
 [ -f "$work/site/index.html" ] && [ -f "$work/site/docs/guide.html" ] || die "pages are missing"; ok
 lacks "$work/site/docs/guide.html" "<script>alert"
 lacks "$work/site/docs/guide.html" "javascript:"
@@ -193,7 +196,7 @@ svg='<svg xmlns="http://www.w3.org/2000/svg"/>'
 printf '%s' "$svg" >"$repo/art/i.svg" && printf '<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>' >"$repo/art/run.svg"
 echo "$svg" >"$work/secret.svg" && ln -s "$work/secret.svg" "$repo/art/leak.svg" && ln -s "$work" "$repo/art/away"
 git -C "$repo" add -A && commit icons && printf '%s' "$svg" >"$repo/art/untracked.svg"
-entry() { printf '[[navigation]]\ntitle = "T"\npages = [{ page = "docs/guide.md", %s }]\n' "$1" >"$repo/hemadoc.toml"; }
+entry() { printf '[content]\npublish = true\n[[navigation]]\ntitle = "T"\npages = [{ page = "docs/guide.md", %s }]\n' "$1" >"$repo/hemadoc.toml"; }
 for icon in art/leak.svg art/away/secret.svg art/untracked.svg ../secret.svg art/../art/i.svg /etc/hostname; do
   entry "icon = \"$icon\""
   fails "\`navigation.pages.icon\`: \`$icon\` is not a tracked file" build --root "$repo" --out "$work/menu"
@@ -216,6 +219,27 @@ printf '[theme]\npreset = "none"\n' >"$repo/hemadoc.toml"
 [ -f "$work/bare/content.json" ] && [ ! -e "$work/bare/index.html" ] || die "preset none must write the content only"; ok
 # Jekyll would make pages, with raw HTML, out of the Markdown.
 [ -f "$work/bare/llms.txt" ] && [ -f "$work/bare/docs/guide.md" ] && [ -f "$work/bare/.nojekyll" ] || die "preset none lacks the files for agents"; ok
+# Without a preset the file is the site, so `publish` changes nothing.
+printf '[theme]\npreset = "none"\n[content]\npublish = false\n' >"$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --out "$work/bare-false" >/dev/null 2>&1
+cmp -s "$work/bare/content.json" "$work/bare-false/content.json" || die "publish = false changed preset none"; ok
+# With a preset it is published only when asked, and a rebuild without it removes the old one, as
+# over a site that an older version wrote.
+printf '[content]\npublish = true\n' >"$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --out "$work/asked" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+"$hemadoc" content --root "$repo" >"$work/asked.json" 2>/dev/null
+has "$work/asked/content.json" '"schema":1'
+cmp -s "$work/asked.json" "$work/asked/content.json" || die "the published document differs from the printed one"; ok
+has "$work/asked/content.json" '"options":[]'
+for config in '' '[content]\npublish = false\n'; do
+  cp -R "$work/asked" "$work/older"
+  printf "$config" >"$repo/hemadoc.toml"
+  "$hemadoc" build --root "$repo" --out "$work/older" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+  [ ! -e "$work/older/content.json" ] && [ -f "$work/older/index.html" ] || die "the old content.json survived a rebuild"; ok
+  rm -r -- "$work/older" </dev/null
+done
+printf '[content]\npublish = "yes"\n' >"$repo/hemadoc.toml"
+fails '`content.publish` must be true or false' build --root "$repo" --out "$work/no"
 printf 'title = "Named"\n' >"$repo/hemadoc.toml"
 
 # Output safety.
@@ -441,7 +465,7 @@ printf 'build/\n' >"$repo/.gitignore"
 printf '# Made\n\nText.\n\n[install](docs/install.md)\n' >"$repo/README.md"
 printf '# Install\n\nAS-WRITTEN\n' >"$repo/docs/install.md"
 printf '# Deep\n\nDEEP-WRITTEN\n' >"$repo/docs/deep/more.md"
-printf '[content]\noverlay = { "docs" = "build/docs" }\n' >"$repo/hemadoc.toml"
+printf '[content]\noverlay = { "docs" = "build/docs" }\npublish = true\n' >"$repo/hemadoc.toml"
 save made
 at=$(git -C "$repo" rev-parse HEAD)
 printf '# Install\n\nAS-GENERATED\n\n[more](deep/more.md)\n' >"$repo/build/docs/install.md"
@@ -537,7 +561,7 @@ made=$repo repo=$work/scripts
 mkdir -p "$repo/site" && git -C "$repo" init -q -b main && git -C "$repo" remote add origin https://github.com/owner/name.git
 printf 'SCRIPT-BODY\n' >"$repo/site/chart.js"
 printf '# Own\n\nText. [the script](site/chart.js)\n' >"$repo/README.md"
-wanted() { printf '[theme]\nscripts = ["site/chart.js"]\n%s' "${1:-}" >"$repo/hemadoc.toml"; }
+wanted() { printf '[content]\npublish = true\n[theme]\nscripts = ["site/chart.js"]\n%s' "${1:-}" >"$repo/hemadoc.toml"; }
 wanted && save scripts
 # No file of the site holds the script, no page loads it, and content.json names no path of it.
 unpublished() {
@@ -610,6 +634,7 @@ repo=$made
 # A write that fails leaves no half file under its own name. A limit on the size of a file stands for a full
 # disk: `content.json` is written in pieces, the picture at once.
 repo=$work/large && mkdir "$repo" && git -C "$repo" init -q -b main
+printf '[content]\npublish = true\n' >"$repo/hemadoc.toml"
 { printf '# Large\n\n![A picture](a.png)\n\n'; for i in {1..400}; do printf 'Line %s of a page that is longer than the limit.\n' "$i"; done; } >"$repo/README.md"
 { printf '\x89PNG\r\n\x1a\n'; head -c 400000 /dev/zero; } >"$repo/a.png" && save large
 "$hemadoc" build --root "$repo" --out "$work/whole" >"$work/log" 2>&1
@@ -637,6 +662,7 @@ repo=$made
 
 # A page near the limit of 4 MB must not make a site many times the size of one with ordinary text.
 repo=$work/many && mkdir "$repo" && git -C "$repo" init -q -b main
+printf '[content]\npublish = true\n' >"$repo/hemadoc.toml"
 hostile() {
   { printf '# Many\n\nHi.\n\n'; head -c 3900000 < <(yes "$1"); } >"$repo/README.md" && save "$2"
   "$hemadoc" build --root "$repo" --out "$work/many-site" >"$work/log" 2>&1
@@ -647,6 +673,29 @@ hostile() {
 hostile '##' "empty headings"
 hostile $'```\n```' "empty code blocks"
 repo=$made
+
+# The name `content.json` is hemadoc's in every case: the repository's file of that name is never
+# published, and no page folder can take it, whether the document is written or not.
+repo=$work/reserved && mkdir "$repo" && git -C "$repo" init -q -b main
+printf '# R\n\n[data](content.json)\n' >"$repo/README.md" && printf '{"mine":"REPOSITORY-OWN"}\n' >"$repo/content.json" && save own
+"$hemadoc" build --root "$repo" --repository o/r --out "$work/reserved-site" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+[ ! -e "$work/reserved-site/content.json" ] || die "the repository's content.json was published"; ok
+printf '[content]\npublish = true\n' >"$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --repository o/r --out "$work/reserved-site" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/reserved-site/content.json" '"schema":1'
+! grep -rqF REPOSITORY-OWN "$work/reserved-site" || die "the repository's content.json is in the site"; ok
+git -C "$repo" rm -qf content.json
+for case in 'content.json:would be both a file and a folder' 'Content.JSON:some file systems ignore'; do
+  name=${case%%:*}
+  mkdir "$repo/$name" && printf '# A\n' >"$repo/$name/a.md" && save "$name"
+  for config in '' '[content]\npublish = true\n' '[theme]\npreset = "none"\n'; do
+    # The default `include` does not reach a folder of this name.
+    printf 'include = ["**/*.md"]\n'"$config" >"$repo/hemadoc.toml"
+    fails "${case#*:}" build --root "$repo" --repository o/r --out "$work/no"
+    [ ! -e "$work/no" ] || die "a refused name wrote a site"; ok
+  done
+  git -C "$repo" rm -rqf "$name" && commit "no $name"
+done
 
 fails "not in a readable git repository" build --root "$work/mine" --out "$work/no"
 cd / && rm -r -- "$work" </dev/null

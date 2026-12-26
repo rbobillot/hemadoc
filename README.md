@@ -153,7 +153,7 @@ Zola is measured with the Goyo theme, Hugo with Book, MkDocs with Material: anot
 ## How it works
 
 <p align="center">
-  <img src="docs/assets/how-it-works.svg" alt="Your repository goes into the hemadoc core, which writes content.json. A theme reads it and writes the static site." width="760">
+  <img src="docs/assets/how-it-works.svg" alt="Your repository goes into the hemadoc core, which makes content.json. A theme reads it and writes the static site." width="760">
 </p>
 
 A [theme](docs/themes.md) reads [`content.json`](docs/content-json.md) and nothing else, so you can replace it with yours.

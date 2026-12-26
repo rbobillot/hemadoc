@@ -33,7 +33,7 @@ checked: 7bd4d5f
 
 ## Fewer bytes
 
-Every build writes `content.json`, and it is half of the output. Sizes in MB, gzip in brackets, measured 2026-12-26 by rewriting the files of a built site from the [benchmark](performance.md#the-benchmark). No proposal is built.
+With `preset = "none"` or `publish = true` a build writes `content.json`, and with a preset it is then half of the output. Sizes in MB, gzip in brackets, measured 2026-12-26 by rewriting the files of a built site from the [benchmark](performance.md#the-benchmark). One is built since: a preset publishes no `content.json` unless asked ([decision 22](decisions/0022-content-on-request.md)).
 
 | `content.json` | 1,000 pages | and 5,000 source files | Cost |
 |---|---|---|---|
@@ -47,14 +47,12 @@ Schema 2 is one of the first two, never both. It needs a decision.
 
 | Whole site | 1,000 pages | and 5,000 source files | Cost |
 |---|---|---|---|
-| Today | 95.6 (20.6) | 166.7 (28.0) | |
+| With `content.json` | 95.6 (20.6) | 166.7 (28.0) | |
 | No spans for `tok-variable` and `tok-punctuation`, which no preset colours | 92.8 (20.5) | 138.9 (24.5) | Two documented classes go; a theme or `css` that colours them sees it |
-| A preset publishes no `content.json` unless asked | 47.6 (15.3) | 82.8 (17.0) | See below |
+| Without it, as today | 47.6 (15.3) | 82.8 (17.0) | Built |
 | Both | 46.2 (15.2) | 69.4 (16.7) | |
 
 One span for equal classes with only space between makes the highlighted code of snippets 2.48 to 1.80 and 25.7 to 23.6. It changes the look where a class has an underline or a background.
-
-Nothing here reads `content.json` from a published site: not the scripts of the presets, not `llms.txt`, and the skill uses `hemadoc content`. What needs it is the folder of a build. A theme of the user's own may run after a preset, by hand or with `preview --theme`, and [content-json.md](../docs/content-json.md) promises the file at the root of the site. Whether anybody outside fetches it is unknown.
 
 ## One page that costs much
 

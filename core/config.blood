@@ -26,6 +26,8 @@ pub struct Config {
     pub ignore_languages: Vec<str> = []
     pub unsourced: Vec<Unsourced> = []
     pub overlay: Vec<Overlay> = []
+    /// Whether a build with a preset writes `content.json`: `[content] publish`.
+    pub publish: bool = false
     pub theme: hemadoc.content.Theme = hemadoc.content.Theme {}
     /// What raw HTML keeps beyond the usual attributes: `[html] keep`.
     pub keep: Vec<str> = []
@@ -156,7 +158,8 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
         fail ConfigError { message: "`snippets.ignore_languages` and `[[unsourced]]` do nothing without `snippets.require_source = true`" }
     }
     if root.get("content") is .Some(content) {
-        only_keys(content, "content.", " overlay ")?
+        only_keys(content, "content.", " overlay publish ")?
+        config.publish = flag_at(content, "content.", "publish")?
         if content.get("overlay") is .Some(table) { config.overlay = overlay_of(table)? }
     }
     if root.get("html") is .Some(html) {

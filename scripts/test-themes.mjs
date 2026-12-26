@@ -168,7 +168,7 @@ writeFileSync(join(from, 'docs/a%20b/b.md'), '---\ntitle: Short\n---\n## Not rep
 execFileSync('git', ['init', '-q', from])
 execFileSync('git', ['-C', from, 'add', '-A'])
 execFileSync(resolve(process.argv[2]), ['build', '--root', from, '--out', made, '--repository', 'o/r'], { stdio: 'pipe' })
-const content = JSON.parse(readFileSync(join(made, 'content.json')))
+const content = JSON.parse(execFileSync(resolve(process.argv[2]), ['content', '--root', from, '--repository', 'o/r'], { stdio: 'pipe' }))
 const recipe = (await import(module)).default(content)
 const [first, second] = ['docs/100% done/a', 'docs/a%20b/b'].map(id => content.pages.find(page => page.id === id))
 assert.equal(recipe.replaced(first), 'As written')
