@@ -20,7 +20,7 @@ checked: a938613
 | 7. Report | `report` in `app/main.blood` | Prints the [checks](report.md) to stderr. With `--strict`, a warning stops here |
 | 8. Prepare | `plan_site`, then `write_site`, in `app/main.blood` | Checks theme settings, every output path, every image and the output folder |
 | 9. Empty | `open_output` in `app/output.blood` | Deletes the old site |
-| 10. Write | `Output.write` in `app/output.blood` | `content.json`, the [files for agents](decisions/0010-files-for-agents.md), assets, pages, the theme's own files, then the search index |
+| 10. Write | `Output.write` in `app/output.blood` | `content.json` ([not always](decisions/0022-content-on-request.md)), the [files for agents](decisions/0010-files-for-agents.md), assets, pages, the theme's own files, then the search index |
 
 ## What a link shows
 

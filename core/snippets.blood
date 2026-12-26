@@ -118,10 +118,12 @@ pub fn example_place(example: Example, text: str) -> Place fails { ConfigError }
     let end = if example.to.is_empty() { start } else { only_line(example, lines, example.to, "to")? }
     if end < start { fail stale(example, "`to` comes before `from` in `${example.file}`") }
     if end - start >= MAX_EXAMPLE_LINES { fail stale(example, "`from` and `to` are more than $MAX_EXAMPLE_LINES lines apart") }
-    for i in start..end + 1 {
-        if lines[i].contains(example.contains) { return Place { path: example.file.clone(), start: start + 1, end: end + 1 } }
-    }
-    fail stale(example, "the linked lines of `${example.file}` no longer contain that text")
+    let adapted = !example.file_contains.is_empty()
+    let tie: str = if adapted { example.file_contains.clone() } else { example.contains.clone() }
+    // The text may span lines, as it may in the snippet, and end with one.
+    if std.text.join(["${lines[i]}\n" for i in start..end + 1], "").contains(tie) { return Place { path: example.file.clone(), start: start + 1, end: end + 1 } }
+    let what: str = if adapted { "\"$tie\"" } else { "that text. If the snippet was changed on purpose, name a text of theirs in `file_contains`" }
+    fail stale(example, "the linked lines of `${example.file}` do not contain $what")
 }
 
 priv fn only_line(example: Example, lines: Vec<str>, text: str, key: str) -> u64 fails { ConfigError } {

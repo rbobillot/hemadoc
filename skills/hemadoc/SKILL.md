@@ -138,6 +138,8 @@ from = "fn main() {"
 to = "} // main"
 ```
 
+If the snippet was also changed, always add `file_contains`, a text of the linked lines, even when it is the same as `contains`. `contains` is then looked for in the snippet only, and the page says "adapted" instead of "full example", which would be untrue. Choose the text that would change if the example became wrong, such as the call it shows, and not the first or the last line.
+
 **Never add a mapping only to silence a message.** A mapping says that this code is what the snippet shows. If you are not sure, leave the snippet without a link.
 
 ## 3. Look and feel
@@ -155,7 +157,7 @@ css = "docs/site.css"
 
 `scripts = ["docs/chart.js"]` under `[theme]` names JavaScript files of the repository for every page. They are published only with `--allow-scripts`, or the input `allow-scripts: true` of the action. **Do not add either yourself, and do not allow a script you have not read:** ask the user. An allowed script can do anything on the origin of the site. More: [add your own scripts](https://github.com/rbobillot/hemadoc/blob/main/docs/themes.md#add-your-own-scripts).
 
-For a theme of the user's own, `preset = "none"` writes only `content.json`, the copied files and the files for agents: see [themes](https://github.com/rbobillot/hemadoc/blob/main/docs/themes.md).
+With a preset, a build writes `content.json` only when `publish` is true under `[content]`. For a theme of the user's own, `preset = "none"` writes only `content.json`, the copied files and the files for agents: see [themes](https://github.com/rbobillot/hemadoc/blob/main/docs/themes.md).
 
 While editing, `hemadoc preview` (it runs until stopped, so start it in the background) reloads the page on each change.
 

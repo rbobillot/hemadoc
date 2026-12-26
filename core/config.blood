@@ -21,6 +21,8 @@ pub struct Config {
     pub features: Vec<hemadoc.content.Card> = []
     pub examples: Vec<Example> = []
     pub overlay: Vec<Overlay> = []
+    /// Whether a build with a preset writes `content.json`: `[content] publish`.
+    pub publish: bool = false
     pub theme: hemadoc.content.Theme = hemadoc.content.Theme {}
     /// What raw HTML keeps beyond the usual attributes: `[html] keep`.
     pub keep: Vec<str> = []
@@ -66,18 +68,21 @@ pub struct NavigationEntry {
     pub group: str = ""
 }
 
-/// A reviewed link from a shortened snippet to the fuller code it came from.
+/// A reviewed link from a shortened or adapted snippet to the code it came from.
 pub struct Example {
     /// Markdown file holding the snippet.
     pub page: str
-    /// Text found in exactly one snippet of that page, and also in the linked lines. It ties the
-    /// two together: when either side drops it, the build fails.
+    /// Text found in exactly one snippet of that page, and also in the linked lines unless
+    /// `file_contains` is set. It ties the two together: when either side drops it, the build fails.
     pub contains: str
     pub file: str
     /// Text found on exactly one line of `file`: the first line to link.
     pub from: str
     /// The same for the last line. Empty links one line.
     pub to: str = ""
+    /// For a snippet that was changed, not only shortened: the text the linked lines must hold in
+    /// place of `contains`, which may be the same. Empty for a shortened one.
+    pub file_contains: str = ""
 }
 
 @derive(Eq, Show)
@@ -114,15 +119,18 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
         })
     }
     for table in tables_at(root, "example")? {
-        only_keys(table, "example.", " page contains file from to ")?
+        only_keys(table, "example.", " page contains file from to file_contains ")?
+        // Empty would silently mean that the snippet was only shortened.
+        if table.get("file_contains").is_some() { let _ = required(table, "example.", "file_contains")? }
         config.examples.push(Example {
             page: required(table, "example.", "page")?, contains: required(table, "example.", "contains")?
             file: required(table, "example.", "file")?, from: required(table, "example.", "from")?
-            to: text_at(table, "example.", "to", "")?
+            to: text_at(table, "example.", "to", "")?, file_contains: text_at(table, "example.", "file_contains", "")?
         })
     }
     if root.get("content") is .Some(content) {
-        only_keys(content, "content.", " overlay ")?
+        only_keys(content, "content.", " overlay publish ")?
+        config.publish = flag_at(content, "content.", "publish")?
         if content.get("overlay") is .Some(table) { config.overlay = overlay_of(table)? }
     }
     if root.get("html") is .Some(html) {
@@ -246,6 +254,13 @@ priv fn text_at(table: toml.Value, prefix: str, key: str, fallback: str) -> str 
     let .Some(value) = table.get(key) else { return fallback.clone() }
     let toml.Value.Str { v } = value else { fail ConfigError { message: "`$prefix$key` must be text" } }
     v.clone()
+}
+
+/// A key that is absent is false.
+priv fn flag_at(table: toml.Value, prefix: str, key: str) -> bool fails { ConfigError } {
+    let .Some(value) = table.get(key) else { return false }
+    let toml.Value.Bool { v } = value else { fail ConfigError { message: "`$prefix$key` must be true or false" } }
+    v
 }
 
 priv fn required(table: toml.Value, prefix: str, key: str) -> str fails { ConfigError } {

@@ -37,7 +37,7 @@ checked: a938613
 - **Fence**: a code block as the article finds it, before any link is known.
 - **Snippet**: the same block in `content.json`, with highlighting and a link or a reason.
 - **Placeholder**: the `<hd-snippet>` element that marks a snippet's place in the HTML.
-- **Place**: a file and a range of lines. **Exact**: a place proven by equal lines. **Example**, or mapping: a place named by hand in `[[example]]`.
+- **Place**: a file and a range of lines. **Exact**: a place proven by equal lines. **Example**, or mapping: a place named by hand in `[[example]]`. **Adapted**: an example whose snippet was changed, not only shortened ([decision 21](decisions/0021-adapted-snippets.md)).
 
 **Output**
 

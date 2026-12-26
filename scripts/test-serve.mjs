@@ -57,6 +57,8 @@ const count = (text, part) => text.split(part).length - 1
 
 try {
   const [, address, port] = await until('the address', () => out.match(/(http:\/\/127\.0\.0\.1:(\d+)\/)/))
+  // A build publishes no `content.json` with a preset, and neither does the preview.
+  check('no content.json is served', (await fetch(`${address}content.json`)).status === 404)
   // Raw bytes: `fetch` would clean the path and the Host first.
   const send = (text, to = '127.0.0.1') => new Promise((done, fail) => {
     const chunks = [], socket = connect(Number(port), to, () => socket.write(text))
@@ -215,7 +217,7 @@ try {
   // ---- A script of the repository is served only with `--allow-scripts`
   const before = readFileSync(join(repo, 'hemadoc.toml'), 'utf8')
   write('site/own.js', 'document.title = "own"\n')
-  write('hemadoc.toml', `${before}scripts = ["site/own.js"]\n`)
+  write('hemadoc.toml', `${before}scripts = ["site/own.js"]\n[content]\npublish = true\n`)
   git('add', 'site/own.js')
   for (const allowed of [false, true]) {
     const other = spawn(binary, [...options, '--port', '0', ...(allowed ? ['--allow-scripts'] : [])], { stdio: ['ignore', 'pipe', 'pipe'], env })

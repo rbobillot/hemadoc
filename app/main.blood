@@ -97,6 +97,8 @@ priv struct Loaded {
     priv checkout: Checkout
     priv config: str
     priv overlay: Vec<hemadoc.core.Overlay>
+    /// Write `content.json` even with a preset.
+    priv publish: bool
     /// The scripts the configuration names, published or not.
     priv scripts: Vec<str>
     priv site: hemadoc.content.Site
@@ -181,11 +183,12 @@ pub fn load(request: Request, thorough: bool) -> Loaded needs { std.sys.Env, std
         let repository = hemadoc.content.Repository { url: if name.is_empty() { "" } else { "https://github.com/$name" }, revision }
         let key = std.crypto.SipKey.random()?
         let overlay = config.overlay.clone()
+        let publish = config.publish
         let scripts = config.scripts.clone()
         let (site, agents) = provide { hemadoc.core.Source.Git(checkout) } {
             hemadoc.core.build_docs(config, repository, "hemadoc $VERSION", key, thorough)?
         }
-        Loaded { checkout, config: request.config.clone(), overlay, scripts, site, agents }
+        Loaded { checkout, config: request.config.clone(), overlay, publish, scripts, site, agents }
     } catch {
         CheckoutError { message } => fail Failure { message }
         hemadoc.core.ConfigError { message } => fail Failure { message: "${request.config}: $message" }
@@ -326,6 +329,8 @@ pub fn printable(text: str) -> str {
 priv struct Plan {
     priv theme: Option<hemadoc.theme.Theme>
     priv files: Vec<hemadoc.theme.File>
+    /// Whether the site holds `content.json`. Its name is hemadoc's either way.
+    priv content: bool
 }
 
 /// Everything that can be wrong with a site, found before an old one is touched.
@@ -341,7 +346,9 @@ priv fn plan_site(loaded: Loaded) -> Plan needs { std.sys.Fs } fails { OutputErr
     if theme.is_some() { paths.push(hemadoc.theme.SEARCH_INDEX.clone()) }
     check_paths(paths)?
     for asset in loaded.site.assets { let _ = check_tracked(loaded.checkout.root, asset.source, hemadoc.core.MAX_IMAGE)? }
-    Plan { theme, files }
+    // Without a preset the document is what a theme of one's own draws the site from.
+    let content = loaded.publish || theme.is_none()
+    Plan { theme, files, content }
 }
 
 /// Hand over the files of the site one at a time, because images can be large. `content.json` and the
@@ -374,7 +381,7 @@ priv fn write_site(mut loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fa
     for one in loaded.overlay { sources.push("${one.generated}/") }
     check_sources(loaded.checkout.root, loaded.checkout.repo.common_dir, sources, root)?
     let out = open_output(root)?
-    {
+    if plan.content {
         let fd = out.open("content.json")?
         defer std.sys.close_quiet(move fd)
         hemadoc.content.encode_each<OutputError>(mut loaded.site, { piece => out.append("content.json", fd, piece)? })?

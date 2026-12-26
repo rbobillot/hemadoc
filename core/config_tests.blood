@@ -27,8 +27,10 @@ test "every key is read" {
         contains = "x"
         file = "a.rs"
         from = "fn a"
+        file_contains = "y"
         [content]
         overlay = { "docs" = "build/docs", "packages/a" = "out" }
+        publish = true
         [theme]
         preset = "plain"
         accent = "#123456"
@@ -37,7 +39,8 @@ test "every key is read" {
         """)?
     assert c.title == "T" && c.repository == "o/r.x" && c.include[0] == "docs/**"
     assert c.navigation[0].pages[0].page == "docs/a.md" && c.features[0].href == "docs/a.md"
-    assert c.examples[0].from == "fn a" && c.examples[0].to == ""
+    assert c.examples[0].from == "fn a" && c.examples[0].to == "" && c.examples[0].file_contains == "y"
+    assert c.publish
     assert c.overlay.len() == 2 && c.overlay[0].tracked == "docs" && c.overlay[0].generated == "build/docs"
     assert generated_twin(c.overlay, "docs/a/b.md") == .Some("build/docs/a/b.md")
     assert generated_twin(c.overlay, "packages/a/README.md") == .Some("out/README.md")
@@ -47,9 +50,20 @@ test "every key is read" {
     assert std.text.join(c.scripts, " ") == "docs/a.js b.js" && c.theme.options.len() == 2 && !c.allow_scripts
 }
 
+test "content.json is published only when asked" {
+    assert !parse_config("")?.publish && !parse_config("[content]\noverlay = {}")?.publish
+    let c = parse_config("[content]\npublish = true\n[theme]\npalette = \"green\"")?
+    // Not a theme option: every option reaches `content.json`.
+    assert c.publish && c.theme.options.len() == 1
+    assert !parse_config("[content]\npublish = false")?.publish
+    for wrong in ["\"true\"", "1", "[]", "{}"] { assert config_error("[content]\npublish = $wrong") == "`content.publish` must be true or false" }
+    assert config_error("publish = true").contains("unknown key `publish`")
+}
+
 test "mistakes are named" {
     assert config_error("titel = \"x\"").contains("unknown key `titel`")
     assert config_error("[[example]]\npage = \"a\"").contains("`example.contains` is required")
+    assert config_error("[[example]]\npage = \"a\"\ncontains = \"x\"\nfile = \"a.rs\"\nfrom = \"f\"\nfile_contains = \"\"") == "`example.file_contains` is required"
     assert config_error("title = 3").contains("`title` must be text")
     assert config_error("title = ").contains("line 1")
     for wrong in ["https://github.com/o/r", "o/r\\n::error::x", "o/..", "o"] { assert config_error("repository = \"$wrong\"").contains("owner/name") }
