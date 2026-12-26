@@ -57,6 +57,10 @@ test "an adapted snippet is tied to its lines by a text of their own" {
     // It may span lines.
     adapted.file_contains = "{\n run(config)\n}"
     assert example_place(adapted, "fn main() {\n run(config)\n} // end\n")?.end == 3
+    adapted.file_contains = "} // end\n"
+    assert example_place(adapted, "fn main() {\n run(config)\n} // end")?.end == 3
+    adapted.file_contains = "} // end\nmore"
+    assert mapping_error(adapted, "fn main() {\n run(config)\n} // end\nmore\n").contains("do not contain")
 }
 
 test "a mapping that no longer holds says why" {

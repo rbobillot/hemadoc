@@ -85,7 +85,7 @@ from = "fn main() {"
 to = "} // main"
 ```
 
-The page then says "adapted", not "full example". Add the key to every snippet that differs from its code, even when both sides hold the same text. The check is as good as the text you choose: take the line the example is about, not the first or the last one.
+The page then says "adapted", not "full example". Add the key whenever you changed the code, not only shortened it, even when both sides hold the same text. The check is as good as the text you choose: take the line the example is about, not the first or the last one.
 
 The build fails when one of these no longer holds.
 
