@@ -9,7 +9,7 @@ checked: 49c5781
 
 `scripts/gate` runs every check. CI runs the same script. Setup is in [CONTRIBUTING.md](../CONTRIBUTING.md#set-up).
 
-It has three stages and stops after a red one: `check` alone, then five steps together, then nine that use the binary built in stage two. `check` runs alone because of a [Blood problem](blood-issues.md) with a cold store.
+It has three stages and stops after a red one: `check` alone, then five steps, then ten that use the binary built in stage two. In a stage, as many steps run at once as the machine has cores. `check` runs alone because of a [Blood problem](blood-issues.md) with a cold store.
 
 | Step | Alone | Proves | Does not prove |
 |---|---|---|---|
