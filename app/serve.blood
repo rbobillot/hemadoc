@@ -243,15 +243,20 @@ priv fn listen_and_serve<E>(mut preview: Preview, check: |mut Preview| -> bool f
     let dates = http.DateCache.new()
     let now = dates.now()
     let next = now.ms + CHECK_MS
+    // The time spent in `check`, which the clock of the connections leaves out. The reactor looks at
+    // how old a connection is before it reads from it, so a request that arrived during a build of
+    // more than `IDLE_MS` would be dropped.
+    let busy: u64 = 0
     while true {
         reactor.wait_capped(now.ms, if next > now.ms { next - now.ms } else { 1 })?
         now = dates.now()
+        now.ms = now.ms - busy
         reactor.dispatch_with_sockets(sockets, mut preview, now)?
         if now.ms < next { continue }
-        let started = now.ms
         let soon = check(mut preview)?
-        now = dates.now()
-        next = now.ms + if soon { CHECK_MS } else { pause_after(now.ms - started) }
+        let took = dates.now().ms - busy - now.ms
+        busy = busy + took
+        next = now.ms + if soon { CHECK_MS } else { pause_after(took) }
     }
 }
 

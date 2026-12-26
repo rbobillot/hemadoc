@@ -178,3 +178,7 @@ A page can stand only once in a section, and the start button of the landing pag
 ## [2026-12-26] test | The browser test no longer overloads a small machine
 
 A page sometimes stopped answering in the macOS job (#125). The test opened all of its 79 tabs at once: load averages of 66 to 227 on 3 cores, and the browser itself gave no answer. Now one part runs per core. On five macOS runners, with the other gate steps beside it: 30 of 34 runs had a pause of 20 s or more and 3 failed before, none of 70 after, in about half the time.
+
+## [2026-12-26] fix | A request during a slow build is answered
+
+The preview builds and answers in one thread, and gives a request 2 s to arrive. The `http` package looks at the age of a connection before it reads from it, so after a build of more than 2 s it dropped requests that had arrived meanwhile: reloading a page at that moment showed an error. The clock of the connections now leaves out the time spent in builds. The macOS job found it, once, as `fetch failed` in the theme command test, which now also says why a request failed and what the preview printed.
