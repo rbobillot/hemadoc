@@ -77,7 +77,7 @@ const stop = async () => { run.child.kill('SIGINT'); await run.gone }
 try {
   run = start('--theme', command, '--watch', theme)
   const address = await serving()
-  // A build blocks the preview, which then drops idle connections: ask on a new one each time.
+  // The preview drops idle connections: ask on a new one each time.
   const ask = url => fetch(url, { headers: { connection: 'close' } })
   const get = async path => { const response = await ask(address + path); return { status: response.status, text: await response.text() } }
   const shows = (path, text) => until(`${path} to hold ${text}`, async () => (await get(path)).text.includes(text))
@@ -203,14 +203,19 @@ try {
   run = start('--theme', `f() { if [ -e "${slow}" ]; then touch "${begun}"; sleep 3; fi; }; f`)
   const { port } = new URL(await serving())
   writeFileSync(slow, '')
-  put(repo, 'README.md', '# Demo\n\nSlow text.\n')
-  // Opened before the build starts, as a browser opens connections it may need.
-  const early = connect(Number(port), '127.0.0.1')
-  const answer = new Promise(done => { let text = ''; early.on('data', data => { text += data }); early.on('error', error => { text += error.code }); early.on('close', () => done(text)) })
-  await until('the slow build to start', () => existsSync(begun))
-  early.write(`GET / HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: close\r\n\r\n`)
-  const late = await answer
-  check('a request that arrives during a slow build is answered', late.startsWith('HTTP/1.1 200') && late.includes('Slow text.'), late.slice(0, 200))
+  for (let round = 1; ; round++) {
+    rmSync(begun, { force: true })
+    put(repo, 'README.md', `# Demo\n\nSlow text ${round}.\n`)
+    // Opened before the build starts. A connection that waits 2 s outside a build is dropped, rightly:
+    // on a machine that was held up for so long, the round says nothing.
+    const early = connect(Number(port), '127.0.0.1'), opened = performance.now()
+    const answer = new Promise(done => { let text = ''; early.on('data', data => { text += data }); early.on('error', error => { text += error.code }); early.on('close', () => done(text)) })
+    await until('the slow build to start', () => existsSync(begun))
+    const age = Math.round(performance.now() - opened)
+    early.write(`GET / HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: close\r\n\r\n`)
+    const late = await answer, answered = late.startsWith('HTTP/1.1 200') && late.includes(`Slow text ${round}.`)
+    if (answered || age < 1500 || round === 5) { check('a request that arrives during a slow build is answered', answered, `"${late.slice(0, 200)}", ${age} ms old at the start of the build, round ${round}`); break }
+  }
   await stop()
 
   // ---- A watched folder that is too large is said to be, not cut in silence
