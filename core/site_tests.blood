@@ -516,6 +516,9 @@ test "the landing page never sends readers to an unlisted page" {
     assert site_of(bare, "", [])?.home.start is .Some(start) && start.href == "docs/a.html#install"
     assert site_of(bare, "unlisted = [\"docs/a.md\"]\n", [])?.home.start is .Some(start) && start.href == "docs/b.html"
     assert site_of(bare, "unlisted = [\"**\"]\n", [])?.home.start.is_none()
+    // A section of the landing page is on that page, listed or not.
+    let readme: Vec<(str, str)> = [("README.md", "# T\n\nHi.\n\n## Install\n"), ("docs/b.md", "# B")]
+    assert site_of(readme, "unlisted = [\"README.md\"]\n", [])?.home.start is .Some(start) && start.href == "#install"
 }
 
 test "the start button leads away from the landing page" {
@@ -523,6 +526,8 @@ test "the start button leads away from the landing page" {
     let start = site_of(SHELF, "${menu}[\"README.md\", \"docs/b.md\"]\n", [])?.home.start
     assert start is .Some(link) && link.href == "docs/b.html"
     assert site_of(SHELF, "${menu}[\"README.md\"]\n", [])?.home.start.is_none()
+    let second = site_of(SHELF, "${menu}[\"README.md\"]\n${menu}[\"docs/b.md\"]\n", [])?.home.start
+    assert second is .Some(link) && link.href == "docs/b.html"
 }
 
 test "the landing page draws six cards at most" {
