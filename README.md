@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>Your READMEs and <code>docs/</code> become a docs site. Nothing to configure, 1,000 pages in 0.6 seconds.</b><br>
-  For any language. Written in <a href="https://github.com/anomalyco/blood">Blood</a>.
+  For any language. Written in <a href="https://github.com/anomalyco/blood">Blood</a>. Still young: expect changes between versions.
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@ Add a docs site to this repository with hemadoc. Read this first:
 https://raw.githubusercontent.com/rbobillot/hemadoc/main/skills/hemadoc/SKILL.md
 ```
 
-**Or one command**, to see your docs at <http://127.0.0.1:4000/>, reloading while you write:
+**Or one command**, here for Linux on x86-64, to see your docs at <http://127.0.0.1:4000/>, reloading while you write:
 
 ```sh
 curl -fsSL \
@@ -34,11 +34,12 @@ curl -fsSL \
   tar -xz hemadoc && ./hemadoc preview
 ```
 
-**Or one step in CI**, that writes the site to `_site`. [Here is the whole workflow for GitHub Pages](docs/deploy.md#github-pages).
+**Or two steps in CI**, that write the site to `_site`. [Here is the whole workflow for GitHub Pages](docs/deploy.md#github-pages).
 
 <!-- x-release-please-start-version -->
 
 ```yaml
+- uses: actions/checkout@v7
 - uses: rbobillot/hemadoc@v0.9.1
 ```
 
@@ -46,12 +47,14 @@ curl -fsSL \
 
 ### Download the program
 
-It is one file of 4 MB that needs only `git`. In the command above, `linux-amd64` can also be `linux-arm64` or `macos-arm64`.
+It is one file of 4 MB that needs only `git`, and the command above leaves it in your folder: move it to one in your `PATH`. For another system, replace `linux-amd64` with `linux-arm64` or `macos-arm64`.
+
+`./hemadoc build` writes the site to `_site`. `./hemadoc check` only looks for mistakes.
 
 <details>
 <summary>Systems, checksum, Docker, from source</summary>
 
-Linux needs glibc 2.34 or newer. macOS needs version 15 or newer, on Apple silicon. The other pages write `hemadoc` for this program: move it to a folder in your `PATH`.
+Linux needs glibc 2.34 or newer. macOS needs version 15 or newer, on Apple silicon. The other pages write `hemadoc` for this program.
 
 With its checksum:
 
@@ -88,12 +91,12 @@ dist/hemadoc build --root ../my-project --out site
 <td width="50%" valign="top">
 <img src="docs/assets/snippet.png" alt="A code block whose header links to lines 2 to 25 of pages.yml" width="100%"><br>
 <b>Snippets that point at real code</b><br>
-Quote three lines of a file, and the block links to those lines at the exact commit. No match, or several? No link, and the report says why. <a href="docs/configuration.md#source-links">It never guesses</a>.
+Quote three lines of a file, and the block links to those lines on GitHub, at the exact commit. No match, or several? No link, and the report says why. <a href="docs/configuration.md#source-links">It never guesses</a>.
 </td>
 <td width="50%" valign="top">
 <img src="docs/assets/check.svg" alt="hemadoc check reports a missing heading, a missing file, an untracked path, and a page older than its code" width="100%"><br>
 <b>Stale docs get caught</b><br>
-<a href="docs/check.md"><code>hemadoc check</code></a> finds dead links and headings, paths that are gone, and pages older than the code they link to. On your machine or in CI.
+<a href="docs/check.md"><code>hemadoc check</code></a> finds links to files and headings that are gone, and pages older than the code they link to. On your machine or in CI.
 </td>
 </tr>
 <tr>
@@ -120,7 +123,7 @@ Each site has <code>llms.txt</code>, the Markdown of each page, and a graph of w
 - [One versioned file, `content.json`](docs/content-json.md), holds all a theme needs.
 - [GitHub Action, Docker image and Pages recipe](docs/deploy.md).
 
-It arranges what people wrote and generates no prose. Not there yet: API reference, versioned docs. hemadoc is young, so expect changes between versions.
+It arranges what people wrote and generates no prose. Not there yet: API reference, versioned docs.
 
 </details>
 
@@ -133,19 +136,19 @@ It arranges what people wrote and generates no prose. Not there yet: API referen
 | | hemadoc | mdBook | Zola | MkDocs | Hugo | Starlight | VitePress | Docusaurus |
 |---|---|---|---|---|---|---|---|---|
 | Takes a repository as it is | ✅ | – | – | – | – | – | – | – |
-| Snippets linked to their exact source lines | ✅ | – | – | – | – | – | – | – |
+| Finds the source lines of a snippet, and links them | ✅ | – | – | – | – | – | – | partly |
 | Finds pages older than their code | ✅ | – | – | – | – | – | – | – |
-| `llms.txt` and Markdown for agents | ✅ | – | – | plugin | partly | plugin | plugin | plugin |
-| Dead links and headings | ✅ | plugin | ✅ | ✅ | partly | plugin | partly | ✅ |
+| `llms.txt` and Markdown for agents | ✅ | plugin | – | plugin | partly | plugin | plugin | plugin |
+| Dead links inside the docs | ✅ | plugin | ✅ | ✅ | partly | plugin | partly | ✅ |
 | Search without a service | ✅ | ✅ | option | ✅ | ✅ | ✅ | option | plugin |
 | Memory for 1,000 pages | **75 MiB** | 1198 | 354 | 86 | 503 | 1756 | 2538 | 3082 |
 | Weight of one page | **18 kB** | 364 | 1200 | 227 | 36 | 81 | 282 | 361 |
 | Installed | **4 MB** | 13 | 96 | 137 | 173 | 389 | 268 | 466 |
 | Site in several languages | – | plugin | option | plugin | option | option | option | option |
-| Versioned docs | – | – | – | plugin | option | plugin | – | ✅ |
-| Plugins, or parts to reuse | – | ✅ | – | ✅ | partly | ✅ | ✅ | ✅ |
+| Versioned docs | – | – | – | plugin | option | plugin | plugin | ✅ |
+| Plugins, or parts to reuse | – | ✅ | partly | ✅ | partly | ✅ | ✅ | ✅ |
 
-Pick another tool if you need the last three rows. Zola is faster at 1,000 pages without search and coloured code, and hemadoc does not always write the smallest site. [Every result, how it was measured, and where hemadoc does worse](docs/performance.md) · [What the table compares](docs/performance.md#what-each-tool-does)
+Zola is measured with the Goyo theme, Hugo with Book, MkDocs with Material: another theme gives other numbers. Pick another tool if you need the last three rows. Zola is faster at 1,000 pages without search and coloured code, and hemadoc does not always write the smallest site. [Every result, how it was measured, and where hemadoc does worse](docs/performance.md) · [What the table compares](docs/performance.md#what-each-tool-does)
 
 ## How it works
 
