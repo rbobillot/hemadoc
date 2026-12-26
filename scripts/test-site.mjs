@@ -190,7 +190,7 @@ const host = `http://127.0.0.1:${server.address().port}/`, base = `${host}grove-
 const browser = await launch()
 
 // The parts share nothing but the server and the browser, so they run at the same time, one for each
-// core. Each tab is a process: all 50 at once made a browser on 3 cores silent for a minute (#125).
+// core. Each tab is a process: all 79 at once made a browser on 3 cores silent for a minute (#125).
 const parts = [], waiting = []
 let places = browser.serial ? 1 : availableParallelism()
 const part = run => parts.push((async () => {

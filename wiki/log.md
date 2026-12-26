@@ -177,4 +177,4 @@ A page can stand only once in a section, and the start button of the landing pag
 
 ## [2026-12-26] test | The browser test no longer overloads a small machine
 
-A page sometimes stopped answering in the macOS job (#125). The test opened all of its 50 tabs at once: load averages of 100 to 226 on 3 cores, and the browser itself gave no answer. Now one part runs per core. On five macOS runners, with the other gate steps beside it: 34 runs with 89 pauses of 20 s or more and 3 failures before, 70 runs with none after, in about half the time.
+A page sometimes stopped answering in the macOS job (#125). The test opened all of its 79 tabs at once: load averages of 66 to 227 on 3 cores, and the browser itself gave no answer. Now one part runs per core. On five macOS runners, with the other gate steps beside it: 30 of 34 runs had a pause of 20 s or more and 3 failed before, none of 70 after, in about half the time.
