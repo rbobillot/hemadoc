@@ -311,6 +311,11 @@ for (const id of ids) {
     }
     entry.sizes[name] = size
     save()
+    // The rule of the comparison: search and coloured code, unless the set-up says otherwise.
+    if (size.features && (size.features.found === false || size.features.colours < 2 !== !!tool.uncoloured)) {
+      console.error(`${id}: search or colours are not what its set-up says: ${JSON.stringify(size.features)}`)
+      process.exitCode = 1
+    }
     // To look at what was built. A copy, as the folder may be on another disk.
     if (flags.keep && built) {
       const kept = join(resolve(flags.keep), `${id}-${name}`)

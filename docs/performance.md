@@ -1,6 +1,6 @@
 # Performance
 
-The same Markdown pages built by hemadoc 0.9.1 and by seven other documentation tools: build time, peak memory, size of the site and weight of a page. The rule of the comparison: every tool gives a reader search and coloured code, where it can do so by itself. Zola, VitePress, MkDocs Material and Docusaurus need one or both turned on. Docusaurus has no search built in, which favours it. Under that rule, no other tool was faster than hemadoc at any size, also with the same sidebar. [Without it](#what-the-rule-costs), Zola was faster at 1,000 pages. hemadoc did not always use the least memory or write the smallest site, and it does not do all that the others do.
+The same Markdown pages built by hemadoc 0.9.1 and by seven other documentation tools: build time, peak memory, size of the site and weight of a page. The rule of the comparison: every tool gives a reader search and coloured code, where it can do so by itself. Zola, VitePress, MkDocs Material and Docusaurus need one or both turned on. Docusaurus has no search built in, which favours it. Under that rule, no other tool was faster than hemadoc at any size, also with the same sidebar. [Without it](#what-the-rule-costs), Zola was faster at 1,000 pages, and with the same sidebar at 5,000 too. hemadoc did not always use the least memory or write the smallest site, and it does not do all that the others do.
 
 Measured on 2026-12-26 on one machine, an AMD Ryzen 5 6600H with Linux and Docker 29.10.1. Each tool had four cores, 6 GB of memory and no network.
 
@@ -106,7 +106,7 @@ The same tools with their search and colours off, as they come.
 
 ## Where hemadoc does worse
 
-- **Zola as it comes is faster.** Without search and colours, Zola with Goyo built 1,000 pages in 0.48 s where hemadoc took 0.60, with 74 MiB against 75. At 5,000 pages it was slower, 12 s against 3.5, but faster than hemadoc patched to list every page as Zola does, 13 s. It held less: 280 MiB against 372. hemadoc was not measured without them.
+- **Zola as it comes is faster.** Without search and colours, Zola with Goyo built 1,000 pages in 0.48 s where hemadoc took 0.60. Zola lists every page in its sidebar: patched to do the same, hemadoc took 0.97 s, twice as long, and Zola with colours and without search took 0.70. At 5,000 pages Zola took 12 s against hemadoc's 3.5, or 13 with every page listed. It also held less: 74 MiB against 75, and 280 against 372. hemadoc was not measured without search and colours.
 - **Memory on the largest site.** With search and coloured code, MkDocs Material held 315 MiB at 5,000 pages with its full sidebar, and 314 with the short one, where hemadoc held 372. It took 140 and 22 times as long. At 1,000 pages, with both on, hemadoc held the least: 75 MiB, next MkDocs Material with 86.
 - **Size of the site.** At 1,000 pages Docusaurus wrote 71 MB and MkDocs Material with the short sidebar 63 MB, where hemadoc wrote 96 MB. With every page in the sidebar, hemadoc wrote 175 MB, more than Hugo with Book (119 MB) and mdBook (98 MB). At 5,000 pages mdBook (494 MB) and MkDocs Material with the short sidebar (484 MB) wrote less than hemadoc's 508 MB, and with every page listed hemadoc wrote 2.6 GB, more than Hugo with Book (2.2 GB). hemadoc writes [`content.json`](content-json.md) and a Markdown copy of every page beside the HTML.
 - **A small first page.** On the 10 page site, Hugo's page was lighter by 1 kB, without what it then fetched in the background.
@@ -129,7 +129,7 @@ The same tools with their search and colours off, as they come.
 | Peak memory | The most memory that all processes of the build held at once: `anon` and `shmem` of the container's cgroup, read every 2 ms. The page cache is left out, because it would charge a build for the files it writes. Two other readings, the sum of resident memory over the processes and `ru_maxrss`, agree within 20% at 1,000 pages. Only for the smallest numbers do the programs themselves, mapped from disk, make a difference: 1 MiB for hemadoc on 10 pages is 6 MiB of resident memory. |
 | Output | All files of the finished site. |
 | One page | A page in the middle of the site in a headless Chromium, and everything it loads until it is quiet. |
-| Search and colours | Checked in the same browser on the 10 page site: a code block shows more than one colour, and typing a word that only one page has brings up a link to that page. |
+| Search and colours | Checked in the same browser on the 10 page site: a code block shows more than one colour (except in mdBook, see [the tools](#the-tools)), and typing a word that only one page has brings up a link to that page. |
 
 The raw results, with every run, are in [`wiki/data/compare.json`](../wiki/data/compare.json).
 
@@ -143,10 +143,10 @@ Not compared: how the pages look and read, how good search is, rebuild time whil
 | [mdBook](https://rust-lang.github.io/mdBook/) | 0.5.4 | 13 MB | on by default | on by default; nothing to colour in these shell commands | A `SUMMARY.md` that lists every page; the README moved into `src/` |
 | [Zola](https://www.getzola.org/) with [Goyo](https://github.com/hahwul/goyo) | 0.23.6, theme at `53b3218` | 96 MB | turned on by us | turned on by us | Titles in front matter; links in Zola's `@/` form; an index file per folder; search and code colours turned on. The theme loads a 1.1 MB font |
 | [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) | 1.6.1 and 9.8.3 | 137 MB | on by default | turned on by us | The README is `docs/index.md`; code colours turned on. A page loads the whole search index. Its build log says Material reaches end of life on May 5, 2027, and names Zensical as successor |
-| [Hugo](https://gohugo.io/) with [Book](https://github.com/alex-shpak/hugo-book) | 0.173.1 and 0.16.0, its starter at `fe24b54` | 173 MB | on by default | on by default | Titles in front matter; an index file per folder; the content committed to git, which the starter reads; base URL `/`. The starter turns on a service worker that fetches the whole site in the background |
+| [Hugo](https://gohugo.io/) with [Book](https://github.com/alex-shpak/hugo-book) | 0.173.1 and 0.16.0, its starter at `fe24b54` | 173 MB | on by default | on by default | Titles in front matter; an index file per folder; the content committed to git, which the starter reads; base URL `/`. The starter turns on a service worker that is meant to fetch the whole site in the background |
 | [VitePress](https://vitepress.dev/) | 1.6.4 | 268 MB | turned on by us | on by default | A written sidebar, one closed group per folder, because VitePress makes none; the README is `index.md` |
 | [Starlight](https://starlight.astro.build/) | 0.43.4, Astro 7.5.3 | 389 MB | on by default | on by default | Titles in front matter; links to `.md` files rewritten; the sample pages and their sidebar removed |
-| [Docusaurus](https://docusaurus.io/) | 3.10.2 | 466 MB | not available | turned on by us | Colours for shell code turned on; HTML comments written as MDX comments; the README is the starter's intro page; sample docs and blog removed |
+| [Docusaurus](https://docusaurus.io/) | 3.10.2 | 466 MB | none built in, its docs point to Algolia | turned on by us | Colours for shell code turned on; HTML comments written as MDX comments; the README is the starter's intro page; sample docs and blog removed |
 
 "Installed" is what the tool adds to a plain Debian image, with its runtime (Node or Python). Node is 26.15.1. The versions of the tools are pinned, and the base images by digest. The packages that npm and pip bring with a tool are not.
 
@@ -155,7 +155,7 @@ Not compared: how the pages look and read, how good search is, rebuild time whil
 On Linux, with Docker, Node 22.18 or newer, git and Chromium:
 
 ```sh
-scripts/compare.mjs --results results.json      # everything: about an hour and a half
+scripts/compare.mjs --results results.json      # everything: about two hours
 scripts/compare.mjs --only hemadoc,mdbook --sizes pages-1000 --results results.json
 scripts/compare.mjs --table --results results.json
 ```

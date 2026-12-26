@@ -115,6 +115,8 @@ export const TOOLS = {
     search: 'built in, on by default',
     searchIndex: /searchindex/,
     finds: ['#mdbook-search-toggle', '#mdbook-searchbar'],
+    // Its highlighter finds nothing to colour in the commands of these pages.
+    uncoloured: true,
     changes: 'a written `SUMMARY.md` that lists every page, with one empty chapter per folder; the README is `src/README.md`',
     adapt: (repo, into) => {
       const list = pages(repo)
@@ -203,9 +205,9 @@ TOOLS['vitepress-section'] = limited('vitepress', 'one sidebar per folder', (rep
 // turned them on because the tool does not by itself.
 const NO_SEARCH = '"search":{"provider":"local"},'
 const ZOLA_SEARCH = 'build_search_index = true\n', ZOLA_COLOURS = '[markdown.highlighting]\ntheme = "github-dark"\n\n'
-TOOLS['mkdocs-plain'] = variant('mkdocs', 'MkDocs Material, no colours (its default)', 'the README is `docs/index.md`', without('mkdocs.yml', MKDOCS_COLOURS), { search: 'built in, on by default' })
-TOOLS['docusaurus-plain'] = variant('docusaurus', 'Docusaurus, no colours for shell (its default)', 'as for Docusaurus, without the colours', () => {}, { prepare: undefined })
-TOOLS['zola-plain'] = variant('zola', 'Zola with Goyo, no search or colours (its default)', 'as for Zola with Goyo, without search and colours', without('config.toml', ZOLA_SEARCH, ZOLA_COLOURS), { search: 'off', searchIndex: undefined })
-TOOLS['zola-nosearch'] = variant('zola', 'Zola with Goyo, no search', 'as for Zola with Goyo, without search', without('config.toml', ZOLA_SEARCH), { search: 'off', searchIndex: undefined })
-TOOLS['vitepress-nosearch'] = variant('vitepress', 'VitePress, no search (its default)', 'as for VitePress, without search', without('.vitepress/config.mjs', NO_SEARCH), { search: 'off', searchIndex: undefined })
-TOOLS['vitepress-section-nosearch'] = variant('vitepress-section', 'VitePress, no search, section sidebar', 'one sidebar per folder, without search', without('.vitepress/config.mjs', NO_SEARCH), { of: 'vitepress', section: true, search: 'off', searchIndex: undefined })
+TOOLS['mkdocs-plain'] = variant('mkdocs', 'MkDocs Material, no colours (its default)', 'the README is `docs/index.md`', without('mkdocs.yml', MKDOCS_COLOURS), { search: 'built in, on by default', uncoloured: true })
+TOOLS['docusaurus-plain'] = variant('docusaurus', 'Docusaurus, no colours for shell (its default)', 'as for Docusaurus, without the colours', () => {}, { prepare: undefined, uncoloured: true })
+TOOLS['zola-plain'] = variant('zola', 'Zola with Goyo, no search or colours (its default)', 'as for Zola with Goyo, without search and colours', without('config.toml', ZOLA_SEARCH, ZOLA_COLOURS), { search: 'off', searchIndex: undefined, finds: undefined, uncoloured: true })
+TOOLS['zola-nosearch'] = variant('zola', 'Zola with Goyo, no search', 'as for Zola with Goyo, without search', without('config.toml', ZOLA_SEARCH), { search: 'off', searchIndex: undefined, finds: undefined })
+TOOLS['vitepress-nosearch'] = variant('vitepress', 'VitePress, no search (its default)', 'as for VitePress, without search', without('.vitepress/config.mjs', NO_SEARCH), { search: 'off', searchIndex: undefined, finds: undefined })
+TOOLS['vitepress-section-nosearch'] = variant('vitepress-section', 'VitePress, no search, section sidebar', 'one sidebar per folder, without search', without('.vitepress/config.mjs', NO_SEARCH), { of: 'vitepress', section: true, search: 'off', searchIndex: undefined, finds: undefined })
