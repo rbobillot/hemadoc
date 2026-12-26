@@ -82,8 +82,12 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
         })
     }
 
-    let navigation = navigation_of(config, chosen, pages, mut checks)?
-    let home = home_of(config, pages, navigation, chosen)?
+    // Once per page: entries and patterns are both as many as the configuration likes.
+    let unlisted: Vec<bool> = [matches_any(config.unlisted, page.source) for page in pages]
+    let places: std.SecureMap<str, u64> = std.SecureMap.with_key(key)
+    for i in 0..pages.len() { places.insert(pages[i].source.clone(), i) }
+    let navigation = navigation_of(config, pages, unlisted, places, key, mut checks)?
+    let home = home_of(config, pages, unlisted, places, navigation, key)?
     add_theme_files(config.theme, links, mut images)?
     add_icons(config.navigation, links, mut images)?
     let scripts = add_scripts(config, links, mut images, mut checks)?
@@ -582,24 +586,24 @@ priv fn find_example(example: Example, chosen: Vec<Chosen>, articles: Vec<Articl
 
 // ---- Navigation -----------------------------------------------------------------------------------
 
+/// `places` finds a page by its source.
 priv fn navigation_of(
-    config: Config, chosen: Vec<Chosen>, pages: Vec<hemadoc.content.Page>, mut checks: Vec<hemadoc.content.Check>,
+    config: Config, pages: Vec<hemadoc.content.Page>, unlisted: Vec<bool>, places: std.SecureMap<str, u64>, key: std.crypto.SipKey, mut checks: Vec<hemadoc.content.Check>,
 ) -> Vec<hemadoc.content.Group> fails { ConfigError } {
-    // Once per page: entries and patterns are both as many as the configuration likes.
-    let unlisted: Vec<bool> = [matches_any(config.unlisted, page.source) for page in pages]
-    if config.navigation.is_empty() { return default_navigation(pages, unlisted) }
-    let places: std.OrderedMap<str, u64> = std.OrderedMap.new()
-    for i in 0..chosen.len() { places.insert(chosen[i].source.clone(), i) }
+    if config.navigation.is_empty() { return default_navigation(pages, unlisted, key) }
     let out: Vec<hemadoc.content.Group> = []
-    let used: Vec<bool> = [page.id == "index" for page in pages]
-    for rule in config.navigation {
+    // The number of the last section that lists the page, counted from 1.
+    let section: Vec<u64> = [0 for _ in pages]
+    for n in 0..config.navigation.len() {
+        let rule = config.navigation[n]
         let items: Vec<hemadoc.content.Item> = []
         for entry in rule.pages {
             let path: str = entry.page.clone()
-            let i = places.get(path) ?? chosen.len()
-            if i == chosen.len() { fail ConfigError { message: "navigation \"${rule.title}\": `$path` is not a page of the site" } }
+            let i = places.get_cloned_str(path) ?? pages.len()
+            if i == pages.len() { fail ConfigError { message: "navigation \"${rule.title}\": `$path` is not a page of the site" } }
             if unlisted[i] { fail ConfigError { message: "navigation \"${rule.title}\": `$path` is also matched by `unlisted`" } }
-            used[i] = true
+            if section[i] == n + 1 { fail ConfigError { message: "navigation \"${rule.title}\": `$path` is listed twice in this section" } }
+            section[i] = n + 1
             items.push(hemadoc.content.Item {
                 title: if entry.label.is_empty() { pages[i].title.clone() } else { entry.label.clone() }, page: pages[i].id.clone()
                 icon: if entry.icon.is_empty() { "" } else { asset_path(entry.icon) }, group: entry.group.clone()
@@ -608,21 +612,16 @@ priv fn navigation_of(
         if !items.is_empty() { out.push(hemadoc.content.Group { title: rule.title.clone(), items }) }
     }
     for i in 0..pages.len() {
-        if !used[i] && !unlisted[i] { checks.push(hemadoc.content.Check { severity: .Warning, code: "page-unlisted", page: pages[i].id.clone(), message: "`${pages[i].source}` is in no `[[navigation]]` section" }) }
+        if section[i] == 0 && !unlisted[i] && pages[i].id != "index" { checks.push(hemadoc.content.Check { severity: .Warning, code: "page-unlisted", page: pages[i].id.clone(), message: "`${pages[i].source}` is in no `[[navigation]]` section" }) }
     }
     out
 }
 
-priv fn position(chosen: Vec<Chosen>, source: str) -> u64 {
-    for i in 0..chosen.len() { if chosen[i].source == source { return i } }
-    chosen.len()
-}
-
 /// Sidebar sections read from the layout: `docs/` files, then each `docs/` folder, examples,
 /// packages and project files. The home page is reached through the site title.
-priv fn default_navigation(pages: Vec<hemadoc.content.Page>, unlisted: Vec<bool>) -> Vec<hemadoc.content.Group> {
-    // A sort key puts the sections in order; the key's tail is the folder that names a section.
-    let keys: Vec<str> = []
+priv fn default_navigation(pages: Vec<hemadoc.content.Page>, unlisted: Vec<bool>, key: std.crypto.SipKey) -> Vec<hemadoc.content.Group> {
+    // The place in `groups` of the section with this rank and folder.
+    let slots: std.SecureMap<str, u64> = std.SecureMap.with_key(key)
     let groups: Vec<hemadoc.content.Group> = []
     for wanted in 0..5 {
         for i in 0..pages.len() {
@@ -637,10 +636,9 @@ priv fn default_navigation(pages: Vec<hemadoc.content.Page>, unlisted: Vec<bool>
                 else { 4 }
             if rank != wanted { continue }
             let folder: str = if rank == 1 { "${parts[0]}/${parts[1]}" } else { "" }
-            let slot: u64 = 0
-            while slot < keys.len() && keys[slot] != "$rank$folder" { slot += 1 }
-            if slot == keys.len() {
-                keys.push("$rank$folder")
+            let slot = slots.get_cloned("$rank$folder") ?? groups.len()
+            if slot == groups.len() {
+                slots.insert("$rank$folder", slot)
                 let title: str = match rank { 0 => "Guides", 1 => title_from_name(parts[1]), 2 => "Examples", 3 => "Packages", _ => "Project" }
                 groups.push(hemadoc.content.Group { title, items: [] })
             }
@@ -657,32 +655,36 @@ priv fn default_navigation(pages: Vec<hemadoc.content.Page>, unlisted: Vec<bool>
     groups
 }
 
-priv fn home_of(config: Config, pages: Vec<hemadoc.content.Page>, navigation: Vec<hemadoc.content.Group>, chosen: Vec<Chosen>) -> hemadoc.content.Home fails { ConfigError } {
+priv fn home_of(
+    config: Config, pages: Vec<hemadoc.content.Page>, unlisted: Vec<bool>, places: std.SecureMap<str, u64>, navigation: Vec<hemadoc.content.Group>, key: std.crypto.SipKey,
+) -> hemadoc.content.Home fails { ConfigError } {
     let home: str = pages[0].id.clone()
     for page in pages { if page.id == "index" { home = page.id.clone() } }
     let cards: Vec<hemadoc.content.Card> = []
     for feature in config.features {
         let href: str = feature.href.clone()
         if !href.is_empty() && !href.starts_with("https://") {
-            let i = position(chosen, href)
-            if i == chosen.len() { fail ConfigError { message: "feature \"${feature.title}\": `$href` is not a page of the site" } }
-            href = hemadoc.content.relative_url("index.html", chosen[i].output)
+            let i = places.get_cloned_str(href) ?? pages.len()
+            if i == pages.len() { fail ConfigError { message: "feature \"${feature.title}\": `$href` is not a page of the site" } }
+            href = hemadoc.content.relative_url("index.html", pages[i].path)
         }
         cards.push(hemadoc.content.Card { title: feature.title.clone(), text: feature.text.clone(), href })
     }
     if config.features.is_empty() {
+        let by_id: std.SecureMap<str, u64> = std.SecureMap.with_key(key)
+        for i in 0..pages.len() { by_id.insert(pages[i].id.clone(), i) }
         for group in navigation {
             for item in group.items {
-                for page in pages {
-                    if page.id != item.page || page.description.is_empty() || cards.len() >= MAX_CARDS { continue }
-                    cards.push(hemadoc.content.Card { title: page.title.clone(), text: page.description.clone(), href: hemadoc.content.relative_url("index.html", page.path) })
-                }
+                if cards.len() >= MAX_CARDS { break }
+                let page = pages[by_id.get_cloned_str(item.page) ?? 0]
+                if page.description.is_empty() { continue }
+                cards.push(hemadoc.content.Card { title: page.title.clone(), text: page.description.clone(), href: hemadoc.content.relative_url("index.html", page.path) })
             }
         }
     }
     // One automatic card says nothing the button above it doesn't.
     if config.features.is_empty() && cards.len() < 2 { cards.clear() }
-    hemadoc.content.Home { start: start_link(pages, navigation, home), page: home, cards }
+    hemadoc.content.Home { start: start_link(pages, unlisted, navigation, home), page: home, cards }
 }
 
 priv fn is_start(slug: str) -> bool {
@@ -693,16 +695,20 @@ priv fn is_start(slug: str) -> bool {
 }
 
 /// Where "start" leads: a page or a README section that authors usually name that way, else the
-/// first page. The label is the author's own title.
-priv fn start_link(pages: Vec<hemadoc.content.Page>, navigation: Vec<hemadoc.content.Group>, home: str) -> Option<hemadoc.content.Link> {
-    for page in pages {
+/// first page of the menu, but never a page the author left out of it. The label is the author's own title.
+priv fn start_link(pages: Vec<hemadoc.content.Page>, unlisted: Vec<bool>, navigation: Vec<hemadoc.content.Group>, home: str) -> Option<hemadoc.content.Link> {
+    for i in 0..pages.len() {
+        if unlisted[i] { continue }
+        let page = pages[i]
         let folder = base_of(dir_of(page.path))
         if is_start(base_of(page.id)) || (base_of(page.id) == "index" && is_start(folder)) {
             return .Some(hemadoc.content.Link { label: page.title.clone(), href: hemadoc.content.relative_url("index.html", page.path) })
         }
     }
-    for page in pages {
-        if page.id != home { continue }
+    for i in 0..pages.len() {
+        let page = pages[i]
+        // A section of the landing page itself is fine: the reader is there already.
+        if page.id != home || (unlisted[i] && page.path != "index.html") { continue }
         for heading in page.headings {
             if !is_start(heading.id) { continue }
             // Without a README the landing page is not the page that holds the section.
@@ -710,10 +716,13 @@ priv fn start_link(pages: Vec<hemadoc.content.Page>, navigation: Vec<hemadoc.con
             return .Some(hemadoc.content.Link { label: heading.text.clone(), href: "$place#${heading.id}" })
         }
     }
-    if navigation.is_empty() { return .None }
-    for page in pages {
-        if page.id == navigation[0].items[0].page {
-            return .Some(hemadoc.content.Link { label: page.title.clone(), href: hemadoc.content.relative_url("index.html", page.path) })
+    for group in navigation {
+        for item in group.items {
+            // The button is on this page.
+            if item.page == "index" { continue }
+            for page in pages {
+                if page.id == item.page { return .Some(hemadoc.content.Link { label: page.title.clone(), href: hemadoc.content.relative_url("index.html", page.path) }) }
+            }
         }
     }
     .None

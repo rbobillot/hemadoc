@@ -488,9 +488,51 @@ test "a sidebar icon is checked like the logo" {
     assert icon_error("art/run.svg").contains("could run script")
 }
 
-// The repeated lists make a file of about 1 MB. Matching each entry against each pattern takes minutes.
+// The repeated lists make a file of about 1 MB, the most that is read. Matching each entry against each pattern takes most of a minute.
 test "a long sidebar and many unlisted patterns take linear time" {
-    let config = "unlisted = [${"\"**/z\",".repeat(70_000)}]\n[[navigation]]\ntitle = \"T\"\npages = [${"\"docs/a.md\",".repeat(70_000)}]\n"
+    let section = "[[navigation]]\ntitle = \"T\"\npages = [\"docs/a.md\"]\n"
+    let config = "unlisted = [${"\"**/z\",".repeat(70_000)}]\n${section.repeat(9_000)}"
     let site = site_of([("README.md", "# T\n\nHi."), ("docs/a.md", "# A")], config, [])?
-    assert site.navigation[0].items.len() == 70_000 && site.checks.is_empty()
+    assert site.navigation.len() == 9_000 && site.checks.is_empty()
+}
+
+test "a page is listed once in a section" {
+    let twice = "navigation \"L\": `docs/a.md` is listed twice in this section"
+    assert error_of(SHELF, "[[navigation]]\ntitle = \"L\"\npages = [\"docs/a.md\", \"docs/b.md\", \"docs/a.md\"]\n") == twice
+    // Another label or group still opens the same page.
+    assert error_of(SHELF, "[[navigation]]\ntitle = \"L\"\npages = [\"docs/a.md\", { group = \"G\", pages = [{ page = \"docs/a.md\", label = \"Other\" }] }]\n") == twice
+    let both = site_of(SHELF, "unlisted = [\"docs/old.md\"]\n[[navigation]]\ntitle = \"L\"\npages = [\"docs/a.md\", \"docs/b.md\"]\n[[navigation]]\ntitle = \"M\"\npages = [\"docs/a.md\"]\n", [])?
+    assert nav_text(both) == "L[docs/a,docs/b] M[docs/a]"
+}
+
+test "the landing page never sends readers to an unlisted page" {
+    let files: Vec<(str, str)> = [("README.md", "# T\n\nHi."), ("docs/a.md", "# A\n\nOne."), ("docs/install.md", "# Install\n\nTwo."), ("docs/usage.md", "# Usage\n\nThree.")]
+    assert site_of(files, "", [])?.home.start is .Some(start) && start.label == "Install"
+    let site = site_of(files, "unlisted = [\"docs/install.md\"]\n", [])?
+    assert site.home.start is .Some(start) && start.label == "Usage"
+    assert ["${c.title} ${c.href}" for c in site.home.cards] == ["A docs/a.html", "Usage docs/usage.html"]
+    // Without a README the first page stands in for it, and its sections are elsewhere.
+    let bare: Vec<(str, str)> = [("docs/a.md", "# A\n\nOne.\n\n## Install\n"), ("docs/b.md", "# B")]
+    assert site_of(bare, "", [])?.home.start is .Some(start) && start.href == "docs/a.html#install"
+    assert site_of(bare, "unlisted = [\"docs/a.md\"]\n", [])?.home.start is .Some(start) && start.href == "docs/b.html"
+    assert site_of(bare, "unlisted = [\"**\"]\n", [])?.home.start.is_none()
+    // A section of the landing page is on that page, listed or not.
+    let readme: Vec<(str, str)> = [("README.md", "# T\n\nHi.\n\n## Install\n"), ("docs/b.md", "# B")]
+    assert site_of(readme, "unlisted = [\"README.md\"]\n", [])?.home.start is .Some(start) && start.href == "#install"
+}
+
+test "the start button leads away from the landing page" {
+    let menu = "[[navigation]]\ntitle = \"L\"\npages = "
+    let start = site_of(SHELF, "${menu}[\"README.md\", \"docs/b.md\"]\n", [])?.home.start
+    assert start is .Some(link) && link.href == "docs/b.html"
+    assert site_of(SHELF, "${menu}[\"README.md\"]\n", [])?.home.start.is_none()
+    let second = site_of(SHELF, "${menu}[\"README.md\"]\n${menu}[\"docs/b.md\"]\n", [])?.home.start
+    assert second is .Some(link) && link.href == "docs/b.html"
+}
+
+test "the landing page draws six cards at most" {
+    let files: Vec<(str, str)> = [("README.md", "# T\n\nHi.")]
+    for i in 0..8 { files.push(("docs/p$i.md", "# P$i\n\nText.")) }
+    let cards = site_of(files, "", [])?.home.cards
+    assert ["${c.title}" for c in cards] == ["P0", "P1", "P2", "P3", "P4", "P5"]
 }

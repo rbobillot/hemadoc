@@ -58,6 +58,7 @@ title = "Guides"
 pages = [
   { group = "Far down the tree ${'and_a_very_long_name_'.repeat(3)}", pages = [{ page = "docs/deep/er/page.md", label = "<img src=x onerror=window.hacked=1>", icon = "docs/i.svg" }] },
   { page = "docs/guide.md", label = "Run it", icon = "docs/i.svg" },
+  { group = "Second", pages = [{ page = "README.md", label = "Home" }] },
 ]
 [[navigation]]
 title = "Hostile"
@@ -86,7 +87,7 @@ for (const page of pages) {
   }
 }
 
-// A group first in two sections: their ids must still differ.
+// Two groups in one section, and a group first in two sections: their ids must still differ.
 for (const look of menus) for (const page of ['index.html', 'docs/guide.html']) {
   const ids = [...readFileSync(join(work, 'www', look, page), 'utf8').matchAll(/ id="([^"]*)"/g)].map(m => m[1])
   check(`${look} ${page}: ids are unique`, new Set(ids).size === ids.length, ids.join(' '))
@@ -590,9 +591,9 @@ for (const look of menus) {
           small: [...bar.querySelectorAll('a')].filter(a => a.checkVisibility() && a.getBoundingClientRect().height < 43.5).length,
           title: document.querySelector('h1').textContent, previous: document.querySelector('.pager [rel=prev]').textContent,
         }`)
-      check(`${what}: the labels are in the sidebar`, seen.links.join('|') === '<img src=x onerror=window.hacked=1>|Run it|Pump', JSON.stringify(seen.links))
+      check(`${what}: the labels are in the sidebar`, seen.links.join('|') === '<img src=x onerror=window.hacked=1>|Run it|Home|Pump', JSON.stringify(seen.links))
       check(`${what}: icons are decorative and keep their size`, seen.icons.join(' ') === ',18,18,18,18,true ,18,18,18,18,true', seen.icons.join(' '))
-      check(`${what}: each group is a list that carries its name`, JSON.stringify(seen.groups) === JSON.stringify([['Far down the', 1, true], ['"><script>wi', 1, true]]), JSON.stringify(seen.groups))
+      check(`${what}: each group is a list that carries its name`, JSON.stringify(seen.groups) === JSON.stringify([['Far down the', 1, true], ['Second', 1, true], ['"><script>wi', 1, true]]), JSON.stringify(seen.groups))
       check(`${what}: a group is set in`, seen.indent >= 8, `${seen.indent}`)
       check(`${what}: nothing is wider than the screen or the sidebar`, seen.wide[0] <= width && seen.wide[1] <= 0, JSON.stringify(seen.wide))
       check(`${what}: markup in a label or a group stays text`, seen.made === 0)
@@ -610,7 +611,7 @@ for (const look of menus) {
     await tab.send('Emulation.setScriptExecutionDisabled', { value: true })
     await tab.open(host + look + '/docs/guide.html', { settle: false })
     await tab.send('Emulation.setScriptExecutionDisabled', { value: false })
-    check(`${look}, no JavaScript: the groups and icons show`, await tab.evaluate(`return [...document.querySelectorAll('.sidebar .group a, .sidebar img')].filter(e => e.checkVisibility()).length`) === 4)
+    check(`${look}, no JavaScript: the groups and icons show`, await tab.evaluate(`return [...document.querySelectorAll('.sidebar .group a, .sidebar img')].filter(e => e.checkVisibility()).length`) === 5)
     await tab.close()
   })
 }
