@@ -386,6 +386,18 @@ printf 'file_contains = "c();"\n' >>"$repo/hemadoc.toml"
 "$hemadoc" build --root "$repo" --out "$work/mapped" >/dev/null 2>&1 && has "$work/mapped/index.html" 'title="Adapted from this code on GitHub: src/quoted.rs, lines 1-3"'
 has "$work/mapped/index.html" '<small>adapted</small>' && lacks "$work/mapped/index.html" 'full example'
 unlink "$repo/hemadoc.toml"
+# Sources can be required: a warning, which only --strict turns into a failure.
+printf '[snippets]\nrequire_source = true\n' >"$repo/hemadoc.toml"
+"$hemadoc" check --root "$repo" --strict >"$work/log" 2>&1 || die "$(cat "$work/log")"; ok
+printf '\n```rust\nx();\n\033[31my();\nz();\n```\n' >>"$repo/README.md"
+"$hemadoc" build --root "$repo" --out "$work/mapped" >"$work/log" 2>&1 || die "$(cat "$work/log")"; ok
+has "$work/log" 'warning[snippet-unsourced] index: README.md:11: no tracked file holds these lines'
+fails "1 warnings with --strict" check --root "$repo" --strict
+# The reason is text of the repository.
+printf '[[unsourced]]\npage = "README.md"\ncontains = "z();"\nreason = "made\\u001b[31m up\\n::error::x"\n' >>"$repo/hemadoc.toml"
+"$hemadoc" check --root "$repo" --strict --format github >"$work/log" 2>&1 || die "$(cat "$work/log")"; ok
+! grep -qE $'\033|^::error' "$work/log" || die "a reason reached the terminal as a command"; ok
+unlink "$repo/hemadoc.toml" && git -C "$repo" checkout -q README.md
 # Nor does a clone without the old trees.
 git -C "$repo" config uploadpack.allowFilter true
 git clone -q --filter=tree:0 "file://$repo" "$work/treeless" && git -C "$work/treeless" remote set-url origin https://github.com/owner/name.git

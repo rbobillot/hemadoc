@@ -20,6 +20,11 @@ pub struct Config {
     pub navigation: Vec<NavigationRule> = []
     pub features: Vec<hemadoc.content.Card> = []
     pub examples: Vec<Example> = []
+    /// Whether a snippet that no tracked file holds is a warning: `[snippets] require_source`.
+    pub require_source: bool = false
+    /// Languages, in lower case, whose snippets need no source. `text` stands for none.
+    pub ignore_languages: Vec<str> = []
+    pub unsourced: Vec<Unsourced> = []
     pub overlay: Vec<Overlay> = []
     pub theme: hemadoc.content.Theme = hemadoc.content.Theme {}
     /// What raw HTML keeps beyond the usual attributes: `[html] keep`.
@@ -83,6 +88,15 @@ pub struct Example {
     pub file_contains: str = ""
 }
 
+/// A reviewed exception from `require_source`.
+pub struct Unsourced {
+    pub page: str
+    /// Text found in exactly one snippet of that page.
+    pub contains: str
+    /// Why no code backs the snippet. The report repeats it.
+    pub reason: str
+}
+
 @derive(Eq, Show)
 pub struct ConfigError {
     pub message: str
@@ -92,7 +106,7 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
     let root = try { toml.parse(text)? } catch {
         toml.Error { line, col, msg, .. } => fail ConfigError { message: "line $line, column $col: $msg" }
     }
-    only_keys(root, "", " title description repository include exclude unlisted navigation feature example theme html content ")?
+    only_keys(root, "", " title description repository include exclude unlisted navigation feature example snippets unsourced theme html content ")?
     let config = Config {
         title: text_at(root, "", "title", "")?, description: text_at(root, "", "description", "")?
         repository: text_at(root, "", "repository", "")?
@@ -125,6 +139,21 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
             file: required(table, "example.", "file")?, from: required(table, "example.", "from")?
             to: text_at(table, "example.", "to", "")?, file_contains: text_at(table, "example.", "file_contains", "")?
         })
+    }
+    if root.get("snippets") is .Some(snippets) {
+        only_keys(snippets, "snippets.", " require_source ignore_languages ")?
+        config.require_source = flag_at(snippets, "snippets.", "require_source")?
+        config.ignore_languages = [std.text.ascii_lower_str(language) for language in texts_at(snippets, "snippets.", "ignore_languages")?]
+    }
+    for table in tables_at(root, "unsourced")? {
+        only_keys(table, "unsourced.", " page contains reason ")?
+        config.unsourced.push(Unsourced {
+            page: required(table, "unsourced.", "page")?, contains: required(table, "unsourced.", "contains")?
+            reason: required(table, "unsourced.", "reason")?
+        })
+    }
+    if !config.require_source && !(config.ignore_languages.is_empty() && config.unsourced.is_empty()) {
+        fail ConfigError { message: "`snippets.ignore_languages` and `[[unsourced]]` do nothing without `snippets.require_source = true`" }
     }
     if root.get("content") is .Some(content) {
         only_keys(content, "content.", " overlay ")?
@@ -251,6 +280,13 @@ priv fn text_at(table: toml.Value, prefix: str, key: str, fallback: str) -> str 
     let .Some(value) = table.get(key) else { return fallback.clone() }
     let toml.Value.Str { v } = value else { fail ConfigError { message: "`$prefix$key` must be text" } }
     v.clone()
+}
+
+/// A key that is absent is false.
+priv fn flag_at(table: toml.Value, prefix: str, key: str) -> bool fails { ConfigError } {
+    let .Some(value) = table.get(key) else { return false }
+    let toml.Value.Bool { v } = value else { fail ConfigError { message: "`$prefix$key` must be true or false" } }
+    v
 }
 
 priv fn required(table: toml.Value, prefix: str, key: str) -> str fails { ConfigError } {

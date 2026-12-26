@@ -48,6 +48,19 @@ test "every key is read" {
     assert std.text.join(c.scripts, " ") == "docs/a.js b.js" && c.theme.options.len() == 2 && !c.allow_scripts
 }
 
+test "required sources are asked for, and the exceptions need them" {
+    let c = parse_config("[snippets]\nrequire_source = true\nignore_languages = [\"SH\", \"text\"]\n[[unsourced]]\npage = \"a.md\"\ncontains = \"x\"\nreason = \"made up\"")?
+    assert c.require_source && std.text.join(c.ignore_languages, " ") == "sh text" && c.unsourced[0].reason == "made up"
+    assert !parse_config("")?.require_source
+    let excuse = "[[unsourced]]\npage = \"a.md\"\ncontains = \"x\"\n"
+    assert config_error("[snippets]\nrequire_source = true\n$excuse") == "`unsourced.reason` is required"
+    for alone in ["${excuse}reason = \"r\"", "[snippets]\nignore_languages = [\"sh\"]", "[snippets]\nrequire_source = false\nignore_languages = [\"sh\"]"] {
+        assert config_error(alone).contains("do nothing without")
+    }
+    assert config_error("[snippets]\nrequire_source = \"yes\"") == "`snippets.require_source` must be true or false"
+    assert config_error("[snippets]\nrequired = true").contains("unknown key `snippets.required`")
+}
+
 test "mistakes are named" {
     assert config_error("titel = \"x\"").contains("unknown key `titel`")
     assert config_error("[[example]]\npage = \"a\"").contains("`example.contains` is required")

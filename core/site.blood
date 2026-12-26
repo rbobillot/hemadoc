@@ -54,7 +54,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     }
 
     check_anchors(chosen, articles, key, thorough, mut checks)
-    let snippets = link_snippets(config, repository, files, chosen, mut articles, key, mut checks)?
+    let (snippets, notes) = link_snippets(config, repository, files, chosen, read_from, mut articles, key, mut checks)?
     // What a page holds is moved to it. The files for agents need the rest of each article.
     let pages: Vec<hemadoc.content.Page> = []
     let images: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
@@ -69,11 +69,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
             checks.push(hemadoc.content.Check { severity: .Info, code: hint.code.clone(), page: id.clone(), message: hint.message.clone() })
         }
         for image in articles[i].images { images.insert(image.clone(), ()) }
-        for n in 0..snippets[i].len() {
-            if snippets[i][n].reason.is_empty() { continue }
-            let line = articles[i].fences[n].line
-            checks.push(hemadoc.content.Check { severity: .Info, code: "snippet-unlinked", page: id.clone(), message: "${read_from[i]}:$line: ${snippets[i][n].reason}" })
-        }
+        for note in notes[i] { checks.push(note.clone()) }
         pages.push(hemadoc.content.Page {
             id, path: chosen[i].output.clone(), title, description: std.mem.take(mut articles[i].description)
             source_url: if links.committed.contains_str(source) { pinned_url(repository, "blob", source) ?? "" } else { "" }, source
@@ -451,23 +447,33 @@ priv struct Finding {
     priv kind: hemadoc.content.SourceKind
     priv adapted: bool = false
     priv reason: str
+    /// Why the configuration says that no code backs it, or empty.
+    priv excuse: str = ""
 }
 
+/// The snippets of each page, and what the report says about them.
 priv fn link_snippets(
-    config: Config, repository: hemadoc.content.Repository, files: Vec<str>, chosen: Vec<Chosen>, mut articles: Vec<Article>, key: std.crypto.SipKey,
+    config: Config, repository: hemadoc.content.Repository, files: Vec<str>, chosen: Vec<Chosen>, read_from: Vec<str>, mut articles: Vec<Article>, key: std.crypto.SipKey,
     mut checks: Vec<hemadoc.content.Check>,
-) -> Vec<Vec<hemadoc.content.Snippet>> needs { Source } fails { ConfigError, SourceError } {
+) -> (Vec<Vec<hemadoc.content.Snippet>>, Vec<Vec<hemadoc.content.Check>>) needs { Source } fails { ConfigError, SourceError } {
     let findings: Vec<Vec<Finding>> = []
     for article in articles {
         findings.push([Finding { ticket: .None, place: .None, kind: .Exact, reason: "" } for _fence in article.fences])
     }
     // Mappings are checked even without a repository: a stale one is wrong in every build.
     for example in config.examples {
-        let (page, n) = find_example(example, chosen, articles)?
+        let (page, n) = try { find_snippet(example.page, example.contains, chosen, articles)? } catch { NoSnippet { reason } => fail stale(example, reason) }
         if findings[page][n].place.is_some() { fail stale(example, "another example already maps this snippet") }
         findings[page][n].place = .Some(example_place(example, read_code(example, files)?)?)
         findings[page][n].kind = .Example
         findings[page][n].adapted = !example.file_contains.is_empty()
+    }
+    for one in config.unsourced {
+        let (page, n) = try { find_snippet(one.page, one.contains, chosen, articles)? } catch {
+            NoSnippet { reason } => fail ConfigError { message: "unsourced \"${one.contains}\" in `${one.page}`: $reason" }
+        }
+        if !findings[page][n].excuse.is_empty() { fail ConfigError { message: "unsourced \"${one.contains}\" in `${one.page}`: another entry already names this snippet" } }
+        findings[page][n].excuse = one.reason.clone()
     }
 
     let can_link = !repository.url.is_empty() && !repository.revision.is_empty()
@@ -476,7 +482,8 @@ priv fn link_snippets(
     for i in 0..articles.len() {
         for n in 0..articles[i].fences.len() {
             if findings[i][n].place.is_some() { continue }
-            if !can_link { findings[i][n].reason = "no GitHub repository and revision are known"; continue }
+            // Whether a file holds the lines can be told without a repository to link to.
+            if !can_link && !config.require_source { findings[i][n].reason = "no GitHub repository and revision are known"; continue }
             if !is_matchable(articles[i].fences[n].code) { findings[i][n].reason = "shorter than $MIN_LINES lines"; continue }
             findings[i][n].ticket = .Some(matcher.want(articles[i].fences[n].code))
             wanted += 1
@@ -510,8 +517,11 @@ priv fn link_snippets(
 
     let pinned: std.SecureMap<str, bool> = std.SecureMap.with_key(key)
     let out: Vec<Vec<hemadoc.content.Snippet>> = []
+    let notes: Vec<Vec<hemadoc.content.Check>> = []
     for i in 0..articles.len() {
         let row: Vec<hemadoc.content.Snippet> = []
+        let said: Vec<hemadoc.content.Check> = []
+        let id = page_id(chosen[i].output)
         for n in 0..articles[i].fences.len() {
             if findings[i][n].place is .Some(place) {
                 let path: str = place.path.clone()
@@ -520,11 +530,35 @@ priv fn link_snippets(
                     findings[i][n].reason = "`$path` differs from revision ${repository.revision}"
                 }
             }
+            note_source(config, findings[i][n], articles[i].fences[n].language, id, "${read_from[i]}:${articles[i].fences[n].line}", mut said)
             row.push(snippet_of(mut articles[i].fences[n], n + 1, findings[i][n], repository))
         }
+        if config.require_source && articles[i].plain_fence > 0 {
+            said.push(hemadoc.content.Check { severity: .Warning, code: "snippet-unsourced", page: id.clone(), message: "${read_from[i]}:${articles[i].plain_fence}: more than $MAX_MARKED code blocks, so from here on none was looked for in the code" })
+        }
         out.push(row)
+        notes.push(said)
     }
-    out
+    (out, notes)
+}
+
+/// What the report says about one snippet, found at `at`. Where sources are required, only a snippet
+/// that no single place holds is at fault: a short one is never looked for, and an uncommitted edit passes.
+priv fn note_source(config: Config, finding: Finding, language: str, page: str, at: str, mut said: Vec<hemadoc.content.Check>) {
+    let name: str = if language.is_empty() { "text" } else { std.text.ascii_lower_str(language) }
+    let ignored = config.ignore_languages.contains(name)
+    let missing = config.require_source && finding.ticket.is_some() && finding.place.is_none() && !ignored
+    if !missing && !finding.excuse.is_empty() {
+        let why: str = if finding.place.is_some() { "the snippet has a source" } else if ignored { "`$name` is in `ignore_languages`" } else { "it is shorter than $MIN_LINES lines" }
+        said.push(hemadoc.content.Check { severity: .Warning, code: "unsourced-unneeded", page: page.clone(), message: "$at: `[[unsourced]]` is not needed here: $why" })
+    }
+    if finding.reason.is_empty() { return }
+    if missing && finding.excuse.is_empty() {
+        said.push(hemadoc.content.Check { severity: .Warning, code: "snippet-unsourced", page: page.clone(), message: "$at: ${finding.reason}" })
+        return
+    }
+    let excuse = if missing { "; allowed: ${finding.excuse}" } else { "" }
+    said.push(hemadoc.content.Check { severity: .Info, code: "snippet-unlinked", page: page.clone(), message: "$at: ${finding.reason}$excuse" })
 }
 
 /// Turn a matcher's answer into a place or a reason.
@@ -573,17 +607,22 @@ priv fn read_code(example: Example, files: Vec<str>) -> str needs { Source } fai
     }
 }
 
-/// The page and code block a mapping is about.
-priv fn find_example(example: Example, chosen: Vec<Chosen>, articles: Vec<Article>) -> (u64, u64) fails { ConfigError } {
+/// Why a text names no single snippet.
+priv struct NoSnippet {
+    priv reason: str
+}
+
+/// The one snippet of `page` that holds `text`, as the numbers of the page and of the snippet.
+priv fn find_snippet(page: str, text: str, chosen: Vec<Chosen>, articles: Vec<Article>) -> (u64, u64) fails { NoSnippet } {
     for i in 0..chosen.len() {
-        if chosen[i].source != example.page { continue }
-        if articles[i].plain_fence > 0 { fail stale(example, "that page has more than $MAX_MARKED code blocks, too many to tell that only one holds the text") }
+        if chosen[i].source != page { continue }
+        if articles[i].plain_fence > 0 { fail NoSnippet { reason: "that page has more than $MAX_MARKED code blocks, too many to tell that only one holds the text" } }
         let found: Vec<u64> = []
-        for n in 0..articles[i].fences.len() { if articles[i].fences[n].code.contains(example.contains) { found.push(n) } }
+        for n in 0..articles[i].fences.len() { if articles[i].fences[n].code.contains(text) { found.push(n) } }
         if found.len() == 1 { return (i, found[0]) }
-        fail stale(example, "${found.len()} snippets hold that text; exactly one must")
+        fail NoSnippet { reason: "${found.len()} snippets hold that text; exactly one must" }
     }
-    fail stale(example, "that page is not part of the site")
+    fail NoSnippet { reason: "that page is not part of the site" }
 }
 
 // ---- Navigation -----------------------------------------------------------------------------------

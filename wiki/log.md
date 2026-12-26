@@ -194,3 +194,7 @@ One part per core in the browser test was not enough (#125): in a macOS job a pa
 ## [2026-12-26] build | Links for adapted snippets
 
 A snippet that was changed on purpose can link to the code it came from: `file_contains` on an `[[example]]` names the text of the linked lines, `contains` that of the snippet, and the page says "adapted" (#90, [decision 21](decisions/0021-adapted-snippets.md)).
+
+## [2026-12-26] build | Required sources
+
+`[snippets] require_source = true` makes a snippet that no code backs a warning, with `ignore_languages` and `[[unsourced]]` for the exceptions (#90, [decision 24](decisions/0024-required-sources.md)). Excerpts were not built.
