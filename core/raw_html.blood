@@ -12,6 +12,8 @@ const DROPPED_TAGS: str = " script style iframe object embed template noscript s
 
 /// More attributes than any real tag has; the rest are dropped.
 const MAX_ATTRIBUTES: u64 = 64
+/// The longest name of a character reference is `CounterClockwiseContourIntegral`, with 31 letters.
+const MAX_REFERENCE: u64 = 31
 
 /// What `html.keep` can never let through, so that an article can't pose as a part of the site: every
 /// class that the built-in scripts name or that their stylesheets style outside another of these, and
@@ -234,8 +236,8 @@ priv fn read_attributes(html: [u8], from: u64, mut out: Vec<Attribute>) -> u64 {
     if i < html.len { i + 1 } else { i }
 }
 
-/// Undo the character references that matter for judging a URL. Anything unknown stays as
-/// written and is escaped on output, so it can't turn into markup.
+/// Undo the character references. Anything unknown stays as written and is escaped on output, so it
+/// can't turn into markup.
 priv fn decode_entities(value: str) -> str {
     if !value.contains("&") { return value.clone() }
     let bytes: [u8] = value
@@ -247,14 +249,31 @@ priv fn decode_entities(value: str) -> str {
         if next == bytes.len { break }
         i = next + 1
         let end = i
-        while end < bytes.len && end < i + 12 && (is_letter(bytes[end]) || is_digit(bytes[end]) || bytes[end] == '#') && bytes[end] < 0x80 { end += 1 }
+        while end < bytes.len && end < i + MAX_REFERENCE && (is_letter(bytes[end]) || is_digit(bytes[end]) || bytes[end] == '#') && bytes[end] < 0x80 { end += 1 }
         let name = text_of(bytes[i..end])
         let scalar = entity_scalar(name)
-        if scalar == 0 { out.push("&"); continue }
+        if scalar == 0 {
+            // The rest of the names Markdown knows, which all end in `;`.
+            let known: str = if end < bytes.len && bytes[end] == ';' { named_reference(name) } else { "" }
+            out.push(if known.is_empty() { "&" } else { known })
+            if !known.is_empty() { i = end + 1 }
+            continue
+        }
         std.text.push_char(mut out, std.text.Char.check(scalar) ?? std.text.Char(0xFFFD))
         i = if end < bytes.len && bytes[end] == ';' { end + 1 } else { end }
     }
     out
+}
+
+/// What `&name;` stands for in Markdown, or nothing. The parser is the only one to have the table.
+priv fn named_reference(name: str) -> str {
+    let out: str = ""
+    md.parse_events("&$name;", .Gfm) { batch, mut inlines =>
+        for event in batch.events {
+            if event is .Para { text, .. } { inlines.parse(text.slice(batch.text)) { ev => if ev is .Text { text } { out.push(text_of(text)) } } }
+        }
+    }
+    if out == "&$name;" { "" } else { out }
 }
 
 /// The scalar a reference names, or 0. Control characters stay controls: URL checks refuse them.
@@ -346,6 +365,11 @@ priv fn push_attribute(mut w: Writer, name: str, value: str) {
     w.out.push_str(" $name=\"${hemadoc.content.escape(value)}\"")
 }
 
+/// Whether `html` is a tag without an end tag that puts what follows on another line.
+priv fn splits_text(html: [u8]) -> bool {
+    if markup_at(html, 0) is .Tag { name, .. } { name == "br" || name == "hr" } else { false }
+}
+
 priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Attribute>) {
     let void = listed(VOID_TAGS, name)
     if !void && w.raw_depth >= MAX_RAW_DEPTH { return }
@@ -403,7 +427,10 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
         }
     }
     w.out.push_byte('>')
-    if void { return }
+    if void {
+        if name == "br" || name == "hr" { w.text.push_byte(GAP) }
+        return
+    }
     let is_heading = name.len() == 2 && name.byte(0) == 'h' && is_digit(name.byte(1))
     let link: Option<StartTag> = if name == "a" { .Some(StartTag { from, to: w.out.len(), id: id.clone() }) } else { .None }
     let fold: Option<u64> = if name == "details" {
@@ -452,5 +479,5 @@ priv fn close_raw_tag(mut w: Writer, name: str) {
     if listed(ALLOWED_TAGS, name) && !listed(VOID_TAGS, name) {
         close_raw(mut w, if name == "h1" || name == "center" { "div" } else { name })
     }
-    w.text.push_byte(' ')
+    w.text.push_byte(GAP)
 }

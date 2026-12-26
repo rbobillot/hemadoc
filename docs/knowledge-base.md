@@ -64,6 +64,8 @@ A page name in double brackets opens the page:
 | `[[Set up#First run]]` | The heading, by its text or its anchor |
 | `[[Set up\|how to start]]`, `[[how to start\|Set up]]` | The same page, with a text of your own. Obsidian writes the first form, GitHub wikis the second |
 
+GitHub makes a dash of every space, so an image, a comment or a second space in a heading adds one: `## ![](logo.png) First run` has the anchor `-first-run`. At a line break it joins the words. Name such a heading by its anchor. `hemadoc check` reports a name that finds no heading.
+
 Only the file name or the path counts, not the title in the page. Upper and lower case are the same, and so are a space and a dash.
 
 A name opens a page only when exactly one document of the repository has it, published or not. Otherwise the brackets stay on the page as you wrote them, and `hemadoc check` says why, with `page-unmatched`. Write the path, or a normal Markdown link, to settle it.

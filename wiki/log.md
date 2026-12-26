@@ -167,6 +167,10 @@ A page has 10,000 headings with an anchor and 10,000 code blocks with a card at 
 
 `scripts/compare.mjs` builds the same pages with each tool in a container (#116). With search and coloured code hemadoc is fastest at 10, 1,000 and 5,000 pages, while Zola without them is faster at 1,000; MkDocs Material holds less memory at 5,000, and Docusaurus and VitePress run out of it at 5,000: [docs/performance.md](../docs/performance.md).
 
+## [2026-12-26] fix | Anchors are the ones GitHub gives
+
+Of 41 headings rendered by GitHub, 14 had the same anchor on a site; now 40 do. `## <img> Features` was `#features` and is `#-features`, as on GitHub, so a contents list written there works. Text taken from HTML also reads every named character (`&eacute;`) and keeps the words around a `<br>` apart (#109). An old link to such a heading from outside must be updated.
+
 ## [2026-12-26] fix | The small leftovers of the menu
 
 A page can stand only once in a section, and the start button of the landing page passes over `unlisted` pages (#95). Cards, menu entries and folder sections are found by key instead of by reading all pages: reading a site of 5,000 pages in 5,000 folders takes 0.18 s instead of 0.50 s, and one with a plain menu 0.16 s instead of 0.23 s (`hemadoc content`, middle of three runs). The browser test now has two groups in one section.
