@@ -488,9 +488,27 @@ test "a sidebar icon is checked like the logo" {
     assert icon_error("art/run.svg").contains("could run script")
 }
 
-// The repeated lists make a file of about 1 MB. Matching each entry against each pattern takes minutes.
+// The repeated lists make a file of about 1 MB, the most that is read. Matching each entry against each pattern takes minutes.
 test "a long sidebar and many unlisted patterns take linear time" {
-    let config = "unlisted = [${"\"**/z\",".repeat(70_000)}]\n[[navigation]]\ntitle = \"T\"\npages = [${"\"docs/a.md\",".repeat(70_000)}]\n"
+    let section = "[[navigation]]\ntitle = \"T\"\npages = [\"docs/a.md\"]\n"
+    let config = "unlisted = [${"\"**/z\",".repeat(70_000)}]\n${section.repeat(9_000)}"
     let site = site_of([("README.md", "# T\n\nHi."), ("docs/a.md", "# A")], config, [])?
-    assert site.navigation[0].items.len() == 70_000 && site.checks.is_empty()
+    assert site.navigation.len() == 9_000 && site.checks.is_empty()
+}
+
+test "a page is listed once in a section" {
+    let twice = "navigation \"L\": `docs/a.md` is listed twice in this section"
+    assert error_of(SHELF, "[[navigation]]\ntitle = \"L\"\npages = [\"docs/a.md\", \"docs/b.md\", \"docs/a.md\"]\n") == twice
+    // Another label or group still opens the same page.
+    assert error_of(SHELF, "[[navigation]]\ntitle = \"L\"\npages = [\"docs/a.md\", { group = \"G\", pages = [{ page = \"docs/a.md\", label = \"Other\" }] }]\n") == twice
+    let both = site_of(SHELF, "unlisted = [\"docs/old.md\"]\n[[navigation]]\ntitle = \"L\"\npages = [\"docs/a.md\", \"docs/b.md\"]\n[[navigation]]\ntitle = \"M\"\npages = [\"docs/a.md\"]\n", [])?
+    assert nav_text(both) == "L[docs/a,docs/b] M[docs/a]"
+}
+
+test "the landing page never sends readers to an unlisted page" {
+    let files: Vec<(str, str)> = [("README.md", "# T\n\nHi."), ("docs/a.md", "# A\n\nOne."), ("docs/install.md", "# Install\n\nTwo."), ("docs/usage.md", "# Usage\n\nThree.")]
+    assert site_of(files, "", [])?.home.start is .Some(start) && start.label == "Install"
+    let site = site_of(files, "unlisted = [\"docs/install.md\"]\n", [])?
+    assert site.home.start is .Some(start) && start.label == "Usage"
+    assert ["${c.title} ${c.href}" for c in site.home.cards] == ["A docs/a.html", "Usage docs/usage.html"]
 }
