@@ -118,7 +118,7 @@ Each site has <code>llms.txt</code>, the Markdown of each page, and a graph of w
 
 - Pages, sidebar and links from plain Markdown, with search, a phone layout and coloured code.
 - [Live preview](docs/preview.md) of your repository, of your own theme, or of a site that any other tool built.
-- [A source for every snippet](docs/configuration.md#required-sources), if you ask for it: one that no code backs is then a warning. An example you shortened or adapted can [link to its code](docs/configuration.md#source-links) too.
+- [A source for every snippet](docs/configuration.md#required-sources) of three lines or more, if you ask for it: one that no code backs is then a warning. An example you shortened or adapted can [link to its code](docs/configuration.md#source-links) too.
 - [Links by page name](docs/knowledge-base.md#links-by-page-name), `[[Set up]]`, for a wiki or an Obsidian vault you already have.
 - Hostile Markdown, HTML and paths are kept out of the site.
 - [A skill for your agent](docs/agents.md): it sets the site up, and answers questions from your docs with the source of each claim.
@@ -151,7 +151,7 @@ It arranges what people wrote and generates no prose. Not there yet: API referen
 | Versioned docs | – | – | – | plugin | option | plugin | plugin | ✅ |
 | Plugins, or parts to reuse | – | ✅ | partly | ✅ | partly | ✅ | ✅ | ✅ |
 
-Zola is measured with the Goyo theme, Hugo with Book, MkDocs with Material: another theme gives other numbers. Pick another tool if you need the last three rows. Zola is faster at 1,000 pages without search and coloured code. [Every result, how it was measured, and where hemadoc does worse](docs/performance.md) · [What the table compares](docs/performance.md#what-each-tool-does)
+Zola is measured with the Goyo theme, Hugo with Book, MkDocs with Material: another theme gives other numbers. Pick another tool if you need the last three rows. Zola is faster at 1,000 pages without search and coloured code. Above 300 pages hemadoc's sidebar lists the current section only: with every page listed, its site is 126 MB, larger than those of Hugo, mdBook and Docusaurus, and a page weighs 34 kB. [Every result, how it was measured, and where hemadoc does worse](docs/performance.md) · [What the table compares](docs/performance.md#what-each-tool-does)
 
 ## How it works
 

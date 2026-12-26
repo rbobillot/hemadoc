@@ -11,7 +11,7 @@ Speed and low memory are key features. How to measure: the [performance skill](.
 
 ## The benchmark
 
-Measured 2026-12-26 with `scripts/bench.mjs dist/hemadoc`, release build of commit `ff927b8` (0.11.0), AMD Ryzen 5 6600H, Linux, load 2 to 3. Five timed runs each, one more for memory. The whole run took about a minute. [scripts/bench-repos.mjs](../scripts/bench-repos.mjs) makes the repositories: the same on every machine, committed and packed.
+Measured 2026-12-26 with `scripts/bench.mjs dist/hemadoc`, release build of commit `ff927b8` with the version set to 0.11.0, AMD Ryzen 5 6600H, Linux, load 2 to 3. Five timed runs each, one more for memory. The whole run took about a minute. [scripts/bench-repos.mjs](../scripts/bench-repos.mjs) makes the repositories: the same on every machine, committed and packed.
 
 | Measure | 10 pages | 1,000 pages | 5,000 pages | 1,000 pages, 5,000 source files |
 |---|---|---|---|---|
@@ -70,7 +70,7 @@ The time of `serve` is shown and not checked: the preview looks for changes ever
 
 ## Beside other tools
 
-[docs/performance.md](../docs/performance.md) has the results and the method, [wiki/data/compare.json](data/compare.json) every run. `scripts/compare.mjs` measures again; it is not a gate step, and needs Docker. Measured 2026-12-26: the other tools with the set-ups in this repository, hemadoc again on the same day at `ff927b8` (0.11.0), hemadoc built in the container with `BLOOD_CPU=generic`, on cores 0, 2, 4 and 6 of the AMD Ryzen 5 6600H, under the gate's lock, one tool at a time, load 1.5 to 4 from other work.
+[docs/performance.md](../docs/performance.md) has the results and the method, [wiki/data/compare.json](data/compare.json) every run. `scripts/compare.mjs` measures again; it is not a gate step, and needs Docker. Measured 2026-12-26: the other tools with the set-ups in this repository, hemadoc again on the same day at `ff927b8` with the version set to 0.11.0, hemadoc built in the container with `BLOOD_CPU=generic`, on cores 0, 2, 4 and 6 of the AMD Ryzen 5 6600H, under the gate's lock, one tool at a time, load 1.5 to 4 from other work.
 
 What this shows for hemadoc itself: at 5,000 pages it holds 366 MiB, more than MkDocs Material (315) and than Zola without search or colours (280). Zola without them is also faster at 1,000 pages. Since a preset no longer writes `content.json` it writes the smallest site of all at every size, with its own sidebar: 268 MB at 5,000 pages, where 0.9.1 wrote 508.
 

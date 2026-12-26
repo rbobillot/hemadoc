@@ -12,12 +12,12 @@ description: Use before asking a maintainer to merge the release pull request th
 5. The numbers are of this version, when anything since the last measurement touched `app/`, `content/`, `core/` or `theme/`. In a worktree of the release branch, so that the version is right, on a quiet machine:
 
    ```sh
-   scripts/compare.mjs --only hemadoc --results wiki/data/compare.json   # the other tools stay as measured
+   scripts/compare.mjs --only hemadoc --results wiki/data/compare.json   # the other tools stay as measured, the old version moves to `earlier`
    scripts/compare.mjs --table --results wiki/data/compare.json
-   scripts/bench.mjs dist/hemadoc
+   blood pkg fetch && blood build hemadoc.app.main -o dist/hemadoc && scripts/bench.mjs dist/hemadoc
    ```
 
-   The row "patched to list every page" needs a second run with `LARGE_SITE` in `theme/theme.blood` raised to 1,000,000, for 1,000 and 5,000 pages, and results in another file. Keep the numbers of the version before under `earlier`.
+   The row "patched to list every page" needs a second run with `LARGE_SITE` in `theme/theme.blood` raised to 1,000,000, for 1,000 and 5,000 pages, and results in another file.
 
    Then, in a pull request to `main` before the release, change every place that names one: `docs/performance.md`, the README's table and first lines, `docs/assets/speed.svg` with its description, `wiki/performance.md`. Measure the other tools again when their versions change.
 6. `git log -p LAST_TAG..origin/main`, with the tag of the last release, holds no secret, private name, personal path or e-mail address beyond the commit author.
@@ -25,7 +25,7 @@ description: Use before asking a maintainer to merge the release pull request th
 8. A change of `content.json` that breaks themes has a new `SCHEMA`.
 9. `wiki/status.md` lists what is unverified.
 
-Publishing (tags, releases, images, Pages) is a maintainer's decision. Prepare it, do not do it.
+Publishing (tags, releases, images, Pages) is a maintainer's decision: prepare it, and do it only when your user already allowed it. Merging the release pull request publishes all of them.
 
 ## After the merge
 
@@ -38,4 +38,4 @@ A release is done when the docs site shows it. The `Docs` workflow publishes the
    curl -s https://rbobillot.github.io/hemadoc/ | grep -o 'blob/[0-9a-f]\{40\}' | sort -u
    ```
 
-3. If not: `gh workflow run Docs --ref main`, then look again.
+3. If not, run `gh workflow run Docs --ref main` and look again. It publishes, so ask first, unless your user already allowed it.

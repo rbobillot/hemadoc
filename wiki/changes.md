@@ -11,7 +11,7 @@ Every recipe starts with a failing test ([tdd-loop](../.agents/skills/tdd-loop/S
 
 ## Keep the README and the docs current
 
-In the pull request that makes the change, not in a later one:
+In the pull request that makes the change, not in a later one. Only the comparison with other tools can wait, because it takes long:
 
 | When this changes | Look at |
 |---|---|
@@ -20,7 +20,7 @@ In the pull request that makes the change, not in a later one:
 | How a page looks | `site.gif`, `snippet.png`, `themes.png` in `docs/assets/`, and the pictures in the page about it |
 | What a command prints | `check.svg` and `agents.svg` in `docs/assets/`, and the examples of output in `docs/` |
 | The way from a repository to a site | `how-it-works.svg` in `docs/assets/` |
-| Speed, memory or the size of a site | [performance.md](performance.md) in the same pull request. `docs/performance.md`, the README and `speed.svg` at the latest before the release: [release-check](../.agents/skills/release-check/SKILL.md) |
+| Speed, memory or the size of a site | The pull request itself, and [performance.md](performance.md) when it names the old number. `docs/performance.md`, the README and `speed.svg` at the latest before the release: [release-check](../.agents/skills/release-check/SKILL.md) |
 
 A change that needs none of these is common. Say so in the pull request when a reviewer could wonder.
 

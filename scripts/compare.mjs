@@ -267,16 +267,23 @@ const baseSize = () => { try { return imageSize(BASE) } catch { docker('pull', '
 
 results.machine = { cpu: cpus()[0].model, docker: docker('version', '-f', '{{.Server.Version}}') }
 results.limits = LIMITS
-results.commit = execFileSync('git', ['-C', root, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim()
+const commit = execFileSync('git', ['-C', root, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim()
 const browser = await launch()
 const base = baseSize()
 
 for (const id of ids) {
   const tool = TOOLS[id]
   const image = build(tool.of ?? id, id === 'hemadoc' ? root : undefined)
-  const entry = results.tools[id] ??= { sizes: {} }
   // The tool's own version lines, without build dates and hashes.
-  entry.version = docker('run', '--rm', '--network', 'none', '--label', 'hemadoc-compare=1', image, ...tool.version)
+  const version = docker('run', '--rm', '--network', 'none', '--label', 'hemadoc-compare=1', image, ...tool.version)
+  // The runs of one version are never mixed with those of another.
+  const before = results.tools[id]
+  if (before && before.version !== version) {
+    (results.earlier ??= {})[`${id} ${before.version}, commit ${before.commit}`] = before
+    delete results.tools[id]
+  }
+  const entry = results.tools[id] ??= { sizes: {} }
+  Object.assign(entry, { commit, version })
   entry.install = imageSize(image) - base
   // Ten pages, built and not counted before each size, so that the files of the tool are in the
   // page cache for every counted run.
