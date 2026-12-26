@@ -2,7 +2,7 @@
 kind: record
 description: Measured build times, memory and site sizes, with the budgets.
 paths: [core, theme/theme.blood, scripts/bench.mjs, scripts/bench-repos.mjs, .github/workflows/ci.yml]
-checked: 7bd4d5f
+checked: ff927b8
 ---
 
 # Performance
@@ -11,24 +11,25 @@ Speed and low memory are key features. How to measure: the [performance skill](.
 
 ## The benchmark
 
-Measured 2026-12-26 with `scripts/bench.mjs dist/hemadoc`, release build of commit `ca6c747` with the change of [Lighter builds](#lighter-builds), AMD Ryzen 5 6600H, Linux, load about 3. Five timed runs each, one more for memory. The whole run took about a minute. [scripts/bench-repos.mjs](../scripts/bench-repos.mjs) makes the repositories: the same on every machine, committed and packed.
+Measured 2026-12-26 with `scripts/bench.mjs dist/hemadoc`, release build of commit `ff927b8` with the version set to 0.11.0, AMD Ryzen 5 6600H, Linux, load 2 to 3. Five timed runs each, one more for memory. The whole run took about a minute. [scripts/bench-repos.mjs](../scripts/bench-repos.mjs) makes the repositories: the same on every machine, committed and packed.
 
 | Measure | 10 pages | 1,000 pages | 5,000 pages | 1,000 pages, 5,000 source files |
 |---|---|---|---|---|
 | Markdown, source files | 93 kB | 9.4 MB | 47 MB | 11.8 MB, 20 MB |
-| Build time, median (best to worst) | 0.012 s (0.011 to 0.013) | 0.55 s (0.54 to 0.59) | 3.20 s (3.19 to 3.54) | 0.95 s (0.90 to 0.97) |
-| Peak memory | 6.3 MiB | 80 MiB | 376 MiB | 138 MiB |
-| Output | 0.93 MB | 95.6 MB | 508 MB | 167 MB |
+| Build time, median (best to worst) | 0.008 s (0.007 to 0.008) | 0.48 s (0.47 to 0.49) | 2.71 s (2.67 to 2.76) | 0.81 s (0.80 to 0.82) |
+| Peak memory | 6.3 MiB | 78 MiB | 370 MiB | 138 MiB |
+| Peak memory of `hemadoc content` | 6.4 MiB | 80 MiB | 377 MiB | 138 MiB |
+| Output | 0.45 MB | 47.6 MB | 268 MB | 82.9 MB |
 | `content.json` (gzip) | 0.48 MB (55 kB) | 48 MB (5.4 MB) | 240 MB (27 MB) | 84 MB (11 MB) |
 | Search index (gzip) | 82 kB (31 kB) | 8.3 MB (2.9 MB) | 41 MB (14.6 MB) | 8.3 MB (2.9 MB) |
 | One page and what it loads (gzip) | 57 kB (17 kB) | 62 kB (18 kB) | 71 kB (19 kB) | 93 kB (19 kB) |
-| `serve`, from a save to the new page | | | | 1.13 s (0.92 to 1.40) |
+| `serve`, from a save to the new page | | | | 0.95 s (0.72 to 1.23) |
 
 5,000 pages is the most hemadoc takes (`MAX_PAGES`). The snippets of the last repository are all linked (12,000); those of the others have no source.
 
-Peak memory is `VmHWM`, read until the process ends. On the build before that change it gave 7.0, 168, 776 and 281 MiB, and `ru_maxrss` from `wait4` gave 7.0, 168.0, 776.7 and 281.0.
+Peak memory is `VmHWM`, read until the process ends. On the build before [Lighter builds](#lighter-builds) it gave 7.0, 168, 776 and 281 MiB, and `ru_maxrss` from `wait4` gave 7.0, 168.0, 776.7 and 281.0.
 
-The `content.json` row is the size of the document as `hemadoc content` prints it: a build with a preset does not write it ([decision 22](decisions/0022-content-on-request.md)). The numbers above are from before, so their output holds it.
+The `content.json` row is the size of the document as `hemadoc content` prints it: a build with a preset does not write it ([decision 22](decisions/0022-content-on-request.md)).
 
 A page has 9.4 kB of Markdown on average, against 6.3 kB in our own `docs/`. The words are made up, and chosen so that the text compresses like prose: the search index 2.8 to 1, as on our own site, and `content.json` 8.9 to 1, where our own gives 8.1. Not in these repositories, so a slower path there is not seen: `[[page]]` links, images, a configuration, a theme of the user's own, the time that writing `content.json` takes (its memory is measured), a history of more than one commit, and snippets without a match among 5,000 source files.
 
@@ -69,9 +70,9 @@ The time of `serve` is shown and not checked: the preview looks for changes ever
 
 ## Beside other tools
 
-[docs/performance.md](../docs/performance.md) has the results and the method, [wiki/data/compare.json](data/compare.json) every run. `scripts/compare.mjs` measures again; it is not a gate step, and needs Docker. Measured 2026-12-26: the other tools with the set-ups in this repository, hemadoc at `f1ae349` (0.9.1), hemadoc built in the container with `BLOOD_CPU=generic`, on cores 0, 2, 4 and 6 of the AMD Ryzen 5 6600H, under the gate's lock, one tool at a time, load 1.5 to 4 from other work.
+[docs/performance.md](../docs/performance.md) has the results and the method, [wiki/data/compare.json](data/compare.json) every run. `scripts/compare.mjs` measures again; it is not a gate step, and needs Docker. Measured 2026-12-26: the other tools with the set-ups in this repository, hemadoc again on the same day at `ff927b8` with the version set to 0.11.0, hemadoc built in the container with `BLOOD_CPU=generic`, on cores 0, 2, 4 and 6 of the AMD Ryzen 5 6600H, under the gate's lock, one tool at a time, load 1.5 to 4 from other work.
 
-What this shows for hemadoc itself: at 5,000 pages it holds 372 MiB, more than MkDocs Material (315) and than Zola without search or colours (280), and writes 508 MB, a little more than mdBook and MkDocs Material with a section sidebar. Zola without them is also faster at 1,000 pages.
+What this shows for hemadoc itself: at 5,000 pages it holds 366 MiB, more than MkDocs Material (315) and than Zola without search or colours (280). Zola without them is also faster at 1,000 pages. Since a preset no longer writes `content.json` it writes the smallest site of all at every size, with its own sidebar: 268 MB at 5,000 pages, where 0.9.1 wrote 508.
 
 What made the numbers wrong or hard to read, so as not to do it again:
 

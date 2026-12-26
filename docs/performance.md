@@ -1,6 +1,6 @@
 # Performance
 
-The same Markdown pages built by hemadoc 0.9.1 and by seven other documentation tools: build time, peak memory, size of the site and weight of a page. The rule of the comparison: every tool gives a reader search and coloured code, where it can do so by itself. Zola, VitePress, MkDocs Material and Docusaurus need one or both turned on. Docusaurus has no search built in, which favours it. Under that rule, no other tool was faster than hemadoc at any size, also with the same sidebar. [Without it](#what-the-rule-costs), Zola was faster at 1,000 pages, and with the same sidebar at 5,000 too. hemadoc did not always use the least memory or write the smallest site, and it does not do all that the others do.
+The same Markdown pages built by hemadoc 0.11.0 and by seven other documentation tools: build time, peak memory, size of the site and weight of a page. The rule of the comparison: every tool gives a reader search and coloured code, where it can do so by itself. Zola, VitePress, MkDocs Material and Docusaurus need one or both turned on. Docusaurus has no search built in, which favours it. Under that rule, no other tool was faster than hemadoc at any size, also with the same sidebar. [Without it](#what-the-rule-costs), Zola was faster at 1,000 pages, and with the same sidebar at 5,000 too. Each with its own default sidebar, hemadoc also wrote the smallest site at every size. It did not always use the least memory, and it does not do all that the others do.
 
 Measured on 2026-12-26 on one machine, an AMD Ryzen 5 6600H with Linux and Docker 29.10.1. Each tool had four cores, 6 GB of memory and no network.
 
@@ -12,8 +12,8 @@ The "patched to list every page" row is not something you can use: hemadoc has n
 
 | Tool | Build | Peak memory | Output | One page | of it fonts | Search index on top | Fetched ahead |
 |---|---|---|---|---|---|---|---|
-| hemadoc | 0.60 s | 75 MiB | 96 MB | 18 kB | 0 | 0 | 0 |
-| hemadoc, patched to list every page | 0.97 s | 75 MiB | 175 MB | 34 kB | 0 | 0 | 0 |
+| hemadoc | 0.54 s | 74 MiB | 48 MB | 18 kB | 0 | 0 | 0 |
+| hemadoc, patched to list every page | 0.93 s | 74 MiB | 126 MB | 34 kB | 0 | 0 | 0 |
 | Zola with Goyo, no search or colours (its default) | 0.48 s | 74 MiB | 222 MB | 1.2 MB | 1.1 MB | 0 | 0 |
 | Zola with the Goyo theme | 2.0 s | 354 MiB | 271 MB | 1.2 MB | 1.1 MB | 0 | 0 |
 | mdBook | 6.5 s | 1198 MiB | 98 MB | 364 kB | 233 kB | 0 | 0 |
@@ -35,7 +35,7 @@ The same 1,000 pages, once with every page in the sidebar of every page, and onc
 
 | Tool | Every page: build | memory | output | Section only: build | memory | output |
 |---|---|---|---|---|---|---|
-| hemadoc | 0.97 s, patched | 75 MiB | 175 MB | 0.60 s | 75 MiB | 96 MB |
+| hemadoc | 0.93 s, patched | 74 MiB | 126 MB | 0.54 s | 74 MiB | 48 MB |
 | Zola with the Goyo theme | 2.0 s | 354 MiB | 271 MB | no option found | | |
 | Zola with Goyo, no search or colours (its default) | 0.48 s | 74 MiB | 222 MB | no option found | | |
 | Hugo with the Book theme | 9.6 s | 503 MiB | 119 MB | no option found | | |
@@ -55,8 +55,8 @@ The same 1,000 pages, once with every page in the sidebar of every page, and onc
 
 | Tool | Build | Peak memory | Output | One page | of it fonts | Search index on top | Fetched ahead |
 |---|---|---|---|---|---|---|---|
-| hemadoc | 3.5 s | 372 MiB | 508 MB | 19 kB | 0 | 0 | 0 |
-| hemadoc, patched to list every page | 13 s | 372 MiB | 2.6 GB | 100 kB | 0 | 0 | 0 |
+| hemadoc | 3.0 s | 366 MiB | 268 MB | 19 kB | 0 | 0 | 0 |
+| hemadoc, patched to list every page | 13 s | 366 MiB | 2.4 GB | 100 kB | 0 | 0 | 0 |
 | Zola with Goyo, no search or colours (its default) | 12 s | 280 MiB | 4.7 GB | 1.3 MB | 1.1 MB | 0 | 0 |
 | Zola with the Goyo theme | 21 s | 1449 MiB | 4.9 GB | 1.3 MB | 1.1 MB | 0 | 0 |
 | mdBook | 83 s | 5782 MiB | 494 MB | 451 kB | 233 kB | 0 | 0 |
@@ -76,7 +76,7 @@ With the sidebar limited to the section, MkDocs Material built in 77 s with 314 
 
 | Tool | Build | Peak memory | Output | One page | of it fonts | Search index on top | Fetched ahead |
 |---|---|---|---|---|---|---|---|
-| hemadoc | 0.009 s | 1 MiB | 0.93 MB | 17 kB | 0 | 0 | 0 |
+| hemadoc | 0.009 s | 1 MiB | 0.45 MB | 17 kB | 0 | 0 | 0 |
 | Zola with Goyo, no search or colours (its default) | 0.047 s | 22 MiB | 9.2 MB | 1.2 MB | 1.1 MB | 0 | 0 |
 | mdBook | 0.073 s | 33 MiB | 2.1 MB | 342 kB | 233 kB | 0 | 0 |
 | Hugo with the Book theme | 0.087 s | 23 MiB | 5.2 MB | 16 kB | 0 | 0 | 92 kB |
@@ -106,14 +106,14 @@ What the rule turned on, taken out again: all of it where a row says "its defaul
 
 ## Where hemadoc does worse
 
-- **Zola as it comes is faster.** Without search and colours, Zola with Goyo built 1,000 pages in 0.48 s where hemadoc took 0.60. Zola lists every page in its sidebar: patched to do the same, hemadoc took 0.97 s, twice as long, and Zola with colours and without search took 0.70. At 5,000 pages Zola took 12 s against hemadoc's 3.5, or 13 with every page listed. It also held less: 74 MiB against 75, and 280 against 372. hemadoc was not measured without search and colours.
-- **Memory on the largest site.** With search and coloured code, MkDocs Material held 315 MiB at 5,000 pages with its full sidebar, and 314 with the short one, where hemadoc held 372. It took 140 and 22 times as long. At 1,000 pages, with both on, hemadoc held the least: 75 MiB, next MkDocs Material with 86.
-- **Size of the site.** At 1,000 pages Docusaurus wrote 71 MB and MkDocs Material with the short sidebar 63 MB, where hemadoc wrote 96 MB. With every page in the sidebar, hemadoc wrote 175 MB, more than Hugo with Book (119 MB) and mdBook (98 MB). At 5,000 pages mdBook (494 MB) and MkDocs Material with the short sidebar (484 MB) wrote less than hemadoc's 508 MB, and with every page listed hemadoc wrote 2.6 GB, more than Hugo with Book (2.2 GB). hemadoc writes [`content.json`](content-json.md) and a Markdown copy of every page beside the HTML.
+- **Zola as it comes is faster.** Without search and colours, Zola with Goyo built 1,000 pages in 0.48 s where hemadoc took 0.54. Zola lists every page in its sidebar: patched to do the same, hemadoc took 0.93 s, twice as long, and Zola with colours and without search took 0.70. At 5,000 pages Zola took 12 s against hemadoc's 3.0, or 13 with every page listed. It held as much at 1,000 pages, 74 MiB, and less at 5,000: 280 MiB against 366. hemadoc was not measured without search and colours.
+- **Memory on the largest site.** With search and coloured code, MkDocs Material held 315 MiB at 5,000 pages with its full sidebar, and 314 with the short one, where hemadoc held 366. It took 162 and 25 times as long. At 1,000 pages, with both on, hemadoc held the least: 74 MiB, next MkDocs Material with 86.
+- **Size of the site, with every page in the sidebar.** hemadoc then wrote 126 MB at 1,000 pages, more than Hugo with Book (119 MB), mdBook (98 MB) and Docusaurus (71 MB), and 2.4 GB at 5,000, more than Hugo with Book (2.2 GB) and mdBook (494 MB). With its own sidebar it wrote the least: 48 MB, next Docusaurus with 62 and MkDocs Material with 63, both with the short sidebar. A site that also publishes [`content.json`](configuration.md#contentjson) is about twice as large: that file is 48 MB at 1,000 pages. hemadoc writes a Markdown copy of every page beside the HTML.
 - **A small first page.** On the 10 page site, Hugo's page was lighter by 1 kB, without what it then fetched in the background.
 
 ## Read the numbers with this
 
-- **The sidebar explains part of the gap, not the order.** With every page listed, hemadoc takes 0.97 s where it took 0.60, writes 175 MB instead of 96 and needs the same memory; Zola with Goyo, the next fastest with search and colours, takes 2.0 s. At 5,000 pages it takes 13 s where it took 3.5 and writes 2.6 GB instead of 508 MB, and Zola with Goyo takes 21 s. With the section only, MkDocs Material goes from 28 s to 13 and VitePress from 66 s to 29, and hemadoc is still 22 times as fast as MkDocs Material. A full list is a choice of theme: you may want it.
+- **The sidebar explains part of the gap, not the order.** With every page listed, hemadoc takes 0.93 s where it took 0.54, writes 126 MB instead of 48 and needs the same memory; Zola with Goyo, the next fastest with search and colours, takes 2.0 s. At 5,000 pages it takes 13 s where it took 3.0 and writes 2.4 GB instead of 268 MB, and Zola with Goyo takes 21 s. With the section only, MkDocs Material goes from 28 s to 13 and VitePress from 66 s to 29, and hemadoc is still 24 times as fast as MkDocs Material. A full list is a choice of theme: you may want it.
 - **Each tool does other work too.** hemadoc [links snippets to source](../README.md) and writes files for agents; these repositories hold no source, so linking cost next to nothing here. Others bundle JavaScript, render components, colour many more languages, and offer versions, translations and plugins that hemadoc does not have.
 - **The pages are generated.** Headings, lists, tables, links between pages, short code blocks that hold shell commands only, footnotes, comments and folds, in made-up words: [`scripts/bench-repos.mjs`](../scripts/bench-repos.mjs). No images, no front matter of your own, no components.
 - **Little was set.** Each tool has the defaults of its own starter, apart from what the rule at the top and the last column below name. A tool that failed here may well build the site with more memory or other settings.
@@ -139,7 +139,7 @@ Not compared: how the pages look and read, how good search is, rebuild time whil
 
 | Tool | Version | Installed | Search | Coloured code | Changed for these pages |
 |---|---|---|---|---|---|
-| hemadoc | 0.9.1 | 3.8 MB | on by default | on by default | Nothing |
+| hemadoc | 0.11.0 | 3.8 MB | on by default | on by default | Nothing |
 | [mdBook](https://rust-lang.github.io/mdBook/) | 0.5.4 | 13 MB | on by default | on by default; nothing to colour in these shell commands | A `SUMMARY.md` that lists every page; the README moved into `src/` |
 | [Zola](https://www.getzola.org/) with [Goyo](https://github.com/hahwul/goyo) | 0.23.6, theme at `53b3218` | 96 MB | turned on by us | turned on by us | Titles in front matter; links in Zola's `@/` form; an index file per folder; search and code colours turned on. The theme loads a 1.1 MB font |
 | [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) | 1.6.1 and 9.8.3 | 137 MB | on by default | turned on by us | The README is `docs/index.md`; code colours turned on. A page loads the whole search index. Its build log says Material reaches end of life on May 5, 2027, and names Zensical as successor |
@@ -160,7 +160,7 @@ The feature rows of the [README's table](../README.md#next-to-the-others), read 
 - **`llms.txt` and Markdown for agents:** [mdbook-llms](https://github.com/ttdonovan/mdbook-llms), [mkdocs-llmstxt](https://github.com/pawamoy/mkdocs-llmstxt), [starlight-llms-txt](https://github.com/delucis/starlight-llms-txt), [vitepress-plugin-llms](https://github.com/okineadev/vitepress-plugin-llms), [docusaurus-plugin-llms](https://github.com/rachfop/docusaurus-plugin-llms). Hugo's Book theme can write each page as plain text.
 - **Dead links inside the docs:** links to pages and to headings. hemadoc does not try web addresses; `zola check` does. [mdbook-linkcheck2](https://github.com/marxin/mdbook-linkcheck2), [starlight-links-validator](https://github.com/HiDeoo/starlight-links-validator). Zola checks its own `@/` links. MkDocs warns about headings only with `anchors: warn`. VitePress checks pages, not headings. Hugo checks `ref` links, and Markdown links with an option of the Book theme.
 - **Search without a service:** Zola and VitePress have it behind a setting. Docusaurus supports Algolia, and community plugins search in the browser.
-- **Memory, page weight, installed size:** measured, from the tables above, each tool with its default sidebar. The speed chart takes the shortest sidebar each tool offers.
+- **Memory, site size, page weight, installed size:** measured, from the tables above, each tool with its default sidebar. The speed chart takes the shortest sidebar each tool offers.
 - **Site in several languages:** [mdbook-i18n-helpers](https://github.com/google/mdbook-i18n-helpers), [mkdocs-static-i18n](https://github.com/ultrabug/mkdocs-static-i18n).
 - **Versioned docs:** [mike](https://github.com/jimporter/mike) for MkDocs, [starlight-versions](https://github.com/HiDeoo/starlight-versions), [vitepress-versioning-plugin](https://github.com/imb11/vitepress-versioning-plugin).
 - **Plugins, or parts to reuse:** Zola and Hugo have no plugins, but shortcodes, which a page can call, and Hugo has modules.

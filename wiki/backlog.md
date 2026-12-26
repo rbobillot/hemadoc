@@ -8,7 +8,7 @@ checked: 7bd4d5f
 # Backlog
 
 - Hold the absolute performance budgets. CI only compares a change with its base, so small losses can add up. Its time limit of 25% can come down once ten runs or so on GitHub are as quiet as [the first](performance.md#the-limits-of-the-check).
-- Write fewer bytes: the [proposals below](#fewer-bytes), none of them started.
+- Write fewer bytes: the [proposals below](#fewer-bytes). One is built: a preset writes no `content.json` unless asked.
 - Bound what the [other shapes below](#one-page-that-costs-much) can cost on one page.
 - Compress or split the search index of large sites.
 - Render Mermaid blocks at build time with `pkg/mermaid`.

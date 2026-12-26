@@ -1,55 +1,55 @@
 {
  "tools": {
   "hemadoc": {
-   "commit": "f1ae349",
+   "commit": "ff927b8 with the version set to 0.11.0",
    "sizes": {
     "pages-10": {
      "date": "2026-12-26",
      "cold": {
       "runs": [
        {
-        "seconds": 0.008757,
-        "memory": 1024000,
+        "seconds": 0.009288,
+        "memory": 1245184,
         "rss": 0,
-        "maxrss": 6307840,
-        "cgroupPeak": 5373952
+        "maxrss": 6127616,
+        "cgroupPeak": 4972544
        },
        {
-        "seconds": 0.008768,
-        "memory": 1003520,
+        "seconds": 0.008897,
+        "memory": 1167360,
         "rss": 0,
-        "maxrss": 6348800,
-        "cgroupPeak": 4993024
+        "maxrss": 6430720,
+        "cgroupPeak": 5496832
        },
        {
-        "seconds": 0.008736,
+        "seconds": 0.0134,
         "memory": 1028096,
-        "rss": 0,
-        "maxrss": 6332416,
-        "cgroupPeak": 5529600
+        "rss": 6279168,
+        "maxrss": 6356992,
+        "cgroupPeak": 5107712
        },
        {
-        "seconds": 0.00874,
-        "memory": 1298432,
+        "seconds": 0.008718,
+        "memory": 1040384,
         "rss": 0,
-        "maxrss": 6148096,
-        "cgroupPeak": 5206016
+        "maxrss": 6369280,
+        "cgroupPeak": 5492736
        },
        {
-        "seconds": 0.00866,
-        "memory": 995328,
-        "rss": 0,
-        "maxrss": 6262784,
-        "cgroupPeak": 5300224
+        "seconds": 0.011014,
+        "memory": 1126400,
+        "rss": 6295552,
+        "maxrss": 6152192,
+        "cgroupPeak": 5230592
        }
       ]
      },
      "output": {
-      "bytes": 931012,
-      "files": 30
+      "bytes": 454648,
+      "files": 29
      },
      "page": {
-      "needed": 17214,
+      "needed": 17216,
       "fonts": 0,
       "search": 0,
       "ahead": 0,
@@ -58,7 +58,7 @@
       "largest": [
        {
         "path": "docs/section-00/page-0005.html",
-        "gzip": 7039,
+        "gzip": 7041,
         "ahead": false
        },
        {
@@ -89,48 +89,48 @@
      "cold": {
       "runs": [
        {
-        "seconds": 0.606526,
-        "memory": 78942208,
-        "rss": 83963904,
-        "maxrss": 83742720,
-        "cgroupPeak": 205529088
+        "seconds": 0.544514,
+        "memory": 77242368,
+        "rss": 82321408,
+        "maxrss": 81948672,
+        "cgroupPeak": 156020736
        },
        {
-        "seconds": 0.601477,
-        "memory": 78942208,
-        "rss": 84008960,
-        "maxrss": 83865600,
-        "cgroupPeak": 205565952
+        "seconds": 0.603911,
+        "memory": 77246464,
+        "rss": 82329600,
+        "maxrss": 82087936,
+        "cgroupPeak": 156344320
        },
        {
-        "seconds": 0.594313,
-        "memory": 78946304,
-        "rss": 83922944,
-        "maxrss": 83836928,
-        "cgroupPeak": 206045184
+        "seconds": 0.533085,
+        "memory": 77246464,
+        "rss": 82276352,
+        "maxrss": 82231296,
+        "cgroupPeak": 156049408
        },
        {
-        "seconds": 0.601655,
-        "memory": 78938112,
-        "rss": 83959808,
-        "maxrss": 83550208,
-        "cgroupPeak": 205946880
+        "seconds": 0.55884,
+        "memory": 77250560,
+        "rss": 82358272,
+        "maxrss": 82112512,
+        "cgroupPeak": 156000256
        },
        {
-        "seconds": 0.595236,
-        "memory": 78942208,
-        "rss": 83984384,
-        "maxrss": 83881984,
-        "cgroupPeak": 205565952
+        "seconds": 0.527089,
+        "memory": 77242368,
+        "rss": 82309120,
+        "maxrss": 82161664,
+        "cgroupPeak": 156078080
        }
       ]
      },
      "output": {
-      "bytes": 95613864,
-      "files": 2010
+      "bytes": 47578130,
+      "files": 2009
      },
      "page": {
-      "needed": 18199,
+      "needed": 18201,
       "fonts": 0,
       "search": 0,
       "ahead": 0,
@@ -139,7 +139,7 @@
       "largest": [
        {
         "path": "docs/section-10/page-0500.html",
-        "gzip": 8024,
+        "gzip": 8026,
         "ahead": false
        },
        {
@@ -165,34 +165,34 @@
      "cold": {
       "runs": [
        {
-        "seconds": 3.451964,
-        "memory": 390209536,
-        "rss": 395268096,
-        "maxrss": 394899456,
-        "cgroupPeak": 1017950208
+        "seconds": 3.030085,
+        "memory": 383610880,
+        "rss": 388734976,
+        "maxrss": 388374528,
+        "cgroupPeak": 805236736
        },
        {
-        "seconds": 3.494595,
-        "memory": 390213632,
-        "rss": 395153408,
-        "maxrss": 394833920,
-        "cgroupPeak": 1013460992
+        "seconds": 3.012562,
+        "memory": 383619072,
+        "rss": 388698112,
+        "maxrss": 388308992,
+        "cgroupPeak": 805523456
        },
        {
-        "seconds": 3.507656,
-        "memory": 390209536,
-        "rss": 395206656,
-        "maxrss": 394784768,
-        "cgroupPeak": 1052692480
+        "seconds": 3.150055,
+        "memory": 383614976,
+        "rss": 388624384,
+        "maxrss": 388395008,
+        "cgroupPeak": 805392384
        }
       ]
      },
      "output": {
-      "bytes": 508260740,
-      "files": 10010
+      "bytes": 268113173,
+      "files": 10009
      },
      "page": {
-      "needed": 19084,
+      "needed": 19086,
       "fonts": 0,
       "search": 0,
       "ahead": 0,
@@ -201,7 +201,7 @@
       "largest": [
        {
         "path": "docs/section-50/page-2500.html",
-        "gzip": 8909,
+        "gzip": 8911,
         "ahead": false
        },
        {
@@ -223,8 +223,8 @@
      }
     }
    },
-   "version": "0.9.1",
-   "install": 3777288
+   "version": "0.11.0",
+   "install": 3807928
   },
   "mkdocs": {
    "sizes": {
@@ -2235,7 +2235,7 @@
    "install": 137047074
   },
   "hemadoc-full-sidebar": {
-   "commit": "f1ae349",
+   "commit": "ff927b8 with the version set to 0.11.0",
    "patch": "a throwaway build for this comparison: LARGE_SITE in theme/theme.blood raised from 300 to 1000000",
    "sizes": {
     "pages-1000": {
@@ -2243,48 +2243,48 @@
      "cold": {
       "runs": [
        {
-        "seconds": 1.010046,
-        "memory": 78942208,
-        "rss": 83980288,
-        "maxrss": 83726336,
-        "cgroupPeak": 287191040
+        "seconds": 0.927206,
+        "memory": 77242368,
+        "rss": 82284544,
+        "maxrss": 82173952,
+        "cgroupPeak": 237408256
        },
        {
-        "seconds": 0.971026,
-        "memory": 78946304,
-        "rss": 83976192,
-        "maxrss": 83779584,
-        "cgroupPeak": 286932992
+        "seconds": 0.925822,
+        "memory": 77242368,
+        "rss": 82329600,
+        "maxrss": 82153472,
+        "cgroupPeak": 237350912
        },
        {
-        "seconds": 0.989888,
-        "memory": 78942208,
-        "rss": 83890176,
-        "maxrss": 83296256,
-        "cgroupPeak": 287121408
+        "seconds": 0.910788,
+        "memory": 77246464,
+        "rss": 82440192,
+        "maxrss": 82198528,
+        "cgroupPeak": 237182976
        },
        {
-        "seconds": 0.973884,
-        "memory": 78942208,
-        "rss": 83873792,
-        "maxrss": 83660800,
-        "cgroupPeak": 286851072
+        "seconds": 0.928258,
+        "memory": 77250560,
+        "rss": 82280448,
+        "maxrss": 82104320,
+        "cgroupPeak": 237395968
        },
        {
-        "seconds": 0.964683,
-        "memory": 78946304,
-        "rss": 83939328,
-        "maxrss": 83673088,
-        "cgroupPeak": 287350784
+        "seconds": 0.914859,
+        "memory": 77246464,
+        "rss": 82341888,
+        "maxrss": 82038784,
+        "cgroupPeak": 237084672
        }
       ]
      },
      "output": {
-      "bytes": 174506915,
-      "files": 2010
+      "bytes": 126471181,
+      "files": 2009
      },
      "page": {
-      "needed": 34176,
+      "needed": 34180,
       "fonts": 0,
       "search": 0,
       "ahead": 0,
@@ -2293,7 +2293,7 @@
       "largest": [
        {
         "path": "docs/section-10/page-0500.html",
-        "gzip": 24001,
+        "gzip": 24005,
         "ahead": false
        },
        {
@@ -2319,34 +2319,34 @@
      "cold": {
       "runs": [
        {
-        "seconds": 13.450401,
-        "memory": 390410240,
-        "rss": 395452416,
-        "maxrss": 394952704,
-        "cgroupPeak": 2449928192
+        "seconds": 13.746983,
+        "memory": 383660032,
+        "rss": 388771840,
+        "maxrss": 388378624,
+        "cgroupPeak": 2189463552
        },
        {
-        "seconds": 13.434887,
-        "memory": 390422528,
-        "rss": 395247616,
-        "maxrss": 394919936,
-        "cgroupPeak": 2158149632
+        "seconds": 12.999965,
+        "memory": 383660032,
+        "rss": 388595712,
+        "maxrss": 388190208,
+        "cgroupPeak": 2982789120
        },
        {
-        "seconds": 13.554036,
-        "memory": 390418432,
-        "rss": 395374592,
-        "maxrss": 395038720,
-        "cgroupPeak": 2957529088
+        "seconds": 12.94629,
+        "memory": 383668224,
+        "rss": 388685824,
+        "maxrss": 388268032,
+        "cgroupPeak": 2899275776
        }
       ]
      },
      "output": {
-      "bytes": 2602291729,
-      "files": 10010
+      "bytes": 2362144162,
+      "files": 10009
      },
      "page": {
-      "needed": 99741,
+      "needed": 99744,
       "fonts": 0,
       "search": 0,
       "ahead": 0,
@@ -2355,7 +2355,7 @@
       "largest": [
        {
         "path": "docs/section-50/page-2500.html",
-        "gzip": 89566,
+        "gzip": 89569,
         "ahead": false
        },
        {
@@ -2377,8 +2377,8 @@
      }
     }
    },
-   "version": "0.9.1",
-   "install": 3777288
+   "version": "0.11.0",
+   "install": 3807928
   },
   "mkdocs-plain": {
    "sizes": {
@@ -3777,6 +3777,378 @@
    },
    "version": "3.10.2, node v26.15.1",
    "install": 465614224
+  },
+  "hemadoc 0.9.1, commit f1ae349": {
+   "commit": "f1ae349",
+   "sizes": {
+    "pages-10": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 0.008757,
+        "memory": 1024000,
+        "rss": 0,
+        "maxrss": 6307840,
+        "cgroupPeak": 5373952
+       },
+       {
+        "seconds": 0.008768,
+        "memory": 1003520,
+        "rss": 0,
+        "maxrss": 6348800,
+        "cgroupPeak": 4993024
+       },
+       {
+        "seconds": 0.008736,
+        "memory": 1028096,
+        "rss": 0,
+        "maxrss": 6332416,
+        "cgroupPeak": 5529600
+       },
+       {
+        "seconds": 0.00874,
+        "memory": 1298432,
+        "rss": 0,
+        "maxrss": 6148096,
+        "cgroupPeak": 5206016
+       },
+       {
+        "seconds": 0.00866,
+        "memory": 995328,
+        "rss": 0,
+        "maxrss": 6262784,
+        "cgroupPeak": 5300224
+       }
+      ]
+     },
+     "output": {
+      "bytes": 931012,
+      "files": 30
+     },
+     "page": {
+      "needed": 17214,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 0,
+      "files": 5,
+      "outside": [],
+      "largest": [
+       {
+        "path": "docs/section-00/page-0005.html",
+        "gzip": 7039,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.css",
+        "gzip": 5878,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.js",
+        "gzip": 3834,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/mode.js",
+        "gzip": 255,
+        "ahead": false
+       }
+      ]
+     },
+     "features": {
+      "colours": 3,
+      "word": "atedica",
+      "found": true
+     }
+    },
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 0.606526,
+        "memory": 78942208,
+        "rss": 83963904,
+        "maxrss": 83742720,
+        "cgroupPeak": 205529088
+       },
+       {
+        "seconds": 0.601477,
+        "memory": 78942208,
+        "rss": 84008960,
+        "maxrss": 83865600,
+        "cgroupPeak": 205565952
+       },
+       {
+        "seconds": 0.594313,
+        "memory": 78946304,
+        "rss": 83922944,
+        "maxrss": 83836928,
+        "cgroupPeak": 206045184
+       },
+       {
+        "seconds": 0.601655,
+        "memory": 78938112,
+        "rss": 83959808,
+        "maxrss": 83550208,
+        "cgroupPeak": 205946880
+       },
+       {
+        "seconds": 0.595236,
+        "memory": 78942208,
+        "rss": 83984384,
+        "maxrss": 83881984,
+        "cgroupPeak": 205565952
+       }
+      ]
+     },
+     "output": {
+      "bytes": 95613864,
+      "files": 2010
+     },
+     "page": {
+      "needed": 18199,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 0,
+      "files": 5,
+      "outside": [],
+      "largest": [
+       {
+        "path": "docs/section-10/page-0500.html",
+        "gzip": 8024,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.css",
+        "gzip": 5878,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.js",
+        "gzip": 3834,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/mode.js",
+        "gzip": 255,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 3.451964,
+        "memory": 390209536,
+        "rss": 395268096,
+        "maxrss": 394899456,
+        "cgroupPeak": 1017950208
+       },
+       {
+        "seconds": 3.494595,
+        "memory": 390213632,
+        "rss": 395153408,
+        "maxrss": 394833920,
+        "cgroupPeak": 1013460992
+       },
+       {
+        "seconds": 3.507656,
+        "memory": 390209536,
+        "rss": 395206656,
+        "maxrss": 394784768,
+        "cgroupPeak": 1052692480
+       }
+      ]
+     },
+     "output": {
+      "bytes": 508260740,
+      "files": 10010
+     },
+     "page": {
+      "needed": 19084,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 0,
+      "files": 5,
+      "outside": [],
+      "largest": [
+       {
+        "path": "docs/section-50/page-2500.html",
+        "gzip": 8909,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.css",
+        "gzip": 5878,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.js",
+        "gzip": 3834,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/mode.js",
+        "gzip": 255,
+        "ahead": false
+       }
+      ]
+     }
+    }
+   },
+   "version": "0.9.1",
+   "install": 3777288
+  },
+  "hemadoc 0.9.1 with the full sidebar": {
+   "commit": "f1ae349",
+   "patch": "a throwaway build for this comparison: LARGE_SITE in theme/theme.blood raised from 300 to 1000000",
+   "sizes": {
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 1.010046,
+        "memory": 78942208,
+        "rss": 83980288,
+        "maxrss": 83726336,
+        "cgroupPeak": 287191040
+       },
+       {
+        "seconds": 0.971026,
+        "memory": 78946304,
+        "rss": 83976192,
+        "maxrss": 83779584,
+        "cgroupPeak": 286932992
+       },
+       {
+        "seconds": 0.989888,
+        "memory": 78942208,
+        "rss": 83890176,
+        "maxrss": 83296256,
+        "cgroupPeak": 287121408
+       },
+       {
+        "seconds": 0.973884,
+        "memory": 78942208,
+        "rss": 83873792,
+        "maxrss": 83660800,
+        "cgroupPeak": 286851072
+       },
+       {
+        "seconds": 0.964683,
+        "memory": 78946304,
+        "rss": 83939328,
+        "maxrss": 83673088,
+        "cgroupPeak": 287350784
+       }
+      ]
+     },
+     "output": {
+      "bytes": 174506915,
+      "files": 2010
+     },
+     "page": {
+      "needed": 34176,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 0,
+      "files": 5,
+      "outside": [],
+      "largest": [
+       {
+        "path": "docs/section-10/page-0500.html",
+        "gzip": 24001,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.css",
+        "gzip": 5878,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.js",
+        "gzip": 3834,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/mode.js",
+        "gzip": 255,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 13.450401,
+        "memory": 390410240,
+        "rss": 395452416,
+        "maxrss": 394952704,
+        "cgroupPeak": 2449928192
+       },
+       {
+        "seconds": 13.434887,
+        "memory": 390422528,
+        "rss": 395247616,
+        "maxrss": 394919936,
+        "cgroupPeak": 2158149632
+       },
+       {
+        "seconds": 13.554036,
+        "memory": 390418432,
+        "rss": 395374592,
+        "maxrss": 395038720,
+        "cgroupPeak": 2957529088
+       }
+      ]
+     },
+     "output": {
+      "bytes": 2602291729,
+      "files": 10010
+     },
+     "page": {
+      "needed": 99741,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 0,
+      "files": 5,
+      "outside": [],
+      "largest": [
+       {
+        "path": "docs/section-50/page-2500.html",
+        "gzip": 89566,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.css",
+        "gzip": 5878,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.js",
+        "gzip": 3834,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/mode.js",
+        "gzip": 255,
+        "ahead": false
+       }
+      ]
+     }
+    }
+   },
+   "version": "0.9.1",
+   "install": 3777288
   }
  },
  "repositories": {

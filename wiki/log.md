@@ -206,3 +206,7 @@ The skill of hemadoc tells an agent how to answer a question from the docs, with
 ## [2026-12-26] build | Required sources
 
 `[snippets] require_source = true` makes a snippet that no code backs a warning, with `ignore_languages` and `[[unsourced]]` for the exceptions (#90, [decision 24](decisions/0024-required-sources.md)). Excerpts were not built.
+
+## [2026-12-26] measure | 0.11.0, and a rule to keep the docs current
+
+The README, the docs and the chart hold the numbers of 0.11.0: 1,000 pages in 0.54 s and 48 MB, where 0.9.1 took 0.60 s and wrote 96 MB. The maintainer asked that they always follow the code, and that each release publishes the docs site: a rule in `AGENTS.md`, [what follows what](changes.md#keep-the-readme-and-the-docs-current), and two checks in the `release-check` skill.
