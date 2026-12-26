@@ -161,9 +161,9 @@ The feature rows of the [README's table](../README.md#next-to-the-others), read 
 - **Dead links and headings:** [mdbook-linkcheck2](https://github.com/marxin/mdbook-linkcheck2), [starlight-links-validator](https://github.com/HiDeoo/starlight-links-validator). Zola checks its own `@/` links. MkDocs warns about headings only with `anchors: warn`. VitePress checks pages, not headings. Hugo checks `ref` links, and Markdown links with an option of the Book theme.
 - **Search without a service:** Zola and VitePress have it behind a setting. Docusaurus supports Algolia, and community plugins search in the browser.
 - **Memory, page weight, installed size:** measured, from the tables above, each tool with its default sidebar. The speed chart takes the shortest sidebar each tool offers.
-- **Translations:** [mdbook-i18n-helpers](https://github.com/google/mdbook-i18n-helpers), [mkdocs-static-i18n](https://github.com/ultrabug/mkdocs-static-i18n).
+- **Site in several languages:** [mdbook-i18n-helpers](https://github.com/google/mdbook-i18n-helpers), [mkdocs-static-i18n](https://github.com/ultrabug/mkdocs-static-i18n).
 - **Versioned docs:** [mike](https://github.com/jimporter/mike) for MkDocs, [starlight-versions](https://github.com/HiDeoo/starlight-versions).
-- **Plugins or components:** Zola and Hugo have themes and templates that can be called from a page. Hugo adds modules.
+- **Plugins, or parts to reuse:** Zola and Hugo have themes and templates that can be called from a page. Hugo adds modules.
 
 ## Run it yourself
 

@@ -26,10 +26,11 @@ Add a docs site to this repository with hemadoc. Read this first:
 https://raw.githubusercontent.com/rbobillot/hemadoc/main/skills/hemadoc/SKILL.md
 ```
 
-**Or one line**, to see your docs at <http://127.0.0.1:4000/>, reloading while you write:
+**Or one command**, to see your docs at <http://127.0.0.1:4000/>, reloading while you write:
 
 ```sh
-curl -fsSL https://github.com/rbobillot/hemadoc/releases/latest/download/hemadoc-linux-amd64.tar.gz |
+curl -fsSL \
+  https://github.com/rbobillot/hemadoc/releases/latest/download/hemadoc-linux-amd64.tar.gz |
   tar -xz hemadoc && ./hemadoc preview
 ```
 
@@ -45,7 +46,7 @@ curl -fsSL https://github.com/rbobillot/hemadoc/releases/latest/download/hemadoc
 
 ### Download the program
 
-It is one file of 4 MB that needs only `git`. In the line above, `linux-amd64` can also be `linux-arm64` or `macos-arm64`.
+It is one file of 4 MB that needs only `git`. In the command above, `linux-amd64` can also be `linux-arm64` or `macos-arm64`.
 
 <details>
 <summary>Systems, checksum, Docker, from source</summary>
@@ -140,9 +141,9 @@ It arranges what people wrote and generates no prose. Not there yet: API referen
 | Memory for 1,000 pages | **75 MiB** | 1198 | 354 | 86 | 503 | 1756 | 2538 | 3082 |
 | Weight of one page | **18 kB** | 364 | 1200 | 227 | 36 | 81 | 282 | 361 |
 | Installed | **4 MB** | 13 | 96 | 137 | 173 | 389 | 268 | 466 |
-| Translations | – | plugin | option | plugin | option | option | option | option |
+| Site in several languages | – | plugin | option | plugin | option | option | option | option |
 | Versioned docs | – | – | – | plugin | option | plugin | – | ✅ |
-| Plugins or components | – | ✅ | – | ✅ | partly | ✅ | ✅ | ✅ |
+| Plugins, or parts to reuse | – | ✅ | – | ✅ | partly | ✅ | ✅ | ✅ |
 
 Pick another tool if you need the last three rows. Zola is faster at 1,000 pages without search and coloured code, and hemadoc does not always write the smallest site. [Every result, how it was measured, and where hemadoc does worse](docs/performance.md) · [What the table compares](docs/performance.md#what-each-tool-does)
 
