@@ -261,7 +261,6 @@ try {
   check('a page that was not left after all reloads', await at('Newest.').catch(() => '') === '/docs/guide.html')
   third.kill('SIGKILL')
   await new Promise(done => third.once('exit', done))
-  for (const name of readdirSync(scratch)) rmSync(join(scratch, name), { recursive: true })
   git('add', 'docs/guide.md')
 
   // ---- Stop it
