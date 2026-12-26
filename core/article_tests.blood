@@ -240,6 +240,8 @@ test "hostile repetition takes linear time" {
     // The number of a repeated anchor, where no limit holds it back.
     let raw = article("<h2>a</h2>\n\n".repeat(100_000))
     assert raw.ids.len() == 100_000 && raw.ids[99_999] == "a-99999"
+    // Cutting the page into parts, where no limit holds that back either.
+    assert article("<details></details>\n\n".repeat(100_000)).parts.len() >= 200_000
     let links = std.bytes.Bytes.new()
     for _n in 0..100_000 { links.push_byte('>') }
     links.push_byte(' ')
@@ -707,6 +709,8 @@ test "headings past the limit are drawn without an anchor, and that is said once
     assert b.text.ends_with("a Last one Raw a End.")
     assert joined(b) == b.html && b.parts[b.parts.len() - 1].kind == "html"
     assert b.hints == [Problem { code: "page-limit", message: "docs/a.md:${MAX_MARKED + 3}: more than $MAX_MARKED headings, so from here on they have no anchor and no list has them" }]
+    // It still ends the introduction, where the description comes from.
+    assert article("${"> # q\n\n".repeat(MAX_MARKED)}## Sec\n\nLater text.\n").description == ""
 }
 
 test "code blocks past the limit are drawn without a card, and that is said once" {
@@ -718,4 +722,8 @@ test "code blocks past the limit are drawn without a card, and that is said once
     assert b.html.ends_with("</hd-snippet>\n<pre><code>&lt;b&gt;</code></pre>\n<pre><code>y</code></pre>\n<p>End.</p>")
     assert joined(b) == b.html
     assert b.hints == [Problem { code: "page-limit", message: "docs/a.md:${MAX_MARKED * 3 + 4}: more than $MAX_MARKED code blocks, so from here on they have no card and no source link" }]
+    // An author's link may hold a plain block, as it may hold any other text.
+    let c = article("$full\n<a href=\"https://x.io\">\n\n```\n</a>\n```\n\n</a>\n\nEnd.\n")
+    assert joined(c) == c.html && c.fences.len() == MAX_MARKED
+    assert c.html.contains("<a href=\"https://x.io\">\n<pre><code>&lt;/a&gt;</code></pre>\n</a>")
 }

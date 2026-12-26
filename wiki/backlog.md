@@ -36,7 +36,7 @@ Every build writes `content.json`, and it is half of the output. Sizes in MB, gz
 
 | `content.json` | 1,000 pages | and 5,000 source files | Cost |
 |---|---|---|---|
-| Today | 48.0 (5.40) | 83.6 (10.97) | |
+| Today | 48.0 (5.40) | 83.8 (10.97) | |
 | Schema 2, without `page.html`: the parts joined are the same text | 36.2 (5.02) | 68.9 (7.20) | Every theme that reads `html` breaks |
 | Schema 2, or without `html` in the parts | 35.8 (4.89) | 68.4 (9.75) | Undoes [decision 18](decisions/0018-page-parts.md) |
 | Without `text` on parts of kind `html` | 40.2 | 75.9 | Breaks a documented field |

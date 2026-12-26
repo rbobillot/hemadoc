@@ -135,6 +135,8 @@ test "a stale mapping fails the build" {
     assert error_of([("README.md", SHORT)], MAPPING).contains("not a tracked file")
     assert error_of([("README.md", "# T\n"), ("a.rs", "x")], MAPPING).contains("0 snippets hold that text")
     assert error_of([("x/README.md", SHORT), ("a.rs", "x")], MAPPING).contains("not part of the site")
+    // The text may be in a block past the limit as well, so one hit proves nothing.
+    assert error_of([("README.md", "$SHORT${"```\nx\n```\n".repeat(MAX_MARKED)}"), ("a.rs", "fn long() {\n  one()\n} // end\n")], MAPPING).contains("more than $MAX_MARKED code blocks")
 }
 
 test "navigation can be written by hand" {

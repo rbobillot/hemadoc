@@ -48,6 +48,8 @@ pub struct Article {
     /// For each of `headings` its line, and for each of `fences` the id of its section.
     pub heading_lines: Vec<u64>
     pub fence_sections: Vec<str>
+    /// The line of the first code block that is not in `fences`, because the page has too many, or 0.
+    pub plain_fence: u64
     /// The `paths` list of the front matter, and its line.
     pub paths: Vec<str>
     pub paths_line: u64
@@ -208,7 +210,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
         headings: w.headings.clone(), fences: w.fences.clone(), text: squeeze(w.text.view_of())
         images: w.images.clone(), hints, problems: w.problems.clone(), unmatched: [text.clone() for text in w.unmatched.keys()]
         ids: w.ids.clone(), jumps: w.jumps.clone(), codes: w.codes.clone(), files: w.files.clone()
-        heading_lines: w.heading_lines.clone(), fence_sections: w.fence_sections.clone()
+        heading_lines: w.heading_lines.clone(), fence_sections: w.fence_sections.clone(), plain_fence: w.plain_fence
         paths: front.paths.clone(), paths_line: front.paths_line
     }
 }
@@ -635,6 +637,7 @@ priv fn skip_alert_marker(content: [u8], first_in_quote: bool) -> [u8] from { co
 }
 
 priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, content: [u8]) {
+    if level > 1 { w.sections = true }
     if w.headings.len() == MAX_MARKED {
         if w.plain_heading == 0 { w.plain_heading = w.line }
         open_tag(mut w, "h$level", "")
@@ -648,7 +651,6 @@ priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, co
     let id = unique_slug(mut w, label)
     w.headings.push(hemadoc.content.Heading { level, id: id.clone(), text: label.clone() })
     w.heading_lines.push(w.line)
-    if level > 1 { w.sections = true }
     // A title from the front matter replaces the heading that opens the page.
     let names_page = level == 1 && !w.titled && (w.title.is_empty() || w.headings.len() == 1)
     if names_page && in_header(w) {
@@ -764,6 +766,7 @@ priv fn fence(mut w: Writer, info: str, code: str) {
     let text = if code.ends_with("\n") { code[0..code.len() - 1].clone() } else { code.clone() }
     if w.fences.len() == MAX_MARKED {
         if w.plain_fence == 0 { w.plain_fence = w.line }
+        // An author's link may stay around it: there is no source link to protect.
         w.out.push_str("<pre><code>")
         hemadoc.content.escape_into(mut w.out, text)
         w.out.push_str("</code></pre>\n")

@@ -23,7 +23,7 @@ The list, with levels and meanings, is in [docs/check.md](../docs/check.md). Wha
 | `comment-unclosed`, `comment-unmatched` | `render_article`, from `without_comments` | Once per page. `comment-unmatched` also says when a comment ends at a `%%` in code, and when the reading limit (`MAX_READS`) was reached, so that `%%` in code was taken for a comment |
 | `attribute-reserved` | `render_article`, from `open_raw_tag` | Only with `html.keep`, and only for what it asks for. Once per page, with 8 names at most |
 | `link-removed` | `render_article`, from `unlink` | Once per page, with the line of the first code block that a raw `<a>` reached |
-| `page-limit` | `render_article`, from `heading` and `fence` | Once per page for headings and once for code blocks, with the line of the first one past `MAX_MARKED`. An info, because nothing is lost from the page. An `[[example]]` can't name a block past the limit |
+| `page-limit` | `render_article`, from `heading` and `fence` | Once per page for headings and once for code blocks, with the line of the first one past `MAX_MARKED`. An info, because nothing is lost from the page. An `[[example]]` for a page with too many code blocks fails the build, because nothing proves that only one block holds its text |
 | `page-skipped` | `choose_pages` | Two files want the same output path, also when they differ only in case or in Unicode form (`folded` in `core/text.blood`), the path is unsafe, or a folder holds the `.hemadoc` marker |
 | `generated-missing` | `read_page` | Only with a `[content]` overlay. A generated file that is there but refused is an error instead |
 | `page-unlisted` | `navigation_of` | Only when `[[navigation]]` is written by hand, and never for a page that `unlisted` matches |

@@ -118,11 +118,11 @@ What one page near the limit (`MAX_MARKDOWN`) can cost. Measured 2026-12-26 for 
 | An indented block, before | 800 MiB | 3.3 s | 438 MB | 28 MB |
 | An indented block, now | 142 MiB | 0.5 s | 58 MB | 0.7 MB |
 
-The limit is 10,000 headings and 10,000 code blocks (`MAX_MARKED`). At 10,000 short headings with paragraphs after them a page takes 109 MiB and 0.8 s, and at 10,000 blocks of three lines 107 MiB and 0.8 s. With headings of 375 bytes it takes 159 MiB and an 86 MB site.
+The limit is 10,000 headings and 10,000 code blocks (`MAX_MARKED`). At 10,000 short headings with paragraphs after them a page takes 109 MiB and 0.8 s, and at 10,000 blocks of three lines 107 MiB and 0.8 s. With headings of 375 plain letters it takes 159 MiB and an 86 MB site. Worse ones exist: 10,055 headings of 380 quote marks, which HTML writes with more bytes, take 239 MiB and 140 MB, and 10,987 headings with as many highlighted blocks 286 MiB and 178 MB (measured by the reviewer).
 
 **Why 10,000.** Of 61 large public documents (changelogs, API references, books in one file), the one with the most headings is the changelog of aws-sdk-go, with 3,820. The C++ Core Guidelines have 2,627 headings and the most code blocks, 934. `hemadoc content` counted them. All 61 build to the same bytes with the limit and without.
 
-Other shapes cost less and have no limit. The worst are in the [backlog](backlog.md#one-page-that-costs-much).
+Other shapes cost less than these did before the limit, and have none. The worst are in the [backlog](backlog.md#one-page-that-costs-much).
 
 ## Earlier measurements
 
