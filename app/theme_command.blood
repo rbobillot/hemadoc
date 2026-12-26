@@ -13,6 +13,8 @@ priv fn run_theme(mut loaded: Loaded, command: str, mut files: std.SecureMap<str
     let folder = private_folder()?
     defer remove_folder(folder)
     let site = "$folder/site"
+    // The command reads `content.json`, whatever the preset.
+    loaded.publish = true
     let _ = write_site(mut loaded, site)?
 
     let output = run_shell("$command \"$$1\"", site, "the theme command")?

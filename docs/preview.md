@@ -67,7 +67,7 @@ hemadoc preview --theme "node my-theme/build.mjs"
 hemadoc preview --theme "node my-theme/build.mjs" --watch my-theme   # a theme that git does not track
 ```
 
-After the preset has drawn the site, hemadoc runs the command with one more argument: the folder that holds `content.json` and the pages. The command can change them and add others. With `preset = "none"`, it draws every page. Examples are in [themes](themes.md#write-your-own).
+After the preset has drawn the site, hemadoc runs the command with one more argument: the folder that holds `content.json` and the pages. It holds `content.json` whatever the preset; a [build writes it with a preset only when asked](configuration.md#contentjson). The command can change them and add others. With `preset = "none"`, it draws every page. Examples are in [themes](themes.md#write-your-own).
 
 - The command runs in your shell (`/bin/sh`), from the folder you are in, with your rights. It comes from the command line only: nothing in a repository can name one.
 - It runs again after each change, and must end. What it prints is shown, up to 128 MiB on each of its two outputs; above that, it fails. When it fails, the last good site stays.

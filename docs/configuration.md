@@ -108,6 +108,17 @@ overlay = { "docs" = "build/docs" }  # docs/install.md is read from build/docs/i
 
 [Deploy](deploy.md#generated-markdown) shows a workflow.
 
+## content.json
+
+[`content.json`](content-json.md) holds all a theme needs. With the preset `grove` or `paper`, a build does not write it: no reader of the site needs it, and it is large. To publish it, for example for a theme that runs after `hemadoc build`, or for a program that reads it from the site:
+
+```toml
+[content]
+publish = true
+```
+
+With `preset = "none"` it is always written. [`preview --theme`](preview.md#your-own-theme) gives it to your command in every case, and `hemadoc content` prints it.
+
 ## Classes and data attributes
 
 HTML written in Markdown loses `class` and `data-*`. To keep them:

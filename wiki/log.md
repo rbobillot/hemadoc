@@ -191,6 +191,10 @@ The preview builds and answers in one thread, and gives a request 2 s to arrive.
 
 One part per core in the browser test was not enough (#125): in a macOS job a page did not answer for a minute. The gate itself started ten steps at once, and two pauses seen in a cold repetition came at load averages of 57 and 63 on 3 cores. It now runs as many steps at once as there are cores. Whole gates on macOS, compiled anew each time, three in a row on each runner: 2 of 30 on 10 runners had a page silent for 20 s or more before, one of them red, and none of 45 on 15 runners after. Both came in a second or third round. That difference can still be chance (about 1 in 6), so #125 stays open. A first gate takes 141 s there instead of 123 s (middle run); with more than ten cores nothing changes.
 
+## [2026-12-26] build | content.json only when asked
+
+With a preset, a build no longer writes `content.json` unless `[content] publish = true` ([decision 22](decisions/0022-content-on-request.md)). `preview --theme` still gives it to the command. `scripts/bench.mjs` now measures the document from `hemadoc content`.
+
 ## [2026-12-26] build | Links for adapted snippets
 
 A snippet that was changed on purpose can link to the code it came from: `file_contains` on an `[[example]]` names the text of the linked lines, `contains` that of the snippet, and the page says "adapted" (#90, [decision 21](decisions/0021-adapted-snippets.md)).
