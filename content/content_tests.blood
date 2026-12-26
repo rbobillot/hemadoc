@@ -76,3 +76,18 @@ test "a kind of part that is new to a theme still decodes" {
     site.pages[0].parts = [Part { kind: "later", html: "<p>x</p>" }]
     assert decode(encode(site))?.pages[0].parts[0].kind == "later"
 }
+
+test "the pieces of a document are the document, one page at a time" {
+    let site = sample()
+    // Text that looks like the place of the pages is only text.
+    site.title = "\"pages\":[]"
+    for count in 0..3 {
+        let whole = encode(site)
+        let pieces: Vec<str> = []
+        encode_each<DecodeError>(mut site, { piece => pieces.push(piece.clone()) })
+        assert std.text.join(pieces, "") == whole
+        assert pieces.len() == site.pages.len() + 2
+        assert encode(site) == whole
+        if count == 0 { site.pages.push(site.pages[0].clone()) } else { site.pages.clear() }
+    }
+}

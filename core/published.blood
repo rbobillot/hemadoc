@@ -22,7 +22,8 @@ priv struct Definition { priv at: md.Span, priv dest: md.Span }
 /// Left out: the front matter; Obsidian comments; HTML comments, `<!..>`, `<?..>` and CDATA; elements that a block of HTML
 /// loses with their content, such as `<script>`; and definitions that no link uses.
 pub fn published_markdown(markdown: str) -> str {
-    let (body, added) = keep_footnotes(without_comments(markdown[front_matter(markdown).body..markdown.len()].clone()).text)
+    let open = without_comments(markdown[front_matter(markdown).body..markdown.len()].clone())
+    let (body, added) = keep_footnotes(std.mem.take(mut open.text))
     let parsed = parsed_of(body)
     let cut: Vec<md.Span> = parsed.hidden.clone()
     for one in unused(body, parsed.blocks) { cut.push(one) }
@@ -37,10 +38,10 @@ pub fn published_markdown(markdown: str) -> str {
         if span.end > at { at = span.end }
     }
     if at < bytes.len { out.push_bytes(bytes[at..bytes.len]) }
-    let text = text_of(out)
     let start: u64 = 0
-    while start < text.len() && (text.byte(start) == '\n' || text.byte(start) == '\r') { start += 1 }
-    text[start..text.len()].clone()
+    while start < out.len() && (out.byte(start) == '\n' || out.byte(start) == '\r') { start += 1 }
+    out.consume(start)
+    into_text(move out)
 }
 
 priv fn parsed_of(body: str) -> Parsed {

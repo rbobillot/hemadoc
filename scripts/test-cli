@@ -582,6 +582,12 @@ for script in site/leak.js site/new.js; do
   fails "\`theme.scripts\`: \`$script\` is not a tracked file" build --root "$repo" --out "$work/no" --allow-scripts
 done
 [ ! -e "$work/no" ] || die "a refused script left a site"; ok
+# The search index is written last, but its place is checked before the old site is touched.
+mkdir "$repo/hemadoc-assets" && printf 'x\n' >"$repo/hemadoc-assets/search.js"
+printf '[theme]\nscripts = ["hemadoc-assets/search.js"]\n' >"$repo/hemadoc.toml" && save taken
+cp -r "$work/withscript" "$work/before"
+fails "two files would be written to \`hemadoc-assets/search.js\`" build --root "$repo" --out "$work/withscript" --allow-scripts
+diff -r "$work/before" "$work/withscript" >&2 || die "a script at the place of the search index changed the old site"; ok
 repo=$made
 
 fails "not in a readable git repository" build --root "$work/mine" --out "$work/no"

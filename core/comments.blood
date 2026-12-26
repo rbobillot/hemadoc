@@ -353,6 +353,6 @@ priv fn cut_out(mut done: Uncommented, cuts: Vec<md.Span>) {
         let fresh = out.len() == 0 || out.view_of()[out.len() - 1] == '\n'
         if fresh { let last = lines.len() - 1; lines[last] = done.lines[number] }
     }
-    done.text = text_of(out)
+    done.text = into_text(move out)
     done.lines = lines
 }

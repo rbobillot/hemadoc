@@ -58,6 +58,21 @@ test "one path is written once" {
     }
 }
 
+test "a file written in pieces follows the rules of the others" {
+    provide { std.sys.MemFs } {
+        let out = hemadoc.app.open_output("/site")?
+        {
+            let fd = out.open("docs/a.json")?
+            defer std.sys.Fs.close_quiet(move fd)
+            for piece in ["[1", "", ",2]"] { out.append("docs/a.json", fd, piece)? }
+        }
+        assert std.sys.Fs.read("/site/docs/a.json")? == b"[1,2]"
+        assert out.count() == 1
+        let again = try { out.write("docs/a.json", b"2")?; "" } catch { hemadoc.app.OutputError { message } => message.clone() }
+        assert again.contains("two files")
+    }
+}
+
 test "a rebuild removes stale files" {
     provide { std.sys.MemFs } {
         assert write_error("/site", "old.html") == ""

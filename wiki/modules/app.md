@@ -36,7 +36,8 @@ The only code that writes the site, and `open_output` is the only code that dele
 - `check_paths` compares paths through `folded`, in `core/text.blood`, as `choose_pages` does, so that the answer is the same on every system. `Output.write` compares exact names.
 - `folded` follows the case folding of the macOS default, short of rare letters. It normalizes first (form NFD), with the tables in `core/unicode.blood`, because `std` cannot.
 - Folders that differ only in case (`docs/a.html`, `Docs/b.html`) are not refused. A system that ignores case puts both in one folder.
-- A path given to `Output.write` but not to `check_paths` can fail after the old site is gone.
+- `Output.open` and `Output.append` write a file in pieces, by the rules of `write`, which uses both (`a file written in pieces follows the rules of the others`).
+- A path given to `Output.write` or `Output.open` but not to `check_paths` can fail after the old site is gone.
 
 ## Preview: `app/serve.blood`
 
@@ -48,7 +49,7 @@ The only code that writes the site, and `open_output` is the only code that dele
 - **No service worker** (`refusal_of`), and a folder has its own port (`folder_port`): previews follow each other on this machine, and a browser keeps them apart by origin only.
 - The reload script is a file that loads itself again, because the page policy allows no inline script and no connection. Only `add_reload` adds it, so a build never has it.
 - `stamp` compares file times every 500 ms, and the HEAD commit too: `git commit --amend` can leave the index as it was. It is taken before a rebuild reads the files, so that an edit during the build is seen next time.
-- Without `--theme` it uses `plan_site` and `each_file`, like `write_site`, and writes nothing.
+- Without `--theme` it uses `plan_site` and `each_file`, like `write_site`, and writes nothing. `each_file` leaves out `content.json` and the search index, so both callers add them.
 - `package.blood` and `workspace.blood` approve more for `http` than the preview uses, because that package also holds a client, TLS and workers. Only `main` and the preview declare `Net`, so the compiler refuses a socket in `build`.
 - Known gaps: [issue 16](https://github.com/rbobillot/hemadoc/issues/16).
 
@@ -75,6 +76,7 @@ Why it works this way: [decision 11](../decisions/0011-theme-commands.md).
 ## Command line: `app/main.blood`
 
 - `plan_site`, then `write_site`, hold the order that protects the old site. Read [build.md](../build.md#what-holds) before moving a line in it.
+- `write_site` writes `content.json` and the search index one page at a time, because each is as large as all pages together ([numbers](../performance.md#lighter-builds)). `plan_site` names both paths itself, since no list of files has them: `scripts/test-cli` puts a script at the place of the search index.
 - All repository text goes through `printable` before it reaches the terminal: in `main`, `report` and `command_text`. JSON goes through `plain_json` in `core/text.blood`, `graph.json` included, which escapes the same characters instead of removing them.
 - With `--format json` or `github`, `check` keeps stdout for the report alone, so that a program can read it. The summary of `github` goes to stderr. The last line of a build prints only numbers and `--out`.
 - Only `check` calls `load` with `thorough`.

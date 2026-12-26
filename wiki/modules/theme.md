@@ -20,7 +20,7 @@ There are **no unit tests** here. `scripts/test-site.mjs` uses the result in Chr
 ## HTML: `theme/theme.blood`
 
 - `Theme.new` judges the options, except that the core has already checked the files `logo` and `css` name. It runs before the old site is deleted, so refuse a wrong value there.
-- `Theme.page` draws a page, `Theme.files` everything else. A landing page is among the files when no document is `index.html`.
+- `Theme.page` draws a page, `search_index` gives the search index in pieces, for the path `SEARCH_INDEX`, and `Theme.files` everything else. A landing page is among the files when no document is `index.html`.
 - Escape every field except `html`. `page.html` and `snippet.html` are safe already.
 - Element ids start with `hd:`, which no heading or author id can, so an author cannot take over a control.
 - `article` replaces placeholders in one forward pass. It relies on snippets being in the order of the page.

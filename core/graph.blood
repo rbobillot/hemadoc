@@ -56,20 +56,25 @@ priv fn graph_of(config: Config, site: hemadoc.content.Site, articles: Vec<Artic
         for heading in site.pages[i].headings { ids.insert("${heading.id} ${site.pages[i].path}", ()) }
         for id in articles[i].ids { ids.insert("$id ${site.pages[i].path}", ()) }
     }
-    let nodes: Vec<str> = []
-    let edges: Vec<str> = []
+    // One node or edge a line, so that a search finds whole records.
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"schema\":$GRAPH_SCHEMA,\n\"pages\":[\n")
     for i in 0..site.pages.len() {
-        let from: str = site.pages[i].source.clone()
         let sections: Vec<Section> = []
         for n in 0..site.pages[i].headings.len() {
             let heading = site.pages[i].headings[n].clone()
             sections.push(Section { id: heading.id.clone(), level: heading.level, title: heading.text.clone(), line: articles[i].heading_lines[n] })
         }
-        nodes.push(std.json.encode<Node>(Node {
-            path: from.clone(), page: site.pages[i].path.clone(), title: site.pages[i].title.clone()
+        if i > 0 { out.push_str(",\n") }
+        out.push_str(plain_json(std.json.encode<Node>(Node {
+            path: site.pages[i].source.clone(), page: site.pages[i].path.clone(), title: site.pages[i].title.clone()
             description: site.pages[i].description.clone(), sections: move sections
-        }))
-
+        })))
+    }
+    out.push_str("\n],\n\"edges\":[\n")
+    let first = true
+    for i in 0..site.pages.len() {
+        let from: str = site.pages[i].source.clone()
         let found: Vec<Edge> = []
         for written in articles[i].paths {
             let .Some(path) = resolve_in_repo("", written) else { continue }
@@ -103,12 +108,13 @@ priv fn graph_of(config: Config, site: hemadoc.content.Site, articles: Vec<Artic
             let same = "${one.kind}\n${one.section}\n${one.lines}\n${one.anchor}\n${one.to}"
             if told.contains_str(same) { continue }
             told.insert(same, ())
-            edges.push(std.json.encode<Edge>(one))
+            if !first { out.push_str(",\n") }
+            first = false
+            out.push_str(plain_json(std.json.encode<Edge>(one)))
         }
     }
-    // One node or edge a line, so that a search finds whole records.
-    let text = "{\"schema\":$GRAPH_SCHEMA,\n\"pages\":[\n${std.text.join(nodes, ",\n")}\n],\n\"edges\":[\n${std.text.join(edges, ",\n")}\n]}\n"
-    plain_json(text)
+    out.push_str("\n]}\n")
+    into_text(move out)
 }
 
 priv fn edge(from: str, kind: str, to: str, anchor: str, lines: str, section: str, line: u64) -> Edge {

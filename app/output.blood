@@ -17,11 +17,7 @@ priv fn io_error(path: str, kind: std.sys.IoKind) -> OutputError { OutputError {
 
 /// A new file with mode 0644. `Fs.write` would give 0600, which a web server or GitHub Pages can't
 /// read. Creating it exclusively also means never writing through a link.
-priv fn create(path: str, bytes: [u8]) needs { std.sys.Fs } fails { std.sys.IoError } {
-    let fd = std.sys.Fs.open(path, std.sys.OpenHow.CreateNew)?
-    defer std.sys.close_quiet(move fd)
-    std.sys.Fs.write_all(fd, bytes)?
-}
+priv fn create(path: str) -> std.os.Fd needs { std.sys.Fs } fails { std.sys.IoError } { std.sys.Fs.open(path, std.sys.OpenHow.CreateNew)? }
 
 /// Prepare `root`: create it, or empty it when hemadoc made it. Anything else there is refused.
 pub fn open_output(root: str) -> Output needs { std.sys.Fs } fails { OutputError } {
@@ -39,7 +35,9 @@ pub fn open_output(root: str) -> Output needs { std.sys.Fs } fails { OutputError
             for entry in entries { std.sys.Fs.remove_tree("$root/${entry.name}")? }
         }
         std.sys.Fs.make_dir_all(root)?
-        create("$root/$MARKER", std.bytes.of_str("Made by hemadoc. The next build replaces this directory.\n"))?
+        let fd = create("$root/$MARKER")?
+        defer std.sys.close_quiet(move fd)
+        std.sys.Fs.write_all(fd, std.bytes.of_str("Made by hemadoc. The next build replaces this directory.\n"))?
     } catch {
         std.sys.IoError { kind, .. } => fail io_error(root, kind)
         OutputError { message } => fail OutputError { message }
@@ -127,13 +125,25 @@ pub fn check_sources(root: str, history: str, sources: Vec<str>, out: str) needs
 
 /// Write one file below the root. Unsafe and repeated paths are refused.
 pub fn Output.write(mut out: Output, path: str, bytes: [u8]) needs { std.sys.Fs } fails { OutputError } {
+    let fd = out.open(path)?
+    defer std.sys.close_quiet(move fd)
+    out.append(path, fd, bytes)?
+}
+
+/// Add `bytes` to the file that `open` made for `path`.
+pub fn Output.append(out: Output, path: str, fd: std.os.Fd, bytes: [u8]) needs { std.sys.Fs } fails { OutputError } {
+    try { std.sys.Fs.write_all(fd, bytes)? } catch { std.sys.IoError { kind, .. } => fail io_error("${out.root}/$path", kind) }
+}
+
+/// Start a file that is written in pieces, by the same rules as `write`.
+pub fn Output.open(mut out: Output, path: str) -> std.os.Fd needs { std.sys.Fs } fails { OutputError } {
     if !hemadoc.core.is_safe_path(path) || path == MARKER { fail OutputError { message: "refusing to write `$path`" } }
     if out.written.contains(path) { fail OutputError { message: "two files would be written to `$path`" } }
     out.written.insert(path.clone(), ())
     let target = "${out.root}/$path"
     try {
         std.sys.Fs.make_dir_all(std.path.parent(target) ?? out.root.clone())?
-        create(target, bytes)?
+        create(target)?
     } catch { std.sys.IoError { kind, .. } => fail io_error(target, kind) }
 }
 

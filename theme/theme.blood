@@ -1,5 +1,6 @@
-/// The built-in themes. `Theme.page` draws one page of the site and `Theme.files` lists the
-/// assets. Element ids written here start with `hd:`, which no heading or author id can.
+/// The built-in themes. `Theme.page` draws one page of the site, `search_index` holds the text of all
+/// of them, and `Theme.files` lists the other assets. Element ids written here start with `hd:`, which
+/// no heading or author id can.
 namespace hemadoc.theme
 
 pub struct File { pub path: str, pub text: str }
@@ -22,6 +23,8 @@ pub struct ThemeError { pub message: str }
 const PRESETS: Vec<str> = ["grove", "paper"]
 const PALETTES: Vec<str> = ["green", "violet", "ember", "crimson"]
 const ASSETS: str = "hemadoc-assets"
+/// Where `search_index` goes.
+pub const SEARCH_INDEX: str = "hemadoc-assets/search.js"
 /// More pages than this and only the current sidebar section starts open.
 const SMALL_SITE: u64 = 30
 /// More pages than this and a page lists only its own section. All sections on all pages would make
@@ -54,7 +57,7 @@ pub fn Theme.new(site: hemadoc.content.Site) -> Theme fails { ThemeError } {
     theme
 }
 
-/// Everything but the pages: styles, scripts, the search index, and a landing page when no
+/// Everything but the pages and the search index: styles, scripts, and a landing page when no
 /// document takes that place.
 pub fn Theme.files(theme: Theme, site: hemadoc.content.Site) -> Vec<File> {
     let files: Vec<File> = [
@@ -62,7 +65,6 @@ pub fn Theme.files(theme: Theme, site: hemadoc.content.Site) -> Vec<File> {
         File { path: "$ASSETS/mode.js", text: MODE_JS.clone() }
         File { path: "$ASSETS/site.js", text: SITE_JS.clone() }
         File { path: "$ASSETS/icon.svg", text: icon(theme, site) }
-        File { path: "$ASSETS/search.js", text: search_index(site) }
         // GitHub Pages would otherwise run Jekyll, which drops files starting with an underscore.
         File { path: ".nojekyll", text: "" }
     ]
@@ -419,17 +421,21 @@ priv struct Entry {
     priv text: str
 }
 
-/// The search index as a script, because a page opened from the disk can't fetch a file.
-priv fn search_index(site: hemadoc.content.Site) -> str {
-    let entries: Vec<Entry> = []
+/// The search index as a script, because a page opened from the disk can't fetch a file. It comes in
+/// pieces that follow each other, because it holds the text of every page.
+pub fn search_index<E>(site: hemadoc.content.Site, each: |str| -> () fails E) fails E {
+    each("window.hemadocSearch = [")?
+    let before = ""
     for page in site.pages {
-        entries.push(Entry {
+        let entry = Entry {
             title: page.title.clone(), url: hemadoc.content.encode_url_path(page.path)
             headings: [[heading.id.clone(), heading.text.clone()] for heading in page.headings if heading.level > 1]
             text: page.text.clone()
-        })
+        }
+        each("$before${std.json.encode<Entry>(entry)}")?
+        before = ","
     }
-    "window.hemadocSearch = ${std.json.encode<Vec<Entry>>(entries)}\n"
+    each("]\n")?
 }
 
 priv fn use_icon(name: str) -> str { "<svg aria-hidden=\"true\"><use href=\"#hd:i-$name\"/></svg>" }

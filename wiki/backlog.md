@@ -8,7 +8,8 @@ checked: 7bd4d5f
 # Backlog
 
 - Hold the absolute performance budgets. CI only compares a change with its base, so small losses can add up. Its time limit of 25% can come down once ten runs or so on GitHub are as quiet as [the first](performance.md#the-limits-of-the-check).
-- Make large builds lighter. 5,000 pages take 776 MiB, and `content.json` is 240 of the 508 MB written: each article is in it as `html` and again as `parts`. `blood profile --alloc` shows copies of whole texts in `text_of`, `keep_footnotes`, `without_comments` and `published_markdown`, and many small allocations in `escapes_bracket` and `read_cell` ([performance.md](performance.md#the-benchmark)).
+- Make `content.json` smaller. It is 240 of the 508 MB written for 5,000 pages, and memory follows it: each article is in it as `html` and again as `parts`. Dropping one of the two saves 18 to 25% of the file on the benchmark (estimate), but breaks themes, so it needs a new `SCHEMA` and a decision ([performance.md](performance.md#lighter-builds)).
+- Limit the headings of one page, with a line in the report. A page of 4 MB with 1.33 million empty headings takes 1.4 GiB ([issue 102](https://github.com/rbobillot/hemadoc/issues/102)).
 - Compress or split the search index of large sites.
 - Render Mermaid blocks at build time with `pkg/mermaid`.
 - API outline from `blood map` and other tools, as a new `content.json` section.
