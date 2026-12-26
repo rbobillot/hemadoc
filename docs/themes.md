@@ -98,7 +98,7 @@ A theme is a program that reads `content.json` and writes HTML, in any language.
 
 Each page holds its article twice: whole, in `html`, and as [`parts`](content-json.md#parts). Use the parts to replace code blocks, wrap sections or build a search index by section without parsing HTML. The [JavaScript](../examples/js-theme/build.mjs) and TypeScript examples do all three; the Blood one replaces code blocks.
 
-A theme can draw the whole site, with `preset = "none"`, or run after a preset to change some pages or add some. To build such a site, run `hemadoc build` and then your theme on the folder it wrote. [`preview --theme`](preview.md#your-own-theme) does both on each change.
+A theme can draw the whole site, with `preset = "none"`, or run after a preset to change some pages or add some. To build such a site, run `hemadoc build` and then your theme on the folder it wrote; after a preset, set [`[content] publish = true`](configuration.md#contentjson) so that the folder holds `content.json`. [`preview --theme`](preview.md#your-own-theme) does both on each change.
 
 ## Recipes
 

@@ -11,7 +11,7 @@
 // `--check` exits 3 when the second binary is clearly worse than the first: see LIMITS. Any other
 // failure exits with another code, so that a crash is never taken for a loss.
 import { spawn, spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { closeSync, cpSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -79,6 +79,17 @@ async function peak(binary, repo, out) {
   return kib / 1024
 }
 
+// The document a theme reads. A preset does not publish `content.json`, so `content` prints it.
+function document(binary, repo) {
+  const path = join(work, 'content.json'), file = openSync(path, 'w')
+  const { status } = spawnSync(binary, ['content', '--root', repo, '--repository', 'owner/name'], { env, stdio: ['ignore', file, 'ignore'] })
+  closeSync(file)
+  if (status !== 0) throw new Error(`${binary}: content failed (${status})`)
+  const bytes = readFileSync(path)
+  rmSync(path)
+  return { plain: bytes.length, gzip: gzipSync(bytes).length }
+}
+
 function sizes(site, pages) {
   const bytes = path => readFileSync(join(site, path))
   const both = paths => paths.reduce((sum, path) => ({ plain: sum.plain + bytes(path).length, gzip: sum.gzip + gzipSync(bytes(path)).length }), { plain: 0, gzip: 0 })
@@ -87,7 +98,7 @@ function sizes(site, pages) {
   const n = Math.floor(pages / 2)
   const page = `docs/section-${String(Math.floor(n / 50)).padStart(2, '0')}/page-${String(n).padStart(4, '0')}.html`
   const loads = [...bytes(page).toString().matchAll(/<(?:link|script|img)\b[^>]*?\s(?:href|src)="([^":]+)"/g)].map(m => relative(site, resolve(site, dirname(page), m[1])))
-  return { output, content: both(['content.json']), search: both(['hemadoc-assets/search.js']), page: both([page, ...new Set(loads)]) }
+  return { output, search: both(['hemadoc-assets/search.js']), page: both([page, ...new Set(loads)]) }
 }
 
 // From the save of a page until the preview serves it. The preview looks for changes twice a
@@ -133,7 +144,7 @@ for (const name of names) {
   for (const binary of binaries) timed(binary, repo, out)
   for (let round = 0; round < runs; round++) for (const i of turns(round)) time[i].push(timed(binaries[i], repo, out))
   // Memory varies by less than 2% between runs, so once is enough. The site it wrote is measured.
-  for (const [i, binary] of binaries.entries()) { memory[i] = await peak(binary, repo, out); size[i] = sizes(out, REPOSITORIES[name].pages) }
+  for (const [i, binary] of binaries.entries()) { memory[i] = await peak(binary, repo, out); size[i] = { ...sizes(out, REPOSITORIES[name].pages), content: document(binary, repo) } }
   results.repositories[name] = { time, memory, sizes: size }
   rmSync(out, { recursive: true, force: true })
   // The preview is measured on one repository, the heaviest of 1,000 pages.

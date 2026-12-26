@@ -166,7 +166,8 @@ try {
   put(repo, 'README.md', '# Demo\n\nShown.\n\n<!-- UNPUBLISHED comment -->\n\n[guide](docs/guide.md)\n')
   put(repo, 'docs/guide.md', '---\nnote: UNPUBLISHED front matter\n---\n# Guide\n\nHow to.\n')
   put(repo, 'docs/private.md', '# UNPUBLISHED excluded page\n')
-  put(repo, 'hemadoc.toml', 'exclude = ["docs/private.md"]\n')
+  // A theme gets `content.json` whatever the key says; with it, a build writes the same files.
+  put(repo, 'hemadoc.toml', 'exclude = ["docs/private.md"]\n[content]\npublish = true\n')
   git('add', '-A')
   put(repo, 'docs/untracked.md', '# UNPUBLISHED untracked page\n')
   const built = join(work, 'built')
