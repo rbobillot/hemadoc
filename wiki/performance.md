@@ -102,7 +102,27 @@ What is left is mostly the `Site` itself, which holds each article as `html` and
 | `content.json` | 48.0 | 83.8 |
 | Everything | 95.6 | 166.7 |
 
-A page can still be made to cost a lot. One of 4 MB that holds only `##` lines, 1.33 million empty headings, took 1,428 MiB and 6.0 s before (one run) and takes 1,357 MiB and 5.3 s (three runs), and its site is 838 MiB. Issue [102](https://github.com/rbobillot/hemadoc/issues/102) says 216 MB, which is out of date.
+## One page of 4 MB
+
+What one page near the limit (`MAX_MARKDOWN`) can cost. Measured 2026-12-26 for issue [102](https://github.com/rbobillot/hemadoc/issues/102), release builds of `f7d9f10` and of the change on it, AMD Ryzen 5 6600H, Linux, one run for each shape. The site has two more, tiny pages. "Report" is what the build prints.
+
+| The page repeats | Peak memory | Time | Site | Report |
+|---|---|---|---|---|
+| Pages of the benchmark, joined: a normal page | 74 MiB | 0.2 s | 35 MB | 0.4 MB |
+| `##`, before the limit | 1,369 MiB | 5.0 s | 776 MB | |
+| `##`, now | 115 MiB | 0.7 s | 52 MB | |
+| `a` over `-`, before | 996 MiB | 3.6 s | 532 MB | |
+| `a` over `-`, now | 100 MiB | 0.6 s | 50 MB | |
+| An empty fenced block, before | 855 MiB | 3.6 s | 490 MB | 34 MB |
+| An empty fenced block, now | 115 MiB | 0.2 s | 51 MB | 0.7 MB |
+| An indented block, before | 800 MiB | 3.3 s | 438 MB | 28 MB |
+| An indented block, now | 142 MiB | 0.5 s | 58 MB | 0.7 MB |
+
+The limit is 10,000 headings and 10,000 code blocks (`MAX_MARKED`). At 10,000 short headings with paragraphs after them a page takes 109 MiB and 0.8 s, and at 10,000 blocks of three lines 107 MiB and 0.8 s. With headings of 375 bytes it takes 159 MiB and an 86 MB site.
+
+**Why 10,000.** Of 61 large public documents (changelogs, API references, books in one file), the one with the most headings is the changelog of aws-sdk-go, with 3,820. The C++ Core Guidelines have 2,627 headings and the most code blocks, 934. `hemadoc content` counted them. All 61 build to the same bytes with the limit and without.
+
+Other shapes cost less and have no limit. The worst are in the [backlog](backlog.md#one-page-that-costs-much).
 
 ## Earlier measurements
 

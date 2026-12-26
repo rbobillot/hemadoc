@@ -234,7 +234,12 @@ test "an alert marker may have trailing spaces" {
 test "hostile repetition takes linear time" {
     let headings = std.bytes.Bytes.new()
     for _n in 0..100_000 { headings.push_str("# a\n\n![](x)\n\n") }
-    assert article(text_of(headings)).headings.len() == 100_000
+    let drawn = article(text_of(headings))
+    // The first is the title. All others are on the page, with an anchor or without.
+    assert drawn.headings.len() == MAX_MARKED && drawn.html.split("</h1>").len() == 100_000
+    // The number of a repeated anchor, where no limit holds it back.
+    let raw = article("<h2>a</h2>\n\n".repeat(100_000))
+    assert raw.ids.len() == 100_000 && raw.ids[99_999] == "a-99999"
     let links = std.bytes.Bytes.new()
     for _n in 0..100_000 { links.push_byte('>') }
     links.push_byte(' ')
@@ -689,4 +694,28 @@ test "a link taken back at a code block was never around a fold" {
         assert a.parts.filter({ p => p.kind == "fold-end" }).len() == 1
         assert joined(a) == a.html && !a.html.contains("x.io")
     }
+}
+
+test "headings past the limit are drawn without an anchor, and that is said once" {
+    let full = "# T\n\n${"## a\n".repeat(MAX_MARKED - 1)}"
+    let a = article(full)
+    assert a.headings.len() == MAX_MARKED && a.hints.is_empty()
+    assert a.html.contains("<h2 id=\"a-${MAX_MARKED - 2}\">")
+    let b = article("$full\n## Last *one*\n\n<h2>Raw</h2>\n\n### a\n\nEnd.\n")
+    assert b.headings.len() == MAX_MARKED && b.heading_lines.len() == MAX_MARKED
+    assert b.html.ends_with("<h2>Last <em>one</em></h2>\n<h2>Raw</h2>\n<h3>a</h3>\n<p>End.</p>")
+    assert b.text.ends_with("a Last one Raw a End.")
+    assert joined(b) == b.html && b.parts[b.parts.len() - 1].kind == "html"
+    assert b.hints == [Problem { code: "page-limit", message: "docs/a.md:${MAX_MARKED + 3}: more than $MAX_MARKED headings, so from here on they have no anchor and no list has them" }]
+}
+
+test "code blocks past the limit are drawn without a card, and that is said once" {
+    let full = "# T\n\n${"```\nx\n```\n".repeat(MAX_MARKED)}"
+    let a = article(full)
+    assert a.fences.len() == MAX_MARKED && a.hints.is_empty()
+    let b = article("$full\n```html\n<b>\n```\n\n    y\n\nEnd.\n")
+    assert b.fences.len() == MAX_MARKED && b.fence_sections.len() == MAX_MARKED
+    assert b.html.ends_with("</hd-snippet>\n<pre><code>&lt;b&gt;</code></pre>\n<pre><code>y</code></pre>\n<p>End.</p>")
+    assert joined(b) == b.html
+    assert b.hints == [Problem { code: "page-limit", message: "docs/a.md:${MAX_MARKED * 3 + 4}: more than $MAX_MARKED code blocks, so from here on they have no card and no source link" }]
 }

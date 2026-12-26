@@ -618,6 +618,19 @@ chmod 755 "$work/stuck/docs"
 diff -r "$work/whole-again" "$work/stuck" >&2 || die "a build after one that stopped differs"; ok
 repo=$made
 
+# A page near the limit of 4 MB must not make a site many times the size of one with ordinary text.
+repo=$work/many && mkdir "$repo" && git -C "$repo" init -q -b main
+hostile() {
+  { printf '# Many\n\nHi.\n\n'; head -c 3900000 < <(yes "$1"); } >"$repo/README.md" && save "$2"
+  "$hemadoc" build --root "$repo" --out "$work/many-site" >"$work/log" 2>&1
+  has "$work/log" "info[page-limit] index: README.md:"
+  local size; size=$(($(du -sk "$work/many-site" | cut -f1) / 1000))
+  [ "$size" -lt 100 ] || die "a page of $2 makes a site of $size MB"; ok
+}
+hostile '##' "empty headings"
+hostile $'```\n```' "empty code blocks"
+repo=$made
+
 fails "not in a readable git repository" build --root "$work/mine" --out "$work/no"
 cd / && rm -r -- "$work" </dev/null
 echo "ok: test-cli ($passed checks)"

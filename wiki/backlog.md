@@ -9,7 +9,7 @@ checked: 7bd4d5f
 
 - Hold the absolute performance budgets. CI only compares a change with its base, so small losses can add up. Its time limit of 25% can come down once ten runs or so on GitHub are as quiet as [the first](performance.md#the-limits-of-the-check).
 - Write fewer bytes: the [proposals below](#fewer-bytes), none of them started.
-- Limit the headings of one page, with a line in the report. A page of 4 MB with 1.33 million empty headings takes 1.4 GiB ([issue 102](https://github.com/rbobillot/hemadoc/issues/102)).
+- Bound what the [other shapes below](#one-page-that-costs-much) can cost on one page.
 - Compress or split the search index of large sites.
 - Render Mermaid blocks at build time with `pkg/mermaid`.
 - API outline from `blood map` and other tools, as a new `content.json` section.
@@ -54,3 +54,21 @@ Schema 2 is one of the first two, never both. It needs a decision.
 One span for equal classes with only space between makes the highlighted code of snippets 2.48 to 1.80 and 25.7 to 23.6. It changes the look where a class has an underline or a background.
 
 Nothing here reads `content.json` from a published site: not the scripts of the presets, not `llms.txt`, and the skill uses `hemadoc content`. What needs it is the folder of a build. A theme of the user's own may run after a preset, by hand or with `preview --theme`, and [content-json.md](../docs/content-json.md) promises the file at the root of the site. Whether anybody outside fetches it is unknown.
+
+## One page that costs much
+
+A page of 4 MB of ordinary text takes 74 MiB and makes a 35 MB site. These take more, each measured once like [the headings](performance.md#one-page-of-4-mb), which have a limit now. None has one of its own.
+
+| The page repeats | Peak memory | Time | Site | What it would take |
+|---|---|---|---|---|
+| Highlighted blocks of 1,600 bytes, `a=1;` in JavaScript | 460 MiB | 1.1 s | 306 MB | A span is 35 times its character. A limit on the highlighted code of a page, beside `MAX_HIGHLIGHT` for one block, or [fewer spans](#fewer-bytes) |
+| A paragraph in 90 nested quotes | 422 MiB | 1.5 s | 296 MB | A limit on depth, as `MAX_RAW_DEPTH` is for raw HTML |
+| Empty list items | 361 MiB | 1.0 s | 58 MB | Not looked into: the memory is not in the site |
+| List items of one letter | 321 MiB | 1.0 s | 40 MB | The same |
+| `<details></details>` | 279 MiB | 0.5 s | 65 MB | The same kind of limit as for headings: a fold makes parts |
+| Tables of one cell | 256 MiB | 1.1 s | 180 MB | The frame around each table |
+| Tasks, `- [ ] a` | 220 MiB | 0.8 s | 126 MB | |
+| Links to a tracked file | 210 MiB | 0.9 s | 116 MB | |
+| Links or images that lead nowhere, each to another place | 190 MiB | 1.4 s | 41 to 63 MB | The report has 21 to 23 MB, a line for each. A limit on the lines for one page |
+
+Everything else that was tried stays below 185 MiB and 112 MB: images, alerts, links to a page or a heading, inline code, table rows and cells, quote marks, names in double brackets that open nothing, raw headings and elements. Footnotes, labels that match nothing and emphasis take about what ordinary text does.
