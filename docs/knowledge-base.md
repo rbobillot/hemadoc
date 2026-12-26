@@ -85,7 +85,7 @@ In code, brackets are always left alone. To keep them as text elsewhere, use inl
 - The first page is the `README.md` or `index.md` at the root. When there are both, the README wins and the other is reported as `page-skipped`. A GitHub wiki starts at `Home.md` instead: add a `README.md`.
 - Aliases, tags, `==highlights==`, Obsidian's own callouts, Dataview and Canvas have no effect or show as text.
 - `obsidian://` links are refused, with `link-unsafe`.
-- A site has 5,000 pages at most.
+- A site has 5,000 pages at most, and a page 4,000,000 bytes of Markdown. Above either, the build stops and says so.
 
 A GitHub wiki is a repository of its own, whose address ends in `.wiki.git`. Clone it and build there.
 
