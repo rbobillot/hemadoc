@@ -198,3 +198,7 @@ With a preset, a build no longer writes `content.json` unless `[content] publish
 ## [2026-12-26] build | Links for adapted snippets
 
 A snippet that was changed on purpose can link to the code it came from: `file_contains` on an `[[example]]` names the text of the linked lines, `contains` that of the snippet, and the page says "adapted" (#90, [decision 21](decisions/0021-adapted-snippets.md)).
+
+## [2026-12-26] build | The skill answers questions
+
+The skill of hemadoc tells an agent how to answer a question from the docs, with its sources. A chat panel in the preview will not be built (#23, [decision 23](decisions/0023-no-chat-box.md)). The trial found that no page named the size limit of a page: [knowledge-base.md](../docs/knowledge-base.md) does now.
