@@ -30,7 +30,7 @@ Peak memory is `VmHWM`, read until the process ends. On the build before that ch
 
 The `content.json` row is the size of the document as `hemadoc content` prints it: a build with a preset does not write it ([decision 22](decisions/0022-content-on-request.md)). The numbers above are from before, so their output holds it.
 
-A page has 9.4 kB of Markdown on average, against 6.3 kB in our own `docs/`. The words are made up, and chosen so that the text compresses like prose: the search index 2.8 to 1, as on our own site, and `content.json` 8.9 to 1, where our own gives 8.1. Not in these repositories, so a slower path there is not seen: `[[page]]` links, images, a configuration, a theme of the user's own, a history of more than one commit, and snippets without a match among 5,000 source files.
+A page has 9.4 kB of Markdown on average, against 6.3 kB in our own `docs/`. The words are made up, and chosen so that the text compresses like prose: the search index 2.8 to 1, as on our own site, and `content.json` 8.9 to 1, where our own gives 8.1. Not in these repositories, so a slower path there is not seen: `[[page]]` links, images, a configuration, a theme of the user's own, the time that writing `content.json` takes (its memory is measured), a history of more than one commit, and snippets without a match among 5,000 source files.
 
 ## Budgets
 
