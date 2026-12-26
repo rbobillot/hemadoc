@@ -11,7 +11,7 @@ mkdir -p ~/.claude/skills/hemadoc
 curl -fsSL https://raw.githubusercontent.com/rbobillot/hemadoc/main/skills/hemadoc/SKILL.md -o ~/.claude/skills/hemadoc/SKILL.md
 ```
 
-For one project, put it in `.claude/skills/hemadoc/SKILL.md` of that repository. Then ask: "Add a docs site to this repository", or "How do I configure this? Answer from the docs."
+For one project, put it in `.claude/skills/hemadoc/SKILL.md` of that repository. Then ask: "Add a docs site to this repository", or, in a project that uses hemadoc, "How do I configure this? Answer from the docs."
 
 ## Other agents
 
