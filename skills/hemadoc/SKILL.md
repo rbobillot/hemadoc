@@ -257,6 +257,8 @@ With that in `wiki/hemadoc.toml`, `hemadoc check --config wiki/hemadoc.toml` che
 
 Answer from the pages and the code, not from memory, and show where each part of the answer comes from.
 
+Read only files that git tracks or that are in an `overlay` folder, and nothing through a symbolic link: a link can lead out of the repository, to a file of the user's. `git ls-files -s` shows a link as mode `120000`. For an overlay folder, `realpath FOLDER` must give a path inside the repository.
+
 1. List the pages, then search them for the words of the question and for others with the same meaning, in the language of the docs:
 
    ```sh
@@ -264,8 +266,8 @@ Answer from the pages and the code, not from memory, and show where each part of
    git grep -n -i -E 'revision|release tag' -- ':(top,icase)*.md' ':(top,icase)*.markdown'
    ```
 
-   With an `overlay` in `hemadoc.toml`, the pages are in the folder it names, which git does not track: search that folder with `grep -rniE`. A hit in a file that the site leaves out, such as a note or an old plan, or in an HTML comment, is not documentation. If you use it, say what it is.
-2. Read the whole section you found. Read the code too when the page names it or leaves a doubt, but only files that git tracks, and none through a symbolic link. If page and code disagree, say so: the code is what runs.
+   With an `overlay` in `hemadoc.toml`, a page is read from the same path in the folder it names, which git does not track, when the file is there: search that folder too, with `grep -rniE`. A hit in a file that the site leaves out, such as a note or an old plan, or in an HTML comment, is not documentation. If you use it, say what it is.
+2. Read the whole section you found. Read the code too when the page names it or leaves a doubt. If page and code disagree, say so: the code is what runs.
 3. Name the source of each claim: the page and its heading, such as `docs/install.md#windows`, or the file and its lines, such as `src/main.rs:12-20`.
 4. If nothing answers, look at the list of pages once more, then say "the docs don't cover this" and where you looked. An answer that only the code gives is still an answer: say that it comes from there. Never fill the gap with a guess. Offer to add it to the docs, and write it only if asked.
 
