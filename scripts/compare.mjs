@@ -279,11 +279,11 @@ for (const id of ids) {
   // The runs of one version are never mixed with those of another.
   const before = results.tools[id]
   if (before && before.version !== version) {
-    (results.earlier ??= {})[`${id} ${before.version}, commit ${before.commit}`] = before
+    (results.earlier ??= {})[`${id} ${before.version}`] = before
     delete results.tools[id]
   }
   const entry = results.tools[id] ??= { sizes: {} }
-  Object.assign(entry, { commit, version })
+  entry.version = version
   entry.install = imageSize(image) - base
   // Ten pages, built and not counted before each size, so that the files of the tool are in the
   // page cache for every counted run.
@@ -301,7 +301,7 @@ for (const id of ids) {
     mkdirSync(input)
     tool.adapt(repo, input)
     console.error(`${id}, ${name}`)
-    const size = { date: new Date().toISOString().slice(0, 10) }
+    const size = { date: new Date().toISOString().slice(0, 10), commit }
     size.cold = await runs(tool, image, input, work, pages, { out })
     let env = []
     // A Node tool that fills its default heap is tried once more with a larger one, and both are kept.

@@ -17,7 +17,7 @@ description: Use before asking a maintainer to merge the release pull request th
    blood pkg fetch && blood build hemadoc.app.main -o dist/hemadoc && scripts/bench.mjs dist/hemadoc
    ```
 
-   The row "patched to list every page" needs a second run with `LARGE_SITE` in `theme/theme.blood` raised to 1,000,000, for 1,000 and 5,000 pages, and results in another file.
+   The row "patched to list every page" needs a second run with `LARGE_SITE` in `theme/theme.blood` raised to 1,000,000, for 1,000 and 5,000 pages, and results in another file. By hand, move `hemadoc-full-sidebar` in `compare.json` to `earlier`, and put the `hemadoc` entry of the other file in its place.
 
    Then, in a pull request to `main` before the release, change every place that names one: `docs/performance.md`, the README's table and first lines, `docs/assets/speed.svg` with its description, `wiki/performance.md`. Measure the other tools again when their versions change.
 6. `git log -p LAST_TAG..origin/main`, with the tag of the last release, holds no secret, private name, personal path or e-mail address beyond the commit author.
