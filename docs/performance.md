@@ -152,7 +152,7 @@ Not compared: how the pages look and read, how good search is, rebuild time whil
 
 ## What each tool does
 
-The feature rows of the [README's table](../README.md#next-to-the-others), read on 2026-12-26 in the source and the docs of the versions above. None of it was run for this. "–" means that nothing built in was found, not that it can't be done; "plugin" that a separate package does it, often one of several; "option" that it is built in and needs a setting.
+The feature rows of the [README's table](../README.md#next-to-the-others), read on 2026-12-26 in the source and the docs of the versions above. None of it was run for this. "–" means that nothing was found, built in or as a package, not that it can't be done; "partly" that it does a part, named below; "plugin" that a separate package does it, often one of several; "option" that it is built in and needs a setting.
 
 - **Takes a repository as it is:** READMEs and `docs/` become a site with a sidebar, with no configuration, no front matter and no file moved. What each other tool needed is in [the tools](#the-tools).
 - **Finds the source lines of a snippet, and links them:** from the text of the snippet alone, to a commit or tag. For Docusaurus, [docusaurus-theme-github-codeblock](https://github.com/christian-bromann/docusaurus-theme-github-codeblock) shows the lines of a GitHub address that you write, and can link to them. mdBook, MkDocs Material and VitePress can include lines of a file in a page, so the text can't go stale, and Zola, Hugo, Starlight and Docusaurus can with a little code of yours. None of these was found to link to the source.

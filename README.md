@@ -49,7 +49,7 @@ curl -fsSL \
 
 It is one file of 4 MB that needs only `git`, and the command above leaves it in your folder: move it to one in your `PATH`. For another system, replace `linux-amd64` with `linux-arm64` or `macos-arm64`.
 
-`./hemadoc build` writes the site to `_site`. `./hemadoc check` only looks for mistakes.
+`hemadoc build` writes the site to `_site`. `hemadoc check` only looks for mistakes.
 
 <details>
 <summary>Systems, checksum, Docker, from source</summary>
