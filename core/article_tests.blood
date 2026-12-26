@@ -320,8 +320,8 @@ test "a heading written as HTML without text has no anchor" {
 test "a deep indentation doesn't take the anchor of a heading, and a very long text has none" {
     let images = "\n${" ".repeat(60)}<img src=\"https://x.io/a.png\">".repeat(3)
     assert anchor_of("<h2>$images\nShort name</h2>") == "${"-".repeat(180)}short-name"
-    assert anchor_of("<h2>${"n".repeat(1_000)}</h2>") == "n".repeat(1_000)
-    assert !article("<h2>${"n".repeat(1_001)}</h2>").html.contains("<span")
+    assert anchor_of("<h2>${"n".repeat(400)}</h2>") == "n".repeat(400)
+    assert !article("<h2>${"n".repeat(401)}</h2>").html.contains("<span")
 }
 
 test "a Markdown heading has the anchor GitHub gives it" {

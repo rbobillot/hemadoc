@@ -90,7 +90,7 @@ const MAX_DESCRIPTION: u64 = 280
 /// code blocks.
 const MAX_MARKED: u64 = 10_000
 /// The longest text of a raw heading that gets an anchor, with the indentation of its lines.
-const MAX_RAW_HEADING: u64 = 1_000
+const MAX_RAW_HEADING: u64 = 400
 
 /// Where a part starts in `out` and `text`. Its `html` is filled in once the page is written.
 priv struct Cut {
