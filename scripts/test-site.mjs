@@ -192,10 +192,12 @@ const browser = await launch()
 // The parts share nothing but the server and the browser, so they run at the same time, one for each
 // core. Each tab is a process: all 79 at once made a browser on 3 cores silent for a minute (#125).
 const parts = [], waiting = []
+let ran = 0
 let places = browser.serial ? 1 : availableParallelism()
 const part = run => parts.push((async () => {
   if (places > 0) places--
   else await new Promise(go => waiting.push(go))
+  ran++
   try { await run() } catch (error) { failures.push(error.stack) }
   // The next in line takes over the place.
   if (waiting.length) waiting.shift()()
@@ -622,6 +624,7 @@ for (const look of menus) {
 }
 
 await Promise.all(parts)
+check('every part of the test ran', ran === parts.length, `${ran} of ${parts.length}`)
 await browser.close()
 server.close()
 for (const failure of failures) console.error(`FAIL ${failure}`)
