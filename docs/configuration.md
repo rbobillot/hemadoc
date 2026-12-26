@@ -107,9 +107,10 @@ reason = "an idea, not built yet"
 A snippet then gives the warning `snippet-unsourced` when no tracked file holds its lines, or several places do. The build goes on, unless you ask for [`--strict`](check.md), as you would in CI.
 
 - Blocks of fewer than three lines are never looked for, so they need no source. Nor is code written as HTML, in `<pre>`.
-- Markdown files, images and files over 1 MB are never searched. A snippet that only such a file holds needs an exception.
+- Markdown files, images, files over 1 MB and files that are not UTF-8 text are never searched. A snippet that only such a file holds needs an exception.
 - An edit that is not committed yet costs the link, but is no warning.
 - An exception that is no longer needed is a warning too, `unsourced-unneeded`. One that names no snippet, or several that differ, stops the build.
+- `ignore_languages` takes 100 languages, and a reason 200 bytes, at most.
 
 ## Generated Markdown
 

@@ -13,9 +13,9 @@ checked: bb3b075
 
 - A warning, not an error as the issue proposed. An edit to the code would stop the preview until the page follows. `--strict` makes it fail where it should, in CI.
 - Not counted: a snippet under three lines, because it is never looked for, and one whose code is found but not committed yet. Neither says that the page is wrong. Code written as HTML, in `<pre>`, is no snippet for hemadoc and is not seen.
-- Markdown files, images and files over 1 MB are not searched, as for links ([decision 3](0003-source-links.md)). A snippet that only such a file holds is reported.
+- Markdown files, images, files over 1 MB and files that are not UTF-8 text are not searched, as for links ([decision 3](0003-source-links.md)). A snippet that only such a file holds is reported.
 - The lines are looked for without a GitHub repository too. Whether code backs a snippet does not depend on where a link would lead.
-- An exception must name one snippet, or copies of one, or the build stops. A mapping still takes exactly one. One that is no longer needed is a warning, so the list does not outlive its reasons.
+- An exception must name one snippet, or copies of one, or the build stops. A mapping still takes exactly one. The report repeats the reason for each copy, so its length is limited. One that is no longer needed is a warning, so the list does not outlive its reasons.
 - Blocks past the limit of a page are not looked for, and a warning says so.
 
 **Not chosen.** Excerpts, the other part of the issue: lines of a source file named in the configuration, for a theme to show. A theme gets the same from a snippet that quotes them, and an excerpt would publish code that no page shows. A theme that needs one is the reason to open this again.

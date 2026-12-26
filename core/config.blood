@@ -5,6 +5,7 @@ namespace hemadoc.core
 /// Every attribute of every page is compared with each entry of `html.keep`.
 const MAX_KEEP: u64 = 64
 const MAX_IGNORED: u64 = 100
+const MAX_REASON: u64 = 200
 
 /// Every page loads every script.
 const MAX_SCRIPTS: u64 = 16
@@ -153,6 +154,7 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
         only_keys(table, "unsourced.", " page contains reason ")?
         let reason = required(table, "unsourced.", "reason")?
         if std.text.trim(reason).is_empty() { fail ConfigError { message: "`unsourced.reason` is required" } }
+        if reason.len() > MAX_REASON { fail ConfigError { message: "`unsourced.reason` is longer than $MAX_REASON bytes" } }
         config.unsourced.push(Unsourced { page: required(table, "unsourced.", "page")?, contains: required(table, "unsourced.", "contains")?, reason })
     }
     if !config.require_source && !(config.ignore_languages.is_empty() && config.unsourced.is_empty()) {

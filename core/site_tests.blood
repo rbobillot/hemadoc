@@ -156,6 +156,9 @@ test "an exception gives its reason, and must be needed" {
     // One entry covers copies of a snippet, but no other snippet.
     let twice = required_report([("README.md", "$QUOTE\n$QUOTE")], EXCUSE, [])?
     assert twice.count("allowed: an idea") == 2 && !twice.contains("warning")
+    // It is needed when one of the copies needs it.
+    let mixed = required_report([("README.md", "$QUOTE\n${QUOTE.replace("rust", "sh")}")], "ignore_languages = [\"sh\"]\n$EXCUSE", [])?
+    assert mixed.count("allowed: an idea") == 1 && !mixed.contains("warning")
     assert error_of([("README.md", "$QUOTE\n${QUOTE.replace("one()", "one() + 1")}")], "$REQUIRE$EXCUSE").contains("2 snippets hold that text; exactly one must, or all must be the same")
     assert error_of([("docs/a.md", QUOTE)], "$REQUIRE$EXCUSE").contains("that page is not part of the site")
     assert error_of(files, "$REQUIRE$EXCUSE${EXCUSE.replace("one()", "two()")}").contains("another entry already names this snippet")

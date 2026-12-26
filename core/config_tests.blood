@@ -58,6 +58,10 @@ test "required sources are asked for, and the exceptions need them" {
     for reason in ["", "reason = \"\"", "reason = \" \\t\""] {
         assert config_error("[snippets]\nrequire_source = true\n$excuse$reason") == "`unsourced.reason` is required"
     }
+    // The report repeats the reason for each copy of a snippet.
+    let long = "x".repeat(MAX_REASON)
+    assert parse_config("[snippets]\nrequire_source = true\n${excuse}reason = \"$long\"")?.unsourced[0].reason == long
+    assert config_error("[snippets]\nrequire_source = true\n${excuse}reason = \"${long}x\"") == "`unsourced.reason` is longer than $MAX_REASON bytes"
     let many = "\"a\", ".repeat(MAX_IGNORED)
     assert parse_config("[snippets]\nrequire_source = true\nignore_languages = [$many]")?.ignore_languages.len() == MAX_IGNORED
     assert config_error("[snippets]\nrequire_source = true\nignore_languages = [$many\"b\"]") == "`snippets.ignore_languages` takes $MAX_IGNORED entries at most"

@@ -474,6 +474,7 @@ priv fn link_snippets(
         findings[page][n].kind = .Example
         findings[page][n].adapted = !example.file_contains.is_empty()
     }
+    let excused: Vec<(u64, Vec<u64>)> = []
     for one in config.unsourced {
         let (page, same) = try { find_snippets(one.page, one.contains, true, chosen, articles)? } catch {
             NoSnippet { reason } => fail ConfigError { message: "unsourced \"${one.contains}\" in `${one.page}`: $reason" }
@@ -482,6 +483,7 @@ priv fn link_snippets(
             if !findings[page][n].excuse.is_empty() { fail ConfigError { message: "unsourced \"${one.contains}\" in `${one.page}`: another entry already names this snippet" } }
             findings[page][n].excuse = one.reason.clone()
         }
+        excused.push((page, move same))
     }
 
     let can_link = !repository.url.is_empty() && !repository.revision.is_empty()
@@ -520,6 +522,11 @@ priv fn link_snippets(
     }
 
     for i in 0..findings.len() { for n in 0..findings[i].len() { settle(mut findings[i][n], matcher) } }
+    for (page, same) in excused {
+        // An entry is needed when one of its copies needs it: they can differ in language.
+        if !same.any({ n => is_unsourced(config, findings[page][n], articles[page].fences[n].language) }) { continue }
+        for n in same { if !is_unsourced(config, findings[page][n], articles[page].fences[n].language) { findings[page][n].excuse = "" } }
+    }
     // It holds every line it looked for, so it goes before the highlighted code comes.
     let _ = move matcher
 
@@ -545,11 +552,9 @@ priv fn link_snippets(
 /// What the report says about one snippet, at `line` of `source`. Where sources are required, only a snippet
 /// that no single place holds is at fault: a short one is never looked for, and an uncommitted edit passes.
 priv fn note_source(config: Config, finding: Finding, language: str, page: str, source: str, line: u64, mut checks: Vec<hemadoc.content.Check>) {
-    let name: str = if language.is_empty() { "text" } else { language.clone() }
-    let ignored = config.ignore_languages.contains(name)
-    let missing = config.require_source && finding.ticket.is_some() && finding.place.is_none() && !ignored
+    let missing = is_unsourced(config, finding, language)
     if !missing && !finding.excuse.is_empty() {
-        let why: str = if finding.place.is_some() { "the snippet has a source" } else if ignored { "`$name` is in `ignore_languages`" } else { "it is shorter than $MIN_LINES lines" }
+        let why: str = if finding.place.is_some() { "the snippet has a source" } else if finding.ticket.is_none() { "it is shorter than $MIN_LINES lines" } else { "`${language_name(language)}` is in `ignore_languages`" }
         checks.push(hemadoc.content.Check { severity: .Warning, code: "unsourced-unneeded", page: page.clone(), message: "$source:$line: `[[unsourced]]` is not needed here: $why" })
     }
     if finding.reason.is_empty() { return }
@@ -560,6 +565,14 @@ priv fn note_source(config: Config, finding: Finding, language: str, page: str, 
     let excuse = if missing { "; allowed: ${finding.excuse}" } else { "" }
     checks.push(hemadoc.content.Check { severity: .Info, code: "snippet-unlinked", page: page.clone(), message: "$source:$line: ${finding.reason}$excuse" })
 }
+
+/// Whether a source is required, and no single place holds the snippet.
+priv fn is_unsourced(config: Config, finding: Finding, language: str) -> bool {
+    config.require_source && finding.ticket.is_some() && finding.place.is_none() && !config.ignore_languages.contains(language_name(language))
+}
+
+/// A block without a language is `text`, as on the page.
+priv fn language_name(language: str) -> str { if language.is_empty() { "text" } else { language.clone() } }
 
 /// Turn a matcher's answer into a place or a reason.
 priv fn settle(mut finding: Finding, matcher: Matcher) {

@@ -157,6 +157,15 @@ try {
   write('hemadoc.toml', `title = "Fixed"\n${config}`)
   await shows('Fixed')
 
+  // ---- The words of a reason in the configuration are no uncommitted change
+  edit('README.md', text => `${text}\n\`\`\`\nplanned one\nplanned two\nplanned three\n\`\`\`\n`)
+  write('hemadoc.toml', `title = "Excused"\n${config}\n[snippets]\nrequire_source = true\n[[unsourced]]\npage = "README.md"\ncontains = "planned two"\nreason = "it differs from revision one"\n`)
+  await shows('Excused')
+  check('a reason does not bring the note', log.includes('allowed: it differs from revision one') && !log.includes(note), log)
+  write('hemadoc.toml', `title = "Fixed"\n${config}`)
+  await shows('Fixed')
+  const reported = count(log, 'differs from revision')
+
   // ---- Uncommitted code has no source link, and the preview says so once
   const source = `return !!document.querySelector('.code a[href*="/src/one.rs#L"]')`
   check('committed code has its source link', await tab.evaluate(source))
@@ -166,7 +175,7 @@ try {
   edit('README.md', text => text.replace('Second text.', 'Third text.'))
   await shows('Third text.')
   check('the note comes once', count(log, note) === 1, count(log, note))
-  check('the report comes with each build', count(log, 'differs from revision') >= 2)
+  check('the report comes with each build', count(log, 'differs from revision') >= reported + 2)
   write('docs/new.md', '# Brand new\n')
   await new Promise(done => setTimeout(done, 700))
   check('an untracked file is not in the preview', (await ask('/docs/new.html')).status === 404 && (await ask('/docs/new.md')).status === 404 && !(await ask('/llms.txt')).body.includes('Brand'))
