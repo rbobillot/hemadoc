@@ -4,6 +4,7 @@ namespace hemadoc.core
 
 /// Every attribute of every page is compared with each entry of `html.keep`.
 const MAX_KEEP: u64 = 64
+const MAX_IGNORED: u64 = 100
 
 /// Every page loads every script.
 const MAX_SCRIPTS: u64 = 16
@@ -93,7 +94,7 @@ pub struct Example {
 /// A reviewed exception from `require_source`.
 pub struct Unsourced {
     pub page: str
-    /// Text found in exactly one snippet of that page.
+    /// Text found in exactly one snippet of that page, or in copies of one.
     pub contains: str
     /// Why no code backs the snippet. The report repeats it.
     pub reason: str
@@ -146,13 +147,13 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
         only_keys(snippets, "snippets.", " require_source ignore_languages ")?
         config.require_source = flag_at(snippets, "snippets.", "require_source")?
         config.ignore_languages = [std.text.ascii_lower_str(language) for language in texts_at(snippets, "snippets.", "ignore_languages")?]
+        if config.ignore_languages.len() > MAX_IGNORED { fail ConfigError { message: "`snippets.ignore_languages` takes $MAX_IGNORED entries at most" } }
     }
     for table in tables_at(root, "unsourced")? {
         only_keys(table, "unsourced.", " page contains reason ")?
-        config.unsourced.push(Unsourced {
-            page: required(table, "unsourced.", "page")?, contains: required(table, "unsourced.", "contains")?
-            reason: required(table, "unsourced.", "reason")?
-        })
+        let reason = required(table, "unsourced.", "reason")?
+        if std.text.trim(reason).is_empty() { fail ConfigError { message: "`unsourced.reason` is required" } }
+        config.unsourced.push(Unsourced { page: required(table, "unsourced.", "page")?, contains: required(table, "unsourced.", "contains")?, reason })
     }
     if !config.require_source && !(config.ignore_languages.is_empty() && config.unsourced.is_empty()) {
         fail ConfigError { message: "`snippets.ignore_languages` and `[[unsourced]]` do nothing without `snippets.require_source = true`" }

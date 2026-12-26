@@ -100,15 +100,16 @@ ignore_languages = ["sh", "text"]   # these need no source; "text" is also a blo
 
 [[unsourced]]                       # an exception, with its reason
 page = "docs/design.md"
-contains = "pump.later()"           # in exactly one snippet of the page
+contains = "pump.later()"           # in one snippet of the page, or in copies of it
 reason = "an idea, not built yet"
 ```
 
 A snippet then gives the warning `snippet-unsourced` when no tracked file holds its lines, or several places do. The build goes on, unless you ask for [`--strict`](check.md), as you would in CI.
 
-- Blocks of fewer than three lines are never looked for, so they need no source.
+- Blocks of fewer than three lines are never looked for, so they need no source. Nor is code written as HTML, in `<pre>`.
+- Markdown files, images and files over 1 MB are never searched. A snippet that only such a file holds needs an exception.
 - An edit that is not committed yet costs the link, but is no warning.
-- An exception that is no longer needed is a warning too, `unsourced-unneeded`. One that names no snippet, or several, stops the build.
+- An exception that is no longer needed is a warning too, `unsourced-unneeded`. One that names no snippet, or several that differ, stops the build.
 
 ## Generated Markdown
 

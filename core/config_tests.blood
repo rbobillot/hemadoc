@@ -55,7 +55,12 @@ test "required sources are asked for, and the exceptions need them" {
     assert c.require_source && std.text.join(c.ignore_languages, " ") == "sh text" && c.unsourced[0].reason == "made up"
     assert !parse_config("")?.require_source
     let excuse = "[[unsourced]]\npage = \"a.md\"\ncontains = \"x\"\n"
-    assert config_error("[snippets]\nrequire_source = true\n$excuse") == "`unsourced.reason` is required"
+    for reason in ["", "reason = \"\"", "reason = \" \\t\""] {
+        assert config_error("[snippets]\nrequire_source = true\n$excuse$reason") == "`unsourced.reason` is required"
+    }
+    let many = "\"a\", ".repeat(MAX_IGNORED)
+    assert parse_config("[snippets]\nrequire_source = true\nignore_languages = [$many]")?.ignore_languages.len() == MAX_IGNORED
+    assert config_error("[snippets]\nrequire_source = true\nignore_languages = [$many\"b\"]") == "`snippets.ignore_languages` takes $MAX_IGNORED entries at most"
     for alone in ["${excuse}reason = \"r\"", "[snippets]\nignore_languages = [\"sh\"]", "[snippets]\nrequire_source = false\nignore_languages = [\"sh\"]"] {
         assert config_error(alone).contains("do nothing without")
     }

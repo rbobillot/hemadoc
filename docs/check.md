@@ -26,7 +26,7 @@ It reads the repository the way a build does, and reports what the files can pro
 | `link-removed` | info | An `<a>` in HTML is still open at a code block, so it is no link: a code card holds only the source link that hemadoc checked |
 | `page-limit` | info | A page has more than 10,000 headings, or more than 10,000 code blocks. All of them are on the page. From the line it names on, headings have no anchor and are missing from the contents, a `#` heading does not name the page, and code blocks have no card and no source link. A search still finds the page, but can't open it at such a heading. A link to one gives `anchor-missing`, and an [`[[example]]`](configuration.md) for a page with that many code blocks fails the build |
 | `snippet-unlinked` | info | A code block has no source link, and why |
-| `snippet-unsourced` | warning | Only where [sources are required](configuration.md#required-sources): no tracked file holds the lines of a code block, or several places do. Or a page has more than 10,000 code blocks, and the ones from the named line on were not looked for |
+| `snippet-unsourced` | warning | Only where [sources are required](configuration.md#required-sources): no tracked file holds the lines of a code block, or several places do. Markdown files, images and files over 1 MB are not searched. Or a page has more than 10,000 code blocks, and the ones from the named line on were not looked for |
 | `unsourced-unneeded` | warning | An `[[unsourced]]` entry names a snippet that needs none: it has a source, is too short, or its language is left out |
 | `script-not-allowed` | info | A [script of the repository](themes.md#add-your-own-scripts) is left out, because the run has no `--allow-scripts` |
 | `file-unsearched` | info | A file was not compared with the snippets |
@@ -38,7 +38,7 @@ It reads the repository the way a build does, and reports what the files can pro
 | `code-changed` | info, check only | Code that the page links to, or maps a snippet to, [changed after the page did](#pages-older-than-their-code) |
 | `history-unchecked` | info, check only | Some pages could not be compared with the history of their code, and why |
 
-A mapping in `hemadoc.toml` that no longer holds is an error, here and in a build. So is an `[[unsourced]]` entry whose text is not in exactly one snippet.
+A mapping in `hemadoc.toml` that no longer holds is an error, here and in a build. So is an `[[unsourced]]` entry whose text is in no snippet, or in several that differ.
 
 ## Names that differ only in case or Unicode form
 

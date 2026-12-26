@@ -42,7 +42,7 @@ To add a code: push a `Check` in `core/site.blood`, or return `Refused` from `Li
 
 ## Why did my snippet get no link?
 
-Read `reason` on the snippet, or the `snippet-unlinked` line. The rule is [decision 3](decisions/0003-source-links.md).
+Read `reason` on the snippet, or the `snippet-unlinked` line, which is `snippet-unsourced` where sources are required. The rule is [decision 3](decisions/0003-source-links.md).
 
 | Reason says | Why | What to do |
 |---|---|---|

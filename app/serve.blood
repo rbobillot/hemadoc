@@ -327,8 +327,9 @@ priv fn preview_site(request: Request, theme: str, mut explained: bool) -> std.S
     add_reload(mut files, !theme.is_empty())
     std.sys.Stdio.write_out("Built ${loaded.site.pages.len()} pages. ${tally(loaded.site, warnings)}\n")?
     if !explained {
-        for check in loaded.site.checks {
-            if check.code != "snippet-unlinked" || !check.message.contains("differs from revision") { continue }
+        for page in loaded.site.pages {
+            // Not the check: its message can repeat text of the configuration.
+            if !page.snippets.any({ snippet => snippet.reason.contains("differs from revision") }) { continue }
             std.sys.Stdio.eprintln("Snippets have no source link when their file differs from the revision that links open, for example after an edit that is not committed.")
             explained = true
             break
