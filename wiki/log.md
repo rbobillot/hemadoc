@@ -178,3 +178,15 @@ A page can stand only once in a section, and the start button of the landing pag
 ## [2026-12-26] test | The browser test no longer overloads a small machine
 
 A page sometimes stopped answering in the macOS job (#125). The test opened all of its 79 tabs at once: load averages of 66 to 227 on 3 cores, and the browser itself gave no answer. Now one part runs per core. On five macOS runners, with the other gate steps beside it: 30 of 34 runs had a pause of 20 s or more and 3 failed before, none of 70 after, in about half the time.
+
+## [2026-12-26] fix | A link followed during a slow build opens
+
+In the preview, a link followed while a build held up the answers led back to the page it was on (#133). When the build ended, both the new page and the reload script of the old one were answered, and the script's `location.reload()` cancelled the navigation. The script now sees that the page is being left and asks again later, which still reloads a page that stays. A link to a site that takes more than about half a second to answer can still be cancelled, as before.
+
+## [2026-12-26] fix | A request during a slow build is answered
+
+The preview builds and answers in one thread, and gives a request 2 s to arrive. The `http` package looks at the age of a connection before it reads from it, so after a build of more than 2 s it dropped a request that had arrived meanwhile on a connection from before the build. Chromium and Firefox recovered by themselves; a program got `ECONNRESET`. The clock of the connections now leaves out the time spent in builds, so a silent client also keeps its place until 2 s outside builds have passed. Found while looking for a `fetch failed` in the theme command test on macOS, which this may or may not have caused. That test now says why a request failed and what the preview printed.
+
+## [2026-12-26] test | The gate runs as many steps at once as there are cores
+
+One part per core in the browser test was not enough (#125): in a macOS job a page did not answer for a minute. The gate itself started ten steps at once, and two pauses seen in a cold repetition came at load averages of 57 and 63 on 3 cores. It now runs as many steps at once as there are cores. Whole gates on macOS, compiled anew each time, three in a row on each runner: 2 of 30 on 10 runners had a page silent for 20 s or more before, one of them red, and none of 45 on 15 runners after. Both came in a second or third round. That difference can still be chance (about 1 in 6), so #125 stays open. A first gate takes 141 s there instead of 123 s (middle run); with more than ten cores nothing changes.

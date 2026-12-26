@@ -18,6 +18,7 @@ priv const RELOAD_PATH: str = "hemadoc-assets/preview.js"
 priv const RELOAD: str = r"{
   const { site } = document.currentScript.dataset
   document.currentScript.remove()
+  window.hemadocLeaving ??= (addEventListener('beforeunload', () => { window.hemadocLeaving = true }), false)
   const again = () => setTimeout(() => {
     const next = document.createElement('script')
     next.src = '/hemadoc-assets/preview.js?' + Date.now()
@@ -26,7 +27,12 @@ priv const RELOAD: str = r"{
     document.head.append(next)
   }, 500)
   if (site === 'SITE') again()
-  else location.reload()
+  // A link was followed while a build held up its answer, and reloading would cancel it. Ask again, in
+  // case the page stays.
+  else if (window.hemadocLeaving) {
+    window.hemadocLeaving = false
+    again()
+  } else location.reload()
 }
 "
 
@@ -243,15 +249,20 @@ priv fn listen_and_serve<E>(mut preview: Preview, check: |mut Preview| -> bool f
     let dates = http.DateCache.new()
     let now = dates.now()
     let next = now.ms + CHECK_MS
+    // The time spent in `check`, which the clock of the connections leaves out. The reactor looks at
+    // how old a connection is before it reads from it, so a request that arrived during a build of
+    // more than `IDLE_MS` would be dropped.
+    let busy: u64 = 0
     while true {
         reactor.wait_capped(now.ms, if next > now.ms { next - now.ms } else { 1 })?
         now = dates.now()
+        now.ms = now.ms - busy
         reactor.dispatch_with_sockets(sockets, mut preview, now)?
         if now.ms < next { continue }
-        let started = now.ms
         let soon = check(mut preview)?
-        now = dates.now()
-        next = now.ms + if soon { CHECK_MS } else { pause_after(now.ms - started) }
+        let took = dates.now().ms - busy - now.ms
+        busy = busy + took
+        next = now.ms + if soon { CHECK_MS } else { pause_after(took) }
     }
 }
 
