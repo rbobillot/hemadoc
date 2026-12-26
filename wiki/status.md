@@ -49,7 +49,7 @@ dist/hemadoc preview --root ../some-repository                # http://127.0.0.1
 
 1. Custom HTML around a page (#114), when a project needs it.
 2. Links for adapted examples, reused excerpts, and required sources (#90).
-3. Small leftovers: the menu (#95), text taken from raw HTML (#109), the browser tests (#15), and a page that sometimes does not load in the macOS test (#125).
+3. Small leftovers: the browser tests (#15) and a page that sometimes does not load in the macOS test (#125).
 4. The agent (#23): the button that copies a page is built. How a built-in agent would reach a model is the maintainer's choice, asked on the issue.
 
 The rest is in the [backlog](backlog.md).

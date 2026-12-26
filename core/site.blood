@@ -695,7 +695,7 @@ priv fn is_start(slug: str) -> bool {
 }
 
 /// Where "start" leads: a page or a README section that authors usually name that way, else the
-/// first page, but never a page the author left out of the menu. The label is the author's own title.
+/// first page of the menu, but never a page the author left out of it. The label is the author's own title.
 priv fn start_link(pages: Vec<hemadoc.content.Page>, unlisted: Vec<bool>, navigation: Vec<hemadoc.content.Group>, home: str) -> Option<hemadoc.content.Link> {
     for i in 0..pages.len() {
         if unlisted[i] { continue }
@@ -705,8 +705,10 @@ priv fn start_link(pages: Vec<hemadoc.content.Page>, unlisted: Vec<bool>, naviga
             return .Some(hemadoc.content.Link { label: page.title.clone(), href: hemadoc.content.relative_url("index.html", page.path) })
         }
     }
-    for page in pages {
-        if page.id != home { continue }
+    for i in 0..pages.len() {
+        let page = pages[i]
+        // A section of the landing page itself is fine: the reader is there already.
+        if page.id != home || (unlisted[i] && page.path != "index.html") { continue }
         for heading in page.headings {
             if !is_start(heading.id) { continue }
             // Without a README the landing page is not the page that holds the section.
@@ -714,10 +716,13 @@ priv fn start_link(pages: Vec<hemadoc.content.Page>, unlisted: Vec<bool>, naviga
             return .Some(hemadoc.content.Link { label: heading.text.clone(), href: "$place#${heading.id}" })
         }
     }
-    if navigation.is_empty() { return .None }
-    for page in pages {
-        if page.id == navigation[0].items[0].page {
-            return .Some(hemadoc.content.Link { label: page.title.clone(), href: hemadoc.content.relative_url("index.html", page.path) })
+    for group in navigation {
+        for item in group.items {
+            // The button is on this page.
+            if item.page == "index" { continue }
+            for page in pages {
+                if page.id == item.page { return .Some(hemadoc.content.Link { label: page.title.clone(), href: hemadoc.content.relative_url("index.html", page.path) }) }
+            }
         }
     }
     .None
