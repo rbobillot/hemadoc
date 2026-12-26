@@ -260,6 +260,9 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
     linear-gradient(90deg, light-dark(#0003, #0009), transparent) left / 12px 100% scroll, linear-gradient(270deg, light-dark(#0003, #0009), transparent) right / 12px 100% scroll;
   background-repeat: no-repeat;
 }
+/* A block written as HTML, or past the limit of cards. */
+.article pre { overflow-x: auto; font: 13.5px/1.7 var(--mono) }
+.article pre code { font: inherit }
 .article table { border-collapse: collapse; font-size: 14.5px; line-height: 1.6 }
 .article .hd-table table { min-width: 100% }
 .article :is(th, td) { padding: 10px 14px 10px 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top }

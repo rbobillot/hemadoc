@@ -48,6 +48,8 @@ pub struct Article {
     /// For each of `headings` its line, and for each of `fences` the id of its section.
     pub heading_lines: Vec<u64>
     pub fence_sections: Vec<str>
+    /// The line of the first code block that is not in `fences`, because the page has too many, or 0.
+    pub plain_fence: u64
     /// The `paths` list of the front matter, and its line.
     pub paths: Vec<str>
     pub paths_line: u64
@@ -82,6 +84,11 @@ priv struct StartTag { priv from: u64, priv to: u64, priv id: str }
 /// Raw HTML may nest this deep; further tags are dropped and their text kept.
 const MAX_RAW_DEPTH: u64 = 64
 const MAX_DESCRIPTION: u64 = 280
+/// A page can have this many headings with an anchor, and this many code blocks with a card. Each
+/// one is in the page, its parts, the lists of the theme, the search index and the graph, so a page of
+/// a few bytes a heading would make a huge site. The most seen on a real page is 3,820 headings, and 934
+/// code blocks.
+const MAX_MARKED: u64 = 10_000
 
 /// Where a part starts in `out` and `text`. Its `html` is filled in once the page is written.
 priv struct Cut {
@@ -141,6 +148,9 @@ priv struct Writer {
     priv files: Vec<Mention>
     priv heading_lines: Vec<u64>
     priv fence_sections: Vec<str>
+    /// The line of the first heading and of the first code block past `MAX_MARKED`, or 0.
+    priv plain_heading: u64
+    priv plain_fence: u64
     /// The line of the block being written, and the id of the last heading below the title.
     priv line: u64
     priv section: str
@@ -169,7 +179,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
         open: [], inline: 0, raw_depth: 0, unlinked: [], unlinked_line: 0, keep: keep.clone(), reserved: std.OrderedMap.new(), slugs: std.SecureMap.with_key(key)
         title: front.title.clone(), title_from: .None, titled: false, sections: false, description: front.description.clone()
         headings: [], fences: [], images: [], problems: [], unmatched: std.OrderedMap.new(), run: std.bytes.Bytes.new(), escaped: false, literal: 0, ids: [], written: std.SecureMap.with_key(key), jumps: [], codes: []
-        files: [], heading_lines: [], fence_sections: [], line: 0, section: ""
+        files: [], heading_lines: [], fence_sections: [], plain_heading: 0, plain_fence: 0, line: 0, section: ""
         image_depth: 0, image_src: .None, image_title: "", alt: std.bytes.Bytes.new(), link_open: false, link_at: 0, emphases: []
     }
     let above = newlines(markdown, 0, front.body)
@@ -189,6 +199,8 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
         let more: str = if names.len() > MAX_REPORTED { " and more" } else { "" }
         hints.push(Problem { code: "attribute-reserved", message: "$source: left out $shown$more: hemadoc reserves these names" })
     }
+    if w.plain_heading > 0 { hints.push(Problem { code: "page-limit", message: "$source:${w.plain_heading}: more than $MAX_MARKED headings, so from here on they have no anchor and no list has them" }) }
+    if w.plain_fence > 0 { hints.push(Problem { code: "page-limit", message: "$source:${w.plain_fence}: more than $MAX_MARKED code blocks, so from here on they have no card and no source link" }) }
     if open.gave_up { hints.push(Problem { code: "comment-unmatched", message: "$source: too many comments hold code, so `%%` in code counts as a comment too" }) }
     let parts = parts_of(w)
     let html = std.bytes.Bytes.with_capacity(w.out.len())
@@ -198,7 +210,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
         headings: w.headings.clone(), fences: w.fences.clone(), text: squeeze(w.text.view_of())
         images: w.images.clone(), hints, problems: w.problems.clone(), unmatched: [text.clone() for text in w.unmatched.keys()]
         ids: w.ids.clone(), jumps: w.jumps.clone(), codes: w.codes.clone(), files: w.files.clone()
-        heading_lines: w.heading_lines.clone(), fence_sections: w.fence_sections.clone()
+        heading_lines: w.heading_lines.clone(), fence_sections: w.fence_sections.clone(), plain_fence: w.plain_fence
         paths: front.paths.clone(), paths_line: front.paths_line
     }
 }
@@ -358,8 +370,9 @@ priv fn close_top(mut w: Writer) {
     if w.open[last].heading_from is .Some(from) {
         // Raw headings get GitHub's anchor too. Their text is only known here, at the end.
         let label = squeeze(w.text.view_of()[from..w.text.len()])
-        // Nobody links to a longer one, and nested headings would each repeat it.
-        if !label.is_empty() && label.len() <= 200 { put_anchor(mut w, unique_slug(mut w, label)) }
+        // Nobody links to a longer one, and nested headings would each repeat it. Once a heading went
+        // without an anchor, the number GitHub gives to a repeated one is not known.
+        if !label.is_empty() && label.len() <= 200 && w.plain_heading == 0 { put_anchor(mut w, unique_slug(mut w, label)) }
     }
     let fold = w.open[last].fold
     let ends_fold = fold.is_some() && w.open[last].tag == "details"
@@ -624,11 +637,20 @@ priv fn skip_alert_marker(content: [u8], first_in_quote: bool) -> [u8] from { co
 }
 
 priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, content: [u8]) {
+    if level > 1 { w.sections = true }
+    if w.headings.len() == MAX_MARKED {
+        if w.plain_heading == 0 { w.plain_heading = w.line }
+        open_tag(mut w, "h$level", "")
+        inline_into(mut w, mut inl, links, content)
+        close_tag(mut w, "h$level")
+        w.out.push_byte('\n')
+        w.text.push_byte(' ')
+        return
+    }
     let label = plain_text(mut inl, links, w.source, w.page, content)
     let id = unique_slug(mut w, label)
     w.headings.push(hemadoc.content.Heading { level, id: id.clone(), text: label.clone() })
     w.heading_lines.push(w.line)
-    if level > 1 { w.sections = true }
     // A title from the front matter replaces the heading that opens the page.
     let names_page = level == 1 && !w.titled && (w.title.is_empty() || w.headings.len() == 1)
     if names_page && in_header(w) {
@@ -742,6 +764,14 @@ priv fn fence(mut w: Writer, info: str, code: str) {
     let words = std.text.split_whitespace(info)
     let language = if words.is_empty() { "" } else { language_of(words[0]) }
     let text = if code.ends_with("\n") { code[0..code.len() - 1].clone() } else { code.clone() }
+    if w.fences.len() == MAX_MARKED {
+        if w.plain_fence == 0 { w.plain_fence = w.line }
+        // An author's link may stay around it: there is no source link to protect.
+        w.out.push_str("<pre><code>")
+        hemadoc.content.escape_into(mut w.out, text)
+        w.out.push_str("</code></pre>\n")
+        return
+    }
     unlink(mut w)
     start_part(mut w, hemadoc.content.Part { kind: "snippet", id: "s${w.fences.len() + 1}" })
     w.out.push_str("<hd-snippet data-id=\"s${w.fences.len() + 1}\"><pre><code>")

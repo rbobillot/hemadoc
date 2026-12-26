@@ -571,6 +571,7 @@ priv fn read_code(example: Example, files: Vec<str>) -> str needs { Source } fai
 priv fn find_example(example: Example, chosen: Vec<Chosen>, articles: Vec<Article>) -> (u64, u64) fails { ConfigError } {
     for i in 0..chosen.len() {
         if chosen[i].source != example.page { continue }
+        if articles[i].plain_fence > 0 { fail stale(example, "that page has more than $MAX_MARKED code blocks, too many to tell that only one holds the text") }
         let found: Vec<u64> = []
         for n in 0..articles[i].fences.len() { if articles[i].fences[n].code.contains(example.contains) { found.push(n) } }
         if found.len() == 1 { return (i, found[0]) }

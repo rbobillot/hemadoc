@@ -38,12 +38,12 @@ A page matched by `unlisted` is in `pages` and in no section.
 | `title`, `description` | Plain text |
 | `source`, `source_url` | The Markdown file, and its pinned link or an empty text |
 | `html` | The article without its title |
-| `headings` | `level`, `id` and `text`, in order |
+| `headings` | `level`, `id` and `text`, in order. The first 10,000: later ones are in `html`, without an id |
 | `snippets` | See below |
 | `text` | The article as plain text without code, for search |
 | `parts` | The same article, cut into pieces. See [parts](#parts) |
 
-A code block appears in `html` as `<hd-snippet data-id="s1"><pre><code>...</code></pre></hd-snippet>`. Replace it with your own markup, or leave it: it shows the code.
+A code block appears in `html` as `<hd-snippet data-id="s1"><pre><code>...</code></pre></hd-snippet>`. Replace it with your own markup, or leave it: it shows the code. After 10,000 on one page, a block is only `<pre><code>...</code></pre>` and no snippet.
 
 | Snippet | |
 |---|---|
@@ -91,7 +91,7 @@ A local image in `html` has as `src` the relative address from the page to the `
 | `nested` | For a `title` or a `heading`: whether another element is open around it, such as a quote, a list, `<details>` or an element the author did not close. Else false |
 | `text` | Plain text, without code blocks. For a `fold`, that of its summary. It is not HTML: escape it |
 
-The `title` part is the place of the heading that gave the page its name: its `html` holds the empty element that links to the title lead to (nothing, if the page already had that id), and its `text` is the heading as written, also when front matter gave the page another `title`. A heading written as HTML, such as `<h2>`, is in an `html` part, as it is absent from `headings`.
+The `title` part is the place of the heading that gave the page its name: its `html` holds the empty element that links to the title lead to (nothing, if the page already had that id), and its `text` is the heading as written, also when front matter gave the page another `title`. A heading written as HTML, such as `<h2>`, is in an `html` part, as it is absent from `headings`. So is a heading or a code block after the first 10,000 of its kind.
 
 A `<details>` comes as two parts around what it holds, so that a theme can draw its own. A `fold` holds the start tag and, when a `<summary>` is the first thing inside, the whole summary. A `fold-end` holds `</details>`. Each `fold` has one `fold-end`, also when the author never closed the element, and folds nest. Between the two are ordinary parts. For
 
