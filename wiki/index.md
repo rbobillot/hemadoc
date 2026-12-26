@@ -56,6 +56,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | [0020](decisions/0020-built-folders.md) | A built folder is previewed from memory, never from the disk |
 | [0021](decisions/0021-adapted-snippets.md) | An adapted snippet names a text for each side |
 | [0022](decisions/0022-content-on-request.md) | A preset publishes `content.json` only when asked |
+| [0023](decisions/0023-no-chat-box.md) | The reader's own agent answers, not one built into hemadoc |
 | [0024](decisions/0024-required-sources.md) | A project can require a source for its snippets, as a warning |
 
 ## What we learned
