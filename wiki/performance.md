@@ -104,7 +104,7 @@ What is left is mostly the `Site` itself, which holds each article as `html` and
 
 ## One page of 4 MB
 
-What one page near the limit (`MAX_MARKDOWN`) can cost. Measured 2026-12-26 for issue [102](https://github.com/rbobillot/hemadoc/issues/102), release builds of `f7d9f10` and of the change on it, AMD Ryzen 5 6600H, Linux, one run for each shape. The site has two more, tiny pages. "Report" is what the build prints.
+What one page near the limit (`MAX_MARKDOWN`) can cost. Measured 2026-12-26 for issue [102](https://github.com/rbobillot/hemadoc/issues/102), release builds of `f7d9f10` (in pull request 122) and of the change on it, AMD Ryzen 5 6600H, Linux, one run for each shape. The site has two more, tiny pages. "Report" is what the build prints.
 
 | The page repeats | Peak memory | Time | Site | Report |
 |---|---|---|---|---|
@@ -118,7 +118,7 @@ What one page near the limit (`MAX_MARKDOWN`) can cost. Measured 2026-12-26 for 
 | An indented block, before | 800 MiB | 3.3 s | 438 MB | 28 MB |
 | An indented block, now | 142 MiB | 0.5 s | 58 MB | 0.7 MB |
 
-The limit is 10,000 headings and 10,000 code blocks (`MAX_MARKED`). At 10,000 short headings with paragraphs after them a page takes 109 MiB and 0.8 s, and at 10,000 blocks of three lines 107 MiB and 0.8 s. With headings of 375 plain letters it takes 159 MiB and an 86 MB site. Worse ones exist: 10,055 headings of 380 quote marks, which HTML writes with more bytes, take 239 MiB and 140 MB, and 10,987 headings with as many highlighted blocks 286 MiB and 178 MB (measured by the reviewer).
+The limit is 10,000 headings and 10,000 code blocks (`MAX_MARKED`). At 10,000 short headings with paragraphs after them a page takes 109 MiB and 0.8 s, and at 10,000 blocks of three lines 107 MiB and 0.8 s. With headings of 375 plain letters it takes 159 MiB and an 86 MB site. Worse ones exist: 10,055 headings of 380 quote marks, which HTML writes with more bytes, take 239 MiB and 146 MB, and 10,987 headings with as many highlighted blocks 286 MiB and 186 MB (measured by the reviewer).
 
 **Why 10,000.** Of 61 large public documents (changelogs, API references, books in one file), the one with the most headings is the changelog of aws-sdk-go, with 3,820. The C++ Core Guidelines have 2,627 headings and the most code blocks, 934. `hemadoc content` counted them. All 61 build to the same bytes with the limit and without.
 
