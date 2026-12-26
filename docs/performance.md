@@ -150,6 +150,21 @@ Not compared: how the pages look and read, how good search is, rebuild time whil
 
 "Installed" is what the tool adds to a plain Debian image, with its runtime (Node or Python). Node is 26.15.1. The versions of the tools are pinned, and the base images by digest. The packages that npm and pip bring with a tool are not.
 
+## What each tool does
+
+The feature rows of the [README's table](../README.md#next-to-the-others), read on 2026-12-26 in the source and the docs of the versions above. None of it was run for this. "–" means that nothing was found, built in or as a package, not that it can't be done; "partly" that it does a part, named below; "plugin" that a separate package does it, often one of several; "option" that it is built in and needs a setting.
+
+- **Takes a repository as it is:** READMEs and `docs/` become a site with a sidebar, with no configuration, no front matter and no file moved. What each other tool needed is in [the tools](#the-tools).
+- **Finds the source lines of a snippet, and links them:** from the text of the snippet alone, to a commit or tag. For Docusaurus, [docusaurus-theme-github-codeblock](https://github.com/christian-bromann/docusaurus-theme-github-codeblock) shows the lines of a GitHub address that you write, and can link to them. mdBook, MkDocs Material and VitePress can include lines of a file in a page, so the text can't go stale, and Zola, Hugo, Starlight and Docusaurus can with a little code of yours. None of these was found to link to the source.
+- **Finds pages older than their code:** `mdbook test` compiles Rust samples, which is another way to notice.
+- **`llms.txt` and Markdown for agents:** [mdbook-llms](https://github.com/ttdonovan/mdbook-llms), [mkdocs-llmstxt](https://github.com/pawamoy/mkdocs-llmstxt), [starlight-llms-txt](https://github.com/delucis/starlight-llms-txt), [vitepress-plugin-llms](https://github.com/okineadev/vitepress-plugin-llms), [docusaurus-plugin-llms](https://github.com/rachfop/docusaurus-plugin-llms). Hugo's Book theme can write each page as plain text.
+- **Dead links inside the docs:** links to pages and to headings. hemadoc does not try web addresses; `zola check` does. [mdbook-linkcheck2](https://github.com/marxin/mdbook-linkcheck2), [starlight-links-validator](https://github.com/HiDeoo/starlight-links-validator). Zola checks its own `@/` links. MkDocs warns about headings only with `anchors: warn`. VitePress checks pages, not headings. Hugo checks `ref` links, and Markdown links with an option of the Book theme.
+- **Search without a service:** Zola and VitePress have it behind a setting. Docusaurus supports Algolia, and community plugins search in the browser.
+- **Memory, page weight, installed size:** measured, from the tables above, each tool with its default sidebar. The speed chart takes the shortest sidebar each tool offers.
+- **Site in several languages:** [mdbook-i18n-helpers](https://github.com/google/mdbook-i18n-helpers), [mkdocs-static-i18n](https://github.com/ultrabug/mkdocs-static-i18n).
+- **Versioned docs:** [mike](https://github.com/jimporter/mike) for MkDocs, [starlight-versions](https://github.com/HiDeoo/starlight-versions), [vitepress-versioning-plugin](https://github.com/imb11/vitepress-versioning-plugin).
+- **Plugins, or parts to reuse:** Zola and Hugo have no plugins, but shortcodes, which a page can call, and Hugo has modules.
+
 ## Run it yourself
 
 On Linux, with Docker, Node 22.18 or newer, git and Chromium:

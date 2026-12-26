@@ -9,7 +9,7 @@ hemadoc check            # report only, writes nothing
 hemadoc check --strict   # fails when there is a warning
 ```
 
-It reads the repository the way a build does, and reports what the files can prove. It can't tell whether a sentence is true. Use it to find the pages that need a person's look.
+It reads the repository the way a build does, and reports what the files can prove. It can't tell whether a sentence is true, and it does not try web addresses. Use it to find the pages that need a person's look.
 
 | Code | Level | Meaning |
 |---|---|---|

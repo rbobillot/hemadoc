@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <b>Drop-in docs sites from your READMEs and code, with themes and source-linked snippets.</b><br>
-  For any language. Written in <a href="https://github.com/anomalyco/blood">Blood</a>.
+  <b>Your READMEs and <code>docs/</code> become a docs site. Nothing to configure, 1,000 pages in 0.6 seconds.</b><br>
+  For any language. Written in <a href="https://github.com/anomalyco/blood">Blood</a>. Still young: expect changes between versions.
 </p>
 
 <p align="center">
@@ -12,37 +12,60 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-c4162f" alt="MIT license"></a>
 </p>
 
-> [!NOTE]
-> hemadoc is young: expect changes between versions. The table below says what works.
-
-hemadoc turns the READMEs, `docs/` and code of a git repository into a static site. It arranges what people wrote and generates no prose. It builds 1,000 pages in 0.6 seconds, with 75 MiB of memory.
-
 <p align="center">
-  <img src="docs/assets/site.png" alt="A page made by hemadoc: sidebar, article, outline, and a code block that links to lines 2 to 25 of its source file" width="840">
+  <a href="https://rbobillot.github.io/hemadoc/"><img src="docs/assets/site.gif" alt="hemadoc's own docs: a page with its sidebar, a search that jumps to the Themes page, then the switch to dark mode" width="840"></a><br>
+  <a href="https://rbobillot.github.io/hemadoc/"><b>See it live</b></a>: hemadoc's own docs, built by hemadoc.
 </p>
-
-hemadoc's own docs, built by hemadoc: <https://rbobillot.github.io/hemadoc/>
 
 ## Get started
 
-There is nothing to [configure](docs/configuration.md). READMEs and `docs/` become pages, folders become the sidebar. Pick one way to run it.
+**Ask your agent.** Paste this into Claude Code, Codex, Cursor or another one, in your repository:
 
-### GitHub Action
+```text
+Add a docs site to this repository with hemadoc. Read this first:
+https://raw.githubusercontent.com/rbobillot/hemadoc/main/skills/hemadoc/SKILL.md
+```
 
-These two steps write the site to `_site`. [Deploy](docs/deploy.md#github-pages) has the whole workflow for GitHub Pages.
+**Or one command**, here for Linux on x86-64, to see your docs at <http://127.0.0.1:4000/>, reloading while you write:
+
+```sh
+curl -fsSL \
+  https://github.com/rbobillot/hemadoc/releases/latest/download/hemadoc-linux-amd64.tar.gz |
+  tar -xz hemadoc && ./hemadoc preview
+```
+
+**Or two steps in CI**, that write the site to `_site`. [Here is the whole workflow for GitHub Pages](docs/deploy.md#github-pages).
 
 <!-- x-release-please-start-version -->
 
 ```yaml
-      - uses: actions/checkout@v7
-      - uses: rbobillot/hemadoc@v0.9.1
+- uses: actions/checkout@v7
+- uses: rbobillot/hemadoc@v0.9.1
 ```
 
 <!-- x-release-please-end -->
 
-### Docker
+### Download the program
 
-From the root of your repository. The site is in `_site`. For `check` or `content`, add the word after the image name; `preview` does not work in Docker.
+It is one file of 4 MB that needs only `git`, and the command above leaves it in your folder: move it to one in your `PATH`. For another system, replace `linux-amd64` with `linux-arm64` or `macos-arm64`.
+
+`hemadoc build` writes the site to `_site`. `hemadoc check` only looks for mistakes.
+
+<details>
+<summary>Systems, checksum, Docker, from source</summary>
+
+Linux needs glibc 2.34 or newer. macOS needs version 15 or newer, on Apple silicon. The other pages write `hemadoc` for this program.
+
+With its checksum:
+
+```sh
+os=linux-amd64   # or linux-arm64, macos-arm64
+url=https://github.com/rbobillot/hemadoc/releases/latest/download/hemadoc-$os.tar.gz
+curl -fsSLO "$url" && curl -fsSLO "$url.sha256"
+shasum -a 256 -c "hemadoc-$os.tar.gz.sha256" && tar -xzf "hemadoc-$os.tar.gz" hemadoc
+```
+
+With Docker, from the root of your repository. The site is in `_site`. For `check` or `content`, add the word after the image name; `preview` does not work in Docker.
 
 <!-- x-release-please-start-version -->
 
@@ -52,36 +75,80 @@ docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc
 
 <!-- x-release-please-end -->
 
-### Download the program
-
-For Linux (x86-64 or arm64, with glibc 2.34 or newer) and macOS 15 or newer on Apple silicon. It needs `git`, and it is what [`preview`](docs/preview.md) needs.
-
-```sh
-os=linux-amd64   # or linux-arm64, macos-arm64
-url=https://github.com/rbobillot/hemadoc/releases/latest/download/hemadoc-$os.tar.gz
-curl -fsSLO "$url" && curl -fsSLO "$url.sha256"
-shasum -a 256 -c "hemadoc-$os.tar.gz.sha256" && tar -xzf "hemadoc-$os.tar.gz" hemadoc
-./hemadoc build --root ../my-project --out site
-```
-
-The other pages write `hemadoc` for this program: move it to a folder in your `PATH`.
-
-### From source
-
-Build it once ([what you need](CONTRIBUTING.md#set-up)), then point it at any git repository:
+From source ([what you need](CONTRIBUTING.md#set-up)):
 
 ```sh
 blood build hemadoc.app.main -o dist/hemadoc
 dist/hemadoc build --root ../my-project --out site
 ```
 
-## Fast and light
+</details>
+
+## What you get
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/assets/snippet.png" alt="A code block whose header links to lines 2 to 25 of pages.yml" width="100%"><br>
+<b>Snippets that point at real code</b><br>
+Quote three lines of a file, and the block links to those lines on GitHub, at the exact commit. No match, or several? No link, and the report says why. <a href="docs/configuration.md#source-links">It never guesses</a>.
+</td>
+<td width="50%" valign="top">
+<img src="docs/assets/check.svg" alt="hemadoc check reports a missing heading, a missing file, an untracked path, and a page older than its code" width="100%"><br>
+<b>Stale docs get caught</b><br>
+<a href="docs/check.md"><code>hemadoc check</code></a> finds links to files and headings that are gone, and pages older than the code they link to. On your machine or in CI.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/assets/themes.png" alt="The same page in four looks: two presets, light and dark, in four palettes" width="100%"><br>
+<b>Your look</b><br>
+Two presets, four palettes, light and dark. Add your logo, CSS and scripts, or <a href="docs/themes.md">write a whole theme</a> in JavaScript, TypeScript or Blood.
+</td>
+<td width="50%" valign="top">
+<img src="docs/assets/agents.svg" alt="llms.txt lists the pages, and graph.json says which page quotes which lines of which file" width="100%"><br>
+<b>Ready for agents</b><br>
+Each site has <code>llms.txt</code>, the Markdown of each page, and a graph of which page is about which file. <a href="docs/agents.md">A button copies a page</a> for the agent you use.
+</td>
+</tr>
+</table>
+
+<details>
+<summary>Everything it does</summary>
+
+- Pages, sidebar and links from plain Markdown, with search, a phone layout and coloured code.
+- [Live preview](docs/preview.md) of your repository, of your own theme, or of a site that any other tool built.
+- [Links by page name](docs/knowledge-base.md#links-by-page-name), `[[Set up]]`, for a wiki or an Obsidian vault you already have.
+- Hostile Markdown, HTML and paths are kept out of the site.
+- [One versioned file, `content.json`](docs/content-json.md), holds all a theme needs.
+- [GitHub Action, Docker image and Pages recipe](docs/deploy.md).
+
+It arranges what people wrote and generates no prose. Not there yet: API reference, versioned docs.
+
+</details>
+
+## Next to the others
 
 <p align="center">
   <img src="docs/assets/speed.svg" alt="Seconds to build the same 1,000 pages, with search and coloured code. hemadoc: 0.6, Zola with Goyo: 2.0, mdBook: 6.5, Hugo with Book: 9.6, MkDocs Material: 13, Starlight: 18, Docusaurus: 22, VitePress: 29" width="760">
 </p>
 
-With search and coloured code on, none of seven other tools was faster at 10, 1,000 or 5,000 pages. Zola without them was, at 1,000 pages. hemadoc does not always use the least memory or write the smallest site. [All results, how they were measured, and where hemadoc does worse](docs/performance.md).
+| | hemadoc | mdBook | Zola | MkDocs | Hugo | Starlight | VitePress | Docusaurus |
+|---|---|---|---|---|---|---|---|---|
+| Takes a repository as it is | ✅ | – | – | – | – | – | – | – |
+| Finds the source lines of a snippet, and links them | ✅ | – | – | – | – | – | – | partly |
+| Finds pages older than their code | ✅ | – | – | – | – | – | – | – |
+| `llms.txt` and Markdown for agents | ✅ | plugin | – | plugin | partly | plugin | plugin | plugin |
+| Dead links inside the docs | ✅ | plugin | ✅ | ✅ | partly | plugin | partly | ✅ |
+| Search without a service | ✅ | ✅ | option | ✅ | ✅ | ✅ | option | plugin |
+| Memory for 1,000 pages | **75 MiB** | 1198 | 354 | 86 | 503 | 1756 | 2538 | 3082 |
+| Weight of one page | **18 kB** | 364 | 1200 | 227 | 36 | 81 | 282 | 361 |
+| Installed | **4 MB** | 13 | 96 | 137 | 173 | 389 | 268 | 466 |
+| Site in several languages | – | plugin | option | plugin | option | option | option | option |
+| Versioned docs | – | – | – | plugin | option | plugin | plugin | ✅ |
+| Plugins, or parts to reuse | – | ✅ | partly | ✅ | partly | ✅ | ✅ | ✅ |
+
+Zola is measured with the Goyo theme, Hugo with Book, MkDocs with Material: another theme gives other numbers. Pick another tool if you need the last three rows. Zola is faster at 1,000 pages without search and coloured code, and hemadoc does not always write the smallest site. [Every result, how it was measured, and where hemadoc does worse](docs/performance.md) · [What the table compares](docs/performance.md#what-each-tool-does)
 
 ## How it works
 
@@ -89,43 +156,7 @@ With search and coloured code on, none of seven other tools was faster at 10, 1,
   <img src="docs/assets/how-it-works.svg" alt="Your repository goes into the hemadoc core, which writes content.json. A theme reads it and writes the static site." width="760">
 </p>
 
-`content.json` holds pages, navigation, snippets and check results. A [theme](docs/themes.md) reads that and nothing else.
-
-## Snippets that point at real code
-
-Quote three or more lines of a tracked file, and the block links to those lines at the exact commit or tag. No match, or several? There is no link, and the build report says why. hemadoc never guesses.
-
-A snippet you shortened on purpose can be mapped by hand:
-
-```toml
-[[example]]
-page = "README.md"
-contains = "pump.start()"
-file = "src/main.rs"
-from = "fn main() {"
-to = "} // main"
-```
-
-The build fails when the mapping no longer holds.
-
-## Features
-
-| | |
-|---|---|
-| Pages, navigation and links from plain Markdown | Done |
-| Source links pinned to a commit or tag | Done |
-| Hostile Markdown, HTML and paths kept out | Done |
-| First theme: search, light and dark, phone layout, four palettes | Done |
-| [GitHub Action, Docker image and Pages recipe](docs/deploy.md) | Done |
-| [Two presets, and your own theme in JavaScript, TypeScript or Blood](docs/themes.md) | Done |
-| [Your own logo, colours, styles and scripts](docs/themes.md#change-the-look-with-css) on top of a preset | Done |
-| [Check the docs against the code](docs/check.md), on their own or in CI | Done |
-| [Preview on your machine](docs/preview.md), your repository or any built site, reloading while you edit | Done |
-| [Links by page name](docs/knowledge-base.md#links-by-page-name), `[[Set up]]`, for a wiki or an Obsidian vault you already have | Done |
-| [A skill](docs/agents.md) that teaches your agent to set up a site | Done |
-| [A graph of the docs, `llms.txt` and the Markdown of each page](docs/agents.md#files-an-agent-can-read), for agents | Done |
-| [Copy a page for your own agent](docs/agents.md#copy-a-page-for-your-agent) | Done |
-| API reference, versioned docs | Planned |
+A [theme](docs/themes.md) reads [`content.json`](docs/content-json.md) and nothing else, so you can replace it with yours.
 
 ## Contributing
 

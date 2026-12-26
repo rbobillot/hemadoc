@@ -68,7 +68,7 @@ An edge is something a page writes, never a guess:
 |---|---|---|
 | `links` | Has a link or an image | A page, with the heading in `anchor` when that page has it, or a tracked file or folder |
 | `names` | Writes the exact path of a tracked file or folder in inline code. A folder needs a `/` | That path |
-| `quotes` | Has a snippet with a [source link](../README.md#snippets-that-point-at-real-code), or a mapped one | The file, with the `lines` |
+| `quotes` | Has a snippet with a [source link](configuration.md#source-links), or a mapped one | The file, with the `lines` |
 | `describes` | Lists the path in `paths: [a, b]`, on one line of its front matter | That path |
 
 `from` is the page, `section` the id of the heading it is under (empty before the first one), and `line` the line on which its paragraph, list item, table or code block starts. Paths are paths in the repository. `schema` is `1`, and changes when a field changes meaning or goes away.

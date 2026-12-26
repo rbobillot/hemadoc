@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-labelledby="t">
+  <title id="t">hemadoc check --strict on a small repository: a missing heading, a missing file, a path that is not tracked, and a page older than its code</title>
+  <rect width="640" height="400" rx="12" fill="#1b0d14"/>
+  <circle cx="26" cy="26" r="6" fill="#ff6b7d"/><circle cx="46" cy="26" r="6" fill="#6b5762"/><circle cx="66" cy="26" r="6" fill="#6b5762"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#e9dfe5" xml:space="preserve">
+    <text x="24" y="72"><tspan fill="#b9a7b1">$</tspan> <tspan fill="#fff" font-weight="700">hemadoc check --strict</tspan></text>
+    <text x="24" y="110"><tspan fill="#ffb454">warning</tspan>[anchor-missing] index:</text>
+    <text x="40" y="132" fill="#b9a7b1">`docs/install.md#linux`: that page has no such heading</text>
+    <text x="24" y="164"><tspan fill="#ffb454">warning</tspan>[link-missing] docs/install:</text>
+    <text x="40" y="186" fill="#b9a7b1">`tuning.md`: `docs/tuning.md` is not a tracked file</text>
+    <text x="24" y="218"><tspan fill="#7ed0e6">info</tspan>[path-missing] docs/use:</text>
+    <text x="40" y="240" fill="#b9a7b1">`src/config.rs` is not a tracked file or folder</text>
+    <text x="24" y="272"><tspan fill="#7ed0e6">info</tspan>[code-changed] docs/use:</text>
+    <text x="40" y="294" fill="#b9a7b1">`src/main.rs` changed after this page did</text>
+    <text x="24" y="334">Checked 3 pages. 2 warnings.</text>
+    <text x="24" y="358" fill="#ff6b7d">hemadoc: 2 warnings with --strict</text>
+  </g>
+</svg>
