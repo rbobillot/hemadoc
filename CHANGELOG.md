@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.11.0](https://github.com/rbobillot/hemadoc/compare/v0.10.0...v0.11.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* with the preset `grove` or `paper`, a build no longer writes `content.json`. A theme that runs after `hemadoc build` with a preset, or a program that reads the file from the published site, needs `publish = true` under `[content]` in `hemadoc.toml`.
+
+### Features
+
+* leave content.json out of a site drawn by a preset ([#138](https://github.com/rbobillot/hemadoc/issues/138)) ([dc8cb60](https://github.com/rbobillot/hemadoc/commit/dc8cb609435b8eba4805a100d563364f136f4d55))
+* link a snippet that was adapted from its code ([#137](https://github.com/rbobillot/hemadoc/issues/137)) ([bb3b075](https://github.com/rbobillot/hemadoc/commit/bb3b0751ff1396788060f3416487706f1d2d38fe)), refs [#90](https://github.com/rbobillot/hemadoc/issues/90)
+* require a source for snippets ([#141](https://github.com/rbobillot/hemadoc/issues/141)) ([ff927b8](https://github.com/rbobillot/hemadoc/commit/ff927b87348d1fc47d338fe9bf592529d6eb6b7e)), refs [#90](https://github.com/rbobillot/hemadoc/issues/90)
+* teach the skill to answer questions from the docs ([#139](https://github.com/rbobillot/hemadoc/issues/139)) ([4837f04](https://github.com/rbobillot/hemadoc/commit/4837f0471386bf0596238c74d3031ead2e97df49)), refs [#23](https://github.com/rbobillot/hemadoc/issues/23)
+
 ## [0.10.0](https://github.com/rbobillot/hemadoc/compare/v0.9.1...v0.10.0) (2026-12-26)
 
 
