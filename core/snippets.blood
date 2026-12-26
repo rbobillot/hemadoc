@@ -120,8 +120,8 @@ pub fn example_place(example: Example, text: str) -> Place fails { ConfigError }
     if end - start >= MAX_EXAMPLE_LINES { fail stale(example, "`from` and `to` are more than $MAX_EXAMPLE_LINES lines apart") }
     let adapted = !example.file_contains.is_empty()
     let tie: str = if adapted { example.file_contains.clone() } else { example.contains.clone() }
-    // The text may span lines, as it may in the snippet.
-    if std.text.join([lines[i].clone() for i in start..end + 1], "\n").contains(tie) { return Place { path: example.file.clone(), start: start + 1, end: end + 1 } }
+    // The text may span lines, as it may in the snippet, and end with one.
+    if std.text.join(["${lines[i]}\n" for i in start..end + 1], "").contains(tie) { return Place { path: example.file.clone(), start: start + 1, end: end + 1 } }
     let what: str = if adapted { "\"$tie\"" } else { "that text. If the snippet was changed on purpose, name a text of theirs in `file_contains`" }
     fail stale(example, "the linked lines of `${example.file}` do not contain $what")
 }
