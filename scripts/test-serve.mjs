@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Run `hemadoc serve` like someone editing their docs. Usage: scripts/test-serve.mjs BINARY
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { connect } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
@@ -234,6 +234,35 @@ try {
   }
   write('hemadoc.toml', before)
   git('rm', '-qf', 'site/own.js')
+
+  // ---- A link followed during a slow build
+  const slow = join(work, 'slow'), begun = join(work, 'begun')
+  const third = spawn(binary, [...options, '--port', '0', '--theme', `f() { if [ -e "${slow}" ]; then touch "${begun}"; sleep 2; fi; }; f`], { stdio: ['ignore', 'pipe', 'ignore'], env })
+  process.on('exit', () => third.kill('SIGKILL'))
+  let printed = ''
+  third.stdout.on('data', data => { printed += data })
+  const [slowly] = await until('the slow preview', () => printed.match(/http:\/\/127\.0\.0\.1:\d+\//))
+  const follower = await browser.tab()
+  const at = text => until(`the page to show ${text}`, () => follower.evaluate(`return document.readyState === 'complete' && document.body.innerText.includes(${JSON.stringify(text)}) && location.pathname`).catch(() => false))
+  await follower.open(slowly)
+  const asked = () => follower.evaluate(`return performance.getEntriesByType('resource').filter(e => e.name.includes('preview.js')).length > 2`)
+  await until('the page to ask again', asked)
+  writeFileSync(slow, '')
+  edit('docs/guide.md', text => text.replace('How to.', 'Newer.'))
+  await until('the slow build', () => existsSync(begun))
+  await follower.click('main a[href$="guide.html"]')
+  await until('the slow build to end', () => count(printed, 'Built ') === 2)
+  // Longer than the page waits before it asks again.
+  await new Promise(done => setTimeout(done, 1200))
+  check('a link followed during a slow build opens', await at('Newer.').catch(() => '') === '/docs/guide.html', await follower.evaluate('return location.href'))
+  await until('the page to ask again', asked)
+  await follower.evaluate(`dispatchEvent(new Event('beforeunload'))`)
+  edit('docs/guide.md', text => text.replace('Newer.', 'Newest.'))
+  check('a page that was not left after all reloads', await at('Newest.').catch(() => '') === '/docs/guide.html')
+  third.kill('SIGKILL')
+  await new Promise(done => third.once('exit', done))
+  for (const name of readdirSync(scratch)) rmSync(join(scratch, name), { recursive: true })
+  git('add', 'docs/guide.md')
 
   // ---- Stop it
   const started = Date.now()
