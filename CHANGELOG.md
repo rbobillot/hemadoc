@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.10.0](https://github.com/rbobillot/hemadoc/compare/v0.9.1...v0.10.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* a page can stand only once in a `[[navigation]]` section. A menu that lists one twice stops the build and names the page. The same page in two sections still works.
+* headings with an image, an HTML tag, a line break or double spaces have the anchor GitHub gives them. `## <img> Features` was `#features` and is `#-features`. Links from outside to the old anchor open the top of the page; `hemadoc check` reports the ones in your repository.
+
+### Bug Fixes
+
+* answer a request that arrives during a slow build ([#132](https://github.com/rbobillot/hemadoc/issues/132)) ([ac6dd78](https://github.com/rbobillot/hemadoc/commit/ac6dd781ae9b413627e081a45ac6fa0480de7563))
+* give every heading the anchor GitHub gives it ([#127](https://github.com/rbobillot/hemadoc/issues/127)) ([d0f588c](https://github.com/rbobillot/hemadoc/commit/d0f588c344ddd53c6f3f7d01c81c1871a0d07902)), refs [#109](https://github.com/rbobillot/hemadoc/issues/109)
+* list a page once per section, and find menu pages by key ([#128](https://github.com/rbobillot/hemadoc/issues/128)) ([dc83816](https://github.com/rbobillot/hemadoc/commit/dc83816df3012edb182fd7c32164a323885a4b2b)), refs [#95](https://github.com/rbobillot/hemadoc/issues/95)
+* open a link that is followed during a slow build ([#134](https://github.com/rbobillot/hemadoc/issues/134)) ([89f28d8](https://github.com/rbobillot/hemadoc/commit/89f28d87e00de4cba3a4011c53c8e6df48021ff5)), refs [#133](https://github.com/rbobillot/hemadoc/issues/133)
+
 ## [0.9.1](https://github.com/rbobillot/hemadoc/compare/v0.9.0...v0.9.1) (2026-12-26)
 
 

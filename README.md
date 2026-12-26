@@ -40,7 +40,7 @@ curl -fsSL \
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: rbobillot/hemadoc@v0.9.1
+- uses: rbobillot/hemadoc@v0.10.0
 ```
 
 <!-- x-release-please-end -->
@@ -70,7 +70,7 @@ With Docker, from the root of your repository. The site is in `_site`. For `chec
 <!-- x-release-please-start-version -->
 
 ```sh
-docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.9.1
+docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.10.0
 ```
 
 <!-- x-release-please-end -->
