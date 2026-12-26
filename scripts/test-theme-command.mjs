@@ -3,6 +3,7 @@
 // Usage: scripts/test-theme-command.mjs BINARY
 import { execFileSync, spawn } from 'node:child_process'
 import { closeSync, existsSync, ftruncateSync, mkdirSync, openSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -76,7 +77,7 @@ const stop = async () => { run.child.kill('SIGINT'); await run.gone }
 try {
   run = start('--theme', command, '--watch', theme)
   const address = await serving()
-  // A build blocks the preview, which then drops idle connections: ask on a new one each time.
+  // The preview drops idle connections: ask on a new one each time.
   const ask = url => fetch(url, { headers: { connection: 'close' } })
   const get = async path => { const response = await ask(address + path); return { status: response.status, text: await response.text() } }
   const shows = (path, text) => until(`${path} to hold ${text}`, async () => (await get(path)).text.includes(text))
@@ -197,6 +198,26 @@ try {
   checks++
   await stop()
 
+  // ---- A build that takes longer than a request may: one that arrives meanwhile is answered after it
+  const slow = join(work, 'slow'), begun = join(work, 'begun')
+  run = start('--theme', `f() { if [ -e "${slow}" ]; then touch "${begun}"; sleep 3; fi; }; f`)
+  const { port } = new URL(await serving())
+  writeFileSync(slow, '')
+  for (let round = 1; ; round++) {
+    rmSync(begun, { force: true })
+    put(repo, 'README.md', `# Demo\n\nSlow text ${round}.\n`)
+    // Opened before the build starts. A connection that waits 2 s outside a build is dropped, rightly:
+    // on a machine that was held up for so long, the round says nothing.
+    const early = connect(Number(port), '127.0.0.1'), opened = performance.now()
+    const answer = new Promise(done => { let text = ''; early.on('data', data => { text += data }); early.on('error', error => { text += error.code }); early.on('close', () => done(text)) })
+    await until('the slow build to start', () => existsSync(begun))
+    const age = Math.round(performance.now() - opened)
+    early.write(`GET / HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: close\r\n\r\n`)
+    const late = await answer, answered = late.startsWith('HTTP/1.1 200') && late.includes(`Slow text ${round}.`)
+    if (answered || age < 1500 || round === 5) { check('a request that arrives during a slow build is answered', answered, `"${late.slice(0, 200)}", ${age} ms old at the start of the build, round ${round}`); break }
+  }
+  await stop()
+
   // ---- A watched folder that is too large is said to be, not cut in silence
   const large = join(work, 'large')
   mkdirSync(large)
@@ -232,7 +253,7 @@ if (kind === 'many') { mkdirSync(site + '/many'); for (let i = 0; i < 100_000; i
     check(`${args.join(' ')} stops with an error`, run.exit === 1 && run.log.includes(message), `${run.exit} ${run.log}`)
   }
   check('a failed start leaves nothing behind', readdirSync(scratch).length === 0, readdirSync(scratch).join(' '))
-} catch (error) { failures.push(error.stack) }
+} catch (error) { failures.push(`${error.stack}\n${error.cause ?? ''}\n${run?.out.slice(-1000)}${run?.log.slice(-1000)}`) }
 
 if (failures.length) { console.error(`test-theme-command: ${failures.length} of ${checks} checks failed in ${work}\n${failures.join('\n')}`); process.exit(1) }
 rmSync(work, { recursive: true, force: true })
