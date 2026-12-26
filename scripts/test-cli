@@ -404,6 +404,11 @@ has "$work/log" 'info[history-unchecked] not every page was compared with the hi
 # A snippet mapped to code that is not what the page shows can fall behind it.
 printf '[[example]]\npage = "README.md"\ncontains = "b();"\nfile = "src/quoted.rs"\nfrom = "a();"\nto = "c();"\n' >"$repo/hemadoc.toml"
 age && has "$work/log" 'info[code-changed] index: `src/quoted.rs` changed after this page did'
+"$hemadoc" build --root "$repo" --out "$work/mapped" >/dev/null 2>&1 && has "$work/mapped/index.html" 'title="The full example on GitHub: src/quoted.rs, lines 1-3"'
+# One that was changed as well does not claim to be the same code.
+printf 'file_contains = "c();"\n' >>"$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --out "$work/mapped" >/dev/null 2>&1 && has "$work/mapped/index.html" 'title="Adapted from this code on GitHub: src/quoted.rs, lines 1-3"'
+has "$work/mapped/index.html" '<small>adapted</small>' && lacks "$work/mapped/index.html" 'full example'
 unlink "$repo/hemadoc.toml"
 # Nor does a clone without the old trees.
 git -C "$repo" config uploadpack.allowFilter true

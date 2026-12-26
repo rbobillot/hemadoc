@@ -51,7 +51,7 @@ A code block appears in `html` as `<hd-snippet data-id="s1"><pre><code>...</code
 | `language` | First word after the fence, or empty |
 | `code` | The exact text, for a copy button |
 | `html` | The same text, highlighted with `tok-` classes |
-| `source` | Null, or `kind`, `path`, `start`, `end` and `url`. `kind` is `exact` for the same lines and `example` for a mapped, fuller version |
+| `source` | Null, or `kind`, `path`, `start`, `end`, `url` and `adapted`. `kind` is `exact` for the same lines and `example` for a mapping: the fuller version, or with `adapted` the code that the snippet was changed from |
 | `reason` | Why there is no source, or empty |
 
 A snippet's `html` is escaped text, with some runs in `<span class="tok-X">...</span>`, written exactly so. A span holds no other span, and may hold line breaks. Text outside a span has no class, and a snippet may have no span at all. So a theme can [rename the classes](themes.md#use-the-colours-of-your-stylesheet) with a plain replacement.

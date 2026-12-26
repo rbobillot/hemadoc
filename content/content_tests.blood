@@ -71,6 +71,12 @@ test "a document without parts has none" {
     assert decode(older)? == site
 }
 
+test "a source from before adapted snippets decodes as one that is not" {
+    let older = encode(sample()).replace(",\"adapted\":false", "")
+    assert !older.contains("adapted")
+    assert decode(older)? == sample()
+}
+
 test "a kind of part that is new to a theme still decodes" {
     let site = sample()
     site.pages[0].parts = [Part { kind: "later", html: "<p>x</p>" }]

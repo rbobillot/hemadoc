@@ -126,11 +126,21 @@ priv const SHORT: str = "# T\n\n```rust\none()\n```\n"
 test "a reviewed mapping links a shortened snippet" {
     let site = site_of([("README.md", SHORT), ("a.rs", "fn long() {\n  zero()\n  one()\n} // end\n")], MAPPING, [])?
     let .Some(source) = site.pages[0].snippets[0].source else { fail ConfigError { message: "no link" } }
-    assert source.kind is .Example && source.start == 1 && source.end == 4
+    assert source.kind is .Example && source.start == 1 && source.end == 4 && !source.adapted
+}
+
+test "an adapted snippet is linked and marked, and both sides are checked" {
+    let mapping = "${MAPPING}file_contains = \"uno()\"\n"
+    let site = site_of([("README.md", SHORT), ("a.rs", "fn long() {\n  uno()\n} // end\n")], mapping, [])?
+    let .Some(source) = site.pages[0].snippets[0].source else { fail ConfigError { message: "no link" } }
+    assert source.kind is .Example && source.adapted && source.end == 3
+    assert error_of([("README.md", SHORT), ("a.rs", "fn long() {\n  one()\n} // end\n")], mapping).contains("do not contain \"uno()\"")
+    assert error_of([("README.md", "# T\n\n```rust\nuno()\n```\n"), ("a.rs", "fn long() {\n  uno()\n} // end\n")], mapping).contains("0 snippets hold that text")
+    assert error_of([("README.md", "$SHORT\n```\none()\n```\n"), ("a.rs", "fn long() {\n  uno()\n} // end\n")], mapping).contains("2 snippets hold that text")
 }
 
 test "a stale mapping fails the build" {
-    assert error_of([("README.md", SHORT), ("a.rs", "fn long() {\n  uno()\n} // end\n")], MAPPING).contains("no longer contain")
+    assert error_of([("README.md", SHORT), ("a.rs", "fn long() {\n  uno()\n} // end\n")], MAPPING).contains("do not contain")
     assert error_of([("README.md", SHORT), ("a.rs", "gone")], MAPPING).contains("on 0 lines")
     assert error_of([("README.md", SHORT)], MAPPING).contains("not a tracked file")
     assert error_of([("README.md", "# T\n"), ("a.rs", "x")], MAPPING).contains("0 snippets hold that text")

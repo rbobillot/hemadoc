@@ -194,3 +194,7 @@ One part per core in the browser test was not enough (#125): in a macOS job a pa
 ## [2026-12-26] build | content.json only when asked
 
 With a preset, a build no longer writes `content.json` unless `[content] publish = true` ([decision 22](decisions/0022-content-on-request.md)). `preview --theme` still gives it to the command. `scripts/bench.mjs` now measures the document from `hemadoc content`.
+
+## [2026-12-26] build | Links for adapted snippets
+
+A snippet that was changed on purpose can link to the code it came from: `file_contains` on an `[[example]]` names the text of the linked lines, `contains` that of the snippet, and the page says "adapted" (#90, [decision 21](decisions/0021-adapted-snippets.md)).

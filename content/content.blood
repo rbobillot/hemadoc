@@ -135,7 +135,7 @@ pub struct Snippet {
     pub reason: str
 }
 
-/// `Exact`: the lines are the snippet. `Example`: a configured mapping to a fuller version.
+/// `Exact`: the lines are the snippet. `Example`: a configured mapping to the code it came from.
 @derive(std.Json, Eq, Copy)
 pub enum SourceKind {
     @std.Json(rename: "exact") Exact
@@ -149,6 +149,9 @@ pub struct SnippetSource {
     pub start: u64
     pub end: u64
     pub url: str
+    /// The snippet was changed on purpose: the linked lines are where it comes from, not a fuller
+    /// version of it. Only an `Example` can be.
+    pub adapted: bool = false
 }
 
 /// A repository file to publish unchanged at `path`.

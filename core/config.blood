@@ -68,18 +68,21 @@ pub struct NavigationEntry {
     pub group: str = ""
 }
 
-/// A reviewed link from a shortened snippet to the fuller code it came from.
+/// A reviewed link from a shortened or adapted snippet to the code it came from.
 pub struct Example {
     /// Markdown file holding the snippet.
     pub page: str
-    /// Text found in exactly one snippet of that page, and also in the linked lines. It ties the
-    /// two together: when either side drops it, the build fails.
+    /// Text found in exactly one snippet of that page, and also in the linked lines unless
+    /// `file_contains` is set. It ties the two together: when either side drops it, the build fails.
     pub contains: str
     pub file: str
     /// Text found on exactly one line of `file`: the first line to link.
     pub from: str
     /// The same for the last line. Empty links one line.
     pub to: str = ""
+    /// For a snippet that was changed, not only shortened: the text the linked lines must hold in
+    /// place of `contains`, which may be the same. Empty for a shortened one.
+    pub file_contains: str = ""
 }
 
 @derive(Eq, Show)
@@ -116,11 +119,13 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
         })
     }
     for table in tables_at(root, "example")? {
-        only_keys(table, "example.", " page contains file from to ")?
+        only_keys(table, "example.", " page contains file from to file_contains ")?
+        // Empty would silently mean that the snippet was only shortened.
+        if table.get("file_contains").is_some() { let _ = required(table, "example.", "file_contains")? }
         config.examples.push(Example {
             page: required(table, "example.", "page")?, contains: required(table, "example.", "contains")?
             file: required(table, "example.", "file")?, from: required(table, "example.", "from")?
-            to: text_at(table, "example.", "to", "")?
+            to: text_at(table, "example.", "to", "")?, file_contains: text_at(table, "example.", "file_contains", "")?
         })
     }
     if root.get("content") is .Some(content) {
