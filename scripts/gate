@@ -6,17 +6,17 @@ logs=$(mktemp -d "${TMPDIR:-/tmp}/hemadoc-gate.XXXXXX")
 mkdir -p dist
 failed=0
 
-# Run each "name: command" at the same time, then report in order.
+# Run each "name: command", as many at once as there are cores, then report in order. With ten
+# steps and their browsers at once, pages went silent at a load of about 60 on 3 cores (#125).
+cores=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
 together() {
-  local names=() pids=() step
+  local step name
+  printf '%s\0' "$@" | xargs -0 -n 1 -P "$cores" bash -c \
+    'name=${2%%:*}; bash -c "${2#*: }" >"$1/$name" 2>&1; echo $? >"$1/$name.status"' _ "$logs"
   for step in "$@"; do
-    names+=("${step%%:*}")
-    bash -c "${step#*: }" >"$logs/${step%%:*}" 2>&1 &
-    pids+=($!)
-  done
-  for i in "${!pids[@]}"; do
-    if wait "${pids[$i]}"; then echo "ok    ${names[$i]}"
-    else echo "FAIL  ${names[$i]}"; tail -n 60 "$logs/${names[$i]}" | sed 's/^/      /'; failed=1; fi
+    name=${step%%:*}
+    if [ "$(cat "$logs/$name.status" 2>/dev/null)" = 0 ]; then echo "ok    $name"
+    else echo "FAIL  $name"; tail -n 60 "$logs/$name" | sed 's/^/      /'; failed=1; fi
   done
 }
 
