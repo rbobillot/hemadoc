@@ -6,12 +6,12 @@
 //
 // Time is the wall clock of one build into an empty folder, after one run that is not counted.
 // Peak memory is `VmHWM` of the process, read from /proc without a pause until it ends, in one more
-// build that is not timed. It is the highest resident set the kernel saw, in MiB; growth in the last
+// build that is not timed, and of one `hemadoc content`. It is the highest resident set the kernel saw, in MiB; growth in the last
 // microseconds before the exit can be missed. Only Linux has it.
 // `--check` exits 3 when the second binary is clearly worse than the first: see LIMITS. Any other
 // failure exits with another code, so that a crash is never taken for a loss.
 import { spawn, spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { closeSync, cpSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -60,11 +60,15 @@ function timed(binary, repo, out) {
   return seconds
 }
 
-async function peak(binary, repo, out) {
-  rmSync(out, { recursive: true, force: true })
-  // Elsewhere there is no reading, but the site is still wanted.
-  if (process.platform !== 'linux') { timed(binary, repo, out); return null }
-  const child = spawn(binary, build(repo, out), { env, stdio: 'ignore' })
+async function peak(binary, args, output = 'ignore') {
+  const stdio = ['ignore', output, 'ignore']
+  // Elsewhere there is no reading, but what it writes is still wanted.
+  if (process.platform !== 'linux') {
+    const { status } = spawnSync(binary, args, { env, stdio })
+    if (status !== 0) throw new Error(`${binary}: ${args[0]} failed (${status})`)
+    return null
+  }
+  const child = spawn(binary, args, { env, stdio })
   const ended = new Promise(done => child.once('exit', done))
   // The loop blocks Node, so the ended process is not reaped under our feet: its file stays,
   // without the memory lines.
@@ -79,6 +83,17 @@ async function peak(binary, repo, out) {
   return kib / 1024
 }
 
+// The document a theme reads, and the memory that writing it takes. A preset does not publish
+// `content.json`, so no build here writes it.
+async function document(binary, repo) {
+  const path = join(work, 'content.json'), file = openSync(path, 'w')
+  const memory = await peak(binary, ['content', '--root', repo, '--repository', 'owner/name'], file)
+  closeSync(file)
+  const bytes = readFileSync(path)
+  rmSync(path)
+  return { memory, plain: bytes.length, gzip: gzipSync(bytes).length }
+}
+
 function sizes(site, pages) {
   const bytes = path => readFileSync(join(site, path))
   const both = paths => paths.reduce((sum, path) => ({ plain: sum.plain + bytes(path).length, gzip: sum.gzip + gzipSync(bytes(path)).length }), { plain: 0, gzip: 0 })
@@ -87,7 +102,7 @@ function sizes(site, pages) {
   const n = Math.floor(pages / 2)
   const page = `docs/section-${String(Math.floor(n / 50)).padStart(2, '0')}/page-${String(n).padStart(4, '0')}.html`
   const loads = [...bytes(page).toString().matchAll(/<(?:link|script|img)\b[^>]*?\s(?:href|src)="([^":]+)"/g)].map(m => relative(site, resolve(site, dirname(page), m[1])))
-  return { output, content: both(['content.json']), search: both(['hemadoc-assets/search.js']), page: both([page, ...new Set(loads)]) }
+  return { output, search: both(['hemadoc-assets/search.js']), page: both([page, ...new Set(loads)]) }
 }
 
 // From the save of a page until the preview serves it. The preview looks for changes twice a
@@ -133,7 +148,11 @@ for (const name of names) {
   for (const binary of binaries) timed(binary, repo, out)
   for (let round = 0; round < runs; round++) for (const i of turns(round)) time[i].push(timed(binaries[i], repo, out))
   // Memory varies by less than 2% between runs, so once is enough. The site it wrote is measured.
-  for (const [i, binary] of binaries.entries()) { memory[i] = await peak(binary, repo, out); size[i] = sizes(out, REPOSITORIES[name].pages) }
+  for (const [i, binary] of binaries.entries()) {
+    rmSync(out, { recursive: true, force: true })
+    memory[i] = await peak(binary, build(repo, out))
+    size[i] = { ...sizes(out, REPOSITORIES[name].pages), content: await document(binary, repo) }
+  }
   results.repositories[name] = { time, memory, sizes: size }
   rmSync(out, { recursive: true, force: true })
   // The preview is measured on one repository, the heaviest of 1,000 pages.
@@ -159,6 +178,7 @@ const sized = (label, key, unit) => [
 const MEASURES = [
   ['Build time, median (best to worst)', r => r.time.map(median), null, 'time', r => r.time.map(range), r => r.time.map(list => Math.min(...list))],
   ['Peak memory', r => r.memory, n => `${n.toFixed(n < 20 ? 1 : 0)} MiB`, 'memory'],
+  ['Peak memory of `content`', r => r.sizes.map(s => s.content.memory), n => `${n.toFixed(n < 20 ? 1 : 0)} MiB`, 'memory'],
   ['Output', r => r.sizes.map(s => s.output), mb, 'size'],
   ...sized('`content.json`', 'content', mb),
   ...sized('Search index', 'search', kb),

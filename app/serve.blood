@@ -309,7 +309,7 @@ priv fn preview_site(request: Request, theme: str, mut explained: bool) -> std.S
     try {
         if theme.is_empty() {
             let plan = plan_site(loaded)?
-            files.insert("content.json", std.bytes.of_str(hemadoc.content.encode(loaded.site)))
+            if plan.content { files.insert("content.json", std.bytes.of_str(hemadoc.content.encode(loaded.site))) }
             let index = std.bytes.Bytes.new()
             hemadoc.theme.search_index<OutputError>(loaded.site, { piece => index.push_str(piece) })
             files.insert(hemadoc.theme.SEARCH_INDEX.clone(), std.bytes.Bytes.into_vec(move index))

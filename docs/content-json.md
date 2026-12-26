@@ -1,6 +1,6 @@
 # content.json
 
-Everything a theme needs, in one versioned file at the root of the site. `hemadoc content` prints it.
+Everything a theme needs, in one versioned file. `hemadoc content` prints it. A build writes it at the root of the site with `preset = "none"`, and with another preset only when [`publish`](configuration.md#contentjson) asks for it.
 
 `schema` is `1`. It changes when a field changes meaning or goes away, so check it first. New fields can appear at any time: ignore the ones you do not know.
 
