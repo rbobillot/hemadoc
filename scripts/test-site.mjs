@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import { extname, join, resolve } from 'node:path'
 import { launch } from './browser.mjs'
 
@@ -189,13 +189,18 @@ await new Promise(done => server.listen(0, '127.0.0.1', done))
 const host = `http://127.0.0.1:${server.address().port}/`, base = `${host}grove-green/`
 const browser = await launch()
 
-// The parts share nothing but the server and the browser, so they run at the same time.
-const parts = []
-let turn = Promise.resolve()
-const part = run => {
-  const go = () => run().catch(error => { failures.push(error.stack) })
-  parts.push(browser.serial ? turn = turn.then(go) : go())
-}
+// The parts share nothing but the server and the browser, so they run at the same time, one for each
+// core. Each tab is a process: all 79 at once made a browser on 3 cores silent for a minute (#125).
+const parts = [], waiting = []
+let places = browser.serial ? 1 : availableParallelism()
+const part = run => parts.push((async () => {
+  if (places > 0) places--
+  else await new Promise(go => waiting.push(go))
+  try { await run() } catch (error) { failures.push(error.stack) }
+  // The next in line takes over the place.
+  if (waiting.length) waiting.shift()()
+  else places++
+})())
 // What this browser cannot do is counted and said, never passed.
 let skipped = 0
 const clean = (what, tab) => browser.lacks?.errors ? void skipped++ : check(what, tab.problems.length === 0, [...new Set(tab.problems)].join(' / '))
