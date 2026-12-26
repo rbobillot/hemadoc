@@ -1,6 +1,6 @@
 # Performance
 
-The same Markdown pages built by hemadoc 0.9.1 and by seven other documentation tools: build time, peak memory, size of the site and weight of a page. hemadoc was the fastest at every size, and at 1,000 pages also with the same sidebar as the others. It did not always use the least memory or write the smallest site, and it does not do all that the others do.
+The same Markdown pages built by hemadoc 0.9.1 and by seven other documentation tools: build time, peak memory, size of the site and weight of a page. hemadoc was the fastest at every size, also with the same sidebar as the others. It did not always use the least memory or write the smallest site, and it does not do all that the others do.
 
 Measured on 2026-12-26 on one machine, an AMD Ryzen 5 6600H with Linux and Docker 29.10.1. Each tool had four cores, 6 GB of memory and no network.
 
@@ -8,9 +8,12 @@ Measured on 2026-12-26 on one machine, an AMD Ryzen 5 6600H with Linux and Docke
 
 9.4 MB of Markdown. Each tool with its own default sidebar: above 300 pages hemadoc lists the current section only, and most of the others list every page. [With the same sidebar](#with-the-same-sidebar) comes right after.
 
+The "patched to list every page" row is not something you can use: hemadoc has no such option. It is a build made only for this comparison, with one constant changed, the 300 page threshold `LARGE_SITE` in [`theme/theme.blood`](../theme/theme.blood).
+
 | Tool | Build | Peak memory | Output | One page | of it fonts | Search index on top | Fetched ahead |
 |---|---|---|---|---|---|---|---|
 | hemadoc | 0.60 s | 75 MiB | 96 MB | 18 kB | 0 | 0 | 0 |
+| hemadoc, patched to list every page | 0.97 s | 75 MiB | 175 MB | 34 kB | 0 | 0 | 0 |
 | Zola with the Goyo theme | 2.0 s | 354 MiB | 271 MB | 1.2 MB | 1.1 MB | 0 | 0 |
 | mdBook | 6.5 s | 1198 MiB | 98 MB | 364 kB | 233 kB | 0 | 0 |
 | Hugo with the Book theme | 9.6 s | 503 MiB | 119 MB | 36 kB | 0 | 0 | 27 MB |
@@ -39,7 +42,7 @@ The same 1,000 pages, once with every page in the sidebar of every page, and onc
 | VitePress | 66 s | 2538 MiB | 517 MB | 29 s | 2348 MiB | 195 MB |
 | Docusaurus | not measured | | | 23 s | 3023 MiB | 61 MB |
 
-- hemadoc has no option to list every page. The number is from a build made only for this comparison, with its 300 page threshold (`LARGE_SITE` in [`theme/theme.blood`](../theme/theme.blood)) raised. Its page then weighs 34 kB.
+- hemadoc has no option to list every page: the number is from the patched build described above.
 - The section sidebar is `navigation.prune` in MkDocs Material, and one sidebar per folder in VitePress and Docusaurus.
 - Docusaurus writes only the open part of its sidebar into a page by default: its row in the first table, 23 s and 69 MB, is already close to the section one.
 - mdBook is in neither column: one script draws its sidebar, so the pages do not hold it.
@@ -51,6 +54,7 @@ The same 1,000 pages, once with every page in the sidebar of every page, and onc
 | Tool | Build | Peak memory | Output | One page | of it fonts | Search index on top | Fetched ahead |
 |---|---|---|---|---|---|---|---|
 | hemadoc | 3.5 s | 372 MiB | 508 MB | 19 kB | 0 | 0 | 0 |
+| hemadoc, patched to list every page | 13 s | 372 MiB | 2.6 GB | 100 kB | 0 | 0 | 0 |
 | Zola with the Goyo theme | 21 s | 1449 MiB | 4.9 GB | 1.3 MB | 1.1 MB | 0 | 0 |
 | mdBook | 83 s | 5782 MiB | 494 MB | 451 kB | 233 kB | 0 | 0 |
 | Hugo with the Book theme | 211 s, one run | 2256 MiB | 2.2 GB | 110 kB | 0 | 0 | 4.6 MB |
@@ -79,12 +83,12 @@ With the sidebar limited to the section, MkDocs Material built in 67 s with 307 
 ## Where hemadoc does worse
 
 - **Memory on the largest site.** At 5,000 pages MkDocs Material held 308 MiB with its full sidebar, and 307 with the short one, where hemadoc held 372. It took 140 and 19 times as long. At 1,000 pages hemadoc held the least of all: 75 MiB against 82.
-- **Size of the site.** At 1,000 pages Docusaurus wrote 69 MB and MkDocs Material with the short sidebar 62 MB, where hemadoc wrote 96 MB. With every page in the sidebar, hemadoc wrote 175 MB, more than Hugo with Book (119 MB) and mdBook (98 MB). At 5,000 pages mdBook (494 MB) and MkDocs Material with the short sidebar (480 MB) wrote less than hemadoc's 508 MB. hemadoc writes [`content.json`](content-json.md) and a Markdown copy of every page beside the HTML.
+- **Size of the site.** At 1,000 pages Docusaurus wrote 69 MB and MkDocs Material with the short sidebar 62 MB, where hemadoc wrote 96 MB. With every page in the sidebar, hemadoc wrote 175 MB, more than Hugo with Book (119 MB) and mdBook (98 MB). At 5,000 pages mdBook (494 MB) and MkDocs Material with the short sidebar (480 MB) wrote less than hemadoc's 508 MB, and with every page listed hemadoc wrote 2.6 GB, more than Hugo with Book (2.2 GB). hemadoc writes [`content.json`](content-json.md) and a Markdown copy of every page beside the HTML.
 - **A small first page.** On the 10 page site, Hugo's page was lighter by 1 kB, without what it then fetched in the background.
 
 ## Read the numbers with this
 
-- **The sidebar explains part of the gap, not the order.** With every page listed, hemadoc takes 0.97 s where it took 0.60, writes 175 MB instead of 96 and needs the same memory; Zola with Goyo, the next fastest, takes 2.0 s. With the section only, MkDocs Material goes from 26 s to 11 and VitePress from 66 s to 29, and hemadoc is still 19 times as fast as MkDocs Material. A full list is a choice of theme: you may want it.
+- **The sidebar explains part of the gap, not the order.** With every page listed, hemadoc takes 0.97 s where it took 0.60, writes 175 MB instead of 96 and needs the same memory; Zola with Goyo, the next fastest, takes 2.0 s. At 5,000 pages it takes 13 s where it took 3.5 and writes 2.6 GB instead of 508 MB, and Zola with Goyo takes 21 s. With the section only, MkDocs Material goes from 26 s to 11 and VitePress from 66 s to 29, and hemadoc is still 19 times as fast as MkDocs Material. A full list is a choice of theme: you may want it.
 - **Each tool does other work too.** hemadoc [links snippets to source](../README.md) and writes files for agents; these repositories hold no source, so linking cost next to nothing here. Others bundle JavaScript, render components, colour many more languages, and offer versions, translations and plugins that hemadoc does not have.
 - **The pages are generated.** Headings, lists, tables, links between pages, short code blocks, footnotes, comments and folds, in made-up words: [`scripts/bench-repos.mjs`](../scripts/bench-repos.mjs). No images, no front matter of your own, no components.
 - **Default settings.** Nothing was tuned, for or against a tool. A tool that failed here may well build the site with more memory or other settings.

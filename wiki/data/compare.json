@@ -2289,6 +2289,68 @@
        }
       ]
      }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 13.450401,
+        "memory": 390410240,
+        "rss": 395452416,
+        "maxrss": 394952704,
+        "cgroupPeak": 2449928192
+       },
+       {
+        "seconds": 13.434887,
+        "memory": 390422528,
+        "rss": 395247616,
+        "maxrss": 394919936,
+        "cgroupPeak": 2158149632
+       },
+       {
+        "seconds": 13.554036,
+        "memory": 390418432,
+        "rss": 395374592,
+        "maxrss": 395038720,
+        "cgroupPeak": 2957529088
+       }
+      ]
+     },
+     "output": {
+      "bytes": 2602291729,
+      "files": 10010
+     },
+     "page": {
+      "needed": 99741,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 0,
+      "files": 5,
+      "outside": [],
+      "largest": [
+       {
+        "path": "docs/section-50/page-2500.html",
+        "gzip": 89566,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.css",
+        "gzip": 5878,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.js",
+        "gzip": 3834,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/mode.js",
+        "gzip": 255,
+        "ahead": false
+       }
+      ]
+     }
     }
    },
    "version": "0.9.1",

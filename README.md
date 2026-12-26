@@ -81,7 +81,7 @@ dist/hemadoc build --root ../my-project --out site
   <img src="docs/assets/speed.svg" alt="Seconds to build the same 1,000 pages. hemadoc: 0.6, Zola with Goyo: 2.0, mdBook: 6.5, Hugo with Book: 9.6, MkDocs Material: 11, Starlight: 18, Docusaurus: 23, VitePress: 29" width="760">
 </p>
 
-hemadoc built the same pages faster than seven other tools at 10, 1,000 and 5,000 pages, and at 1,000 also with the same sidebar. It does not always use the least memory or write the smallest site. [All results, how they were measured, and where hemadoc does worse](docs/performance.md).
+hemadoc built the same pages faster than seven other tools at 10, 1,000 and 5,000 pages, also with the same sidebar. It does not always use the least memory or write the smallest site. [All results, how they were measured, and where hemadoc does worse](docs/performance.md).
 
 ## How it works
 
