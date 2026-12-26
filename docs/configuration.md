@@ -73,7 +73,7 @@ from = "fn main() {"        # on exactly one line of the file
 to = "} // main"            # the same, for the last line
 ```
 
-If you also changed the code, for example to show a plain value where the real code reads its settings, the two may share no text. Name one for each side:
+If you also changed the code, for example to show a plain value where the real code reads its settings, add `file_contains`, a text of the linked lines. `contains` is then looked for in the snippet only:
 
 ```toml
 [[example]]
@@ -85,7 +85,7 @@ from = "fn main() {"
 to = "} // main"
 ```
 
-The page then says "adapted", not "full example".
+The page then says "adapted", not "full example". Add the key to every snippet that differs from its code, even when both sides hold the same text. The check is as good as the text you choose: take the line the example is about, not the first or the last one.
 
 The build fails when one of these no longer holds.
 

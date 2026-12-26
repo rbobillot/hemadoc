@@ -15,10 +15,10 @@ The key also marks the snippet as adapted: `source.adapted` in `content.json`, a
 
 **Not chosen.**
 
-- `adapted = true`, as the issue proposed. The linked lines would then hang on `from` and `to` alone. The code between them could lose what the snippet shows, and the build would stay green.
+- `adapted = true`, as the issue proposed. The linked lines would then hang on `from` and `to` alone, and no text of the code between them could be checked. With the key it can.
 - A third `kind`. A theme that knows two would refuse the document or show nothing.
 - Proof that the two are alike, by a measure of likeness. It would guess.
 
-**Consequences.** Whoever writes the mapping says that the code is where the snippet comes from. hemadoc checks the two texts, not that claim. `code-changed` tells when the code changed after the page.
+**Consequences.** Whoever writes the mapping says that the code is where the snippet comes from. hemadoc checks the two texts, not that claim, and the tie is as good as the text: one that repeats `from` adds nothing. It is not refused, because for a single linked line `from` can be the right text. `code-changed` tells when the code changed after the page.
 
 **Evidence.** `an adapted snippet is tied to its lines by a text of their own`, `an adapted snippet is linked and marked, and both sides are checked`, `a source from before adapted snippets decodes as one that is not`, and `scripts/test-cli` (the titles of the two links).

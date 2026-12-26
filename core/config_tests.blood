@@ -51,6 +51,7 @@ test "every key is read" {
 test "mistakes are named" {
     assert config_error("titel = \"x\"").contains("unknown key `titel`")
     assert config_error("[[example]]\npage = \"a\"").contains("`example.contains` is required")
+    assert config_error("[[example]]\npage = \"a\"\ncontains = \"x\"\nfile = \"a.rs\"\nfrom = \"f\"\nfile_contains = \"\"") == "`example.file_contains` is required"
     assert config_error("title = 3").contains("`title` must be text")
     assert config_error("title = ").contains("line 1")
     for wrong in ["https://github.com/o/r", "o/r\\n::error::x", "o/..", "o"] { assert config_error("repository = \"$wrong\"").contains("owner/name") }
