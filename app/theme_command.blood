@@ -9,11 +9,11 @@ pub const MAX_WATCHED: u64 = 10_000
 
 /// Write the site to a new folder that only this user can open, run the theme on it, and read the
 /// result into `files`. The folder is removed again.
-priv fn run_theme(loaded: Loaded, command: str, mut files: std.SecureMap<str, Vec<u8>>) needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Process } fails { Failure, OutputError, hemadoc.core.SourceError, hemadoc.theme.ThemeError, std.sys.IoError } {
+priv fn run_theme(mut loaded: Loaded, command: str, mut files: std.SecureMap<str, Vec<u8>>) needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Process } fails { Failure, OutputError, hemadoc.core.SourceError, hemadoc.theme.ThemeError, std.sys.IoError } {
     let folder = private_folder()?
     defer remove_folder(folder)
     let site = "$folder/site"
-    let _ = write_site(loaded, site)?
+    let _ = write_site(mut loaded, site)?
 
     let output = run_shell("$command \"$$1\"", site, "the theme command")?
     show(output)?

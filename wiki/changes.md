@@ -86,7 +86,7 @@ If `pkg/syntax` does not know it, add a `Grammar` in `grammar_of`, `core/highlig
 
 ## Change what is written or deleted
 
-Read [decision 8](decisions/0008-output-folder.md) and [modules/app.md](modules/app.md) first. A new file from the theme belongs in `Theme.files`, so that `check_paths` sees it before anything is deleted.
+Read [decision 8](decisions/0008-output-folder.md) and [modules/app.md](modules/app.md) first. A new file from the theme belongs in `Theme.files`, so that `check_paths` sees it before anything is deleted. One that is written in pieces, like the search index, must be named in `plan_site`.
 
 ## Add a command-line option
 

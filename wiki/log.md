@@ -154,3 +154,7 @@ A description starts with the problem and shows the change: the [pull-request sk
 ## [2026-12-26] ci | A benchmark and a guard against getting slower
 
 `scripts/bench.mjs` builds the same repositories every time and compares two binaries; CI runs it on each pull request (#116). Under load, the median or the best run alone differs by half between two runs of one binary, so a time must be worse in both: [performance.md](performance.md#the-limits-of-the-check).
+
+## [2026-12-26] perf | Builds take half the memory
+
+5,000 pages: from 777 to 376 MiB, with the same bytes written and no loss of time. Files as large as the site are written one page at a time, and texts are moved instead of copied: [performance.md](performance.md#lighter-builds). A build that fails on a full disk no longer leaves half a file.

@@ -24,6 +24,7 @@ This breaks themes. Raise `SCHEMA`, write a [decision](../../.agents/skills/wiki
 
 ## Invariants
 
+- `encode_each` gives the text of `encode` in pieces, one page at a time. It encodes the site without its pages and cuts at `"pages":[]`, so `pages` must stay a list with that name (`the pieces of a document are the document, one page at a time`).
 - `html` fields are safe as they are. Every other text is plain and a theme must escape it.
 - A snippet has a `source` or a `reason`, never both and never neither.
 - The `html` of `Page.parts` joined is `Page.html` ([decision 18](../decisions/0018-page-parts.md)). Each `fold` part has one `fold-end`, properly nested. `Part.kind` is text, so that a later kind still decodes.

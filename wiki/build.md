@@ -20,7 +20,7 @@ checked: a938613
 | 7. Report | `report` in `app/main.blood` | Prints the [checks](report.md) to stderr. With `--strict`, a warning stops here |
 | 8. Prepare | `plan_site`, then `write_site`, in `app/main.blood` | Checks theme settings, every output path, every image and the output folder |
 | 9. Empty | `open_output` in `app/output.blood` | Deletes the old site |
-| 10. Write | `Output.write` in `app/output.blood` | `content.json`, the [files for agents](decisions/0010-files-for-agents.md), assets, pages, then the theme's own files |
+| 10. Write | `Output.write` in `app/output.blood` | `content.json`, the [files for agents](decisions/0010-files-for-agents.md), assets, pages, the theme's own files, then the search index |
 
 ## What a link shows
 
@@ -50,7 +50,7 @@ The order matters:
 ## What holds
 
 - **Nothing is deleted before step 9.** Every failure that can be known earlier must be found earlier. If you add a check that can fail, put it in step 8 or before. `scripts/test-cli` proves it for a wrong setting, a path collision, also by case, and an oversized image.
-- **After step 9 the old site is gone.** A full disk, or a file that changes during the build, leaves a partial site.
+- **After step 9 the old site is gone.** A full disk, or a file that changes during the build, leaves a partial site: some files are missing, and those that are there are whole. The build fails, so do not publish the folder.
 - **Same input, same bytes.** The hash key made in `load` is random, so nothing may depend on it. `scripts/test-cli` compares two builds.
 - With `preset = "none"`, step 8 makes no theme and step 10 writes `content.json`, the files for agents, `.nojekyll` and the assets.
 

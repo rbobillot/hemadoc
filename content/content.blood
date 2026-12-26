@@ -191,6 +191,23 @@ pub struct Setting {
 /// The document as `content.json` text.
 pub fn encode(site: Site) -> str { std.json.encode<Site>(site) }
 
+/// The same text in pieces that follow each other: what is before the pages, each page, and the rest.
+/// A large document is then never in memory as a whole.
+pub fn encode_each<E>(mut site: Site, each: |str| -> () fails E) fails E {
+    let pages = std.mem.take(mut site.pages)
+    let frame = encode(site)
+    site.pages = move pages
+    // Quotes inside a text are escaped, so this can only be the empty list.
+    let list = "\"pages\":[]"
+    let at = (std.text.find(frame, list) ?? 0) + list.len() - 1
+    each(frame[0..at].clone())?
+    for i in 0..site.pages.len() {
+        let page = std.json.encode<Page>(site.pages[i])
+        each(if i == 0 { page } else { ",$page" })?
+    }
+    each(frame[at..frame.len()].clone())?
+}
+
 pub enum DecodeError {
     /// Not JSON, or a required field is missing or has the wrong type.
     Invalid { field: str, expected: str }

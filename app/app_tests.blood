@@ -42,7 +42,7 @@ test "output stays in its directory" {
     provide { std.sys.MemFs } {
         assert write_error("/site", "docs/a.html") == ""
         assert std.sys.Fs.exists("/site/docs/a.html")?
-        for path in ["../a.html", "/a.html", "docs/../../a.html", "", ".hemadoc", "a\\b", "a//b", "./a"] {
+        for path in ["../a.html", "/a.html", "docs/../../a.html", "", ".hemadoc", ".hemadoc.part", "a\\b", "a//b", "./a"] {
             assert write_error("/site", path).contains("refusing to write")
         }
         assert !std.sys.Fs.exists("/a.html")?
@@ -55,6 +55,39 @@ test "one path is written once" {
         out.write("a.html", b"1")?
         let again = try { out.write("a.html", b"2")?; "" } catch { hemadoc.app.OutputError { message } => message.clone() }
         assert again.contains("two files")
+    }
+}
+
+test "a file written in pieces follows the rules of the others" {
+    provide { std.sys.MemFs } {
+        let out = hemadoc.app.open_output("/site")?
+        {
+            let fd = out.open("docs/a.json")?
+            defer std.sys.Fs.close_quiet(move fd)
+            for piece in ["[1", "", ",2]"] { out.append("docs/a.json", fd, piece)? }
+            // Half a file must not look like a whole one.
+            assert !std.sys.Fs.exists("/site/docs/a.json")?
+            out.finish("docs/a.json")?
+        }
+        assert std.sys.Fs.read("/site/docs/a.json")? == b"[1,2]"
+        assert out.count() == 1
+        let again = try { out.write("docs/a.json", b"2")?; "" } catch { hemadoc.app.OutputError { message } => message.clone() }
+        assert again.contains("two files")
+    }
+}
+
+test "a file never replaces one that the file system holds for the same" {
+    provide { std.sys.MemFs } {
+        let out = hemadoc.app.open_output("/site")?
+        std.sys.Fs.write("/site/a.html", b"first")?
+        assert !(try { out.write("a.html", b"second")?; "" } catch { hemadoc.app.OutputError { message } => message.clone() }).is_empty()
+        std.sys.Fs.write("/site/b.json", b"first")?
+        let fd = out.open("b.json")?
+        defer std.sys.Fs.close_quiet(move fd)
+        let refused = try { out.finish("b.json")?; "" } catch { hemadoc.app.OutputError { message } => message.clone() }
+        assert refused.contains("already there")
+        assert std.sys.Fs.read("/site/b.json")? == b"first"
+        assert std.sys.Fs.read("/site/a.html")? == b"first"
     }
 }
 
@@ -100,6 +133,8 @@ test "colliding output paths are found before anything is written" {
     assert plan_error(["docs/a.html/b.html", "docs/a.html"]).contains("both a file and a folder")
     assert plan_error(["../a.html"]).contains("refusing to write")
     assert plan_error([".hemadoc/a.png"]).contains("both a file and a folder")
+    assert plan_error([".hemadoc.part"]).contains("refusing to write")
+    assert plan_error([".Hemadoc.part"]).contains("differ only in case")
     let long: str = ""
     for _n in 0..252 { long.push("x") }
     assert plan_error(["docs/$long.html"]).contains("too long")

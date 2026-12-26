@@ -16,6 +16,7 @@ Everything is in one namespace, `hemadoc.core`. So tests can call `priv` functio
 - Offsets are bytes. Never cut text at one without checking the character boundary; `shorten` in `core/article.blood` shows how.
 - Maps keyed by repository text use `std.SecureMap` with the key passed in. Tests pass a fixed key.
 - `is_letter`, in `core/highlight.blood`, is true for `_` and for every byte of a non-ASCII character. `raw_html.blood`, `article.blood` and `config.blood` use it too. Add `c < 0x80` where only ASCII is right, as `is_repository_name` does.
+- What a page keeps ends in `into_text` or `fitted`, in `core/text.blood`. `text_of` and `clone` can take twice the memory of the text ([why](../blood-issues.md)); use them for what is soon dropped.
 - `listed` finds a name in a list written as text. The list needs a space around every name.
 
 ## Links
@@ -67,6 +68,7 @@ Tests: `core/article_tests.blood` and `scripts/test-fuzz.mjs`.
 - A link is a claim. Two places are no proof, so the matcher counts places instead of stopping at the first. A file that cannot be searched must be reported.
 - Files are scanned one at a time, so memory follows the documentation and not the repository.
 - A place found on disk counts only if `Source.is_pinned` says the file equals the committed one.
+- `link_snippets` settles all findings, then frees the matcher, then highlights. The matcher holds every line it looked for, and highlighted code is larger than the code.
 - `[[example]]` mappings are checked in every build, even when no link is possible.
 
 Tests: `core/snippets_tests.blood`, and `no proof, no link, and the report says why`.
@@ -81,6 +83,7 @@ Tests: `core/snippets_tests.blood`, and `no proof, no link, and the report says 
 - `read_entries` in `core/config.blood` flattens a subgroup into entries that carry its name, so nothing after it sees a tree. A page both listed and matched by `unlisted` is an error, because one of the two would be silently ignored.
 - Entries and `unlisted` patterns are both as many as the configuration likes, so `navigation_of` matches the patterns once per page, never once per entry (`a long sidebar and many unlisted patterns take linear time`). A group name is limited because every entry carries it.
 - `asset_path` in `core/text.blood` names the copy: a leading dot becomes `dot-`, because hosts leave dot names out. `Links.resolve`, `assets`, `scripts` and the `logo` and `css` options must all go through it. A file that already has the new name stops the build in `check_paths`. The Markdown copies keep the author's text, so a relative image link to a dot folder in them leads nowhere on the site.
+- `build_docs` moves the title, description, headings, text, HTML, parts and code out of each article. After that loop they are empty there: `agent_files` gets the pages for those.
 - `page_id` cuts five bytes, because every page path ends in `.html`.
 
 Tests: `core/site_tests.blood`.

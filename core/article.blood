@@ -161,7 +161,7 @@ priv struct Writer {
 pub fn render_article(markdown: str, source: str, page: str, links: Links, keep: Vec<str>, key: std.crypto.SipKey) -> Article {
     let front = front_matter(markdown)
     let open = without_comments(markdown[front.body..markdown.len()].clone())
-    let (body, _) = keep_footnotes(open.text)
+    let (body, _) = keep_footnotes(std.mem.take(mut open.text))
     let w = Writer {
         cuts: [Cut { at: 0, text_at: 0, part: hemadoc.content.Part { kind: "html" } }]
         source: source.clone(), page: page.clone()
@@ -194,8 +194,8 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
     let html = std.bytes.Bytes.with_capacity(w.out.len())
     for part in parts { html.push_str(part.html) }
     Article {
-        parts, title: w.title.clone(), description: w.description.clone(), html: text_of(html)
-        headings: w.headings.clone(), fences: w.fences.clone(), text: squeeze(text_of(w.text))
+        parts, title: w.title.clone(), description: w.description.clone(), html: into_text(move html)
+        headings: w.headings.clone(), fences: w.fences.clone(), text: squeeze(w.text.view_of())
         images: w.images.clone(), hints, problems: w.problems.clone(), unmatched: [text.clone() for text in w.unmatched.keys()]
         ids: w.ids.clone(), jumps: w.jumps.clone(), codes: w.codes.clone(), files: w.files.clone()
         heading_lines: w.heading_lines.clone(), fence_sections: w.fence_sections.clone()
@@ -209,9 +209,9 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
 /// keeps the author's words on the page. Lines stay where they were, for the report. A first parse
 /// tells which lines reach the page anyway: only the ones it drops are changed. Also returns where
 /// the added bytes are.
-fn keep_footnotes(markdown: str) -> (str, Vec<u64>) {
+fn keep_footnotes(move markdown: str) -> (str, Vec<u64>) {
     let added: Vec<u64> = []
-    if !markdown.contains("[^") { return (markdown.clone(), added) }
+    if !markdown.contains("[^") { return (markdown, added) }
     let shown: Vec<md.Span> = []
     md.parse_events(markdown, .Gfm) { batch, _inlines =>
         for i in 0..batch.events.len {
@@ -242,7 +242,7 @@ fn keep_footnotes(markdown: str) -> (str, Vec<u64>) {
         out.push_bytes(bytes[at..next])
         at = next
     }
-    (text_of(out), added)
+    (into_text(move out), added)
 }
 
 // ---- Front matter -------------------------------------------------------------------------------
@@ -313,9 +313,8 @@ priv fn line_at(mut counter: LineCounter, text: str, offset: u64) -> u64 {
 }
 
 /// Runs of whitespace become one space.
-priv fn squeeze(text: str) -> str {
-    let out = std.bytes.Bytes.with_capacity(text.len())
-    let bytes: [u8] = text
+priv fn squeeze(bytes: [u8]) -> str {
+    let out = std.bytes.Bytes.with_capacity(bytes.len)
     let pending = false
     for i in 0..bytes.len {
         if bytes[i] <= ' ' { pending = out.len() > 0; continue }
@@ -323,7 +322,7 @@ priv fn squeeze(text: str) -> str {
         pending = false
         out.push_byte(bytes[i])
     }
-    text_of(out)
+    into_text(move out)
 }
 
 /// At most `limit` bytes, cut after a word.
@@ -358,7 +357,7 @@ priv fn close_top(mut w: Writer) {
     let last = w.open.len() - 1
     if w.open[last].heading_from is .Some(from) {
         // Raw headings get GitHub's anchor too. Their text is only known here, at the end.
-        let label = squeeze(text_of(w.text.view_of()[from..w.text.len()]))
+        let label = squeeze(w.text.view_of()[from..w.text.len()])
         // Nobody links to a longer one, and nested headings would each repeat it.
         if !label.is_empty() && label.len() <= 200 { put_anchor(mut w, unique_slug(mut w, label)) }
     }
@@ -377,7 +376,7 @@ priv fn close_top(mut w: Writer) {
 /// Put the summary that just closed into the fold of cut `n`, unless a part starts inside it.
 priv fn take_summary(mut w: Writer, n: u64) {
     if w.cuts.len() != n + 2 { return }
-    w.cuts[n].part.text = squeeze(text_of(w.text.view_of()[w.cuts[n].text_at..w.text.len()]))
+    w.cuts[n].part.text = squeeze(w.text.view_of()[w.cuts[n].text_at..w.text.len()])
     w.cuts[n + 1].at = w.out.len()
     w.cuts[n + 1].text_at = w.text.len()
 }
@@ -484,13 +483,13 @@ priv fn is_uncut(cut: Cut) -> bool {
 priv fn parts_of(w: Writer) -> Vec<hemadoc.content.Part> {
     let bytes: [u8] = w.out.view_of()
     let text: [u8] = w.text.view_of()
-    let parts: Vec<hemadoc.content.Part> = []
     let taken: u64 = 0
     // An uncut fold and the HTML after it stay in the part before.
     let kept: Vec<u64> = []
     for i in 0..w.cuts.len() {
         if !is_uncut(w.cuts[i]) && !(i > 0 && is_uncut(w.cuts[i - 1])) { kept.push(i) }
     }
+    let parts: Vec<hemadoc.content.Part> = Vec.with_capacity(kept.len())
     for k in 0..kept.len() {
         let i = kept[k]
         let last = k + 1 == kept.len()
@@ -508,14 +507,14 @@ priv fn parts_of(w: Writer) -> Vec<hemadoc.content.Part> {
         let part = w.cuts[i].part.clone()
         if part.kind == "html" {
             if html.len() == 0 { continue }
-            part.text = squeeze(text_of(text[w.cuts[i].text_at..text_end]))
+            part.text = squeeze(text[w.cuts[i].text_at..text_end])
         }
         if part.kind == "heading" {
             let inner = text_of(bytes[w.cuts[i].inner_from..w.cuts[i].inner_to])
             part.inner = "$inner${part.inner}"
         }
         part.nested = w.cuts[i].around > 0
-        part.html = text_of(html)
+        part.html = into_text(move html)
         parts.push(move part)
     }
     parts
@@ -566,7 +565,7 @@ priv fn write_batch(mut w: Writer, batch: md.Batch, mut inl: md.Inlines, links: 
                 inline_into(mut w, mut inl, links, content)
                 if !tight { close_tag(mut w, "p") }
                 if intro {
-                    w.description = shorten(without_announcement(squeeze(text_of(w.text.view_of()[from..w.text.len()]))), MAX_DESCRIPTION)
+                    w.description = shorten(without_announcement(squeeze(w.text.view_of()[from..w.text.len()])), MAX_DESCRIPTION)
                 }
                 w.text.push_byte(' ')
             }
@@ -729,7 +728,7 @@ priv fn plain_text(mut inl: md.Inlines, links: Links, source: str, page: str, co
         }
     }
     put_labels(mut out, mut run, links, source, page, escaped)
-    squeeze(text_of(out))
+    squeeze(out.view_of())
 }
 
 priv fn put_labels(mut out: std.bytes.Bytes, mut run: std.bytes.Bytes, links: Links, source: str, page: str, literal: bool) {

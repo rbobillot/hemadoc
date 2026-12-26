@@ -441,7 +441,7 @@ priv fn summary_of(mut w: Writer, from: u64) -> Option<u64> {
 
 priv fn close_raw_tag(mut w: Writer, name: str) {
     if name == "h1" && w.title_from is .Some(from) {
-        let name = squeeze(text_of(w.text.view_of()[from..w.text.len()]))
+        let name = squeeze(w.text.view_of()[from..w.text.len()])
         // A heading that is only a logo names nothing.
         if !name.is_empty() {
             if w.title.is_empty() { w.title = name }

@@ -11,28 +11,28 @@ Speed and low memory are key features. How to measure: the [performance skill](.
 
 ## The benchmark
 
-Measured 2026-12-26 with `scripts/bench.mjs dist/hemadoc`, release build of the code of commit `422ec08`, AMD Ryzen 5 6600H, Linux, load 2.2 to 2.6. Five timed runs each, one more for memory. The whole run took about a minute. [scripts/bench-repos.mjs](../scripts/bench-repos.mjs) makes the repositories: the same on every machine, committed and packed.
+Measured 2026-12-26 with `scripts/bench.mjs dist/hemadoc`, release build of commit `ca6c747` with the change of [Lighter builds](#lighter-builds), AMD Ryzen 5 6600H, Linux, load about 3. Five timed runs each, one more for memory. The whole run took about a minute. [scripts/bench-repos.mjs](../scripts/bench-repos.mjs) makes the repositories: the same on every machine, committed and packed.
 
 | Measure | 10 pages | 1,000 pages | 5,000 pages | 1,000 pages, 5,000 source files |
 |---|---|---|---|---|
 | Markdown, source files | 93 kB | 9.4 MB | 47 MB | 11.8 MB, 20 MB |
-| Build time, median (best to worst) | 0.008 s (0.008 to 0.008) | 0.59 s (0.59 to 0.60) | 3.52 s (3.48 to 4.18) | 0.98 s (0.95 to 0.98) |
-| Peak memory | 7.0 MiB | 168 MiB | 776 MiB | 281 MiB |
+| Build time, median (best to worst) | 0.012 s (0.011 to 0.013) | 0.55 s (0.54 to 0.59) | 3.20 s (3.19 to 3.54) | 0.95 s (0.90 to 0.97) |
+| Peak memory | 6.3 MiB | 80 MiB | 376 MiB | 138 MiB |
 | Output | 0.93 MB | 95.6 MB | 508 MB | 167 MB |
 | `content.json` (gzip) | 0.48 MB (55 kB) | 48 MB (5.4 MB) | 240 MB (27 MB) | 84 MB (11 MB) |
 | Search index (gzip) | 82 kB (31 kB) | 8.3 MB (2.9 MB) | 41 MB (14.6 MB) | 8.3 MB (2.9 MB) |
 | One page and what it loads (gzip) | 57 kB (17 kB) | 62 kB (18 kB) | 71 kB (19 kB) | 93 kB (19 kB) |
-| `serve`, from a save to the new page | | | | 1.06 s (0.97 to 1.40) |
+| `serve`, from a save to the new page | | | | 1.13 s (0.92 to 1.40) |
 
 5,000 pages is the most hemadoc takes (`MAX_PAGES`). The snippets of the last repository are all linked (12,000); those of the others have no source.
 
-Peak memory is `VmHWM`, read until the process ends. `ru_maxrss` from `wait4` gave 7.0, 168.0, 776.7 and 281.0 MiB.
+Peak memory is `VmHWM`, read until the process ends. On the build before that change it gave 7.0, 168, 776 and 281 MiB, and `ru_maxrss` from `wait4` gave 7.0, 168.0, 776.7 and 281.0.
 
 A page has 9.4 kB of Markdown on average, against 6.3 kB in our own `docs/`. The words are made up, and chosen so that the text compresses like prose: the search index 2.8 to 1, as on our own site, and `content.json` 8.9 to 1, where our own gives 8.1. Not in these repositories, so a slower path there is not seen: `[[page]]` links, images, a configuration, a theme of the user's own, a history of more than one commit, and snippets without a match among 5,000 source files.
 
 ## Budgets
 
-Proposed from the table, with room for a slower machine. Nothing enforces these numbers: CI only compares a change with its base.
+Proposed when 1,000 pages took 168 MiB, with room for a slower machine, and not lowered since. Nothing enforces these numbers: CI only compares a change with its base.
 
 | Repository | Build time | Peak memory |
 |---|---|---|
@@ -43,7 +43,7 @@ Proposed from the table, with room for a slower machine. Nothing enforces these 
 
 With `serve`, a save shows within 2 s on the last one.
 
-The budget set before, 5 s and 250 MB for 1,000 pages with 5,000 source files, was measured on another synthetic repository. This one is over its memory: 281 MiB is 295 MB.
+The budget set before, 5 s and 250 MB for 1,000 pages with 5,000 source files, was measured on another synthetic repository. This one was over its memory with 281 MiB (295 MB), and is within it with 138 MiB (144 MB).
 
 ## The limits of the check
 
@@ -64,6 +64,45 @@ Seen failing on purpose, on the same repositories: every page rendered twice (+2
 The script runs the binary of the base too. A pull request that renames a file it measures, or an option it uses, must teach `bench.mjs` both names, or the job fails. A `Performance-cost` line does not help there.
 
 The time of `serve` is shown and not checked: the preview looks for changes every half second, so it varies by that much.
+
+## Lighter builds
+
+Measured 2026-12-26 on the repositories of the benchmark, with the build before (`ca6c747`) and after taking turns: five timed runs each, one more for memory, same machine, load about 3. The raw results are not in the repository.
+
+| | Time before | Time after | Memory before | Memory after |
+|---|---|---|---|---|
+| 10 pages | 0.012 s | 0.012 s | 7.0 MiB | 6.3 MiB |
+| 1,000 pages | 0.592 s | 0.547 s | 167.9 MiB | 79.9 MiB |
+| 5,000 pages | 3.515 s | 3.196 s | 776.7 MiB | 376.2 MiB |
+| 1,000 pages, 5,000 source files | 0.979 s | 0.955 s | 281.5 MiB | 137.6 MiB |
+
+Both write the same bytes: compared file by file on four repositories (this one, the two with 1,000 pages, and 2,500 pages of odd Markdown), each with `grove`, `paper` and `none`.
+
+Each step against the one before it, peak memory in MiB:
+
+| Step | 1,000 pages | and 5,000 source files |
+|---|---|---|
+| Write `content.json` one page at a time, first | 168.1 to 122.1 | 281.2 to 201.5 |
+| Move titles, headings, text and snippets to the page instead of copying them | 122.1 to 112.8 | 201.6 to 169.0 |
+| Write the search index one page at a time | 113.0 to 93.7 | 168.9 to 159.4 |
+| Keep texts in buffers of their size ([why](blood-issues.md)) | 94.1 to 81.9 | 159.5 to 153.1 |
+| Free the snippet matcher before highlighting | 82.0 to 81.7 | 153.5 to 146.8 |
+| Build `graph.json` in one buffer | 81.6 to 79.8 | 147.3 to 137.4 |
+
+No step made the build slower beyond the noise. One binary against itself differed by 0.1 MiB at most. Tried and undone: `escapes_bracket` without a list, 80.1 to 79.5 and 137.5 to 137.8 MiB.
+
+`preview` gains little, because it keeps the whole site in memory: 241 to 222 MiB for 1,000 pages after the first build, and 336 to 314 MiB after a rebuild (two runs each, by the reviewer). `hemadoc content` went from 238 to 80 MiB.
+
+Also tried and undone: every file written under another name and then renamed. 1,000 pages took 0.596 s instead of 0.546 s, so only the two files written in pieces are.
+
+What is left is mostly the `Site` itself, which holds each article as `html` and again as `parts`. The bytes written did not change ([proposals](backlog.md#fewer-bytes)):
+
+| Bytes written, MB | 1,000 pages | and 5,000 source files |
+|---|---|---|
+| `content.json` | 48.0 | 83.8 |
+| Everything | 95.6 | 166.7 |
+
+A page can still be made to cost a lot. One of 4 MB that holds only `##` lines, 1.33 million empty headings, took 1,428 MiB and 6.0 s before (one run) and takes 1,357 MiB and 5.3 s (three runs), and its site is 838 MiB. Issue [102](https://github.com/rbobillot/hemadoc/issues/102) says 216 MB, which is out of date.
 
 ## Earlier measurements
 

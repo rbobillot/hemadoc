@@ -136,7 +136,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Rand
             }
             .Content { root, config, repository, revision, allow_scripts } => {
                 let loaded = load(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone(), allow_scripts }, false)?
-                std.sys.Stdio.write_out(hemadoc.core.plain_json(hemadoc.content.encode(loaded.site)))?
+                hemadoc.content.encode_each<std.sys.IoError>(mut loaded.site, { piece => std.sys.Stdio.write_out(hemadoc.core.plain_json(piece))? })?
             }
         }
         0
@@ -235,7 +235,7 @@ priv fn build(request: Request, out: str, strict: bool) needs { std.sys.Env, std
     let loaded = load(request, false)?
     let warnings = report(loaded.site)
     if must_pass(strict) && warnings > 0 { fail Failure { message: "$warnings warnings with --strict; nothing was written" } }
-    let count = try { write_site(loaded, out)? } catch {
+    let count = try { write_site(mut loaded, out)? } catch {
         OutputError { message } => fail Failure { message }
         hemadoc.theme.ThemeError { message } => fail Failure { message }
         hemadoc.core.SourceError { path, reason } => fail Failure { message: "`$path`: $reason" }
@@ -338,14 +338,15 @@ priv fn plan_site(loaded: Loaded) -> Plan needs { std.sys.Fs } fails { OutputErr
     if theme.is_none() { paths.push(".nojekyll") }
     if theme.is_some() { for page in loaded.site.pages { paths.push(page.path.clone()) } }
     for file in files { paths.push(file.path.clone()) }
+    if theme.is_some() { paths.push(hemadoc.theme.SEARCH_INDEX.clone()) }
     check_paths(paths)?
     for asset in loaded.site.assets { let _ = check_tracked(loaded.checkout.root, asset.source, hemadoc.core.MAX_IMAGE)? }
     Plan { theme, files }
 }
 
-/// Hand over the files of the site one at a time, because images can be large.
+/// Hand over the files of the site one at a time, because images can be large. `content.json` and the
+/// search index grow with the whole site and are left to the caller, who may write them in pieces.
 priv fn each_file<E>(loaded: Loaded, plan: Plan, each: |str, [u8]| -> () fails E) needs { std.sys.Fs } fails { hemadoc.core.SourceError, E } {
-    each("content.json", hemadoc.content.encode(loaded.site))?
     for file in loaded.agents { each(file.path, file.text)? }
     // Without it GitHub Pages can turn the Markdown into pages, raw HTML included. A theme writes its own.
     if plan.theme.is_none() { each(".nojekyll", "")? }
@@ -356,7 +357,7 @@ priv fn each_file<E>(loaded: Loaded, plan: Plan, each: |str, [u8]| -> () fails E
     for file in plan.files { each(file.path, file.text)? }
 }
 
-priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails { OutputError, hemadoc.core.SourceError, hemadoc.theme.ThemeError } {
+priv fn write_site(mut loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails { OutputError, hemadoc.core.SourceError, hemadoc.theme.ThemeError } {
     let plan = plan_site(loaded)?
     let sources: Vec<str> = [asset.source.clone() for asset in loaded.site.assets]
     sources.push(loaded.config.clone())
@@ -373,6 +374,18 @@ priv fn write_site(loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fails 
     for one in loaded.overlay { sources.push("${one.generated}/") }
     check_sources(loaded.checkout.root, loaded.checkout.repo.common_dir, sources, root)?
     let out = open_output(root)?
+    {
+        let fd = out.open("content.json")?
+        defer std.sys.close_quiet(move fd)
+        hemadoc.content.encode_each<OutputError>(mut loaded.site, { piece => out.append("content.json", fd, piece)? })?
+        out.finish("content.json")?
+    }
     each_file<OutputError>(loaded, plan, { path, bytes => out.write(path, bytes)? })?
+    if plan.theme.is_some() {
+        let fd = out.open(hemadoc.theme.SEARCH_INDEX)?
+        defer std.sys.close_quiet(move fd)
+        hemadoc.theme.search_index<OutputError>(loaded.site, { piece => out.append(hemadoc.theme.SEARCH_INDEX, fd, piece)? })?
+        out.finish(hemadoc.theme.SEARCH_INDEX)?
+    }
     out.count()
 }
