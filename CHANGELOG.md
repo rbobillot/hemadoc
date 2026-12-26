@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.1](https://github.com/rbobillot/hemadoc/compare/v0.9.0...v0.9.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* limit what the headings and code blocks of one page cost ([#124](https://github.com/rbobillot/hemadoc/issues/124)) ([5de949d](https://github.com/rbobillot/hemadoc/commit/5de949dda95153c34f6794e4e2156bf167f56ac4))
+
+
+### Performance Improvements
+
+* build with half the memory ([#122](https://github.com/rbobillot/hemadoc/issues/122)) ([dd2f161](https://github.com/rbobillot/hemadoc/commit/dd2f161a136488c209ec9a91c04f4770503344f2))
+
 ## [0.9.0](https://github.com/rbobillot/hemadoc/compare/v0.8.0...v0.9.0) (2026-12-25)
 
 
