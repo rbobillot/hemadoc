@@ -44,6 +44,8 @@ Each folder declares the third column in its `package.blood`. Blood does not enf
 
 Changing `content.json` in a way that breaks a theme needs a new `SCHEMA` number and a note in the wiki.
 
+How fast and light hemadoc is beside other tools, and how to measure it again: [docs/performance.md](docs/performance.md).
+
 ## Report a security problem
 
 Repository contents are treated as hostile. If you get script into a page, a file out of the output directory or a file into the site that is not tracked, please report it privately through the repository's Security tab.

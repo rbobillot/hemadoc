@@ -15,7 +15,7 @@
 > [!NOTE]
 > hemadoc is young: expect changes between versions. The table below says what works.
 
-hemadoc turns the READMEs, `docs/` and code of a git repository into a static site. It arranges what people wrote and generates no prose.
+hemadoc turns the READMEs, `docs/` and code of a git repository into a static site. It arranges what people wrote and generates no prose. It builds 1,000 pages in 0.6 seconds, with 75 MiB of memory.
 
 <p align="center">
   <img src="docs/assets/site.png" alt="A page made by hemadoc: sidebar, article, outline, and a code block that links to lines 2 to 25 of its source file" width="840">
@@ -75,6 +75,14 @@ blood build hemadoc.app.main -o dist/hemadoc
 dist/hemadoc build --root ../my-project --out site
 ```
 
+## Fast and light
+
+<p align="center">
+  <img src="docs/assets/speed.svg" alt="Seconds to build the same 1,000 pages, with search and coloured code. hemadoc: 0.6, Zola with Goyo: 2.0, mdBook: 6.5, Hugo with Book: 9.6, MkDocs Material: 13, Starlight: 18, Docusaurus: 22, VitePress: 29" width="760">
+</p>
+
+With search and coloured code on, none of seven other tools was faster at 10, 1,000 or 5,000 pages. Zola without them was, at 1,000 pages. hemadoc does not always use the least memory or write the smallest site. [All results, how they were measured, and where hemadoc does worse](docs/performance.md).
+
 ## How it works
 
 <p align="center">
@@ -110,6 +118,7 @@ The build fails when the mapping no longer holds.
 | First theme: search, light and dark, phone layout, four palettes | Done |
 | [GitHub Action, Docker image and Pages recipe](docs/deploy.md) | Done |
 | [Two presets, and your own theme in JavaScript, TypeScript or Blood](docs/themes.md) | Done |
+| [Your own logo, colours, styles and scripts](docs/themes.md#change-the-look-with-css) on top of a preset | Done |
 | [Check the docs against the code](docs/check.md), on their own or in CI | Done |
 | [Preview on your machine](docs/preview.md), your repository or any built site, reloading while you edit | Done |
 | [Links by page name](docs/knowledge-base.md#links-by-page-name), `[[Set up]]`, for a wiki or an Obsidian vault you already have | Done |

@@ -86,11 +86,20 @@ async function chromium() {
       }
       return {
         send, evaluate, problems,
+        // Every event of this tab, after its domain is enabled with `send`.
+        on: listener => listeners.add(message => { if (message.sessionId === sessionId) listener(message) }),
         async open(url, { settle = true } = {}) {
           const ready = new Promise((done, fail) => {
-            const late = setTimeout(() => fail(new Error(`did not load in ${patience / 1000} s: ${url}`)), patience)
+            // Does the page still load, or does it not even answer? The next failure should tell (#125).
+            const late = setTimeout(async () => {
+              const answer = send('Runtime.evaluate', { expression: 'document.readyState + " " + location.href' }).then(({ result }) => result.value, error => error.message)
+              const state = await Promise.race([answer, new Promise(done => setTimeout(done, 5000, 'the page does not answer'))])
+              fail(new Error(`did not load in ${patience / 1000} s: ${url} (${state})`))
+            }, patience)
             loaded = () => { clearTimeout(late); done() }
           })
+          // A navigation that is refused leaves it to fail later, with nobody waiting.
+          ready.catch(() => {})
           await send('Page.navigate', { url })
           await ready
           // Page timers don't run with scripts disabled.
