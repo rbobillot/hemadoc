@@ -9,6 +9,21 @@ checked: 961980d
 
 Every recipe starts with a failing test ([tdd-loop](../.agents/skills/tdd-loop/SKILL.md)) and ends with `scripts/gate`. What each check covers: [gate.md](gate.md).
 
+## Keep the README and the docs current
+
+In the pull request that makes the change, not in a later one:
+
+| When this changes | Look at |
+|---|---|
+| Behaviour, a default, a limit or a message | The page in `docs/` that describes it, `README.md`, and `skills/hemadoc/SKILL.md`. Search all three for the old words |
+| A feature that a new reader would choose hemadoc for | "What you get" in `README.md`, or the list folded below it, and its table beside the other tools |
+| How a page looks | `site.gif`, `snippet.png`, `themes.png` in `docs/assets/`, and the pictures in the page about it |
+| What a command prints | `check.svg` and `agents.svg` in `docs/assets/`, and the examples of output in `docs/` |
+| The way from a repository to a site | `how-it-works.svg` in `docs/assets/` |
+| Speed, memory or the size of a site | [performance.md](performance.md) in the same pull request. `docs/performance.md`, the README and `speed.svg` at the latest before the release: [release-check](../.agents/skills/release-check/SKILL.md) |
+
+A change that needs none of these is common. Say so in the pull request when a reviewer could wonder.
+
 ## Allow an HTML attribute
 
 The tag must be allowed first: its name is in `ALLOWED_TAGS`, `core/raw_html.blood`. The attributes are the cases of the `match` at the end of `open_raw_tag`, and `src` and `srcset` above it.

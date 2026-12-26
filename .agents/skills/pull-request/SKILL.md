@@ -55,4 +55,6 @@ In a table with two columns, GitHub shrinks a picture to about 400 pixels. Cut i
 
 ## Before you ask for a review
 
+The README, the docs and their numbers, pictures and diagrams say what the change does now: go through [what follows what](../../../wiki/changes.md#keep-the-readme-and-the-docs-current).
+
 Open the pull request in a browser: GitHub shows a broken diagram as an error, and only there.

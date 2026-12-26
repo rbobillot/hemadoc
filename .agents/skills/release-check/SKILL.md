@@ -8,10 +8,34 @@ description: Use before asking a maintainer to merge the release pull request th
 1. `scripts/gate` is green on a clean checkout, and CI is green on the same commit. GitHub does not start CI on this pull request, because a bot opened it: find the waiting run with `gh run list --commit SHA --workflow CI`, then `gh run rerun ID`.
 2. The README quick start works when pasted into an empty repository.
 3. Every feature the README marks as done has a test. Everything else is marked as planned.
-4. The screenshot shows the current theme.
-5. `git log -p LAST_TAG..origin/main`, with the tag of the last release, holds no secret, private name, personal path or e-mail address beyond the commit author.
-6. `VERSION` in `app/main.blood`, `action.yml` and the docs agree.
-7. A change of `content.json` that breaks themes has a new `SCHEMA`.
-8. `wiki/status.md` lists what is unverified.
+4. The README and the docs show this version. Read `git log LAST_TAG..origin/main` beside [what follows what](../../../wiki/changes.md#keep-the-readme-and-the-docs-current): text, pictures and diagrams.
+5. The numbers are of this version, when anything since the last measurement touched `app/`, `content/`, `core/` or `theme/`. In a worktree of the release branch, so that the version is right, on a quiet machine:
+
+   ```sh
+   scripts/compare.mjs --only hemadoc --results wiki/data/compare.json   # the other tools stay as measured
+   scripts/compare.mjs --table --results wiki/data/compare.json
+   scripts/bench.mjs dist/hemadoc
+   ```
+
+   The row "patched to list every page" needs a second run with `LARGE_SITE` in `theme/theme.blood` raised to 1,000,000, for 1,000 and 5,000 pages, and results in another file. Keep the numbers of the version before under `earlier`.
+
+   Then, in a pull request to `main` before the release, change every place that names one: `docs/performance.md`, the README's table and first lines, `docs/assets/speed.svg` with its description, `wiki/performance.md`. Measure the other tools again when their versions change.
+6. `git log -p LAST_TAG..origin/main`, with the tag of the last release, holds no secret, private name, personal path or e-mail address beyond the commit author.
+7. `VERSION` in `app/main.blood`, `action.yml` and the docs agree.
+8. A change of `content.json` that breaks themes has a new `SCHEMA`.
+9. `wiki/status.md` lists what is unverified.
 
 Publishing (tags, releases, images, Pages) is a maintainer's decision. Prepare it, do not do it.
+
+## After the merge
+
+A release is done when the docs site shows it. The `Docs` workflow publishes the site after each `Release` run, with the action of the newest release.
+
+1. `gh run list --workflow Release` and `gh run list --workflow Docs`: both runs for the release commit succeeded.
+2. The live site was built from it. This prints the commit of the tag, or a later one of `main`:
+
+   ```sh
+   curl -s https://rbobillot.github.io/hemadoc/ | grep -o 'blob/[0-9a-f]\{40\}' | sort -u
+   ```
+
+3. If not: `gh workflow run Docs --ref main`, then look again.

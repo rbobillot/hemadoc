@@ -41,6 +41,8 @@ For one function, write a `pub fn bench_*` and run `blood bench -k NAME`. The re
 
 ## Write it down
 
+Better numbers are news too: a change that makes hemadoc faster or lighter also updates what the README and the docs say, before the next release.
+
 In [wiki/performance.md](../../../wiki/performance.md) or the pull request: the machine, the commit, the command, the number of runs and the best and worst. Never a number that was not measured, and never one from another machine as if it were comparable.
 
 A cost that is meant goes through CI with a commit line `Performance-cost: REASON`.

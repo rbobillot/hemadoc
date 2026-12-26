@@ -14,6 +14,8 @@ For each finding:
 
 When the change touches code that runs for each page, file or snippet, ask for numbers from before and after ([performance](../performance/SKILL.md)).
 
+Ask the reviewer to also search the README, `docs/` and the skill of hemadoc for statements, numbers and pictures that the change makes untrue ([what follows what](../../../wiki/changes.md#keep-the-readme-and-the-docs-current)).
+
 Then ask the same reviewer to look at the fixes. Stop after three rounds. Park what is left in `wiki/backlog.md` with its evidence.
 
 A pull request is ready when the gate and CI are green and no finding is open. Merging into `main` is a maintainer's decision: ask, unless your user already allowed it ([who decides](../../../wiki/goals.md#who-decides)).

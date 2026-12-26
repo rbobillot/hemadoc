@@ -18,5 +18,6 @@ A repository goes in, a static documentation site comes out. The core is written
 8. A pull request is understood in half a minute: problem, solution, visuals, then the details, folded. See the `pull-request` skill.
 9. After a merge, remove its worktree and branch: see the `review` skill.
 10. Speed and low memory are key features. A change must not make a build clearly slower or heavier without a measured reason: see the `performance` skill.
+11. The README, the docs, and the numbers, pictures and diagrams in them follow the code in the same pull request ([what follows what](wiki/changes.md#keep-the-readme-and-the-docs-current)). Each release publishes the docs site: see the `release-check` skill.
 
 Skills are in `.agents/skills/`, agent roles in `.agents/agents/`.
