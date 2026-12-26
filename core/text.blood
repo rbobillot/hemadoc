@@ -4,6 +4,17 @@ namespace hemadoc.core
 /// Text assembled from valid UTF-8 pieces; anything else is replaced, never trapped on.
 priv fn text_of(bytes: [u8]) -> str { std.text.from_utf8_lossy(bytes) }
 
+/// The same without a copy. A copy of a text takes a power of two of memory, so what a page keeps
+/// ends here, in a buffer that was made in its size.
+priv fn into_text(move bytes: std.bytes.Bytes) -> str { std.bytes.Bytes.into_str_lossy(move bytes) }
+
+/// The same from a buffer that grew: one copy, in the size of the text.
+priv fn fitted(bytes: [u8]) -> str {
+    let out = std.bytes.Bytes.with_capacity(bytes.len)
+    out.push_bytes(bytes)
+    into_text(move out)
+}
+
 @inline
 priv fn is_ascii_word(c: u32) -> bool {
     (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-'

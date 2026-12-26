@@ -24,6 +24,7 @@ It reads the repository the way a build does, and reports what the files can pro
 | `comment-unmatched` | info | A `%%` hides nothing, so what follows it is on the page. Or a comment ends at a `%%` in code, so its end may be missing. Or too many comments on the page hold code, and `%%` in its code counts as a comment too |
 | `attribute-reserved` | info | A class or `data-` name that `html.keep` asks for is one hemadoc [reserves](content-json.md#reserved-names), so it was left out |
 | `link-removed` | info | An `<a>` in HTML is still open at a code block, so it is no link: a code card holds only the source link that hemadoc checked |
+| `page-limit` | info | A page has more than 10,000 headings, or more than 10,000 code blocks. All of them are on the page. From the line it names on, headings have no anchor and are missing from the contents, a `#` heading does not name the page, and code blocks have no card and no source link. A search still finds the page, but can't open it at such a heading. A link to one gives `anchor-missing`, and an [`[[example]]`](configuration.md) for a page with that many code blocks fails the build |
 | `snippet-unlinked` | info | A code block has no source link, and why |
 | `script-not-allowed` | info | A [script of the repository](themes.md#add-your-own-scripts) is left out, because the run has no `--allow-scripts` |
 | `file-unsearched` | info | A file was not compared with the snippets |

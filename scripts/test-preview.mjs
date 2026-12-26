@@ -103,12 +103,26 @@ try {
   const tab = await browser.tab()
   const reads = text => preview.until(`the page to show ${text}`, () => tab.evaluate(`return document.readyState === 'complete' && document.body.innerText.includes(${JSON.stringify(text)})`).catch(() => false))
   await tab.open(preview.address)
-  write(join(site, 'index.html'), '<h1>Kestrel</h1>')
-  let parts = 0
-  const busy = setInterval(() => write(join(site, 'part.txt'), 'x'.repeat(++parts)), 50)
-  await sleep(1500)
-  check('a build in progress is not shown', (await preview.ask('/')).body.includes('Bluebird'))
-  clearInterval(busy)
+  const bluebirdPage = readFileSync(join(site, 'index.html'))
+  for (let round = 1, parts = 0; ; round++) {
+    let last = performance.now(), pause = 0
+    const save = () => {
+      write(join(site, 'part.txt'), 'x'.repeat(++parts))
+      pause = Math.max(pause, performance.now() - last)
+      last = performance.now()
+    }
+    write(join(site, 'index.html'), '<h1>Kestrel</h1>')
+    const busy = setInterval(save, 50)
+    await sleep(1500)
+    const held = (await preview.ask('/')).body.includes('Bluebird')
+    save()
+    clearInterval(busy)
+    // On a busy machine this test can stop for as long as the preview waits. Then the folder did
+    // stand still, and the round says nothing.
+    if (held || pause < 400 || round === 5) { check('a build in progress is not shown', held, `longest pause ${Math.round(pause)} ms, round ${round}`); break }
+    write(join(site, 'index.html'), bluebirdPage)
+    await preview.shows('/', 'Bluebird')
+  }
   await reads('Kestrel')
 
   // ---- A folder that goes away and comes back

@@ -135,6 +135,8 @@ test "a stale mapping fails the build" {
     assert error_of([("README.md", SHORT)], MAPPING).contains("not a tracked file")
     assert error_of([("README.md", "# T\n"), ("a.rs", "x")], MAPPING).contains("0 snippets hold that text")
     assert error_of([("x/README.md", SHORT), ("a.rs", "x")], MAPPING).contains("not part of the site")
+    // The text may be in a block past the limit as well, so one hit proves nothing.
+    assert error_of([("README.md", "$SHORT${"```\nx\n```\n".repeat(MAX_MARKED)}"), ("a.rs", "fn long() {\n  one()\n} // end\n")], MAPPING).contains("more than $MAX_MARKED code blocks")
 }
 
 test "navigation can be written by hand" {
@@ -241,6 +243,17 @@ test "a link to a heading that does not exist is reported" {
     assert missing.len() == 2
     assert missing[0].contains("#gone") && missing[1].contains("docs/a.md#nope")
     for check in site.checks { if check.code == "anchor-missing" { assert check.page == "index" && check.severity is .Warning } }
+}
+
+test "a link to a heading past the limit is reported" {
+    let site = site_of([
+        ("README.md", "# T\n\nHi. [1](docs/a.md#in) [2](docs/a.md#out) [3](docs/a.md#raw)\n")
+        ("docs/a.md", "# A\n\n${"## b\n".repeat(MAX_MARKED - 2)}## In\n\n## Out\n\n<h2>Raw</h2>\n\n[4](#out)\n")
+    ], "", [])?
+    let found = ["${c.code} ${c.page} ${c.severity is .Warning} ${c.message}" for c in site.checks if c.code == "anchor-missing" || c.code == "page-limit"]
+    assert found.len() == 4
+    assert found[0].starts_with("anchor-missing index true `docs/a.md#out`") && found[1].starts_with("anchor-missing index true `docs/a.md#raw`")
+    assert found[2].starts_with("anchor-missing docs/a true `#out`") && found[3].starts_with("page-limit docs/a false docs/a.md:")
 }
 
 test "the report has the comments that hide nothing or never end" {

@@ -582,6 +582,53 @@ for script in site/leak.js site/new.js; do
   fails "\`theme.scripts\`: \`$script\` is not a tracked file" build --root "$repo" --out "$work/no" --allow-scripts
 done
 [ ! -e "$work/no" ] || die "a refused script left a site"; ok
+# The search index is written last, but its place is checked before the old site is touched.
+mkdir "$repo/hemadoc-assets" && printf 'x\n' >"$repo/hemadoc-assets/search.js"
+printf '[theme]\nscripts = ["hemadoc-assets/search.js"]\n' >"$repo/hemadoc.toml" && save taken
+cp -r "$work/withscript" "$work/before"
+fails "two files would be written to \`hemadoc-assets/search.js\`" build --root "$repo" --out "$work/withscript" --allow-scripts
+diff -r "$work/before" "$work/withscript" >&2 || die "a script at the place of the search index changed the old site"; ok
+repo=$made
+
+# A write that fails leaves no half file under its own name. A limit on the size of a file stands for a full
+# disk: `content.json` is written in pieces, the picture at once.
+repo=$work/large && mkdir "$repo" && git -C "$repo" init -q -b main
+{ printf '# Large\n\n![A picture](a.png)\n\n'; for i in {1..400}; do printf 'Line %s of a page that is longer than the limit.\n' "$i"; done; } >"$repo/README.md"
+{ printf '\x89PNG\r\n\x1a\n'; head -c 400000 /dev/zero; } >"$repo/a.png" && save large
+"$hemadoc" build --root "$repo" --out "$work/whole" >"$work/log" 2>&1
+for case in 8:content.json 200:a.png; do
+  cp -r "$work/whole" "$work/half"
+  if (trap '' XFSZ; ulimit -f "${case%%:*}"; exec "$hemadoc" build --root "$repo" --out "$work/half") >"$work/log" 2>&1; then die "a file above the limit was written"; fi
+  has "$work/log" "${case#*:}"
+  [ ! -e "$work/half/${case#*:}" ] || die "half of ${case#*:} is left under its own name"; ok
+  (cd "$work/half" && find . -type f ! -name '.hemadoc*') | while read -r file; do
+    cmp -s "$work/half/$file" "$work/whole/$file" || die "$file is not whole"
+  done; ok
+  "$hemadoc" build --root "$repo" --out "$work/half" >"$work/log" 2>&1
+  diff -r "$work/whole" "$work/half" >&2 || die "a build after a failed one differs"; ok
+  rm -r -- "$work/half" </dev/null
+done
+# A build that stops while it empties the old site leaves a folder that the next one still knows.
+mkdir "$repo/docs" && printf '# Deep\n' >"$repo/docs/deep.md" && save deep
+"$hemadoc" build --root "$repo" --out "$work/stuck" >"$work/log" 2>&1
+cp -r "$work/stuck" "$work/whole-again" && chmod 555 "$work/stuck/docs"
+if "$hemadoc" build --root "$repo" --out "$work/stuck" >"$work/log" 2>&1; then die "a folder that can't be emptied was replaced"; fi
+chmod 755 "$work/stuck/docs"
+"$hemadoc" build --root "$repo" --out "$work/stuck" >"$work/log" 2>&1 || die "a site that was emptied halfway is refused: $(cat "$work/log")"
+diff -r "$work/whole-again" "$work/stuck" >&2 || die "a build after one that stopped differs"; ok
+repo=$made
+
+# A page near the limit of 4 MB must not make a site many times the size of one with ordinary text.
+repo=$work/many && mkdir "$repo" && git -C "$repo" init -q -b main
+hostile() {
+  { printf '# Many\n\nHi.\n\n'; head -c 3900000 < <(yes "$1"); } >"$repo/README.md" && save "$2"
+  "$hemadoc" build --root "$repo" --out "$work/many-site" >"$work/log" 2>&1
+  has "$work/log" "info[page-limit] index: README.md:"
+  local size; size=$(($(du -sk "$work/many-site" | cut -f1) / 1000))
+  [ "$size" -lt 100 ] || die "a page of $2 makes a site of $size MB"; ok
+}
+hostile '##' "empty headings"
+hostile $'```\n```' "empty code blocks"
 repo=$made
 
 fails "not in a readable git repository" build --root "$work/mine" --out "$work/no"

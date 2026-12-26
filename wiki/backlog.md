@@ -8,7 +8,8 @@ checked: 7bd4d5f
 # Backlog
 
 - Hold the absolute performance budgets. CI only compares a change with its base, so small losses can add up. Its time limit of 25% can come down once ten runs or so on GitHub are as quiet as [the first](performance.md#the-limits-of-the-check).
-- Make large builds lighter. 5,000 pages take 776 MiB, and `content.json` is 240 of the 508 MB written: each article is in it as `html` and again as `parts`. `blood profile --alloc` shows copies of whole texts in `text_of`, `keep_footnotes`, `without_comments` and `published_markdown`, and many small allocations in `escapes_bracket` and `read_cell` ([performance.md](performance.md#the-benchmark)).
+- Write fewer bytes: the [proposals below](#fewer-bytes), none of them started.
+- Bound what the [other shapes below](#one-page-that-costs-much) can cost on one page.
 - Compress or split the search index of large sites.
 - Render Mermaid blocks at build time with `pkg/mermaid`.
 - API outline from `blood map` and other tools, as a new `content.json` section.
@@ -28,3 +29,46 @@ checked: 7bd4d5f
 - Start the site at `Home.md` when there is no README and no `index.md`, as GitHub wikis do. Today the first page in path order is the start.
 - `[[page]]` near an escaped bracket: `escapes_bracket` misses rare spellings (`&#091;`, or only the closing bracket as a reference) and counts `\\[` and code as an escape. In a heading, a `[[page|text]]` inside a link that is refused gives an id that differs from the text shown.
 - Keep indented code with two `%%` when it comes right after an Obsidian comment that holds a list: `"%%\n- a\n%%\n\n    %% x %%\n"` loses `x` without a report line. While the comment is there, the parser puts that line in the list. Reading again after each comment of several lines would fix it, but spends the reading limit of pages with many ([decision 14](decisions/0014-obsidian-comments.md)). The same happens to code after a comment that holds half a link title.
+
+## Fewer bytes
+
+Every build writes `content.json`, and it is half of the output. Sizes in MB, gzip in brackets, measured 2026-12-26 by rewriting the files of a built site from the [benchmark](performance.md#the-benchmark). No proposal is built.
+
+| `content.json` | 1,000 pages | and 5,000 source files | Cost |
+|---|---|---|---|
+| Today | 48.0 (5.40) | 83.8 (10.97) | |
+| Schema 2, without `page.html`: the parts joined are the same text | 36.2 (5.02) | 68.9 (7.20) | Every theme that reads `html` breaks |
+| Schema 2, or without `html` in the parts | 35.8 (4.89) | 68.4 (9.75) | Undoes [decision 18](decisions/0018-page-parts.md) |
+| Without `text` on parts of kind `html` | 40.2 | 75.9 | Breaks a documented field |
+| Without the empty fields of parts | 46.3 | 81.6 | A theme that reads them without a default breaks |
+
+Schema 2 is one of the first two, never both. It needs a decision.
+
+| Whole site | 1,000 pages | and 5,000 source files | Cost |
+|---|---|---|---|
+| Today | 95.6 (20.6) | 166.7 (28.0) | |
+| No spans for `tok-variable` and `tok-punctuation`, which no preset colours | 92.8 (20.5) | 138.9 (24.5) | Two documented classes go; a theme or `css` that colours them sees it |
+| A preset publishes no `content.json` unless asked | 47.6 (15.3) | 82.8 (17.0) | See below |
+| Both | 46.2 (15.2) | 69.4 (16.7) | |
+
+One span for equal classes with only space between makes the highlighted code of snippets 2.48 to 1.80 and 25.7 to 23.6. It changes the look where a class has an underline or a background.
+
+Nothing here reads `content.json` from a published site: not the scripts of the presets, not `llms.txt`, and the skill uses `hemadoc content`. What needs it is the folder of a build. A theme of the user's own may run after a preset, by hand or with `preview --theme`, and [content-json.md](../docs/content-json.md) promises the file at the root of the site. Whether anybody outside fetches it is unknown.
+
+## One page that costs much
+
+A page of 4 MB of ordinary text takes 74 MiB and makes a 35 MB site. These take more, each measured once like [the headings](performance.md#one-page-of-4-mb), which have a limit now. None has one of its own.
+
+| The page repeats | Peak memory | Time | Site | What it would take |
+|---|---|---|---|---|
+| Highlighted blocks of 1,600 bytes, `a=1;` in JavaScript | 460 MiB | 1.1 s | 306 MB | A span is 35 times its character. A limit on the highlighted code of a page, beside `MAX_HIGHLIGHT` for one block, or [fewer spans](#fewer-bytes) |
+| A paragraph in 90 nested quotes | 422 MiB | 1.5 s | 296 MB | A limit on depth, as `MAX_RAW_DEPTH` is for raw HTML |
+| Empty list items | 361 MiB | 1.0 s | 58 MB | Not looked into: the memory is not in the site |
+| List items of one letter | 321 MiB | 1.0 s | 40 MB | The same |
+| `<details></details>` | 279 MiB | 0.5 s | 65 MB | The same kind of limit as for headings: a fold makes parts |
+| Tables of one cell | 256 MiB | 1.1 s | 180 MB | The frame around each table |
+| Tasks, `- [ ] a` | 220 MiB | 0.8 s | 126 MB | |
+| Links to a tracked file | 210 MiB | 0.9 s | 116 MB | |
+| Links or images that lead nowhere, each to another place | 190 MiB | 1.4 s | 41 to 63 MB | The report has 21 to 23 MB, a line for each. A limit on the lines for one page |
+
+Everything else that was tried stays below 185 MiB and 112 MB: images, alerts, links to a page or a heading, inline code, table rows and cells, quote marks, names in double brackets that open nothing, raw headings and elements. Footnotes, labels that match nothing and emphasis take about what ordinary text does.

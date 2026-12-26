@@ -89,11 +89,11 @@ pub fn highlight(language: str, code: str) -> str {
             syntax.lex_line(mut lexer, line, mut spans)
             for span in spans { push_run(mut out, bytes[span.start..span.end], tone_class(span.tone)) }
         }
-        return text_of(out)
+        return fitted(out.view_of())
     }
     if grammar_of(name) is .Some(grammar) {
         generic_into(mut out, grammar, code)
-        return text_of(out)
+        return fitted(out.view_of())
     }
     hemadoc.content.escape(code)
 }

@@ -155,6 +155,14 @@ A description starts with the problem and shows the change: the [pull-request sk
 
 `scripts/bench.mjs` builds the same repositories every time and compares two binaries; CI runs it on each pull request (#116). Under load, the median or the best run alone differs by half between two runs of one binary, so a time must be worse in both: [performance.md](performance.md#the-limits-of-the-check).
 
+## [2026-12-26] perf | Builds take half the memory
+
+5,000 pages: from 777 to 376 MiB, with the same bytes written and no loss of time. Files as large as the site are written one page at a time, and texts are moved instead of copied: [performance.md](performance.md#lighter-builds). A build that fails on a full disk no longer leaves half a file.
+
+## [2026-12-26] fix | One page of headings no longer makes a huge site
+
+A page has 10,000 headings with an anchor and 10,000 code blocks with a card at most (#102). Later ones are drawn plain, and `page-limit` says from which line. A 4 MB page of empty headings went from 1,369 to 115 MiB, its site from 776 to 52 MB: [performance.md](performance.md#one-page-of-4-mb). The plain blocks showed an older fault: a `<pre>` written as HTML made the whole page scroll sideways on a phone. It scrolls by itself now.
+
 ## [2026-12-26] docs | hemadoc beside seven other tools
 
 `scripts/compare.mjs` builds the same pages with each tool in a container (#116). hemadoc is fastest at 10, 1,000 and 5,000 pages; MkDocs Material holds less memory at 5,000, and Docusaurus and VitePress run out of it at 5,000: [docs/performance.md](../docs/performance.md).

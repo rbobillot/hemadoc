@@ -1,6 +1,6 @@
 # Performance
 
-The same Markdown pages built by hemadoc 0.9.1 and by seven other documentation tools: build time, peak memory, size of the site and weight of a page. hemadoc was the fastest at every size, also with the same sidebar as the others. It did not always use the least memory or write the smallest site, and it does not do all that the others do.
+The same Markdown pages built by hemadoc 0.9.1 and by seven other documentation tools: build time, peak memory, size of the site and weight of a page. hemadoc was the fastest at every size, and at 1,000 pages also with the same sidebar as the others. It did not always use the least memory or write the smallest site, and it does not do all that the others do.
 
 Measured on 2026-12-26 on one machine, an AMD Ryzen 5 6600H with Linux and Docker 29.10.1. Each tool had four cores, 6 GB of memory and no network.
 

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 308" role="img" aria-labelledby="t">
+  <title id="t">Seconds to build 1,000 pages: hemadoc 0.6, Zola with Goyo 2.0, mdBook 6.5, Hugo with Book 9.6, MkDocs Material 11, Starlight 18, Docusaurus 23, VitePress 29</title>
+  <rect width="760" height="308" rx="12" fill="#1b0d14"/>
+  <g font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#e9dfe5">
+    <text x="24" y="34" font-size="16" font-weight="600" fill="#fff">Seconds to build the same 1,000 pages</text>
+    <text x="168" y="70" text-anchor="end" font-weight="700" fill="#fff">hemadoc</text><path d="M180 58h6.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H180z" fill="#ff6b7d"/><text x="200.3" y="70" font-weight="700" fill="#fff">0.6 s</text>
+    <text x="168" y="97" text-anchor="end">Zola with Goyo</text><path d="M180 85h30.5a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H180z" fill="#6b5762"/><text x="224.5" y="97">2.0 s</text>
+    <text x="168" y="124" text-anchor="end">mdBook</text><path d="M180 112h108.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H180z" fill="#6b5762"/><text x="302.1" y="124">6.5 s</text>
+    <text x="168" y="151" text-anchor="end">Hugo with Book</text><path d="M180 139h161.5a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H180z" fill="#6b5762"/><text x="355.5" y="151">9.6 s</text>
+    <text x="168" y="178" text-anchor="end">MkDocs Material</text><path d="M180 166h185.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H180z" fill="#6b5762"/><text x="379.7" y="178">11 s</text>
+    <text x="168" y="205" text-anchor="end">Starlight</text><path d="M180 193h306.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H180z" fill="#6b5762"/><text x="500.3" y="205">18 s</text>
+    <text x="168" y="232" text-anchor="end">Docusaurus</text><path d="M180 220h392.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H180z" fill="#6b5762"/><text x="586.6" y="232">23 s</text>
+    <text x="168" y="259" text-anchor="end">VitePress</text><path d="M180 247h496.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H180z" fill="#6b5762"/><text x="690.0" y="259">29 s</text>
+    <text x="24" y="290" font-size="13" fill="#b9a7b1">Each tool with its fastest sidebar. Four cores, AMD Ryzen 5 6600H, 26 December 2026.</text>
+  </g>
+</svg>

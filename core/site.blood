@@ -54,13 +54,14 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     }
 
     check_anchors(chosen, articles, key, thorough, mut checks)
-    let snippets = link_snippets(config, repository, files, chosen, articles, key, mut checks)?
+    let snippets = link_snippets(config, repository, files, chosen, mut articles, key, mut checks)?
+    // What a page holds is moved to it. The files for agents need the rest of each article.
     let pages: Vec<hemadoc.content.Page> = []
     let images: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
     for i in 0..chosen.len() {
         let source: str = chosen[i].source.clone()
         let id = page_id(chosen[i].output)
-        let title: str = if articles[i].title.is_empty() { fallback_title(source, repository.url) } else { articles[i].title.clone() }
+        let title: str = if articles[i].title.is_empty() { fallback_title(source, repository.url) } else { std.mem.take(mut articles[i].title) }
         for problem in articles[i].problems {
             checks.push(hemadoc.content.Check { severity: .Warning, code: problem.code.clone(), page: id.clone(), message: problem.message.clone() })
         }
@@ -74,10 +75,10 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
             checks.push(hemadoc.content.Check { severity: .Info, code: "snippet-unlinked", page: id.clone(), message: "${read_from[i]}:$line: ${snippets[i][n].reason}" })
         }
         pages.push(hemadoc.content.Page {
-            id, path: chosen[i].output.clone(), title, description: articles[i].description.clone()
+            id, path: chosen[i].output.clone(), title, description: std.mem.take(mut articles[i].description)
             source_url: if links.committed.contains_str(source) { pinned_url(repository, "blob", source) ?? "" } else { "" }, source
-            html: std.mem.take(mut articles[i].html), headings: articles[i].headings.clone()
-            snippets: snippets[i].clone(), text: articles[i].text.clone(), parts: std.mem.take(mut articles[i].parts)
+            html: std.mem.take(mut articles[i].html), headings: std.mem.take(mut articles[i].headings)
+            snippets: std.mem.take(mut snippets[i]), text: std.mem.take(mut articles[i].text), parts: std.mem.take(mut articles[i].parts)
         })
     }
 
@@ -448,7 +449,7 @@ priv struct Finding {
 }
 
 priv fn link_snippets(
-    config: Config, repository: hemadoc.content.Repository, files: Vec<str>, chosen: Vec<Chosen>, articles: Vec<Article>, key: std.crypto.SipKey,
+    config: Config, repository: hemadoc.content.Repository, files: Vec<str>, chosen: Vec<Chosen>, mut articles: Vec<Article>, key: std.crypto.SipKey,
     mut checks: Vec<hemadoc.content.Check>,
 ) -> Vec<Vec<hemadoc.content.Snippet>> needs { Source } fails { ConfigError, SourceError } {
     let findings: Vec<Vec<Finding>> = []
@@ -497,12 +498,15 @@ priv fn link_snippets(
         }
     }
 
+    for i in 0..findings.len() { for n in 0..findings[i].len() { settle(mut findings[i][n], matcher) } }
+    // It holds every line it looked for, so it goes before the highlighted code comes.
+    let _ = move matcher
+
     let pinned: std.SecureMap<str, bool> = std.SecureMap.with_key(key)
     let out: Vec<Vec<hemadoc.content.Snippet>> = []
     for i in 0..articles.len() {
         let row: Vec<hemadoc.content.Snippet> = []
         for n in 0..articles[i].fences.len() {
-            settle(mut findings[i][n], matcher)
             if findings[i][n].place is .Some(place) {
                 let path: str = place.path.clone()
                 if !can_link { findings[i][n].reason = "no GitHub repository and revision are known" }
@@ -510,7 +514,7 @@ priv fn link_snippets(
                     findings[i][n].reason = "`$path` differs from revision ${repository.revision}"
                 }
             }
-            row.push(snippet_of(articles[i].fences[n], n + 1, findings[i][n], repository))
+            row.push(snippet_of(mut articles[i].fences[n], n + 1, findings[i][n], repository))
         }
         out.push(row)
     }
@@ -536,7 +540,8 @@ priv fn is_pinned(mut known: std.SecureMap<str, bool>, path: str) -> bool needs 
     answer
 }
 
-priv fn snippet_of(block: Fence, number: u64, finding: Finding, repository: hemadoc.content.Repository) -> hemadoc.content.Snippet {
+/// The snippet takes the code out of `block`, once it is highlighted.
+priv fn snippet_of(mut block: Fence, number: u64, finding: Finding, repository: hemadoc.content.Repository) -> hemadoc.content.Snippet {
     let source: Option<hemadoc.content.SnippetSource> = .None
     if finding.reason.is_empty() {
         if finding.place is .Some(place) {
@@ -549,8 +554,8 @@ priv fn snippet_of(block: Fence, number: u64, finding: Finding, repository: hema
         }
     }
     hemadoc.content.Snippet {
-        id: "s$number", language: block.language.clone(), code: block.code.clone()
-        html: highlight(block.language, block.code), source, reason: finding.reason.clone()
+        id: "s$number", language: block.language.clone(), html: highlight(block.language, block.code)
+        code: std.mem.take(mut block.code), source, reason: finding.reason.clone()
     }
 }
 
@@ -566,6 +571,7 @@ priv fn read_code(example: Example, files: Vec<str>) -> str needs { Source } fai
 priv fn find_example(example: Example, chosen: Vec<Chosen>, articles: Vec<Article>) -> (u64, u64) fails { ConfigError } {
     for i in 0..chosen.len() {
         if chosen[i].source != example.page { continue }
+        if articles[i].plain_fence > 0 { fail stale(example, "that page has more than $MAX_MARKED code blocks, too many to tell that only one holds the text") }
         let found: Vec<u64> = []
         for n in 0..articles[i].fences.len() { if articles[i].fences[n].code.contains(example.contains) { found.push(n) } }
         if found.len() == 1 { return (i, found[0]) }
