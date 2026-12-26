@@ -1,7 +1,8 @@
 // What each tool needs to build the same pages. The Dockerfile beside this file installs it with the
 // defaults of its own starter. `adapt` writes the input that is laid over that starter, from the
-// repository of bench-repos.mjs, and changes only what the tool can't read. Every change is in
-// `changes`, which the report prints.
+// repository of bench-repos.mjs. It changes what the tool can't read, and it follows one rule: the
+// tool gives a reader search and coloured code where it can do so by itself, turned on if it is off
+// by default. Every change is in `changes`, which the report prints.
 import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
@@ -20,10 +21,15 @@ const titled = text => ({ title: text.slice(2, text.indexOf('\n')), body: text.s
 const two = n => String(n).padStart(2, '0')
 const where = n => `section-${two(Math.floor(n / 50))}/page-${String(n).padStart(4, '0')}`
 
+// Material colours no code until this is in mkdocs.yml.
+const MKDOCS_COLOURS = 'markdown_extensions:\n  - pymdownx.highlight\n  - pymdownx.superfences\n'
+
 export const TOOLS = {
   hemadoc: {
     title: 'hemadoc',
     search: 'built in',
+    // What opens the search and where to type, for the check that it finds a page.
+    finds: ['[id="hd:find"]', '[id="hd:search"] input'],
     searchIndex: /hemadoc-assets\/search\.js$/,
     changes: 'none: the repository as it is',
     adapt: (repo, into) => cpSync(repo, into, { recursive: true }),
@@ -35,9 +41,13 @@ export const TOOLS = {
   mkdocs: {
     title: 'MkDocs Material',
     search: 'built in, on by default',
+    finds: ['.md-search__input', '.md-search__input'],
     searchIndex: /search_index\.json$/,
-    changes: 'the README is `docs/index.md`',
-    adapt: (repo, into) => { for (const { name, text } of pages(repo)) write(join(into, 'docs', name || 'index.md'), name ? text : beside(text)) },
+    changes: 'the README is `docs/index.md`; code colours turned on (`pymdownx.highlight` and `superfences`, as Material\'s own reference says)',
+    adapt: (repo, into) => {
+      for (const { name, text } of pages(repo)) write(join(into, 'docs', name || 'index.md'), name ? text : beside(text))
+      write(join(into, 'mkdocs.yml'), `site_name: My Docs\ntheme:\n  name: material\n${MKDOCS_COLOURS}`)
+    },
     command: ['mkdocs', 'build'],
     out: '/site/site',
     url: n => `${where(n)}/`,
@@ -46,8 +56,9 @@ export const TOOLS = {
   docusaurus: {
     title: 'Docusaurus',
     search: 'none built in (its docs point to Algolia)',
-    changes: 'HTML comments are written as MDX comments, which the starter\'s MDX does not read otherwise; the README is `docs/intro.md`, the page the starter links to; the starter\'s sample docs and blog are removed',
+    changes: 'code colours for shell turned on (`prism.additionalLanguages`), without which the starter colours no `sh` block; HTML comments are written as MDX comments, which the starter\'s MDX does not read otherwise; the README is `docs/intro.md`, the page the starter links to; the starter\'s sample docs and blog are removed',
     adapt: (repo, into) => { for (const { name, text } of pages(repo)) write(join(into, 'docs', name || 'intro.md'), (name ? text : beside(text)).replace(/<!-- (.*?) -->/g, '{/* $1 */}')) },
+    prepare: 'sed -i "s/darkTheme: prismThemes.dracula,/& additionalLanguages: [\'bash\'],/" docusaurus.config.js && grep -q additionalLanguages docusaurus.config.js',
     command: ['node_modules/.bin/docusaurus', 'build'],
     out: '/site/build',
     url: n => `docs/${where(n)}`,
@@ -59,6 +70,7 @@ export const TOOLS = {
     title: 'VitePress',
     search: 'built in (`local`), turned on',
     searchIndex: /localSearchIndex/,
+    finds: ['.DocSearch-Button', '#localsearch-input'],
     changes: 'the README is `index.md`; a written sidebar with one collapsed group per folder, as VitePress makes none; local search turned on',
     adapt: (repo, into) => {
       const list = pages(repo)
@@ -79,6 +91,7 @@ export const TOOLS = {
   starlight: {
     title: 'Starlight',
     search: 'built in (Pagefind), on by default',
+    finds: ['button[data-open-modal]', '#starlight__search input'],
     searchIndex: /pagefind\/(index|fragment)\//,
     changes: 'the title moves to front matter, which Starlight requires; links to `.md` files become links to their pages, which Astro does not do itself; the README is `index.md`; the sample pages and their sidebar are removed',
     adapt: (repo, into) => {
@@ -101,6 +114,7 @@ export const TOOLS = {
     title: 'mdBook',
     search: 'built in, on by default',
     searchIndex: /searchindex/,
+    finds: ['#mdbook-search-toggle', '#mdbook-searchbar'],
     changes: 'a written `SUMMARY.md` that lists every page, with one empty chapter per folder; the README is `src/README.md`',
     adapt: (repo, into) => {
       const list = pages(repo)
@@ -117,6 +131,7 @@ export const TOOLS = {
     title: 'Hugo with the Book theme',
     search: 'built in to the theme, on by default',
     searchIndex: /search-data.*\.json$/,
+    finds: ['#book-search-input', '#book-search-input'],
     changes: 'the starter turns on a service worker that fetches every page (`BookServiceWorker: precache`), left on; pages are under `content/docs/`, each with its title in front matter; an `_index.md` per folder; `--baseURL /`, as the starter names a local server; the content is committed to git in the container, which the starter reads',
     adapt: (repo, into) => {
       const list = pages(repo)
@@ -133,8 +148,9 @@ export const TOOLS = {
   },
   zola: {
     title: 'Zola with the Goyo theme',
-    search: 'built in, turned on as the theme documents',
+    search: 'built in, off by default, turned on',
     searchIndex: /search_index/,
+    finds: ['#search-modal', '#search'],
     changes: 'the title moves to front matter, which the theme shows; links are written as `@/`, Zola\'s own form; an `_index.md` per folder; search and code colours turned on',
     adapt: (repo, into) => {
       const list = pages(repo)
@@ -155,12 +171,23 @@ export const TOOLS = {
   },
 }
 
-// The same tools with a documented option that limits the sidebar to the current section, as
-// hemadoc's is above 300 pages. Starlight, Hugo Book and Zola Goyo have no such option. mdBook's
-// sidebar is one script for the whole site and is not written into its pages.
-const limited = (of, changes, more) => ({ ...TOOLS[of], of, title: `${TOOLS[of].title}, section sidebar`, changes, adapt: (repo, into) => { TOOLS[of].adapt(repo, into); more(repo, into) } })
+// Variants of a tool: the same image, another input. `section` marks those with a documented option
+// that limits the sidebar to the current section, as hemadoc's is above 300 pages. Starlight, Hugo
+// Book and Zola Goyo have no such option. mdBook's sidebar is one script for the whole site and is
+// not written into its pages.
+const variant = (of, title, changes, more, extra) => ({ ...TOOLS[of], of, title, changes, adapt: (repo, into) => { TOOLS[of].adapt(repo, into); more(repo, into) }, ...extra })
+const limited = (of, changes, more) => variant(of, `${TOOLS[of].title}, section sidebar`, changes, more, { section: true })
+// Takes text out of a file of the input, and fails when it is not there.
+const without = (file, ...texts) => (repo, into) => {
+  let text = readFileSync(join(into, file), 'utf8')
+  for (const taken of texts) {
+    if (!text.includes(taken)) throw new Error(`${file} has no ${taken}`)
+    text = text.replace(taken, '')
+  }
+  write(join(into, file), text)
+}
 TOOLS['mkdocs-section'] = limited('mkdocs', '`navigation.prune`', (repo, into) => {
-  write(join(into, 'mkdocs.yml'), 'site_name: My Docs\ntheme:\n  name: material\n  features:\n    - navigation.prune\n')
+  write(join(into, 'mkdocs.yml'), `site_name: My Docs\ntheme:\n  name: material\n  features:\n    - navigation.prune\n${MKDOCS_COLOURS}`)
 })
 TOOLS['docusaurus-section'] = limited('docusaurus', 'one sidebar per folder', (repo, into) => {
   const bars = sections(pages(repo)).map((section, i) => [i === 0 ? 'tutorialSidebar' : section, [...(i === 0 ? [{ type: 'doc', id: 'intro' }] : []), { type: 'autogenerated', dirName: section }]])
@@ -172,3 +199,13 @@ TOOLS['vitepress-section'] = limited('vitepress', 'one sidebar per folder', (rep
   config.themeConfig.sidebar = Object.fromEntries(config.themeConfig.sidebar.map(group => [`/${group.text}/`, [{ ...group, collapsed: false }]]))
   write(file, `export default ${JSON.stringify(config)}\n`)
 })
+// What the rule of the comparison costs: search and coloured code turned off again, where `adapt`
+// turned them on because the tool does not by itself.
+const NO_SEARCH = '"search":{"provider":"local"},'
+const ZOLA_SEARCH = 'build_search_index = true\n', ZOLA_COLOURS = '[markdown.highlighting]\ntheme = "github-dark"\n\n'
+TOOLS['mkdocs-plain'] = variant('mkdocs', 'MkDocs Material, no colours (its default)', 'the README is `docs/index.md`', without('mkdocs.yml', MKDOCS_COLOURS), { search: 'built in, on by default' })
+TOOLS['docusaurus-plain'] = variant('docusaurus', 'Docusaurus, no colours for shell (its default)', 'as for Docusaurus, without the colours', () => {}, { prepare: undefined })
+TOOLS['zola-plain'] = variant('zola', 'Zola with Goyo, no search or colours (its default)', 'as for Zola with Goyo, without search and colours', without('config.toml', ZOLA_SEARCH, ZOLA_COLOURS), { search: 'off', searchIndex: undefined })
+TOOLS['zola-nosearch'] = variant('zola', 'Zola with Goyo, no search', 'as for Zola with Goyo, without search', without('config.toml', ZOLA_SEARCH), { search: 'off', searchIndex: undefined })
+TOOLS['vitepress-nosearch'] = variant('vitepress', 'VitePress, no search (its default)', 'as for VitePress, without search', without('.vitepress/config.mjs', NO_SEARCH), { search: 'off', searchIndex: undefined })
+TOOLS['vitepress-section-nosearch'] = variant('vitepress-section', 'VitePress, no search, section sidebar', 'one sidebar per folder, without search', without('.vitepress/config.mjs', NO_SEARCH), { of: 'vitepress', section: true, search: 'off', searchIndex: undefined })

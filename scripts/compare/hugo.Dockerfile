@@ -11,7 +11,7 @@ RUN mkdir -p /site/themes/hugo-book \
   && rm -r /site/content && mkdir /site/content
 
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
-RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends git libstdc++6
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends git libstdc++6 && rm -r /var/lib/apt/lists/*
 COPY --from=get /usr/local/bin/hugo /usr/local/bin/hugo
 COPY --from=get /site /site
 WORKDIR /site

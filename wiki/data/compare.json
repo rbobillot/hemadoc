@@ -77,6 +77,11 @@
         "ahead": false
        }
       ]
+     },
+     "features": {
+      "colours": 3,
+      "word": "atedica",
+      "found": true
      }
     },
     "pages-1000": {
@@ -228,48 +233,48 @@
      "cold": {
       "runs": [
        {
-        "seconds": 0.486167,
-        "memory": 29986816,
-        "rss": 43171840,
-        "maxrss": 42856448,
-        "cgroupPeak": 34099200
+        "seconds": 0.51927,
+        "memory": 32886784,
+        "rss": 46481408,
+        "maxrss": 46018560,
+        "cgroupPeak": 36331520
        },
        {
-        "seconds": 0.480061,
-        "memory": 29700096,
-        "rss": 43081728,
-        "maxrss": 42594304,
-        "cgroupPeak": 32788480
+        "seconds": 0.519594,
+        "memory": 32882688,
+        "rss": 46452736,
+        "maxrss": 46129152,
+        "cgroupPeak": 36569088
        },
        {
-        "seconds": 0.47394,
-        "memory": 29700096,
-        "rss": 43216896,
-        "maxrss": 43122688,
-        "cgroupPeak": 33177600
+        "seconds": 0.539015,
+        "memory": 32845824,
+        "rss": 46309376,
+        "maxrss": 46116864,
+        "cgroupPeak": 36847616
        },
        {
-        "seconds": 0.473932,
-        "memory": 29208576,
-        "rss": 42360832,
-        "maxrss": 42991616,
-        "cgroupPeak": 33316864
+        "seconds": 0.52085,
+        "memory": 32841728,
+        "rss": 46620672,
+        "maxrss": 46419968,
+        "cgroupPeak": 36655104
        },
        {
-        "seconds": 0.475505,
-        "memory": 29986816,
-        "rss": 43069440,
-        "maxrss": 42786816,
-        "cgroupPeak": 33202176
+        "seconds": 0.529505,
+        "memory": 32882688,
+        "rss": 46465024,
+        "maxrss": 45924352,
+        "cgroupPeak": 36876288
        }
       ]
      },
      "output": {
-      "bytes": 2907506,
+      "bytes": 2916666,
       "files": 57
      },
      "page": {
-      "needed": 205582,
+      "needed": 205631,
       "fonts": 123236,
       "search": 32331,
       "ahead": 0,
@@ -300,6 +305,11 @@
         "ahead": false
        }
       ]
+     },
+     "features": {
+      "colours": 2,
+      "word": "atedica",
+      "found": true
      }
     },
     "pages-1000": {
@@ -307,34 +317,34 @@
      "cold": {
       "runs": [
        {
-        "seconds": 26.262896,
-        "memory": 86466560,
-        "rss": 94978048,
-        "maxrss": 99459072,
-        "cgroupPeak": 471388160
+        "seconds": 27.985892,
+        "memory": 90255360,
+        "rss": 93618176,
+        "maxrss": 103522304,
+        "cgroupPeak": 475152384
        },
        {
-        "seconds": 26.554332,
-        "memory": 86466560,
-        "rss": 88707072,
-        "maxrss": 99250176,
-        "cgroupPeak": 471494656
+        "seconds": 28.156614,
+        "memory": 90263552,
+        "rss": 103903232,
+        "maxrss": 103542784,
+        "cgroupPeak": 475377664
        },
        {
-        "seconds": 26.247317,
-        "memory": 86487040,
-        "rss": 99622912,
-        "maxrss": 99389440,
-        "cgroupPeak": 471392256
+        "seconds": 28.421794,
+        "memory": 89636864,
+        "rss": 94142464,
+        "maxrss": 103612416,
+        "cgroupPeak": 475152384
        }
       ]
      },
      "output": {
-      "bytes": 362348078,
+      "bytes": 363264078,
       "files": 1047
      },
      "page": {
-      "needed": 226610,
+      "needed": 226647,
       "fonts": 123236,
       "search": 3091484,
       "ahead": 0,
@@ -372,20 +382,20 @@
      "cold": {
       "runs": [
        {
-        "seconds": 483.079993,
-        "memory": 322879488,
-        "rss": 335835136,
-        "maxrss": 335540224,
-        "cgroupPeak": 3656294400
+        "seconds": 491.429811,
+        "memory": 329973760,
+        "rss": 340623360,
+        "maxrss": 343351296,
+        "cgroupPeak": 3523174400
        }
       ]
      },
      "output": {
-      "bytes": 8321263152,
+      "bytes": 8325843152,
       "files": 5047
      },
      "page": {
-      "needed": 308494,
+      "needed": 308537,
       "fonts": 123236,
       "search": 15433328,
       "ahead": 0,
@@ -402,7 +412,7 @@
        },
        {
         "path": "section-50/page-2500/index.html",
-        "gzip": 110950,
+        "gzip": 110993,
         "ahead": false
        },
        {
@@ -424,92 +434,200 @@
   },
   "docusaurus": {
    "sizes": {
-    "pages-10": {
+    "pages-1000": {
      "date": "2026-12-26",
      "cold": {
       "runs": [
        {
-        "seconds": 3.072542,
-        "memory": 454791168,
-        "rss": 570707968,
-        "maxrss": 570638336,
-        "cgroupPeak": 506777600
+        "seconds": 22.795648,
+        "memory": 3231932416,
+        "rss": 3355373568,
+        "maxrss": 3355275264,
+        "cgroupPeak": 3610447872
        },
        {
-        "seconds": 3.081737,
-        "memory": 449916928,
-        "rss": 565874688,
-        "maxrss": 565420032,
-        "cgroupPeak": 504168448
+        "seconds": 22.550213,
+        "memory": 3097407488,
+        "rss": 3222323200,
+        "maxrss": 3222077440,
+        "cgroupPeak": 3546333184
        },
        {
-        "seconds": 3.08179,
-        "memory": 449404928,
-        "rss": 564637696,
-        "maxrss": 564228096,
-        "cgroupPeak": 502996992
-       },
-       {
-        "seconds": 3.097445,
-        "memory": 446509056,
-        "rss": 562229248,
-        "maxrss": 561893376,
-        "cgroupPeak": 500289536
-       },
-       {
-        "seconds": 3.139399,
-        "memory": 447283200,
-        "rss": 563101696,
-        "maxrss": 562585600,
-        "cgroupPeak": 500940800
+        "seconds": 23.186891,
+        "memory": 3236450304,
+        "rss": 3361067008,
+        "maxrss": 3361005568,
+        "cgroupPeak": 3551723520
        }
       ]
      },
      "warm": {
       "runs": [
        {
-        "seconds": 1.892901,
-        "memory": 359325696,
-        "rss": 473214976,
-        "maxrss": 567226368,
-        "cgroupPeak": 503422976
+        "seconds": 10.155013,
+        "memory": 2552684544,
+        "rss": 2675703808,
+        "maxrss": 3322195968,
+        "cgroupPeak": 3438911488
        },
        {
-        "seconds": 1.892782,
-        "memory": 364941312,
-        "rss": 479502336,
-        "maxrss": 561139712,
-        "cgroupPeak": 499683328
+        "seconds": 10.290753,
+        "memory": 2546991104,
+        "rss": 3475922944,
+        "maxrss": 3372785664,
+        "cgroupPeak": 3432976384
        },
        {
-        "seconds": 1.872087,
-        "memory": 361201664,
-        "rss": 475435008,
-        "maxrss": 562847744,
-        "cgroupPeak": 501415936
+        "seconds": 10.334319,
+        "memory": 2552967168,
+        "rss": 2674049024,
+        "maxrss": 3350843392,
+        "cgroupPeak": 3382136832
        },
        {
-        "seconds": 1.874746,
-        "memory": 362250240,
-        "rss": 476377088,
-        "maxrss": 562057216,
-        "cgroupPeak": 501231616
+        "seconds": 10.208794,
+        "memory": 2513571840,
+        "rss": 2636124160,
+        "maxrss": 3377131520,
+        "cgroupPeak": 3413487616
        },
        {
-        "seconds": 1.910127,
-        "memory": 361418752,
-        "rss": 475582464,
-        "maxrss": 572776448,
-        "cgroupPeak": 511660032
+        "seconds": 10.232633,
+        "memory": 2567954432,
+        "rss": 2690699264,
+        "maxrss": 3396640768,
+        "cgroupPeak": 3871510528
        }
       ]
      },
      "output": {
-      "bytes": 1426969,
+      "bytes": 70579852,
+      "files": 2028
+     },
+     "page": {
+      "needed": 360578,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 132303,
+      "files": 36,
+      "outside": [],
+      "largest": [
+       {
+        "path": "assets/js/main.f4f5f4ad.js",
+        "gzip": 199184,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/0058b4c6.9d7bce50.js",
+        "gzip": 81743,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/runtime~main.d1374137.js",
+        "gzip": 27449,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/c4f5d8e4.79eae83a.js",
+        "gzip": 16054,
+        "ahead": true
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "failed": "out of memory",
+      "message": "[INFO] [en] Creating an optimized production build..."
+     }
+    },
+    "pages-10": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 3.019622,
+        "memory": 447475712,
+        "rss": 562941952,
+        "maxrss": 562696192,
+        "cgroupPeak": 499269632
+       },
+       {
+        "seconds": 3.027818,
+        "memory": 449142784,
+        "rss": 564506624,
+        "maxrss": 564170752,
+        "cgroupPeak": 503250944
+       },
+       {
+        "seconds": 3.013361,
+        "memory": 455458816,
+        "rss": 571617280,
+        "maxrss": 571408384,
+        "cgroupPeak": 509407232
+       },
+       {
+        "seconds": 3.024027,
+        "memory": 450449408,
+        "rss": 565641216,
+        "maxrss": 565022720,
+        "cgroupPeak": 504659968
+       },
+       {
+        "seconds": 3.05556,
+        "memory": 449220608,
+        "rss": 564854784,
+        "maxrss": 564588544,
+        "cgroupPeak": 503095296
+       }
+      ]
+     },
+     "warm": {
+      "runs": [
+       {
+        "seconds": 1.844956,
+        "memory": 362618880,
+        "rss": 476323840,
+        "maxrss": 562249728,
+        "cgroupPeak": 501727232
+       },
+       {
+        "seconds": 1.857492,
+        "memory": 364343296,
+        "rss": 478273536,
+        "maxrss": 564113408,
+        "cgroupPeak": 502829056
+       },
+       {
+        "seconds": 1.868257,
+        "memory": 364482560,
+        "rss": 478101504,
+        "maxrss": 568532992,
+        "cgroupPeak": 505380864
+       },
+       {
+        "seconds": 1.844113,
+        "memory": 362725376,
+        "rss": 476950528,
+        "maxrss": 564248576,
+        "cgroupPeak": 502960128
+       },
+       {
+        "seconds": 1.860814,
+        "memory": 367464448,
+        "rss": 480845824,
+        "maxrss": 569102336,
+        "cgroupPeak": 507199488
+       }
+      ]
+     },
+     "output": {
+      "bytes": 1421261,
       "files": 48
      },
      "page": {
-      "needed": 204494,
+      "needed": 199310,
       "fonts": 0,
       "search": 0,
       "ahead": 67498,
@@ -517,8 +635,8 @@
       "outside": [],
       "largest": [
        {
-        "path": "assets/js/main.88125c75.js",
-        "gzip": 150283,
+        "path": "assets/js/main.8490f0ab.js",
+        "gzip": 145029,
         "ahead": false
        },
        {
@@ -537,121 +655,16 @@
         "ahead": false
        }
       ]
-     }
-    },
-    "pages-1000": {
-     "date": "2026-12-26",
-     "cold": {
-      "runs": [
-       {
-        "seconds": 22.955397,
-        "memory": 3211538432,
-        "rss": 3334389760,
-        "maxrss": 3334610944,
-        "cgroupPeak": 3842666496
-       },
-       {
-        "seconds": 23.104099,
-        "memory": 2986643456,
-        "rss": 3109916672,
-        "maxrss": 3109851136,
-        "cgroupPeak": 3610705920
-       },
-       {
-        "seconds": 23.187576,
-        "memory": 2996678656,
-        "rss": 3119673344,
-        "maxrss": 3119816704,
-        "cgroupPeak": 3622055936
-       }
-      ]
      },
-     "warm": {
-      "runs": [
-       {
-        "seconds": 9.963515,
-        "memory": 2539716608,
-        "rss": 2660552704,
-        "maxrss": 3087286272,
-        "cgroupPeak": 3587358720
-       },
-       {
-        "seconds": 10.000762,
-        "memory": 2546638848,
-        "rss": 2667569152,
-        "maxrss": 3090272256,
-        "cgroupPeak": 3592441856
-       },
-       {
-        "seconds": 9.928159,
-        "memory": 2562940928,
-        "rss": 3497840640,
-        "maxrss": 3092168704,
-        "cgroupPeak": 3590905856
-       },
-       {
-        "seconds": 9.963103,
-        "memory": 2547781632,
-        "rss": 2668949504,
-        "maxrss": 3196989440,
-        "cgroupPeak": 3701477376
-       },
-       {
-        "seconds": 9.921576,
-        "memory": 2518601728,
-        "rss": 2639515648,
-        "maxrss": 3366031360,
-        "cgroupPeak": 3873042432
-       }
-      ]
-     },
-     "output": {
-      "bytes": 69195599,
-      "files": 2028
-     },
-     "page": {
-      "needed": 364587,
-      "fonts": 0,
-      "search": 0,
-      "ahead": 74287,
-      "files": 26,
-      "outside": [],
-      "largest": [
-       {
-        "path": "assets/js/main.56bec9ae.js",
-        "gzip": 203261,
-        "ahead": false
-       },
-       {
-        "path": "assets/js/0058b4c6.9d7bce50.js",
-        "gzip": 81743,
-        "ahead": false
-       },
-       {
-        "path": "assets/js/runtime~main.4bf5e42c.js",
-        "gzip": 27455,
-        "ahead": false
-       },
-       {
-        "path": "assets/js/c4f5d8e4.79eae83a.js",
-        "gzip": 16054,
-        "ahead": true
-       }
-      ]
-     }
-    },
-    "pages-5000": {
-     "date": "2026-12-26",
-     "cold": {
-      "failed": "out of memory",
-      "message": "[INFO] [en] Creating an optimized production build...",
-      "seconds": 63.545965,
-      "memory": 6381309952
+     "features": {
+      "colours": 2,
+      "word": "atedica",
+      "found": null
      }
     }
    },
    "version": "3.10.2, node v26.15.1",
-   "install": 1036651736
+   "install": 465614240
   },
   "vitepress": {
    "sizes": {
@@ -729,6 +742,11 @@
         "ahead": false
        }
       ]
+     },
+     "features": {
+      "colours": 3,
+      "word": "atedica",
+      "found": true
      }
     },
     "pages-1000": {
@@ -810,7 +828,7 @@
     }
    },
    "version": "1.6.4, node v26.15.1",
-   "install": 403646810
+   "install": 267891238
   },
   "starlight": {
    "sizes": {
@@ -927,6 +945,11 @@
         "ahead": false
        }
       ]
+     },
+     "features": {
+      "colours": 2,
+      "word": "atedica",
+      "found": true
      }
     },
     "pages-1000": {
@@ -1124,7 +1147,7 @@
     }
    },
    "version": "0.43.4, astro 7.5.3, node v26.15.1",
-   "install": 702001105
+   "install": 388903286
   },
   "mdbook": {
    "sizes": {
@@ -1202,6 +1225,11 @@
         "ahead": false
        }
       ]
+     },
+     "features": {
+      "colours": 1,
+      "word": "atedica",
+      "found": true
      }
     },
     "pages-1000": {
@@ -1461,6 +1489,11 @@
         "ahead": true
        }
       ]
+     },
+     "features": {
+      "colours": 2,
+      "word": "atedica",
+      "found": true
      }
     },
     "pages-1000": {
@@ -1639,7 +1672,7 @@
     }
    },
    "version": "hugo v0.173.1",
-   "install": 194540713
+   "install": 172991942
   },
   "zola": {
    "sizes": {
@@ -1717,6 +1750,11 @@
         "ahead": false
        }
       ]
+     },
+     "features": {
+      "colours": 3,
+      "word": "atedica",
+      "found": true
      }
     },
     "pages-1000": {
@@ -1859,7 +1897,7 @@
     }
    },
    "version": "zola 0.23.6",
-   "install": 117746613
+   "install": 96197842
   },
   "vitepress-section": {
    "sizes": {
@@ -1942,7 +1980,7 @@
     }
    },
    "version": "1.6.4, node v26.15.1",
-   "install": 403646810
+   "install": 267891238
   },
   "docusaurus-section": {
    "sizes": {
@@ -1951,73 +1989,73 @@
      "cold": {
       "runs": [
        {
-        "seconds": 22.933532,
-        "memory": 3170095104,
-        "rss": 4419084288,
-        "maxrss": 3293188096,
-        "cgroupPeak": 3790319616
+        "seconds": 22.311465,
+        "memory": 3042471936,
+        "rss": 3166965760,
+        "maxrss": 3166920704,
+        "cgroupPeak": 3637239808
        },
        {
-        "seconds": 22.556771,
-        "memory": 3193769984,
-        "rss": 3317043200,
-        "maxrss": 3316846592,
-        "cgroupPeak": 3814436864
+        "seconds": 22.312278,
+        "memory": 3145793536,
+        "rss": 3270598656,
+        "maxrss": 3270606848,
+        "cgroupPeak": 3761496064
        },
        {
-        "seconds": 22.915956,
-        "memory": 3156365312,
-        "rss": 3279572992,
-        "maxrss": 3279552512,
-        "cgroupPeak": 3747405824
+        "seconds": 22.203962,
+        "memory": 3123716096,
+        "rss": 3247005696,
+        "maxrss": 3246833664,
+        "cgroupPeak": 3747151872
        }
       ]
      },
      "warm": {
       "runs": [
        {
-        "seconds": 9.578672,
-        "memory": 2512621568,
-        "rss": 2633744384,
-        "maxrss": 3191193600,
-        "cgroupPeak": 3690975232
+        "seconds": 9.686369,
+        "memory": 2523729920,
+        "rss": 3467362304,
+        "maxrss": 3288887296,
+        "cgroupPeak": 3788902400
        },
        {
-        "seconds": 9.628165,
-        "memory": 2494525440,
-        "rss": 2615848960,
-        "maxrss": 3327913984,
-        "cgroupPeak": 3812151296
+        "seconds": 9.800875,
+        "memory": 2541289472,
+        "rss": 2662223872,
+        "maxrss": 3251535872,
+        "cgroupPeak": 3751542784
        },
        {
-        "seconds": 9.537559,
-        "memory": 2521874432,
-        "rss": 2643509248,
-        "maxrss": 3284860928,
-        "cgroupPeak": 3782553600
+        "seconds": 9.456443,
+        "memory": 2522140672,
+        "rss": 2644475904,
+        "maxrss": 3096350720,
+        "cgroupPeak": 3591004160
        },
        {
-        "seconds": 9.592338,
-        "memory": 2501197824,
-        "rss": 2622156800,
-        "maxrss": 3054698496,
-        "cgroupPeak": 3544883200
+        "seconds": 9.651178,
+        "memory": 2523074560,
+        "rss": 2642894848,
+        "maxrss": 3272925184,
+        "cgroupPeak": 3770736640
        },
        {
-        "seconds": 9.60515,
-        "memory": 2543968256,
-        "rss": 2664095744,
-        "maxrss": 3281346560,
-        "cgroupPeak": 3747545088
+        "seconds": 9.631196,
+        "memory": 2570588160,
+        "rss": 2692702208,
+        "maxrss": 3295510528,
+        "cgroupPeak": 3795107840
        }
       ]
      },
      "output": {
-      "bytes": 60750561,
+      "bytes": 62134814,
       "files": 2028
      },
      "page": {
-      "needed": 364205,
+      "needed": 360281,
       "fonts": 0,
       "search": 0,
       "ahead": 143339,
@@ -2025,8 +2063,8 @@
       "outside": [],
       "largest": [
        {
-        "path": "assets/js/main.b53ff9e5.js",
-        "gzip": 203582,
+        "path": "assets/js/main.7d532ab7.js",
+        "gzip": 199539,
         "ahead": false
        },
        {
@@ -2035,8 +2073,8 @@
         "ahead": false
        },
        {
-        "path": "assets/js/runtime~main.0103452a.js",
-        "gzip": 27458,
+        "path": "assets/js/runtime~main.f15a559f.js",
+        "gzip": 27451,
         "ahead": false
        },
        {
@@ -2052,13 +2090,13 @@
      "cold": {
       "failed": "out of memory",
       "message": "[INFO] [en] Creating an optimized production build...",
-      "seconds": 64.547842,
-      "memory": 6378016768
+      "seconds": 63.39725,
+      "memory": 6372847616
      }
     }
    },
    "version": "3.10.2, node v26.15.1",
-   "install": 1036651736
+   "install": 465614240
   },
   "mkdocs-section": {
    "sizes": {
@@ -2067,48 +2105,34 @@
      "cold": {
       "runs": [
        {
-        "seconds": 11.394688,
-        "memory": 86118400,
-        "rss": 99516416,
-        "maxrss": 99176448,
-        "cgroupPeak": 171393024
+        "seconds": 13.215042,
+        "memory": 90120192,
+        "rss": 94982144,
+        "maxrss": 103419904,
+        "cgroupPeak": 175677440
        },
        {
-        "seconds": 11.240231,
-        "memory": 86441984,
-        "rss": 88416256,
-        "maxrss": 99356672,
-        "cgroupPeak": 171098112
+        "seconds": 13.304182,
+        "memory": 90132480,
+        "rss": 93331456,
+        "maxrss": 103149568,
+        "cgroupPeak": 175149056
        },
        {
-        "seconds": 11.492245,
-        "memory": 86437888,
-        "rss": 88522752,
-        "maxrss": 99078144,
-        "cgroupPeak": 171479040
-       },
-       {
-        "seconds": 11.35765,
-        "memory": 86462464,
-        "rss": 89268224,
-        "maxrss": 99020800,
-        "cgroupPeak": 171749376
-       },
-       {
-        "seconds": 11.443006,
-        "memory": 85901312,
-        "rss": 98066432,
-        "maxrss": 98766848,
-        "cgroupPeak": 171528192
+        "seconds": 13.277954,
+        "memory": 90136576,
+        "rss": 93528064,
+        "maxrss": 103673856,
+        "cgroupPeak": 175161344
        }
       ]
      },
      "output": {
-      "bytes": 62318637,
+      "bytes": 63234637,
       "files": 1047
      },
      "page": {
-      "needed": 206827,
+      "needed": 206869,
       "fonts": 123236,
       "search": 3091484,
       "ahead": 0,
@@ -2146,34 +2170,34 @@
      "cold": {
       "runs": [
        {
-        "seconds": 68.245457,
-        "memory": 321593344,
-        "rss": 334823424,
-        "maxrss": 334438400,
-        "cgroupPeak": 903184384
+        "seconds": 77.087624,
+        "memory": 329199616,
+        "rss": 342650880,
+        "maxrss": 342331392,
+        "cgroupPeak": 928571392
        },
        {
-        "seconds": 66.84598,
-        "memory": 321359872,
-        "rss": 334745600,
-        "maxrss": 334319616,
-        "cgroupPeak": 903266304
+        "seconds": 77.525986,
+        "memory": 329396224,
+        "rss": 342937600,
+        "maxrss": 342786048,
+        "cgroupPeak": 928940032
        },
        {
-        "seconds": 67.05309,
-        "memory": 321552384,
-        "rss": 334700544,
-        "maxrss": 334233600,
-        "cgroupPeak": 903696384
+        "seconds": 76.202648,
+        "memory": 329203712,
+        "rss": 339533824,
+        "maxrss": 342347776,
+        "cgroupPeak": 928759808
        }
       ]
      },
      "output": {
-      "bytes": 479508235,
+      "bytes": 484088235,
       "files": 5047
      },
      "page": {
-      "needed": 208333,
+      "needed": 208383,
       "fonts": 123236,
       "search": 15433328,
       "ahead": 0,
@@ -2355,6 +2379,881 @@
    },
    "version": "0.9.1",
    "install": 3777288
+  },
+  "mkdocs-plain": {
+   "sizes": {
+    "pages-10": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 0.486167,
+        "memory": 29986816,
+        "rss": 43171840,
+        "maxrss": 42856448,
+        "cgroupPeak": 34099200
+       },
+       {
+        "seconds": 0.480061,
+        "memory": 29700096,
+        "rss": 43081728,
+        "maxrss": 42594304,
+        "cgroupPeak": 32788480
+       },
+       {
+        "seconds": 0.47394,
+        "memory": 29700096,
+        "rss": 43216896,
+        "maxrss": 43122688,
+        "cgroupPeak": 33177600
+       },
+       {
+        "seconds": 0.473932,
+        "memory": 29208576,
+        "rss": 42360832,
+        "maxrss": 42991616,
+        "cgroupPeak": 33316864
+       },
+       {
+        "seconds": 0.475505,
+        "memory": 29986816,
+        "rss": 43069440,
+        "maxrss": 42786816,
+        "cgroupPeak": 33202176
+       }
+      ]
+     },
+     "output": {
+      "bytes": 2907506,
+      "files": 57
+     },
+     "page": {
+      "needed": 205582,
+      "fonts": 123236,
+      "search": 32331,
+      "ahead": 0,
+      "files": 10,
+      "outside": [
+       "fonts.googleapis.com",
+       "fonts.gstatic.com"
+      ],
+      "largest": [
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO5CnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmkBnka.woff2",
+        "gzip": 47241,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO7CnqEu92Fr1ME7kSn66aGLdTylUAMa3yUBA.woff2",
+        "gzip": 43169,
+        "ahead": false
+       },
+       {
+        "path": "assets/javascripts/bundle.a5f9d56c.min.js",
+        "gzip": 34994,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/robotomono/v31/L0x5DF4xlVMF-BfR8bXMIjhLq38.woff2",
+        "gzip": 32826,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 26.262896,
+        "memory": 86466560,
+        "rss": 94978048,
+        "maxrss": 99459072,
+        "cgroupPeak": 471388160
+       },
+       {
+        "seconds": 26.554332,
+        "memory": 86466560,
+        "rss": 88707072,
+        "maxrss": 99250176,
+        "cgroupPeak": 471494656
+       },
+       {
+        "seconds": 26.247317,
+        "memory": 86487040,
+        "rss": 99622912,
+        "maxrss": 99389440,
+        "cgroupPeak": 471392256
+       }
+      ]
+     },
+     "output": {
+      "bytes": 362348078,
+      "files": 1047
+     },
+     "page": {
+      "needed": 226610,
+      "fonts": 123236,
+      "search": 3091484,
+      "ahead": 0,
+      "files": 10,
+      "outside": [
+       "fonts.googleapis.com",
+       "fonts.gstatic.com"
+      ],
+      "largest": [
+       {
+        "path": "search/search_index.json",
+        "gzip": 3091484,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO5CnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmkBnka.woff2",
+        "gzip": 47241,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO7CnqEu92Fr1ME7kSn66aGLdTylUAMa3yUBA.woff2",
+        "gzip": 43169,
+        "ahead": false
+       },
+       {
+        "path": "assets/javascripts/bundle.a5f9d56c.min.js",
+        "gzip": 34994,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 483.079993,
+        "memory": 322879488,
+        "rss": 335835136,
+        "maxrss": 335540224,
+        "cgroupPeak": 3656294400
+       }
+      ]
+     },
+     "output": {
+      "bytes": 8321263152,
+      "files": 5047
+     },
+     "page": {
+      "needed": 308494,
+      "fonts": 123236,
+      "search": 15433328,
+      "ahead": 0,
+      "files": 10,
+      "outside": [
+       "fonts.googleapis.com",
+       "fonts.gstatic.com"
+      ],
+      "largest": [
+       {
+        "path": "search/search_index.json",
+        "gzip": 15433328,
+        "ahead": false
+       },
+       {
+        "path": "section-50/page-2500/index.html",
+        "gzip": 110950,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO5CnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmkBnka.woff2",
+        "gzip": 47241,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO7CnqEu92Fr1ME7kSn66aGLdTylUAMa3yUBA.woff2",
+        "gzip": 43169,
+        "ahead": false
+       }
+      ]
+     }
+    }
+   },
+   "version": "mkdocs 1.6.1, material 9.8.3",
+   "install": 137047074
+  },
+  "zola-plain": {
+   "sizes": {
+    "pages-10": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 0.044822,
+        "memory": 23154688,
+        "rss": 38563840,
+        "maxrss": 38760448,
+        "cgroupPeak": 26030080
+       },
+       {
+        "seconds": 0.047014,
+        "memory": 23113728,
+        "rss": 38346752,
+        "maxrss": 38387712,
+        "cgroupPeak": 26550272
+       },
+       {
+        "seconds": 0.046925,
+        "memory": 23007232,
+        "rss": 38510592,
+        "maxrss": 38391808,
+        "cgroupPeak": 26525696
+       },
+       {
+        "seconds": 0.042509,
+        "memory": 23212032,
+        "rss": 38043648,
+        "maxrss": 38019072,
+        "cgroupPeak": 26292224
+       },
+       {
+        "seconds": 0.047008,
+        "memory": 22851584,
+        "rss": 38133760,
+        "maxrss": 38146048,
+        "cgroupPeak": 26583040
+       }
+      ]
+     },
+     "output": {
+      "bytes": 9231965,
+      "files": 105
+     },
+     "page": {
+      "needed": 1197766,
+      "fonts": 1118193,
+      "search": 0,
+      "ahead": 0,
+      "files": 7,
+      "outside": [],
+      "largest": [
+       {
+        "path": "css/fonts/Pretendard-Regular.woff",
+        "gzip": 1118193,
+        "ahead": false
+       },
+       {
+        "path": "css/main.css",
+        "gzip": 61147,
+        "ahead": false
+       },
+       {
+        "path": "section-00/page-0005/index.html",
+        "gzip": 10356,
+        "ahead": false
+       },
+       {
+        "path": "goyo.js",
+        "gzip": 5093,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 0.448995,
+        "memory": 77438976,
+        "rss": 92962816,
+        "maxrss": 92721152,
+        "cgroupPeak": 314781696
+       },
+       {
+        "seconds": 0.467175,
+        "memory": 77647872,
+        "rss": 93044736,
+        "maxrss": 92782592,
+        "cgroupPeak": 315494400
+       },
+       {
+        "seconds": 0.479898,
+        "memory": 77443072,
+        "rss": 92860416,
+        "maxrss": 92483584,
+        "cgroupPeak": 315076608
+       },
+       {
+        "seconds": 0.486999,
+        "memory": 77557760,
+        "rss": 92700672,
+        "maxrss": 92614656,
+        "cgroupPeak": 315330560
+       },
+       {
+        "seconds": 0.479497,
+        "memory": 77672448,
+        "rss": 92434432,
+        "maxrss": 92262400,
+        "cgroupPeak": 314912768
+       }
+      ]
+     },
+     "output": {
+      "bytes": 222434217,
+      "files": 1114
+     },
+     "page": {
+      "needed": 1216326,
+      "fonts": 1118193,
+      "search": 0,
+      "ahead": 0,
+      "files": 7,
+      "outside": [],
+      "largest": [
+       {
+        "path": "css/fonts/Pretendard-Regular.woff",
+        "gzip": 1118193,
+        "ahead": false
+       },
+       {
+        "path": "css/main.css",
+        "gzip": 61147,
+        "ahead": false
+       },
+       {
+        "path": "section-10/page-0500/index.html",
+        "gzip": 28916,
+        "ahead": false
+       },
+       {
+        "path": "goyo.js",
+        "gzip": 5093,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 11.775255,
+        "memory": 293376000,
+        "rss": 308527104,
+        "maxrss": 308269056,
+        "cgroupPeak": 1731538944
+       },
+       {
+        "seconds": 12.137393,
+        "memory": 293748736,
+        "rss": 308707328,
+        "maxrss": 308297728,
+        "cgroupPeak": 3081506816
+       },
+       {
+        "seconds": 12.179693,
+        "memory": 294051840,
+        "rss": 309112832,
+        "maxrss": 308645888,
+        "cgroupPeak": 3577163776
+       }
+      ]
+     },
+     "output": {
+      "bytes": 4690444140,
+      "files": 5194
+     },
+     "page": {
+      "needed": 1288485,
+      "fonts": 1118193,
+      "search": 0,
+      "ahead": 0,
+      "files": 7,
+      "outside": [],
+      "largest": [
+       {
+        "path": "css/fonts/Pretendard-Regular.woff",
+        "gzip": 1118193,
+        "ahead": false
+       },
+       {
+        "path": "section-50/page-2500/index.html",
+        "gzip": 101075,
+        "ahead": false
+       },
+       {
+        "path": "css/main.css",
+        "gzip": 61147,
+        "ahead": false
+       },
+       {
+        "path": "goyo.js",
+        "gzip": 5093,
+        "ahead": false
+       }
+      ]
+     }
+    }
+   },
+   "version": "zola 0.23.6",
+   "install": 96197842
+  },
+  "zola-nosearch": {
+   "sizes": {
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 0.687302,
+        "memory": 106659840,
+        "rss": 123830272,
+        "maxrss": 123670528,
+        "cgroupPeak": 346771456
+       },
+       {
+        "seconds": 0.704406,
+        "memory": 106577920,
+        "rss": 123535360,
+        "maxrss": 123379712,
+        "cgroupPeak": 347140096
+       },
+       {
+        "seconds": 0.703213,
+        "memory": 106663936,
+        "rss": 123457536,
+        "maxrss": 123154432,
+        "cgroupPeak": 346898432
+       },
+       {
+        "seconds": 0.712212,
+        "memory": 106565632,
+        "rss": 123744256,
+        "maxrss": 123506688,
+        "cgroupPeak": 346521600
+       },
+       {
+        "seconds": 0.715091,
+        "memory": 106692608,
+        "rss": 123744256,
+        "maxrss": 123154432,
+        "cgroupPeak": 347070464
+       }
+      ]
+     },
+     "output": {
+      "bytes": 224572077,
+      "files": 1114
+     },
+     "page": {
+      "needed": 1216483,
+      "fonts": 1118193,
+      "search": 0,
+      "ahead": 0,
+      "files": 7,
+      "outside": [],
+      "largest": [
+       {
+        "path": "css/fonts/Pretendard-Regular.woff",
+        "gzip": 1118193,
+        "ahead": false
+       },
+       {
+        "path": "css/main.css",
+        "gzip": 61147,
+        "ahead": false
+       },
+       {
+        "path": "section-10/page-0500/index.html",
+        "gzip": 29073,
+        "ahead": false
+       },
+       {
+        "path": "goyo.js",
+        "gzip": 5093,
+        "ahead": false
+       }
+      ]
+     }
+    }
+   },
+   "version": "zola 0.23.6",
+   "install": 96197842
+  },
+  "vitepress-nosearch": {
+   "sizes": {
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 51.904265,
+        "memory": 2140860416,
+        "rss": 2218565632,
+        "maxrss": 2191249408,
+        "cgroupPeak": 2699841536
+       },
+       {
+        "seconds": 52.692316,
+        "memory": 2145812480,
+        "rss": 2223849472,
+        "maxrss": 2196176896,
+        "cgroupPeak": 2687737856
+       },
+       {
+        "seconds": 51.982591,
+        "memory": 2097770496,
+        "rss": 2175848448,
+        "maxrss": 2143576064,
+        "cgroupPeak": 2701987840
+       }
+      ]
+     },
+     "output": {
+      "bytes": 505546182,
+      "files": 3021
+     },
+     "page": {
+      "needed": 277225,
+      "fonts": 142645,
+      "search": 0,
+      "ahead": 30378,
+      "files": 15,
+      "outside": [],
+      "largest": [
+       {
+        "path": "assets/inter-italic-latin.C2AdPX0b.woff2",
+        "gzip": 74821,
+        "ahead": false
+       },
+       {
+        "path": "assets/inter-roman-latin.Di8DUHzh.woff2",
+        "gzip": 67824,
+        "ahead": false
+       },
+       {
+        "path": "section-10/page-0500.html",
+        "gzip": 55655,
+        "ahead": false
+       },
+       {
+        "path": "assets/chunks/framework.BOuI0DFL.js",
+        "gzip": 42494,
+        "ahead": false
+       }
+      ]
+     }
+    }
+   },
+   "version": "1.6.4, node v26.15.1",
+   "install": 267891238
+  },
+  "vitepress-section-nosearch": {
+   "sizes": {
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 16.000978,
+        "memory": 1951838208,
+        "rss": 2027565056,
+        "maxrss": 2003988480,
+        "cgroupPeak": 2275287040
+       },
+       {
+        "seconds": 15.969207,
+        "memory": 1953636352,
+        "rss": 2031812608,
+        "maxrss": 2005020672,
+        "cgroupPeak": 2266828800
+       },
+       {
+        "seconds": 16.110566,
+        "memory": 1962655744,
+        "rss": 2038075392,
+        "maxrss": 2008768512,
+        "cgroupPeak": 2290966528
+       }
+      ]
+     },
+     "output": {
+      "bytes": 183429808,
+      "files": 3021
+     },
+     "page": {
+      "needed": 257842,
+      "fonts": 142645,
+      "search": 0,
+      "ahead": 80454,
+      "files": 25,
+      "outside": [],
+      "largest": [
+       {
+        "path": "assets/inter-italic-latin.C2AdPX0b.woff2",
+        "gzip": 74821,
+        "ahead": false
+       },
+       {
+        "path": "assets/inter-roman-latin.Di8DUHzh.woff2",
+        "gzip": 67824,
+        "ahead": false
+       },
+       {
+        "path": "assets/chunks/framework.BOuI0DFL.js",
+        "gzip": 42494,
+        "ahead": false
+       },
+       {
+        "path": "section-10/page-0500.html",
+        "gzip": 36272,
+        "ahead": false
+       }
+      ]
+     }
+    }
+   },
+   "version": "1.6.4, node v26.15.1",
+   "install": 267891238
+  },
+  "docusaurus-plain": {
+   "sizes": {
+    "pages-10": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 3.072542,
+        "memory": 454791168,
+        "rss": 570707968,
+        "maxrss": 570638336,
+        "cgroupPeak": 506777600
+       },
+       {
+        "seconds": 3.081737,
+        "memory": 449916928,
+        "rss": 565874688,
+        "maxrss": 565420032,
+        "cgroupPeak": 504168448
+       },
+       {
+        "seconds": 3.08179,
+        "memory": 449404928,
+        "rss": 564637696,
+        "maxrss": 564228096,
+        "cgroupPeak": 502996992
+       },
+       {
+        "seconds": 3.097445,
+        "memory": 446509056,
+        "rss": 562229248,
+        "maxrss": 561893376,
+        "cgroupPeak": 500289536
+       },
+       {
+        "seconds": 3.139399,
+        "memory": 447283200,
+        "rss": 563101696,
+        "maxrss": 562585600,
+        "cgroupPeak": 500940800
+       }
+      ]
+     },
+     "warm": {
+      "runs": [
+       {
+        "seconds": 1.892901,
+        "memory": 359325696,
+        "rss": 473214976,
+        "maxrss": 567226368,
+        "cgroupPeak": 503422976
+       },
+       {
+        "seconds": 1.892782,
+        "memory": 364941312,
+        "rss": 479502336,
+        "maxrss": 561139712,
+        "cgroupPeak": 499683328
+       },
+       {
+        "seconds": 1.872087,
+        "memory": 361201664,
+        "rss": 475435008,
+        "maxrss": 562847744,
+        "cgroupPeak": 501415936
+       },
+       {
+        "seconds": 1.874746,
+        "memory": 362250240,
+        "rss": 476377088,
+        "maxrss": 562057216,
+        "cgroupPeak": 501231616
+       },
+       {
+        "seconds": 1.910127,
+        "memory": 361418752,
+        "rss": 475582464,
+        "maxrss": 572776448,
+        "cgroupPeak": 511660032
+       }
+      ]
+     },
+     "output": {
+      "bytes": 1426969,
+      "files": 48
+     },
+     "page": {
+      "needed": 204494,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 67498,
+      "files": 25,
+      "outside": [],
+      "largest": [
+       {
+        "path": "assets/js/main.88125c75.js",
+        "gzip": 150283,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/c4f5d8e4.f1d0f229.js",
+        "gzip": 16045,
+        "ahead": true
+       },
+       {
+        "path": "assets/css/styles.160a45a5.css",
+        "gzip": 14436,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/447.dbda2422.js",
+        "gzip": 9500,
+        "ahead": false
+       }
+      ]
+     },
+     "features": {
+      "colours": 1,
+      "word": "atedica",
+      "found": null
+     }
+    },
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 22.955397,
+        "memory": 3211538432,
+        "rss": 3334389760,
+        "maxrss": 3334610944,
+        "cgroupPeak": 3842666496
+       },
+       {
+        "seconds": 23.104099,
+        "memory": 2986643456,
+        "rss": 3109916672,
+        "maxrss": 3109851136,
+        "cgroupPeak": 3610705920
+       },
+       {
+        "seconds": 23.187576,
+        "memory": 2996678656,
+        "rss": 3119673344,
+        "maxrss": 3119816704,
+        "cgroupPeak": 3622055936
+       }
+      ]
+     },
+     "warm": {
+      "runs": [
+       {
+        "seconds": 9.963515,
+        "memory": 2539716608,
+        "rss": 2660552704,
+        "maxrss": 3087286272,
+        "cgroupPeak": 3587358720
+       },
+       {
+        "seconds": 10.000762,
+        "memory": 2546638848,
+        "rss": 2667569152,
+        "maxrss": 3090272256,
+        "cgroupPeak": 3592441856
+       },
+       {
+        "seconds": 9.928159,
+        "memory": 2562940928,
+        "rss": 3497840640,
+        "maxrss": 3092168704,
+        "cgroupPeak": 3590905856
+       },
+       {
+        "seconds": 9.963103,
+        "memory": 2547781632,
+        "rss": 2668949504,
+        "maxrss": 3196989440,
+        "cgroupPeak": 3701477376
+       },
+       {
+        "seconds": 9.921576,
+        "memory": 2518601728,
+        "rss": 2639515648,
+        "maxrss": 3366031360,
+        "cgroupPeak": 3873042432
+       }
+      ]
+     },
+     "output": {
+      "bytes": 69195599,
+      "files": 2028
+     },
+     "page": {
+      "needed": 364587,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 74287,
+      "files": 26,
+      "outside": [],
+      "largest": [
+       {
+        "path": "assets/js/main.56bec9ae.js",
+        "gzip": 203261,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/0058b4c6.9d7bce50.js",
+        "gzip": 81743,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/runtime~main.4bf5e42c.js",
+        "gzip": 27455,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/c4f5d8e4.79eae83a.js",
+        "gzip": 16054,
+        "ahead": true
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "failed": "out of memory",
+      "message": "[INFO] [en] Creating an optimized production build...",
+      "seconds": 63.545965,
+      "memory": 6381309952
+     }
+    }
+   },
+   "version": "3.10.2, node v26.15.1",
+   "install": 465614224
   }
  },
  "machine": {
@@ -2603,6 +3502,281 @@
     "seconds": 36.132865,
     "memory": 2731397120
    }
+  },
+  "mkdocs-section without code colours": {
+   "sizes": {
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 11.394688,
+        "memory": 86118400,
+        "rss": 99516416,
+        "maxrss": 99176448,
+        "cgroupPeak": 171393024
+       },
+       {
+        "seconds": 11.240231,
+        "memory": 86441984,
+        "rss": 88416256,
+        "maxrss": 99356672,
+        "cgroupPeak": 171098112
+       },
+       {
+        "seconds": 11.492245,
+        "memory": 86437888,
+        "rss": 88522752,
+        "maxrss": 99078144,
+        "cgroupPeak": 171479040
+       },
+       {
+        "seconds": 11.35765,
+        "memory": 86462464,
+        "rss": 89268224,
+        "maxrss": 99020800,
+        "cgroupPeak": 171749376
+       },
+       {
+        "seconds": 11.443006,
+        "memory": 85901312,
+        "rss": 98066432,
+        "maxrss": 98766848,
+        "cgroupPeak": 171528192
+       }
+      ]
+     },
+     "output": {
+      "bytes": 62318637,
+      "files": 1047
+     },
+     "page": {
+      "needed": 206827,
+      "fonts": 123236,
+      "search": 3091484,
+      "ahead": 0,
+      "files": 10,
+      "outside": [
+       "fonts.googleapis.com",
+       "fonts.gstatic.com"
+      ],
+      "largest": [
+       {
+        "path": "search/search_index.json",
+        "gzip": 3091484,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO5CnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmkBnka.woff2",
+        "gzip": 47241,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO7CnqEu92Fr1ME7kSn66aGLdTylUAMa3yUBA.woff2",
+        "gzip": 43169,
+        "ahead": false
+       },
+       {
+        "path": "assets/javascripts/bundle.a5f9d56c.min.js",
+        "gzip": 34994,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 68.245457,
+        "memory": 321593344,
+        "rss": 334823424,
+        "maxrss": 334438400,
+        "cgroupPeak": 903184384
+       },
+       {
+        "seconds": 66.84598,
+        "memory": 321359872,
+        "rss": 334745600,
+        "maxrss": 334319616,
+        "cgroupPeak": 903266304
+       },
+       {
+        "seconds": 67.05309,
+        "memory": 321552384,
+        "rss": 334700544,
+        "maxrss": 334233600,
+        "cgroupPeak": 903696384
+       }
+      ]
+     },
+     "output": {
+      "bytes": 479508235,
+      "files": 5047
+     },
+     "page": {
+      "needed": 208333,
+      "fonts": 123236,
+      "search": 15433328,
+      "ahead": 0,
+      "files": 10,
+      "outside": [
+       "fonts.googleapis.com",
+       "fonts.gstatic.com"
+      ],
+      "largest": [
+       {
+        "path": "search/search_index.json",
+        "gzip": 15433328,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO5CnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmkBnka.woff2",
+        "gzip": 47241,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO7CnqEu92Fr1ME7kSn66aGLdTylUAMa3yUBA.woff2",
+        "gzip": 43169,
+        "ahead": false
+       },
+       {
+        "path": "assets/javascripts/bundle.a5f9d56c.min.js",
+        "gzip": 34994,
+        "ahead": false
+       }
+      ]
+     }
+    }
+   },
+   "version": "mkdocs 1.6.1, material 9.8.3",
+   "install": 137047074
+  },
+  "installed sizes with npm caches, apt lists and git in Starlight": {
+   "docusaurus": 1036651736,
+   "vitepress": 403646810,
+   "starlight": 702001105,
+   "hugo": 194540713,
+   "zola": 117746613,
+   "vitepress-section": 403646810,
+   "docusaurus-section": 1036651736
+  },
+  "docusaurus-section without shell colours": {
+   "sizes": {
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 22.933532,
+        "memory": 3170095104,
+        "rss": 4419084288,
+        "maxrss": 3293188096,
+        "cgroupPeak": 3790319616
+       },
+       {
+        "seconds": 22.556771,
+        "memory": 3193769984,
+        "rss": 3317043200,
+        "maxrss": 3316846592,
+        "cgroupPeak": 3814436864
+       },
+       {
+        "seconds": 22.915956,
+        "memory": 3156365312,
+        "rss": 3279572992,
+        "maxrss": 3279552512,
+        "cgroupPeak": 3747405824
+       }
+      ]
+     },
+     "warm": {
+      "runs": [
+       {
+        "seconds": 9.578672,
+        "memory": 2512621568,
+        "rss": 2633744384,
+        "maxrss": 3191193600,
+        "cgroupPeak": 3690975232
+       },
+       {
+        "seconds": 9.628165,
+        "memory": 2494525440,
+        "rss": 2615848960,
+        "maxrss": 3327913984,
+        "cgroupPeak": 3812151296
+       },
+       {
+        "seconds": 9.537559,
+        "memory": 2521874432,
+        "rss": 2643509248,
+        "maxrss": 3284860928,
+        "cgroupPeak": 3782553600
+       },
+       {
+        "seconds": 9.592338,
+        "memory": 2501197824,
+        "rss": 2622156800,
+        "maxrss": 3054698496,
+        "cgroupPeak": 3544883200
+       },
+       {
+        "seconds": 9.60515,
+        "memory": 2543968256,
+        "rss": 2664095744,
+        "maxrss": 3281346560,
+        "cgroupPeak": 3747545088
+       }
+      ]
+     },
+     "output": {
+      "bytes": 60750561,
+      "files": 2028
+     },
+     "page": {
+      "needed": 364205,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 143339,
+      "files": 38,
+      "outside": [],
+      "largest": [
+       {
+        "path": "assets/js/main.b53ff9e5.js",
+        "gzip": 203582,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/0058b4c6.437316a3.js",
+        "gzip": 81660,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/runtime~main.0103452a.js",
+        "gzip": 27458,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/c4f5d8e4.79eae83a.js",
+        "gzip": 16054,
+        "ahead": true
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "failed": "out of memory",
+      "message": "[INFO] [en] Creating an optimized production build...",
+      "seconds": 64.547842,
+      "memory": 6378016768
+     }
+    }
+   },
+   "version": "3.10.2, node v26.15.1",
+   "install": 465614224
   }
  },
  "repositories": {
@@ -2627,11 +3801,28 @@
   "date": "2026-12-26",
   "pages": "pages-1000",
   "command": "hugo --minify --baseURL / --templateMetrics",
-  "menuCumulativeSeconds": 50.86,
-  "singleCumulativeSeconds": 59.42,
+  "menuCumulativeSeconds": 27.95,
+  "singleCumulativeSeconds": 28.28,
   "pagesRendered": 1022,
-  "totalWithMetricsMs": 17552,
-  "totalWithMenuPartialEmptiedNoMetricsMs": 2056,
-  "runs": 1
- }
+  "totalMs": 9404,
+  "buildSeconds": [
+   9.43,
+   9.35,
+   9.46
+  ],
+  "buildSecondsWithMenuPartialEmptied": [
+   2.14,
+   2.16,
+   2.13
+  ]
+ },
+ "endOfLife": {
+  "mkdocs": "the build log of Material 9.8.3 says it reaches end of life on May 5, 2027, and names Zensical as its successor"
+ },
+ "hugoPrecache5000": {
+  "date": "2026-12-26",
+  "filesRequested": 202,
+  "storedInCacheAfter60s": 0
+ },
+ "mdbookHighlighter": "highlight.js colours echo \"a\" # b as sh, and nothing in the three hemadoc commands of the 10 page site"
 }

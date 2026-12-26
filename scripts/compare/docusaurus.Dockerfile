@@ -2,7 +2,8 @@
 # blog. Its homepage stays.
 FROM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 ENV DOCUSAURUS_NO_UPDATE_NOTIFIER=true
-RUN npx --yes create-docusaurus@3.10.2 site classic --javascript --package-manager npm
+RUN npx --yes create-docusaurus@3.10.2 site classic --javascript --package-manager npm \
+  && rm -r /root/.npm
 WORKDIR /site
 RUN rm -r blog docs && mkdir docs && node -e '\
   const fs = require("fs"), file = "docusaurus.config.js"; \

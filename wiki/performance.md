@@ -69,11 +69,12 @@ The time of `serve` is shown and not checked: the preview looks for changes ever
 
 [docs/performance.md](../docs/performance.md) has the results and the method, [wiki/data/compare.json](data/compare.json) every run. `scripts/compare.mjs` measures again; it is not a gate step, and needs Docker. Measured 2026-12-26: the other tools at commit `ca6c747`, hemadoc at `f1ae349` (0.9.1), hemadoc built in the container with `BLOOD_CPU=generic`, on cores 0, 2, 4 and 6 of the AMD Ryzen 5 6600H, under the gate's lock, one tool at a time, load 1.5 to 4 from other work.
 
-What this shows for hemadoc itself: at 5,000 pages it holds 372 MiB, a fifth more than MkDocs Material, and writes 508 MB, a little more than mdBook and MkDocs Material with a section sidebar.
+What this shows for hemadoc itself: at 5,000 pages it holds 372 MiB, more than MkDocs Material (315) and than Zola without search or colours (280), and writes 508 MB, a little more than mdBook and MkDocs Material with a section sidebar. Zola without them is also faster at 1,000 pages.
 
 What made the numbers wrong or hard to read, so as not to do it again:
 
 - A full sidebar in every page explains much of the others' time and size. Compare both ways, and name a theme with its tool: 9.6 s for Hugo is the Book theme's menu (2.1 s with it emptied, `--templateMetrics`).
+- A setting turned on for one tool must be stated as a rule, applied to every tool, and its cost shown. Zola and VitePress had search turned on while the page said nothing was tuned, and MkDocs Material and Docusaurus were left without the code colours the others had: check each feature in a browser, not in the configuration (`compare.mjs` does, at 10 pages).
 - A first run that reads an image from disk took up to twice as long: each tool gets one uncounted run.
 - Starlight at 5,000 pages does not fail the same way each time: repeat a failure near a limit before publishing it.
 

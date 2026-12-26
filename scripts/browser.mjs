@@ -98,6 +98,8 @@ async function chromium() {
             }, patience)
             loaded = () => { clearTimeout(late); done() }
           })
+          // A navigation that is refused leaves it to fail later, with nobody waiting.
+          ready.catch(() => {})
           await send('Page.navigate', { url })
           await ready
           // Page timers don't run with scripts disabled.

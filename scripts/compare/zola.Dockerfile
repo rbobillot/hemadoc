@@ -9,5 +9,5 @@ RUN mkdir -p /site/themes/goyo && curl -fsSL https://github.com/hahwul/goyo/arch
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 COPY --from=get /usr/local/bin/zola /usr/local/bin/zola
 COPY --from=get /site /site
-RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates && rm -r /var/lib/apt/lists/*
 WORKDIR /site

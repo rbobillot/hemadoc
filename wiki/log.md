@@ -165,4 +165,4 @@ A page has 10,000 headings with an anchor and 10,000 code blocks with a card at 
 
 ## [2026-12-26] docs | hemadoc beside seven other tools
 
-`scripts/compare.mjs` builds the same pages with each tool in a container (#116). hemadoc is fastest at 10, 1,000 and 5,000 pages; MkDocs Material holds less memory at 5,000, and Docusaurus and VitePress run out of it at 5,000: [docs/performance.md](../docs/performance.md).
+`scripts/compare.mjs` builds the same pages with each tool in a container (#116). With search and coloured code hemadoc is fastest at 10, 1,000 and 5,000 pages, while Zola without them is faster at 1,000; MkDocs Material holds less memory at 5,000, and Docusaurus and VitePress run out of it at 5,000: [docs/performance.md](../docs/performance.md).
