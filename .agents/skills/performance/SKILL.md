@@ -26,6 +26,8 @@ flock LOCK scripts/bench.mjs BASE dist/hemadoc         # with the gate's lock
 
 `scripts/bench-repos.mjs DIR` writes the same repositories for a run by hand. They take under 1 GB under `TMPDIR`: not on a RAM disk that is small.
 
+Beside other documentation tools: `scripts/compare.mjs`, which needs Docker and takes more than an hour. Its results are in [docs/performance.md](../../../docs/performance.md).
+
 ## Find the cause
 
 ```sh

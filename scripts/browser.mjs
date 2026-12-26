@@ -86,6 +86,8 @@ async function chromium() {
       }
       return {
         send, evaluate, problems,
+        // Every event of this tab, after its domain is enabled with `send`.
+        on: listener => listeners.add(message => { if (message.sessionId === sessionId) listener(message) }),
         async open(url, { settle = true } = {}) {
           const ready = new Promise((done, fail) => {
             const late = setTimeout(() => fail(new Error(`did not load in ${patience / 1000} s: ${url}`)), patience)

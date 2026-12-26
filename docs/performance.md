@@ -1,0 +1,133 @@
+# Performance
+
+The same Markdown pages built by hemadoc 0.9.1 and by seven other documentation tools: build time, peak memory, size of the site and weight of a page. hemadoc was the fastest at every size, also with the same sidebar as the others. It did not always use the least memory or write the smallest site, and it does not do all that the others do.
+
+Measured on 2026-12-26 on one machine, an AMD Ryzen 5 6600H with Linux and Docker 29.10.1. Each tool had four cores, 6 GB of memory and no network.
+
+## 1,000 pages
+
+9.4 MB of Markdown. Each tool with its own default sidebar: above 300 pages hemadoc lists the current section only, and most of the others list every page. [With the same sidebar](#with-the-same-sidebar) comes right after.
+
+| Tool | Build | Peak memory | Output | One page | of it fonts | Search index on top | Fetched ahead |
+|---|---|---|---|---|---|---|---|
+| hemadoc | 0.60 s | 75 MiB | 96 MB | 18 kB | 0 | 0 | 0 |
+| Zola with the Goyo theme | 2.0 s | 354 MiB | 271 MB | 1.2 MB | 1.1 MB | 0 | 0 |
+| mdBook | 6.5 s | 1198 MiB | 98 MB | 364 kB | 233 kB | 0 | 0 |
+| Hugo with the Book theme | 9.6 s | 503 MiB | 119 MB | 36 kB | 0 | 0 | 27 MB |
+| Starlight | 18 s | 1756 MiB | 234 MB | 81 kB | 0 | 0 | 0 |
+| Docusaurus | 23 s | 2858 MiB | 69 MB | 365 kB | 0 | 0 | 74 kB |
+| MkDocs Material | 26 s | 82 MiB | 362 MB | 227 kB | 123 kB | 3.1 MB | 0 |
+| VitePress | 66 s | 2538 MiB | 517 MB | 282 kB | 143 kB | 0 | 30 kB |
+
+"One page" is what the browser needs to show a page, as gzip would send it: HTML, styles, scripts and fonts, from other hosts too. "Search index on top" is loaded with the page without a search; 0 means it is not. "Fetched ahead" is prefetched pages, or what a service worker fetches by itself.
+
+Docusaurus, Starlight and Hugo keep a cache: a second build took 10 s, 12 s and 9.6 s.
+
+Hugo is known for speed, and these 9.6 s are mostly the theme's: `hugo --templateMetrics` puts 51 of the 59 seconds spent in the page template, added up over the four cores, into the Book theme's menu, which walks the whole tree for each of the pages. One build with that menu emptied took 2.1 s. These numbers are not those of Hugo with another theme.
+
+## With the same sidebar
+
+The same 1,000 pages, once with every page in the sidebar of every page, and once with the sidebar limited to the section.
+
+| Tool | Every page: build | memory | output | Section only: build | memory | output |
+|---|---|---|---|---|---|---|
+| hemadoc | 0.97 s, patched | 75 MiB | 175 MB | 0.60 s | 75 MiB | 96 MB |
+| Zola with the Goyo theme | 2.0 s | 354 MiB | 271 MB | no option found | | |
+| Hugo with the Book theme | 9.6 s | 503 MiB | 119 MB | no option found | | |
+| Starlight | 18 s | 1756 MiB | 234 MB | no option found | | |
+| MkDocs Material | 26 s | 82 MiB | 362 MB | 11 s | 82 MiB | 62 MB |
+| VitePress | 66 s | 2538 MiB | 517 MB | 29 s | 2348 MiB | 195 MB |
+| Docusaurus | not measured | | | 23 s | 3023 MiB | 61 MB |
+
+- hemadoc has no option to list every page. The number is from a build made only for this comparison, with its 300 page threshold (`LARGE_SITE` in [`theme/theme.blood`](../theme/theme.blood)) raised. Its page then weighs 34 kB.
+- The section sidebar is `navigation.prune` in MkDocs Material, and one sidebar per folder in VitePress and Docusaurus.
+- Docusaurus writes only the open part of its sidebar into a page by default: its row in the first table, 23 s and 69 MB, is already close to the section one.
+- mdBook is in neither column: one script draws its sidebar, so the pages do not hold it.
+
+## 5,000 pages
+
+47 MB of Markdown. 5,000 pages is hemadoc's own limit: it refuses more, where the other tools are made to go further. Not all of them got to 5,000 here.
+
+| Tool | Build | Peak memory | Output | One page | of it fonts | Search index on top | Fetched ahead |
+|---|---|---|---|---|---|---|---|
+| hemadoc | 3.5 s | 372 MiB | 508 MB | 19 kB | 0 | 0 | 0 |
+| Zola with the Goyo theme | 21 s | 1449 MiB | 4.9 GB | 1.3 MB | 1.1 MB | 0 | 0 |
+| mdBook | 83 s | 5782 MiB | 494 MB | 451 kB | 233 kB | 0 | 0 |
+| Hugo with the Book theme | 211 s, one run | 2256 MiB | 2.2 GB | 110 kB | 0 | 0 | 4.6 MB |
+| Starlight | 208 s, one run | 5202 MiB | 4.7 GB | 154 kB | 0 | 0 | 0 |
+| MkDocs Material | 483 s, one run | 308 MiB | 8.3 GB | 308 kB | 123 kB | 15 MB | 0 |
+| Docusaurus | failed: out of memory, at the 6 GB limit | | | | | | |
+| VitePress | failed: JavaScript out of memory, and out of memory with a heap of 5 GB | | | | | | |
+
+Starlight is near its end here. It built all three times in the last runs, at about 5,200 MiB, but failed every time to build again with its cache kept, and an earlier first build failed too, each time with JavaScript out of memory.
+
+With the sidebar limited to the section, MkDocs Material built in 67 s with 307 MiB and wrote 480 MB. VitePress still ran out of memory.
+
+## 10 pages
+
+| Tool | Build | Peak memory | Output | One page | of it fonts | Search index on top | Fetched ahead |
+|---|---|---|---|---|---|---|---|
+| hemadoc | 0.009 s | 1 MiB | 0.93 MB | 17 kB | 0 | 0 | 0 |
+| mdBook | 0.073 s | 33 MiB | 2.1 MB | 342 kB | 233 kB | 0 | 0 |
+| Hugo with the Book theme | 0.087 s | 23 MiB | 5.2 MB | 16 kB | 0 | 0 | 92 kB |
+| Zola with the Goyo theme | 0.10 s | 55 MiB | 9.9 MB | 1.2 MB | 1.1 MB | 0 | 0 |
+| MkDocs Material | 0.48 s | 28 MiB | 2.9 MB | 206 kB | 123 kB | 32 kB | 0 |
+| Starlight | 1.8 s | 407 MiB | 1.5 MB | 60 kB | 0 | 0 | 0 |
+| VitePress | 2.3 s | 342 MiB | 1.6 MB | 234 kB | 143 kB | 0 | 45 kB |
+| Docusaurus | 3.1 s | 429 MiB | 1.4 MB | 204 kB | 0 | 0 | 67 kB |
+
+## Where hemadoc does worse
+
+- **Memory on the largest site.** At 5,000 pages MkDocs Material held 308 MiB with its full sidebar, and 307 with the short one, where hemadoc held 372. It took 140 and 19 times as long. At 1,000 pages hemadoc held the least of all: 75 MiB against 82.
+- **Size of the site.** At 1,000 pages Docusaurus wrote 69 MB and MkDocs Material with the short sidebar 62 MB, where hemadoc wrote 96 MB. With every page in the sidebar, hemadoc wrote 175 MB, more than Hugo with Book (119 MB) and mdBook (98 MB). At 5,000 pages mdBook (494 MB) and MkDocs Material with the short sidebar (480 MB) wrote less than hemadoc's 508 MB. hemadoc writes [`content.json`](content-json.md) and a Markdown copy of every page beside the HTML.
+- **A small first page.** On the 10 page site, Hugo's page was lighter by 1 kB, without what it then fetched in the background.
+
+## Read the numbers with this
+
+- **The sidebar explains part of the gap, not the order.** With every page listed, hemadoc takes 0.97 s where it took 0.60, writes 175 MB instead of 96 and needs the same memory; Zola with Goyo, the next fastest, takes 2.0 s. With the section only, MkDocs Material goes from 26 s to 11 and VitePress from 66 s to 29, and hemadoc is still 19 times as fast as MkDocs Material. A full list is a choice of theme: you may want it.
+- **Each tool does other work too.** hemadoc [links snippets to source](../README.md) and writes files for agents; these repositories hold no source, so linking cost next to nothing here. Others bundle JavaScript, render components, colour many more languages, and offer versions, translations and plugins that hemadoc does not have.
+- **The pages are generated.** Headings, lists, tables, links between pages, short code blocks, footnotes, comments and folds, in made-up words: [`scripts/bench-repos.mjs`](../scripts/bench-repos.mjs). No images, no front matter of your own, no components.
+- **Default settings.** Nothing was tuned, for or against a tool. A tool that failed here may well build the site with more memory or other settings.
+
+## How it was measured
+
+| | |
+|---|---|
+| Build | The production build command, from the start of its process to its end, inside the container. Starting the container and installing the tool are left out. Each build starts in a new container, so with no cache of the tool. One build of 10 pages is run first and not counted, for every tool, so that no tool pays for the first read of its image from disk. |
+| Second build | Once more in the same container, with the output removed, for the tools that keep a cache between builds. |
+| Runs | Up to 1,000 pages: five below 12 seconds, three below two minutes, one above. At 5,000: three below three minutes, one above. The tables show the median. |
+| Limits | 10 minutes, and 10 GB written. |
+| Peak memory | The most memory that all processes of the build held at once: `anon` and `shmem` of the container's cgroup, read every 2 ms. The page cache is left out, because it would charge a build for the files it writes. Two other readings, the sum of resident memory over the processes and `ru_maxrss`, agree within 20% at 1,000 pages. Only for the smallest numbers do the programs themselves, mapped from disk, make a difference: 1 MiB for hemadoc on 10 pages is 6 MiB of resident memory. |
+| Output | All files of the finished site. |
+| One page | A page in the middle of the site in a headless Chromium, and everything it loads until it is quiet. |
+
+The raw results, with every run, are in [`wiki/data/compare.json`](../wiki/data/compare.json).
+
+Not compared: how the pages look and read, how good search is, rebuild time while you edit, accessibility, and how much work it is to set a tool up or to change its look.
+
+## The tools
+
+| Tool | Version | Installed | Search | Changed for these pages |
+|---|---|---|---|---|
+| hemadoc | 0.9.1 | 3.8 MB | built in | Nothing |
+| [mdBook](https://rust-lang.github.io/mdBook/) | 0.5.4 | 13 MB | built in | A `SUMMARY.md` that lists every page; the README moved into `src/` |
+| [Zola](https://www.getzola.org/) with [Goyo](https://github.com/hahwul/goyo) | 0.23.6, theme at `53b3218` | 118 MB | built in, turned on | Titles in front matter; links in Zola's `@/` form; an index file per folder; search and code colours turned on. The theme loads a 1.1 MB font |
+| [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) | 1.6.1 and 9.8.3 | 137 MB | built in | The README is `docs/index.md`. A page loads the whole search index |
+| [Hugo](https://gohugo.io/) with [Book](https://github.com/alex-shpak/hugo-book) | 0.173.1 and 0.16.0, its starter at `fe24b54` | 195 MB | built in | Titles in front matter; an index file per folder; the content committed to git, which the starter reads; base URL `/`. The starter turns on a service worker that fetches the whole site in the background |
+| [VitePress](https://vitepress.dev/) | 1.6.4 | 404 MB | built in, turned on | A written sidebar, one closed group per folder, because VitePress makes none; the README is `index.md` |
+| [Starlight](https://starlight.astro.build/) | 0.43.4, Astro 7.5.3 | 702 MB | built in | Titles in front matter; links to `.md` files rewritten; the sample pages and their sidebar removed |
+| [Docusaurus](https://docusaurus.io/) | 3.10.2 | 1.0 GB | none built in | HTML comments written as MDX comments; the README is the starter's intro page; sample docs and blog removed |
+
+"Installed" is what the tool adds to a plain Debian image, with its runtime (Node or Python). Node is 26.15.1. The versions of the tools are pinned, and the base images by digest. The packages that npm and pip bring with a tool are not.
+
+## Run it yourself
+
+On Linux, with Docker, Node 22.18 or newer, git and Chromium:
+
+```sh
+scripts/compare.mjs --results results.json      # everything: an hour or more
+scripts/compare.mjs --only hemadoc,mdbook --sizes pages-1000 --results results.json
+scripts/compare.mjs --table --results results.json
+```
+
+It builds an image per tool, all with the label `hemadoc-compare`, and leaves them there. The set-up of each tool is in [`scripts/compare/`](../scripts/compare/tools.mjs).

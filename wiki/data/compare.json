@@ -1,0 +1,2575 @@
+{
+ "tools": {
+  "hemadoc": {
+   "commit": "f1ae349",
+   "sizes": {
+    "pages-10": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 0.008757,
+        "memory": 1024000,
+        "rss": 0,
+        "maxrss": 6307840,
+        "cgroupPeak": 5373952
+       },
+       {
+        "seconds": 0.008768,
+        "memory": 1003520,
+        "rss": 0,
+        "maxrss": 6348800,
+        "cgroupPeak": 4993024
+       },
+       {
+        "seconds": 0.008736,
+        "memory": 1028096,
+        "rss": 0,
+        "maxrss": 6332416,
+        "cgroupPeak": 5529600
+       },
+       {
+        "seconds": 0.00874,
+        "memory": 1298432,
+        "rss": 0,
+        "maxrss": 6148096,
+        "cgroupPeak": 5206016
+       },
+       {
+        "seconds": 0.00866,
+        "memory": 995328,
+        "rss": 0,
+        "maxrss": 6262784,
+        "cgroupPeak": 5300224
+       }
+      ]
+     },
+     "output": {
+      "bytes": 931012,
+      "files": 30
+     },
+     "page": {
+      "needed": 17214,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 0,
+      "files": 5,
+      "outside": [],
+      "largest": [
+       {
+        "path": "docs/section-00/page-0005.html",
+        "gzip": 7039,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.css",
+        "gzip": 5878,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.js",
+        "gzip": 3834,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/mode.js",
+        "gzip": 255,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 0.606526,
+        "memory": 78942208,
+        "rss": 83963904,
+        "maxrss": 83742720,
+        "cgroupPeak": 205529088
+       },
+       {
+        "seconds": 0.601477,
+        "memory": 78942208,
+        "rss": 84008960,
+        "maxrss": 83865600,
+        "cgroupPeak": 205565952
+       },
+       {
+        "seconds": 0.594313,
+        "memory": 78946304,
+        "rss": 83922944,
+        "maxrss": 83836928,
+        "cgroupPeak": 206045184
+       },
+       {
+        "seconds": 0.601655,
+        "memory": 78938112,
+        "rss": 83959808,
+        "maxrss": 83550208,
+        "cgroupPeak": 205946880
+       },
+       {
+        "seconds": 0.595236,
+        "memory": 78942208,
+        "rss": 83984384,
+        "maxrss": 83881984,
+        "cgroupPeak": 205565952
+       }
+      ]
+     },
+     "output": {
+      "bytes": 95613864,
+      "files": 2010
+     },
+     "page": {
+      "needed": 18199,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 0,
+      "files": 5,
+      "outside": [],
+      "largest": [
+       {
+        "path": "docs/section-10/page-0500.html",
+        "gzip": 8024,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.css",
+        "gzip": 5878,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.js",
+        "gzip": 3834,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/mode.js",
+        "gzip": 255,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 3.451964,
+        "memory": 390209536,
+        "rss": 395268096,
+        "maxrss": 394899456,
+        "cgroupPeak": 1017950208
+       },
+       {
+        "seconds": 3.494595,
+        "memory": 390213632,
+        "rss": 395153408,
+        "maxrss": 394833920,
+        "cgroupPeak": 1013460992
+       },
+       {
+        "seconds": 3.507656,
+        "memory": 390209536,
+        "rss": 395206656,
+        "maxrss": 394784768,
+        "cgroupPeak": 1052692480
+       }
+      ]
+     },
+     "output": {
+      "bytes": 508260740,
+      "files": 10010
+     },
+     "page": {
+      "needed": 19084,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 0,
+      "files": 5,
+      "outside": [],
+      "largest": [
+       {
+        "path": "docs/section-50/page-2500.html",
+        "gzip": 8909,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.css",
+        "gzip": 5878,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.js",
+        "gzip": 3834,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/mode.js",
+        "gzip": 255,
+        "ahead": false
+       }
+      ]
+     }
+    }
+   },
+   "version": "0.9.1",
+   "install": 3777288
+  },
+  "mkdocs": {
+   "sizes": {
+    "pages-10": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 0.486167,
+        "memory": 29986816,
+        "rss": 43171840,
+        "maxrss": 42856448,
+        "cgroupPeak": 34099200
+       },
+       {
+        "seconds": 0.480061,
+        "memory": 29700096,
+        "rss": 43081728,
+        "maxrss": 42594304,
+        "cgroupPeak": 32788480
+       },
+       {
+        "seconds": 0.47394,
+        "memory": 29700096,
+        "rss": 43216896,
+        "maxrss": 43122688,
+        "cgroupPeak": 33177600
+       },
+       {
+        "seconds": 0.473932,
+        "memory": 29208576,
+        "rss": 42360832,
+        "maxrss": 42991616,
+        "cgroupPeak": 33316864
+       },
+       {
+        "seconds": 0.475505,
+        "memory": 29986816,
+        "rss": 43069440,
+        "maxrss": 42786816,
+        "cgroupPeak": 33202176
+       }
+      ]
+     },
+     "output": {
+      "bytes": 2907506,
+      "files": 57
+     },
+     "page": {
+      "needed": 205582,
+      "fonts": 123236,
+      "search": 32331,
+      "ahead": 0,
+      "files": 10,
+      "outside": [
+       "fonts.googleapis.com",
+       "fonts.gstatic.com"
+      ],
+      "largest": [
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO5CnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmkBnka.woff2",
+        "gzip": 47241,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO7CnqEu92Fr1ME7kSn66aGLdTylUAMa3yUBA.woff2",
+        "gzip": 43169,
+        "ahead": false
+       },
+       {
+        "path": "assets/javascripts/bundle.a5f9d56c.min.js",
+        "gzip": 34994,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/robotomono/v31/L0x5DF4xlVMF-BfR8bXMIjhLq38.woff2",
+        "gzip": 32826,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 26.262896,
+        "memory": 86466560,
+        "rss": 94978048,
+        "maxrss": 99459072,
+        "cgroupPeak": 471388160
+       },
+       {
+        "seconds": 26.554332,
+        "memory": 86466560,
+        "rss": 88707072,
+        "maxrss": 99250176,
+        "cgroupPeak": 471494656
+       },
+       {
+        "seconds": 26.247317,
+        "memory": 86487040,
+        "rss": 99622912,
+        "maxrss": 99389440,
+        "cgroupPeak": 471392256
+       }
+      ]
+     },
+     "output": {
+      "bytes": 362348078,
+      "files": 1047
+     },
+     "page": {
+      "needed": 226610,
+      "fonts": 123236,
+      "search": 3091484,
+      "ahead": 0,
+      "files": 10,
+      "outside": [
+       "fonts.googleapis.com",
+       "fonts.gstatic.com"
+      ],
+      "largest": [
+       {
+        "path": "search/search_index.json",
+        "gzip": 3091484,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO5CnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmkBnka.woff2",
+        "gzip": 47241,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO7CnqEu92Fr1ME7kSn66aGLdTylUAMa3yUBA.woff2",
+        "gzip": 43169,
+        "ahead": false
+       },
+       {
+        "path": "assets/javascripts/bundle.a5f9d56c.min.js",
+        "gzip": 34994,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 483.079993,
+        "memory": 322879488,
+        "rss": 335835136,
+        "maxrss": 335540224,
+        "cgroupPeak": 3656294400
+       }
+      ]
+     },
+     "output": {
+      "bytes": 8321263152,
+      "files": 5047
+     },
+     "page": {
+      "needed": 308494,
+      "fonts": 123236,
+      "search": 15433328,
+      "ahead": 0,
+      "files": 10,
+      "outside": [
+       "fonts.googleapis.com",
+       "fonts.gstatic.com"
+      ],
+      "largest": [
+       {
+        "path": "search/search_index.json",
+        "gzip": 15433328,
+        "ahead": false
+       },
+       {
+        "path": "section-50/page-2500/index.html",
+        "gzip": 110950,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO5CnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmkBnka.woff2",
+        "gzip": 47241,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO7CnqEu92Fr1ME7kSn66aGLdTylUAMa3yUBA.woff2",
+        "gzip": 43169,
+        "ahead": false
+       }
+      ]
+     }
+    }
+   },
+   "version": "mkdocs 1.6.1, material 9.8.3",
+   "install": 137047074
+  },
+  "docusaurus": {
+   "sizes": {
+    "pages-10": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 3.072542,
+        "memory": 454791168,
+        "rss": 570707968,
+        "maxrss": 570638336,
+        "cgroupPeak": 506777600
+       },
+       {
+        "seconds": 3.081737,
+        "memory": 449916928,
+        "rss": 565874688,
+        "maxrss": 565420032,
+        "cgroupPeak": 504168448
+       },
+       {
+        "seconds": 3.08179,
+        "memory": 449404928,
+        "rss": 564637696,
+        "maxrss": 564228096,
+        "cgroupPeak": 502996992
+       },
+       {
+        "seconds": 3.097445,
+        "memory": 446509056,
+        "rss": 562229248,
+        "maxrss": 561893376,
+        "cgroupPeak": 500289536
+       },
+       {
+        "seconds": 3.139399,
+        "memory": 447283200,
+        "rss": 563101696,
+        "maxrss": 562585600,
+        "cgroupPeak": 500940800
+       }
+      ]
+     },
+     "warm": {
+      "runs": [
+       {
+        "seconds": 1.892901,
+        "memory": 359325696,
+        "rss": 473214976,
+        "maxrss": 567226368,
+        "cgroupPeak": 503422976
+       },
+       {
+        "seconds": 1.892782,
+        "memory": 364941312,
+        "rss": 479502336,
+        "maxrss": 561139712,
+        "cgroupPeak": 499683328
+       },
+       {
+        "seconds": 1.872087,
+        "memory": 361201664,
+        "rss": 475435008,
+        "maxrss": 562847744,
+        "cgroupPeak": 501415936
+       },
+       {
+        "seconds": 1.874746,
+        "memory": 362250240,
+        "rss": 476377088,
+        "maxrss": 562057216,
+        "cgroupPeak": 501231616
+       },
+       {
+        "seconds": 1.910127,
+        "memory": 361418752,
+        "rss": 475582464,
+        "maxrss": 572776448,
+        "cgroupPeak": 511660032
+       }
+      ]
+     },
+     "output": {
+      "bytes": 1426969,
+      "files": 48
+     },
+     "page": {
+      "needed": 204494,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 67498,
+      "files": 25,
+      "outside": [],
+      "largest": [
+       {
+        "path": "assets/js/main.88125c75.js",
+        "gzip": 150283,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/c4f5d8e4.f1d0f229.js",
+        "gzip": 16045,
+        "ahead": true
+       },
+       {
+        "path": "assets/css/styles.160a45a5.css",
+        "gzip": 14436,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/447.dbda2422.js",
+        "gzip": 9500,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 22.955397,
+        "memory": 3211538432,
+        "rss": 3334389760,
+        "maxrss": 3334610944,
+        "cgroupPeak": 3842666496
+       },
+       {
+        "seconds": 23.104099,
+        "memory": 2986643456,
+        "rss": 3109916672,
+        "maxrss": 3109851136,
+        "cgroupPeak": 3610705920
+       },
+       {
+        "seconds": 23.187576,
+        "memory": 2996678656,
+        "rss": 3119673344,
+        "maxrss": 3119816704,
+        "cgroupPeak": 3622055936
+       }
+      ]
+     },
+     "warm": {
+      "runs": [
+       {
+        "seconds": 9.963515,
+        "memory": 2539716608,
+        "rss": 2660552704,
+        "maxrss": 3087286272,
+        "cgroupPeak": 3587358720
+       },
+       {
+        "seconds": 10.000762,
+        "memory": 2546638848,
+        "rss": 2667569152,
+        "maxrss": 3090272256,
+        "cgroupPeak": 3592441856
+       },
+       {
+        "seconds": 9.928159,
+        "memory": 2562940928,
+        "rss": 3497840640,
+        "maxrss": 3092168704,
+        "cgroupPeak": 3590905856
+       },
+       {
+        "seconds": 9.963103,
+        "memory": 2547781632,
+        "rss": 2668949504,
+        "maxrss": 3196989440,
+        "cgroupPeak": 3701477376
+       },
+       {
+        "seconds": 9.921576,
+        "memory": 2518601728,
+        "rss": 2639515648,
+        "maxrss": 3366031360,
+        "cgroupPeak": 3873042432
+       }
+      ]
+     },
+     "output": {
+      "bytes": 69195599,
+      "files": 2028
+     },
+     "page": {
+      "needed": 364587,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 74287,
+      "files": 26,
+      "outside": [],
+      "largest": [
+       {
+        "path": "assets/js/main.56bec9ae.js",
+        "gzip": 203261,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/0058b4c6.9d7bce50.js",
+        "gzip": 81743,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/runtime~main.4bf5e42c.js",
+        "gzip": 27455,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/c4f5d8e4.79eae83a.js",
+        "gzip": 16054,
+        "ahead": true
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "failed": "out of memory",
+      "message": "[INFO] [en] Creating an optimized production build...",
+      "seconds": 63.545965,
+      "memory": 6381309952
+     }
+    }
+   },
+   "version": "3.10.2, node v26.15.1",
+   "install": 1036651736
+  },
+  "vitepress": {
+   "sizes": {
+    "pages-10": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 2.338781,
+        "memory": 354922496,
+        "rss": 432656384,
+        "maxrss": 411914240,
+        "cgroupPeak": 408424448
+       },
+       {
+        "seconds": 2.316747,
+        "memory": 359596032,
+        "rss": 436613120,
+        "maxrss": 414330880,
+        "cgroupPeak": 403484672
+       },
+       {
+        "seconds": 2.386654,
+        "memory": 357818368,
+        "rss": 436617216,
+        "maxrss": 415674368,
+        "cgroupPeak": 400687104
+       },
+       {
+        "seconds": 2.30779,
+        "memory": 358150144,
+        "rss": 432996352,
+        "maxrss": 413466624,
+        "cgroupPeak": 401694720
+       },
+       {
+        "seconds": 2.301664,
+        "memory": 359854080,
+        "rss": 437329920,
+        "maxrss": 417427456,
+        "cgroupPeak": 407764992
+       }
+      ]
+     },
+     "output": {
+      "bytes": 1596752,
+      "files": 53
+     },
+     "page": {
+      "needed": 234323,
+      "fonts": 142645,
+      "search": 0,
+      "ahead": 44534,
+      "files": 18,
+      "outside": [],
+      "largest": [
+       {
+        "path": "assets/inter-italic-latin.C2AdPX0b.woff2",
+        "gzip": 74821,
+        "ahead": false
+       },
+       {
+        "path": "assets/inter-roman-latin.Di8DUHzh.woff2",
+        "gzip": 67824,
+        "ahead": false
+       },
+       {
+        "path": "assets/chunks/framework.BHh_Wo17.js",
+        "gzip": 46107,
+        "ahead": false
+       },
+       {
+        "path": "assets/style.qp7qGaqN.css",
+        "gzip": 20303,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 66.214577,
+        "memory": 2820767744,
+        "rss": 2898796544,
+        "maxrss": 2462183424,
+        "cgroupPeak": 3080683520
+       },
+       {
+        "seconds": 66.083869,
+        "memory": 2661552128,
+        "rss": 2733404160,
+        "maxrss": 2452193280,
+        "cgroupPeak": 3079819264
+       },
+       {
+        "seconds": 64.93462,
+        "memory": 2449223680,
+        "rss": 2524450816,
+        "maxrss": 2485473280,
+        "cgroupPeak": 3072974848
+       }
+      ]
+     },
+     "output": {
+      "bytes": 517469396,
+      "files": 3023
+     },
+     "page": {
+      "needed": 282087,
+      "fonts": 142645,
+      "search": 0,
+      "ahead": 30381,
+      "files": 15,
+      "outside": [],
+      "largest": [
+       {
+        "path": "assets/inter-italic-latin.C2AdPX0b.woff2",
+        "gzip": 74821,
+        "ahead": false
+       },
+       {
+        "path": "assets/inter-roman-latin.Di8DUHzh.woff2",
+        "gzip": 67824,
+        "ahead": false
+       },
+       {
+        "path": "section-10/page-0500.html",
+        "gzip": 55737,
+        "ahead": false
+       },
+       {
+        "path": "assets/chunks/framework.BHh_Wo17.js",
+        "gzip": 46107,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "failed": "JavaScript out of memory",
+      "message": "FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory\n 1: 0x55f51067d385  [node]\n 2: 0x55f51067d610 node::OOMErrorHandler(char const*, v8::OOMDetails const&) [node]\n 3: 0x55f510b4acd4  [node]\n 4: 0x55f510dca6a7  [node]\n 5: 0x55f510dc8831  [node]\n 6: 0x55f510dbb4c8  [node]\n 7: 0x55f510dbb2d1  [node]\n 8: 0x55f510dbabf1  [node]\n 9: 0x55f510d94c41  [node]\n10: 0x55f510d7d020  [node]\n11: 0x55f511284e9d  [node]\n12: 0x7f009a5c1436",
+      "seconds": 86.051132,
+      "memory": 3252215808
+     },
+     "raisedHeap": {
+      "failed": "out of memory",
+      "message": "vitepress v1.6.4\n- building client + server bundles...\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.",
+      "seconds": 104.490305,
+      "memory": 6293327872
+     }
+    }
+   },
+   "version": "1.6.4, node v26.15.1",
+   "install": 403646810
+  },
+  "starlight": {
+   "sizes": {
+    "pages-10": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 1.831967,
+        "memory": 391147520,
+        "rss": 500387840,
+        "maxrss": 498573312,
+        "cgroupPeak": 460390400
+       },
+       {
+        "seconds": 1.833124,
+        "memory": 391348224,
+        "rss": 669982720,
+        "maxrss": 500879360,
+        "cgroupPeak": 463986688
+       },
+       {
+        "seconds": 1.86406,
+        "memory": 430813184,
+        "rss": 537677824,
+        "maxrss": 538320896,
+        "cgroupPeak": 500486144
+       },
+       {
+        "seconds": 1.870382,
+        "memory": 429031424,
+        "rss": 758759424,
+        "maxrss": 536596480,
+        "cgroupPeak": 503296000
+       },
+       {
+        "seconds": 1.799571,
+        "memory": 426319872,
+        "rss": 539738112,
+        "maxrss": 533090304,
+        "cgroupPeak": 499597312
+       }
+      ]
+     },
+     "warm": {
+      "runs": [
+       {
+        "seconds": 1.328584,
+        "memory": 452317184,
+        "rss": 563802112,
+        "maxrss": 543830016,
+        "cgroupPeak": 497602560
+       },
+       {
+        "seconds": 1.344271,
+        "memory": 446214144,
+        "rss": 557694976,
+        "maxrss": 573329408,
+        "cgroupPeak": 483516416
+       },
+       {
+        "seconds": 1.338337,
+        "memory": 449892352,
+        "rss": 562356224,
+        "maxrss": 541851648,
+        "cgroupPeak": 485285888
+       },
+       {
+        "seconds": 1.361741,
+        "memory": 444731392,
+        "rss": 556359680,
+        "maxrss": 536326144,
+        "cgroupPeak": 516730880
+       },
+       {
+        "seconds": 1.351056,
+        "memory": 450318336,
+        "rss": 561778688,
+        "maxrss": 541437952,
+        "cgroupPeak": 497119232
+       }
+      ]
+     },
+     "output": {
+      "bytes": 1453303,
+      "files": 47
+     },
+     "page": {
+      "needed": 60416,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 0,
+      "files": 12,
+      "outside": [],
+      "largest": [
+       {
+        "path": "_astro/ui-core.BoJ2wSQZ.js",
+        "gzip": 27062,
+        "ahead": false
+       },
+       {
+        "path": "_astro/common.Bs1K5NNA.css",
+        "gzip": 11539,
+        "ahead": false
+       },
+       {
+        "path": "section-00/page-0005/index.html",
+        "gzip": 11177,
+        "ahead": false
+       },
+       {
+        "path": "_astro/ec.w36nc.css",
+        "gzip": 3972,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 17.562195,
+        "memory": 1829302272,
+        "rss": 1939279872,
+        "maxrss": 1943019520,
+        "cgroupPeak": 1944592384
+       },
+       {
+        "seconds": 17.486606,
+        "memory": 1841643520,
+        "rss": 1949859840,
+        "maxrss": 1950769152,
+        "cgroupPeak": 1942368256
+       },
+       {
+        "seconds": 17.753988,
+        "memory": 1842036736,
+        "rss": 1943937024,
+        "maxrss": 1952305152,
+        "cgroupPeak": 1915248640
+       }
+      ]
+     },
+     "warm": {
+      "runs": [
+       {
+        "seconds": 11.931068,
+        "memory": 1617965056,
+        "rss": 1721974784,
+        "maxrss": 1940135936,
+        "cgroupPeak": 1966956544
+       },
+       {
+        "seconds": 12.071917,
+        "memory": 1644687360,
+        "rss": 1748000768,
+        "maxrss": 1950531584,
+        "cgroupPeak": 2036314112
+       },
+       {
+        "seconds": 11.883727,
+        "memory": 1609261056,
+        "rss": 1706426368,
+        "maxrss": 1955815424,
+        "cgroupPeak": 1983082496
+       },
+       {
+        "seconds": 11.907609,
+        "memory": 1644658688,
+        "rss": 1743331328,
+        "maxrss": 1957146624,
+        "cgroupPeak": 1973469184
+       },
+       {
+        "seconds": 11.913555,
+        "memory": 1633398784,
+        "rss": 1739743232,
+        "maxrss": 1925091328,
+        "cgroupPeak": 1925165056
+       }
+      ]
+     },
+     "output": {
+      "bytes": 234148604,
+      "files": 2154
+     },
+     "page": {
+      "needed": 80609,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 0,
+      "files": 12,
+      "outside": [],
+      "largest": [
+       {
+        "path": "section-10/page-0500/index.html",
+        "gzip": 31370,
+        "ahead": false
+       },
+       {
+        "path": "_astro/ui-core.BoJ2wSQZ.js",
+        "gzip": 27062,
+        "ahead": false
+       },
+       {
+        "path": "_astro/common.Bs1K5NNA.css",
+        "gzip": 11539,
+        "ahead": false
+       },
+       {
+        "path": "_astro/ec.w36nc.css",
+        "gzip": 3972,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 208.430832,
+        "memory": 5455204352,
+        "rss": 5562908672,
+        "maxrss": 4040810496,
+        "cgroupPeak": 6442450944
+       }
+      ]
+     },
+     "warm": {
+      "failed": "JavaScript out of memory",
+      "message": "FATAL ERROR: Zone Allocation failed - process out of memory\nFATAL ERROR: Zone Allocation failed - process out of memory\n----- Native stack trace -----\n 1: 0x55884971d385  [node]\n 2: 0x55884971d610 node::OOMErrorHandler(char const*, v8::OOMDetails const&) [node]\n 3: 0x558849beacd4  [node]\n 4: 0x55884a386ba0  [node]\n 5: 0x558849fd070f  [node]\n 6: 0x558849fc6b11  [node]\n 7: 0x558849fb5b3a  [node]\n 8: 0x558849fad925  [node]\n 9: 0x558849c63062  [node]\n10: 0x7f1b32641376",
+      "seconds": 15.215657,
+      "memory": 2635124736
+     },
+     "output": {
+      "bytes": 4707956490,
+      "files": 10571
+     },
+     "page": {
+      "needed": 154088,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 0,
+      "files": 12,
+      "outside": [],
+      "largest": [
+       {
+        "path": "section-50/page-2500/index.html",
+        "gzip": 104849,
+        "ahead": false
+       },
+       {
+        "path": "_astro/ui-core.BoJ2wSQZ.js",
+        "gzip": 27062,
+        "ahead": false
+       },
+       {
+        "path": "_astro/common.Bs1K5NNA.css",
+        "gzip": 11539,
+        "ahead": false
+       },
+       {
+        "path": "_astro/ec.w36nc.css",
+        "gzip": 3972,
+        "ahead": false
+       }
+      ]
+     },
+     "repeats": [
+      {
+       "cold": {
+        "runs": [
+         {
+          "seconds": 219.735411,
+          "memory": 5407772672,
+          "rss": 5520814080,
+          "maxrss": 4043706368,
+          "cgroupPeak": 6442450944
+         }
+        ]
+       },
+       "warm": {
+        "failed": "the container stopped (134)",
+        "message": ""
+       }
+      },
+      {
+       "cold": {
+        "runs": [
+         {
+          "seconds": 218.800838,
+          "memory": 5417082880,
+          "rss": 5533462528,
+          "maxrss": 4066971648,
+          "cgroupPeak": 6442450944
+         }
+        ]
+       },
+       "warm": {
+        "failed": "JavaScript out of memory",
+        "message": "FATAL ERROR: Zone Allocation failed - process out of memory\nFATAL ERROR: Zone Allocation failed - process out of memory\n----- Native stack trace -----\n 1: 0x563ee1293385  [node]\n 2: 0x563ee1293610 node::OOMErrorHandler(char const*, v8::OOMDetails const&) [node]\n 3: 0x563ee1760cd4  [node]\n 4: 0x563ee1efcba0  [node]\n 5: 0x563ee1b4670f  [node]\n 6: 0x563ee1b3cb11  [node]\n 7: 0x563ee1b2bb3a  [node]\n 8: 0x563ee1b23925  [node]\n 9: 0x563ee17d9062  [node]\n10: 0x7f1337e81376",
+        "seconds": 13.808245,
+        "memory": 2634711040
+       }
+      }
+     ]
+    }
+   },
+   "version": "0.43.4, astro 7.5.3, node v26.15.1",
+   "install": 702001105
+  },
+  "mdbook": {
+   "sizes": {
+    "pages-10": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 0.073168,
+        "memory": 33976320,
+        "rss": 43978752,
+        "maxrss": 44093440,
+        "cgroupPeak": 37945344
+       },
+       {
+        "seconds": 0.070357,
+        "memory": 34615296,
+        "rss": 43986944,
+        "maxrss": 44158976,
+        "cgroupPeak": 37957632
+       },
+       {
+        "seconds": 0.074944,
+        "memory": 34447360,
+        "rss": 43876352,
+        "maxrss": 43986944,
+        "cgroupPeak": 37654528
+       },
+       {
+        "seconds": 0.075087,
+        "memory": 34623488,
+        "rss": 44085248,
+        "maxrss": 44072960,
+        "cgroupPeak": 37842944
+       },
+       {
+        "seconds": 0.07256,
+        "memory": 34623488,
+        "rss": 43814912,
+        "maxrss": 43995136,
+        "cgroupPeak": 38105088
+       }
+      ]
+     },
+     "output": {
+      "bytes": 2145640,
+      "files": 45
+     },
+     "page": {
+      "needed": 341756,
+      "fonts": 232734,
+      "search": 0,
+      "ahead": 0,
+      "files": 23,
+      "outside": [],
+      "largest": [
+       {
+        "path": "fonts/source-code-pro-v11-all-charsets-500-2bdd9410.woff2",
+        "gzip": 59105,
+        "ahead": false
+       },
+       {
+        "path": "highlight-abc7f01d.js",
+        "gzip": 46689,
+        "ahead": false
+       },
+       {
+        "path": "fonts/open-sans-v17-all-charsets-700-c22fe8c7.woff2",
+        "gzip": 44958,
+        "ahead": false
+       },
+       {
+        "path": "fonts/open-sans-v17-all-charsets-300-7736aa35.woff2",
+        "gzip": 44339,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 6.380554,
+        "memory": 1256427520,
+        "rss": 1265745920,
+        "maxrss": 1265770496,
+        "cgroupPeak": 1297629184
+       },
+       {
+        "seconds": 6.533041,
+        "memory": 1256165376,
+        "rss": 1265410048,
+        "maxrss": 1265926144,
+        "cgroupPeak": 1297965056
+       },
+       {
+        "seconds": 6.440028,
+        "memory": 1256120320,
+        "rss": 1265524736,
+        "maxrss": 1265950720,
+        "cgroupPeak": 1297133568
+       },
+       {
+        "seconds": 6.532829,
+        "memory": 1256103936,
+        "rss": 1265537024,
+        "maxrss": 1265991680,
+        "cgroupPeak": 1297494016
+       },
+       {
+        "seconds": 6.878168,
+        "memory": 1256038400,
+        "rss": 1265307648,
+        "maxrss": 1265635328,
+        "cgroupPeak": 1297707008
+       }
+      ]
+     },
+     "output": {
+      "bytes": 98375885,
+      "files": 1035
+     },
+     "page": {
+      "needed": 364192,
+      "fonts": 232734,
+      "search": 0,
+      "ahead": 0,
+      "files": 23,
+      "outside": [],
+      "largest": [
+       {
+        "path": "fonts/source-code-pro-v11-all-charsets-500-2bdd9410.woff2",
+        "gzip": 59105,
+        "ahead": false
+       },
+       {
+        "path": "highlight-abc7f01d.js",
+        "gzip": 46689,
+        "ahead": false
+       },
+       {
+        "path": "fonts/open-sans-v17-all-charsets-700-c22fe8c7.woff2",
+        "gzip": 44958,
+        "ahead": false
+       },
+       {
+        "path": "fonts/open-sans-v17-all-charsets-300-7736aa35.woff2",
+        "gzip": 44339,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 83.231862,
+        "memory": 6063665152,
+        "rss": 6070075392,
+        "maxrss": 6073040896,
+        "cgroupPeak": 6218428416
+       },
+       {
+        "seconds": 81.32716,
+        "memory": 6063071232,
+        "rss": 6070226944,
+        "maxrss": 6073217024,
+        "cgroupPeak": 6217248768
+       },
+       {
+        "seconds": 82.644201,
+        "memory": 6063181824,
+        "rss": 6069805056,
+        "maxrss": 6072553472,
+        "cgroupPeak": 6277603328
+       }
+      ]
+     },
+     "output": {
+      "bytes": 493683621,
+      "files": 5035
+     },
+     "page": {
+      "needed": 451215,
+      "fonts": 232734,
+      "search": 0,
+      "ahead": 0,
+      "files": 23,
+      "outside": [],
+      "largest": [
+       {
+        "path": "toc-b9e701d1.js",
+        "gzip": 114806,
+        "ahead": false
+       },
+       {
+        "path": "fonts/source-code-pro-v11-all-charsets-500-2bdd9410.woff2",
+        "gzip": 59105,
+        "ahead": false
+       },
+       {
+        "path": "highlight-abc7f01d.js",
+        "gzip": 46689,
+        "ahead": false
+       },
+       {
+        "path": "fonts/open-sans-v17-all-charsets-700-c22fe8c7.woff2",
+        "gzip": 44958,
+        "ahead": false
+       }
+      ]
+     }
+    }
+   },
+   "version": "mdbook v0.5.4",
+   "install": 12666013
+  },
+  "hugo": {
+   "sizes": {
+    "pages-10": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 0.090048,
+        "memory": 24174592,
+        "rss": 63176704,
+        "maxrss": 63873024,
+        "cgroupPeak": 42340352
+       },
+       {
+        "seconds": 0.083701,
+        "memory": 23584768,
+        "rss": 61947904,
+        "maxrss": 63090688,
+        "cgroupPeak": 42086400
+       },
+       {
+        "seconds": 0.08743,
+        "memory": 24829952,
+        "rss": 60891136,
+        "maxrss": 64864256,
+        "cgroupPeak": 42409984
+       },
+       {
+        "seconds": 0.087336,
+        "memory": 25522176,
+        "rss": 65019904,
+        "maxrss": 64991232,
+        "cgroupPeak": 43147264
+       },
+       {
+        "seconds": 0.087402,
+        "memory": 23957504,
+        "rss": 63553536,
+        "maxrss": 63619072,
+        "cgroupPeak": 42295296
+       }
+      ]
+     },
+     "warm": {
+      "runs": [
+       {
+        "seconds": 0.087543,
+        "memory": 25841664,
+        "rss": 64569344,
+        "maxrss": 64335872,
+        "cgroupPeak": 42983424
+       },
+       {
+        "seconds": 0.085011,
+        "memory": 24227840,
+        "rss": 62349312,
+        "maxrss": 63488000,
+        "cgroupPeak": 42160128
+       },
+       {
+        "seconds": 0.08586,
+        "memory": 23511040,
+        "rss": 61558784,
+        "maxrss": 64602112,
+        "cgroupPeak": 43442176
+       },
+       {
+        "seconds": 0.087589,
+        "memory": 24846336,
+        "rss": 61779968,
+        "maxrss": 63946752,
+        "cgroupPeak": 42446848
+       },
+       {
+        "seconds": 0.085243,
+        "memory": 24748032,
+        "rss": 61530112,
+        "maxrss": 63418368,
+        "cgroupPeak": 42250240
+       }
+      ]
+     },
+     "output": {
+      "bytes": 5246519,
+      "files": 95
+     },
+     "page": {
+      "needed": 15941,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 92034,
+      "files": 21,
+      "outside": [],
+      "largest": [
+       {
+        "path": "en.search-data.min.0105a0d2040407d4474d628f6ebd60f6d1e790bc6de0d43376d6d5caa58b4034.json",
+        "gzip": 27198,
+        "ahead": true
+       },
+       {
+        "path": "docs/section-00/page-0007/index.html",
+        "gzip": 6736,
+        "ahead": true
+       },
+       {
+        "path": "docs/section-00/page-0005/index.html",
+        "gzip": 6731,
+        "ahead": false
+       },
+       {
+        "path": "index.html",
+        "gzip": 6662,
+        "ahead": true
+       }
+      ]
+     }
+    },
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 9.682597,
+        "memory": 538423296,
+        "rss": 578478080,
+        "maxrss": 578019328,
+        "cgroupPeak": 660045824
+       },
+       {
+        "seconds": 9.585033,
+        "memory": 525426688,
+        "rss": 565612544,
+        "maxrss": 565161984,
+        "cgroupPeak": 677113856
+       },
+       {
+        "seconds": 9.710805,
+        "memory": 495038464,
+        "rss": 535490560,
+        "maxrss": 535085056,
+        "cgroupPeak": 647065600
+       },
+       {
+        "seconds": 9.557382,
+        "memory": 527708160,
+        "rss": 567721984,
+        "maxrss": 567087104,
+        "cgroupPeak": 687370240
+       },
+       {
+        "seconds": 9.595082,
+        "memory": 529326080,
+        "rss": 569839616,
+        "maxrss": 569352192,
+        "cgroupPeak": 687726592
+       }
+      ]
+     },
+     "warm": {
+      "runs": [
+       {
+        "seconds": 9.660789,
+        "memory": 524201984,
+        "rss": 564322304,
+        "maxrss": 564039680,
+        "cgroupPeak": 684249088
+       },
+       {
+        "seconds": 9.685853,
+        "memory": 535601152,
+        "rss": 575852544,
+        "maxrss": 584495104,
+        "cgroupPeak": 671670272
+       },
+       {
+        "seconds": 9.650457,
+        "memory": 538820608,
+        "rss": 579264512,
+        "maxrss": 588865536,
+        "cgroupPeak": 712269824
+       },
+       {
+        "seconds": 9.493518,
+        "memory": 542105600,
+        "rss": 582623232,
+        "maxrss": 582635520,
+        "cgroupPeak": 706281472
+       },
+       {
+        "seconds": 9.598266,
+        "memory": 540545024,
+        "rss": 580472832,
+        "maxrss": 579977216,
+        "cgroupPeak": 681287680
+       }
+      ]
+     },
+     "output": {
+      "bytes": 119164534,
+      "files": 1123
+     },
+     "page": {
+      "needed": 35547,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 26737064,
+      "files": 1030,
+      "outside": [],
+      "largest": [
+       {
+        "path": "en.search-data.min.e4a3a68fef31cd9f05d21b791cc567855a9bac111d6dad795ef80d3c030beee3.json",
+        "gzip": 2875945,
+        "ahead": true
+       },
+       {
+        "path": "docs/section-08/page-0443/index.html",
+        "gzip": 24080,
+        "ahead": true
+       },
+       {
+        "path": "docs/section-16/page-0837/index.html",
+        "gzip": 24025,
+        "ahead": true
+       },
+       {
+        "path": "docs/section-06/page-0328/index.html",
+        "gzip": 23982,
+        "ahead": true
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 210.516463,
+        "memory": 2365472768,
+        "rss": 2406133760,
+        "maxrss": 2405814272,
+        "cgroupPeak": 3788689408
+       }
+      ]
+     },
+     "warm": {
+      "runs": [
+       {
+        "seconds": 203.777255,
+        "memory": 2351423488,
+        "rss": 2392391680,
+        "maxrss": 2437926912,
+        "cgroupPeak": 4728193024
+       }
+      ]
+     },
+     "output": {
+      "bytes": 2248713323,
+      "files": 5283
+     },
+     "page": {
+      "needed": 109984,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 4623817,
+      "files": 61,
+      "outside": [],
+      "largest": [
+       {
+        "path": "docs/section-20/page-1031/index.html",
+        "gzip": 87586,
+        "ahead": true
+       },
+       {
+        "path": "docs/section-20/page-1003/index.html",
+        "gzip": 87581,
+        "ahead": true
+       },
+       {
+        "path": "docs/section-20/page-1022/index.html",
+        "gzip": 87514,
+        "ahead": true
+       },
+       {
+        "path": "docs/section-20/page-1004/index.html",
+        "gzip": 87501,
+        "ahead": true
+       }
+      ]
+     }
+    }
+   },
+   "version": "hugo v0.173.1",
+   "install": 194540713
+  },
+  "zola": {
+   "sizes": {
+    "pages-10": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 0.104481,
+        "memory": 57565184,
+        "rss": 75472896,
+        "maxrss": 75042816,
+        "cgroupPeak": 61816832
+       },
+       {
+        "seconds": 0.104304,
+        "memory": 57544704,
+        "rss": 75104256,
+        "maxrss": 74903552,
+        "cgroupPeak": 61050880
+       },
+       {
+        "seconds": 0.10452,
+        "memory": 57810944,
+        "rss": 75431936,
+        "maxrss": 75444224,
+        "cgroupPeak": 62205952
+       },
+       {
+        "seconds": 0.10259,
+        "memory": 57610240,
+        "rss": 75538432,
+        "maxrss": 75481088,
+        "cgroupPeak": 61177856
+       },
+       {
+        "seconds": 0.102079,
+        "memory": 57577472,
+        "rss": 75456512,
+        "maxrss": 75476992,
+        "cgroupPeak": 61607936
+       }
+      ]
+     },
+     "output": {
+      "bytes": 9902682,
+      "files": 107
+     },
+     "page": {
+      "needed": 1199305,
+      "fonts": 1118193,
+      "search": 0,
+      "ahead": 0,
+      "files": 7,
+      "outside": [],
+      "largest": [
+       {
+        "path": "css/fonts/Pretendard-Regular.woff",
+        "gzip": 1118193,
+        "ahead": false
+       },
+       {
+        "path": "css/main.css",
+        "gzip": 61147,
+        "ahead": false
+       },
+       {
+        "path": "section-00/page-0005/index.html",
+        "gzip": 11895,
+        "ahead": false
+       },
+       {
+        "path": "goyo.js",
+        "gzip": 5093,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 2.000528,
+        "memory": 371220480,
+        "rss": 388489216,
+        "maxrss": 387788800,
+        "cgroupPeak": 579170304
+       },
+       {
+        "seconds": 1.987592,
+        "memory": 371744768,
+        "rss": 382590976,
+        "maxrss": 388636672,
+        "cgroupPeak": 580083712
+       },
+       {
+        "seconds": 2.039088,
+        "memory": 371339264,
+        "rss": 388997120,
+        "maxrss": 388706304,
+        "cgroupPeak": 579698688
+       },
+       {
+        "seconds": 1.98156,
+        "memory": 371175424,
+        "rss": 383303680,
+        "maxrss": 388202496,
+        "cgroupPeak": 579592192
+       },
+       {
+        "seconds": 1.987756,
+        "memory": 370921472,
+        "rss": 388235264,
+        "maxrss": 387526656,
+        "cgroupPeak": 579158016
+       }
+      ]
+     },
+     "output": {
+      "bytes": 271124957,
+      "files": 1116
+     },
+     "page": {
+      "needed": 1218058,
+      "fonts": 1118193,
+      "search": 0,
+      "ahead": 0,
+      "files": 7,
+      "outside": [],
+      "largest": [
+       {
+        "path": "css/fonts/Pretendard-Regular.woff",
+        "gzip": 1118193,
+        "ahead": false
+       },
+       {
+        "path": "css/main.css",
+        "gzip": 61147,
+        "ahead": false
+       },
+       {
+        "path": "section-10/page-0500/index.html",
+        "gzip": 30648,
+        "ahead": false
+       },
+       {
+        "path": "goyo.js",
+        "gzip": 5093,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 20.984306,
+        "memory": 1519886336,
+        "rss": 1536978944,
+        "maxrss": 1536520192,
+        "cgroupPeak": 2136748032
+       },
+       {
+        "seconds": 20.633915,
+        "memory": 1518796800,
+        "rss": 1536098304,
+        "maxrss": 1535766528,
+        "cgroupPeak": 2416615424
+       },
+       {
+        "seconds": 20.819217,
+        "memory": 1519722496,
+        "rss": 1536925696,
+        "maxrss": 1536516096,
+        "cgroupPeak": 4140384256
+       }
+      ]
+     },
+     "output": {
+      "bytes": 4930491397,
+      "files": 5196
+     },
+     "page": {
+      "needed": 1290307,
+      "fonts": 1118193,
+      "search": 0,
+      "ahead": 0,
+      "files": 7,
+      "outside": [],
+      "largest": [
+       {
+        "path": "css/fonts/Pretendard-Regular.woff",
+        "gzip": 1118193,
+        "ahead": false
+       },
+       {
+        "path": "section-50/page-2500/index.html",
+        "gzip": 102897,
+        "ahead": false
+       },
+       {
+        "path": "css/main.css",
+        "gzip": 61147,
+        "ahead": false
+       },
+       {
+        "path": "goyo.js",
+        "gzip": 5093,
+        "ahead": false
+       }
+      ]
+     }
+    }
+   },
+   "version": "zola 0.23.6",
+   "install": 117746613
+  },
+  "vitepress-section": {
+   "sizes": {
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 29.037501,
+        "memory": 2387443712,
+        "rss": 2464698368,
+        "maxrss": 2298130432,
+        "cgroupPeak": 2603311104
+       },
+       {
+        "seconds": 28.967793,
+        "memory": 2461863936,
+        "rss": 2538856448,
+        "maxrss": 2303328256,
+        "cgroupPeak": 2653052928
+       },
+       {
+        "seconds": 28.795374,
+        "memory": 2463330304,
+        "rss": 2539905024,
+        "maxrss": 2301120512,
+        "cgroupPeak": 2664652800
+       }
+      ]
+     },
+     "output": {
+      "bytes": 195353022,
+      "files": 3023
+     },
+     "page": {
+      "needed": 262704,
+      "fonts": 142645,
+      "search": 0,
+      "ahead": 80465,
+      "files": 25,
+      "outside": [],
+      "largest": [
+       {
+        "path": "assets/inter-italic-latin.C2AdPX0b.woff2",
+        "gzip": 74821,
+        "ahead": false
+       },
+       {
+        "path": "assets/inter-roman-latin.Di8DUHzh.woff2",
+        "gzip": 67824,
+        "ahead": false
+       },
+       {
+        "path": "assets/chunks/framework.BHh_Wo17.js",
+        "gzip": 46107,
+        "ahead": false
+       },
+       {
+        "path": "section-10/page-0500.html",
+        "gzip": 36357,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "failed": "JavaScript out of memory",
+      "message": "FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory\n 1: 0x55e48c0fd385  [node]\n 2: 0x55e48c0fd610 node::OOMErrorHandler(char const*, v8::OOMDetails const&) [node]\n 3: 0x55e48c5cacd4  [node]\n 4: 0x55e48c84a6a7  [node]\n 5: 0x55e48c848831  [node]\n 6: 0x55e48c83b44d  [node]\n 7: 0x55e48c83b26c  [node]\n 8: 0x55e48c83abf1  [node]\n 9: 0x55e48c814c41  [node]\n10: 0x55e48c7fd020  [node]\n11: 0x55e48cd04e9d  [node]\n12: 0x7f02ebe81436",
+      "seconds": 83.96348,
+      "memory": 3282001920
+     },
+     "raisedHeap": {
+      "failed": "out of memory",
+      "message": "vitepress v1.6.4\n- building client + server bundles...\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.",
+      "seconds": 100.678319,
+      "memory": 6299852800
+     }
+    }
+   },
+   "version": "1.6.4, node v26.15.1",
+   "install": 403646810
+  },
+  "docusaurus-section": {
+   "sizes": {
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 22.933532,
+        "memory": 3170095104,
+        "rss": 4419084288,
+        "maxrss": 3293188096,
+        "cgroupPeak": 3790319616
+       },
+       {
+        "seconds": 22.556771,
+        "memory": 3193769984,
+        "rss": 3317043200,
+        "maxrss": 3316846592,
+        "cgroupPeak": 3814436864
+       },
+       {
+        "seconds": 22.915956,
+        "memory": 3156365312,
+        "rss": 3279572992,
+        "maxrss": 3279552512,
+        "cgroupPeak": 3747405824
+       }
+      ]
+     },
+     "warm": {
+      "runs": [
+       {
+        "seconds": 9.578672,
+        "memory": 2512621568,
+        "rss": 2633744384,
+        "maxrss": 3191193600,
+        "cgroupPeak": 3690975232
+       },
+       {
+        "seconds": 9.628165,
+        "memory": 2494525440,
+        "rss": 2615848960,
+        "maxrss": 3327913984,
+        "cgroupPeak": 3812151296
+       },
+       {
+        "seconds": 9.537559,
+        "memory": 2521874432,
+        "rss": 2643509248,
+        "maxrss": 3284860928,
+        "cgroupPeak": 3782553600
+       },
+       {
+        "seconds": 9.592338,
+        "memory": 2501197824,
+        "rss": 2622156800,
+        "maxrss": 3054698496,
+        "cgroupPeak": 3544883200
+       },
+       {
+        "seconds": 9.60515,
+        "memory": 2543968256,
+        "rss": 2664095744,
+        "maxrss": 3281346560,
+        "cgroupPeak": 3747545088
+       }
+      ]
+     },
+     "output": {
+      "bytes": 60750561,
+      "files": 2028
+     },
+     "page": {
+      "needed": 364205,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 143339,
+      "files": 38,
+      "outside": [],
+      "largest": [
+       {
+        "path": "assets/js/main.b53ff9e5.js",
+        "gzip": 203582,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/0058b4c6.437316a3.js",
+        "gzip": 81660,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/runtime~main.0103452a.js",
+        "gzip": 27458,
+        "ahead": false
+       },
+       {
+        "path": "assets/js/c4f5d8e4.79eae83a.js",
+        "gzip": 16054,
+        "ahead": true
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "failed": "out of memory",
+      "message": "[INFO] [en] Creating an optimized production build...",
+      "seconds": 64.547842,
+      "memory": 6378016768
+     }
+    }
+   },
+   "version": "3.10.2, node v26.15.1",
+   "install": 1036651736
+  },
+  "mkdocs-section": {
+   "sizes": {
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 11.394688,
+        "memory": 86118400,
+        "rss": 99516416,
+        "maxrss": 99176448,
+        "cgroupPeak": 171393024
+       },
+       {
+        "seconds": 11.240231,
+        "memory": 86441984,
+        "rss": 88416256,
+        "maxrss": 99356672,
+        "cgroupPeak": 171098112
+       },
+       {
+        "seconds": 11.492245,
+        "memory": 86437888,
+        "rss": 88522752,
+        "maxrss": 99078144,
+        "cgroupPeak": 171479040
+       },
+       {
+        "seconds": 11.35765,
+        "memory": 86462464,
+        "rss": 89268224,
+        "maxrss": 99020800,
+        "cgroupPeak": 171749376
+       },
+       {
+        "seconds": 11.443006,
+        "memory": 85901312,
+        "rss": 98066432,
+        "maxrss": 98766848,
+        "cgroupPeak": 171528192
+       }
+      ]
+     },
+     "output": {
+      "bytes": 62318637,
+      "files": 1047
+     },
+     "page": {
+      "needed": 206827,
+      "fonts": 123236,
+      "search": 3091484,
+      "ahead": 0,
+      "files": 10,
+      "outside": [
+       "fonts.googleapis.com",
+       "fonts.gstatic.com"
+      ],
+      "largest": [
+       {
+        "path": "search/search_index.json",
+        "gzip": 3091484,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO5CnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmkBnka.woff2",
+        "gzip": 47241,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO7CnqEu92Fr1ME7kSn66aGLdTylUAMa3yUBA.woff2",
+        "gzip": 43169,
+        "ahead": false
+       },
+       {
+        "path": "assets/javascripts/bundle.a5f9d56c.min.js",
+        "gzip": 34994,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 68.245457,
+        "memory": 321593344,
+        "rss": 334823424,
+        "maxrss": 334438400,
+        "cgroupPeak": 903184384
+       },
+       {
+        "seconds": 66.84598,
+        "memory": 321359872,
+        "rss": 334745600,
+        "maxrss": 334319616,
+        "cgroupPeak": 903266304
+       },
+       {
+        "seconds": 67.05309,
+        "memory": 321552384,
+        "rss": 334700544,
+        "maxrss": 334233600,
+        "cgroupPeak": 903696384
+       }
+      ]
+     },
+     "output": {
+      "bytes": 479508235,
+      "files": 5047
+     },
+     "page": {
+      "needed": 208333,
+      "fonts": 123236,
+      "search": 15433328,
+      "ahead": 0,
+      "files": 10,
+      "outside": [
+       "fonts.googleapis.com",
+       "fonts.gstatic.com"
+      ],
+      "largest": [
+       {
+        "path": "search/search_index.json",
+        "gzip": 15433328,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO5CnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmkBnka.woff2",
+        "gzip": 47241,
+        "ahead": false
+       },
+       {
+        "path": "https://fonts.gstatic.com/s/roboto/v51/KFO7CnqEu92Fr1ME7kSn66aGLdTylUAMa3yUBA.woff2",
+        "gzip": 43169,
+        "ahead": false
+       },
+       {
+        "path": "assets/javascripts/bundle.a5f9d56c.min.js",
+        "gzip": 34994,
+        "ahead": false
+       }
+      ]
+     }
+    }
+   },
+   "version": "mkdocs 1.6.1, material 9.8.3",
+   "install": 137047074
+  },
+  "hemadoc-full-sidebar": {
+   "commit": "f1ae349",
+   "patch": "a throwaway build for this comparison: LARGE_SITE in theme/theme.blood raised from 300 to 1000000",
+   "sizes": {
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 1.010046,
+        "memory": 78942208,
+        "rss": 83980288,
+        "maxrss": 83726336,
+        "cgroupPeak": 287191040
+       },
+       {
+        "seconds": 0.971026,
+        "memory": 78946304,
+        "rss": 83976192,
+        "maxrss": 83779584,
+        "cgroupPeak": 286932992
+       },
+       {
+        "seconds": 0.989888,
+        "memory": 78942208,
+        "rss": 83890176,
+        "maxrss": 83296256,
+        "cgroupPeak": 287121408
+       },
+       {
+        "seconds": 0.973884,
+        "memory": 78942208,
+        "rss": 83873792,
+        "maxrss": 83660800,
+        "cgroupPeak": 286851072
+       },
+       {
+        "seconds": 0.964683,
+        "memory": 78946304,
+        "rss": 83939328,
+        "maxrss": 83673088,
+        "cgroupPeak": 287350784
+       }
+      ]
+     },
+     "output": {
+      "bytes": 174506915,
+      "files": 2010
+     },
+     "page": {
+      "needed": 34176,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 0,
+      "files": 5,
+      "outside": [],
+      "largest": [
+       {
+        "path": "docs/section-10/page-0500.html",
+        "gzip": 24001,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.css",
+        "gzip": 5878,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.js",
+        "gzip": 3834,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/mode.js",
+        "gzip": 255,
+        "ahead": false
+       }
+      ]
+     }
+    }
+   },
+   "version": "0.9.1",
+   "install": 3777288
+  }
+ },
+ "machine": {
+  "cpu": "AMD Ryzen 5 6600H with Radeon Graphics",
+  "docker": "29.10.1"
+ },
+ "limits": {
+  "cpus": "0,2,4,6",
+  "memory": "6g",
+  "seconds": 600,
+  "writtenBytes": 10000000000
+ },
+ "earlier": {
+  "hemadoc 0.9.0, commit ca6c747": {
+   "commit": "dd2f161",
+   "sizes": {
+    "pages-10": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 0.008752,
+        "memory": 933888,
+        "rss": 0,
+        "maxrss": 6205440,
+        "cgroupPeak": 4841472
+       },
+       {
+        "seconds": 0.008724,
+        "memory": 1298432,
+        "rss": 0,
+        "maxrss": 6348800,
+        "cgroupPeak": 5627904
+       },
+       {
+        "seconds": 0.008794,
+        "memory": 1044480,
+        "rss": 0,
+        "maxrss": 6074368,
+        "cgroupPeak": 5623808
+       },
+       {
+        "seconds": 0.008811,
+        "memory": 1298432,
+        "rss": 0,
+        "maxrss": 6057984,
+        "cgroupPeak": 4890624
+       },
+       {
+        "seconds": 0.008757,
+        "memory": 1024000,
+        "rss": 0,
+        "maxrss": 6475776,
+        "cgroupPeak": 4968448
+       }
+      ]
+     },
+     "output": {
+      "bytes": 930853,
+      "files": 30
+     },
+     "page": {
+      "needed": 17166,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 0,
+      "files": 5,
+      "outside": [],
+      "largest": [
+       {
+        "path": "docs/section-00/page-0005.html",
+        "gzip": 7040,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.css",
+        "gzip": 5829,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.js",
+        "gzip": 3834,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/mode.js",
+        "gzip": 255,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-1000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 0.609254,
+        "memory": 78934016,
+        "rss": 83935232,
+        "maxrss": 83542016,
+        "cgroupPeak": 205860864
+       },
+       {
+        "seconds": 0.603286,
+        "memory": 78934016,
+        "rss": 83955712,
+        "maxrss": 83689472,
+        "cgroupPeak": 205586432
+       },
+       {
+        "seconds": 0.603263,
+        "memory": 78929920,
+        "rss": 83894272,
+        "maxrss": 83566592,
+        "cgroupPeak": 205545472
+       },
+       {
+        "seconds": 0.604902,
+        "memory": 78929920,
+        "rss": 83935232,
+        "maxrss": 83562496,
+        "cgroupPeak": 205557760
+       },
+       {
+        "seconds": 0.623293,
+        "memory": 78929920,
+        "rss": 83902464,
+        "maxrss": 83636224,
+        "cgroupPeak": 205832192
+       }
+      ]
+     },
+     "output": {
+      "bytes": 95613705,
+      "files": 2010
+     },
+     "page": {
+      "needed": 18152,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 0,
+      "files": 5,
+      "outside": [],
+      "largest": [
+       {
+        "path": "docs/section-10/page-0500.html",
+        "gzip": 8026,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.css",
+        "gzip": 5829,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.js",
+        "gzip": 3834,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/mode.js",
+        "gzip": 255,
+        "ahead": false
+       }
+      ]
+     }
+    },
+    "pages-5000": {
+     "date": "2026-12-26",
+     "cold": {
+      "runs": [
+       {
+        "seconds": 3.49379,
+        "memory": 390221824,
+        "rss": 395317248,
+        "maxrss": 394956800,
+        "cgroupPeak": 1052856320
+       },
+       {
+        "seconds": 3.493245,
+        "memory": 390225920,
+        "rss": 395190272,
+        "maxrss": 394731520,
+        "cgroupPeak": 1053147136
+       },
+       {
+        "seconds": 3.498591,
+        "memory": 390221824,
+        "rss": 395214848,
+        "maxrss": 394833920,
+        "cgroupPeak": 1052745728
+       }
+      ]
+     },
+     "output": {
+      "bytes": 508260581,
+      "files": 10010
+     },
+     "page": {
+      "needed": 19036,
+      "fonts": 0,
+      "search": 0,
+      "ahead": 0,
+      "files": 5,
+      "outside": [],
+      "largest": [
+       {
+        "path": "docs/section-50/page-2500.html",
+        "gzip": 8910,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.css",
+        "gzip": 5829,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/site.js",
+        "gzip": 3834,
+        "ahead": false
+       },
+       {
+        "path": "hemadoc-assets/mode.js",
+        "gzip": 255,
+        "ahead": false
+       }
+      ]
+     }
+    }
+   },
+   "version": "0.9.0",
+   "install": 3772448
+  },
+  "starlight at 5,000 pages, first round": {
+   "date": "2026-12-26",
+   "cold": {
+    "failed": "JavaScript out of memory",
+    "message": "FATAL ERROR: Zone Allocation failed - process out of memory\nFATAL ERROR: Zone Allocation failed - process out of memory\n----- Native stack trace -----\n 1: 0x55915be31385  [node]\n 2: 0x55915be31610 node::OOMErrorHandler(char const*, v8::OOMDetails const&) [node]\n 3: 0x55915c2fecd4  [node]\n 4: 0x55915ca9aba0  [node]\n 5: 0x55915c6e470f  [node]\n 6: 0x55915c6dab11  [node]\n 7: 0x55915c6c9b3a  [node]\n 8: 0x55915c6c1925  [node]\n 9: 0x55915c377062  [node]\n10: 0x7f331b641376",
+    "seconds": 33.688271,
+    "memory": 2615918592
+   },
+   "raisedHeap": {
+    "failed": "JavaScript out of memory",
+    "message": "FATAL ERROR: Zone Allocation failed - process out of memory\nFATAL ERROR: Zone Allocation failed - process out of memory\n----- Native stack trace -----\n 1: 0x555db2db5385  [node]\n 2: 0x555db2db5610 node::OOMErrorHandler(char const*, v8::OOMDetails const&) [node]\n 3: 0x555db3282cd4  [node]\n 4: 0x555db3a1eba0  [node]\n 5: 0x555db366870f  [node]\n 6: 0x555db365eb11  [node]\n 7: 0x555db364db3a  [node]\n 8: 0x555db3645925  [node]\n 9: 0x555db32fb062  [node]\n10: 0x7f216be81376",
+    "seconds": 36.132865,
+    "memory": 2731397120
+   }
+  }
+ },
+ "repositories": {
+  "pages-10": {
+   "pages": 10,
+   "markdownBytes": 92602
+  },
+  "pages-1000": {
+   "pages": 1000,
+   "markdownBytes": 9358636
+  },
+  "pages-5000": {
+   "pages": 5000,
+   "markdownBytes": 46767550
+  }
+ },
+ "themes": {
+  "hugo": "hugo-book 0.16.0 (c3319fd), hugo-book-starter fe24b54",
+  "zola": "goyo 53b3218"
+ },
+ "hugoProfile": {
+  "date": "2026-12-26",
+  "pages": "pages-1000",
+  "command": "hugo --minify --baseURL / --templateMetrics",
+  "menuCumulativeSeconds": 50.86,
+  "singleCumulativeSeconds": 59.42,
+  "pagesRendered": 1022,
+  "totalWithMetricsMs": 17552,
+  "totalWithMenuPartialEmptiedNoMetricsMs": 2056,
+  "runs": 1
+ }
+}

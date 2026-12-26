@@ -19,6 +19,7 @@ pages = [
   "docs/themes.md",
   "docs/content-json.md",
   "docs/agents.md",
+  "docs/performance.md",
 ]
 
 [[navigation]]

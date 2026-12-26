@@ -154,3 +154,7 @@ A description starts with the problem and shows the change: the [pull-request sk
 ## [2026-12-26] ci | A benchmark and a guard against getting slower
 
 `scripts/bench.mjs` builds the same repositories every time and compares two binaries; CI runs it on each pull request (#116). Under load, the median or the best run alone differs by half between two runs of one binary, so a time must be worse in both: [performance.md](performance.md#the-limits-of-the-check).
+
+## [2026-12-26] docs | hemadoc beside seven other tools
+
+`scripts/compare.mjs` builds the same pages with each tool in a container (#116). hemadoc is fastest at 10, 1,000 and 5,000 pages; MkDocs Material holds less memory at 5,000, and Docusaurus and VitePress run out of it at 5,000: [docs/performance.md](../docs/performance.md).
