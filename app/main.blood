@@ -378,12 +378,14 @@ priv fn write_site(mut loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fa
         let fd = out.open("content.json")?
         defer std.sys.close_quiet(move fd)
         hemadoc.content.encode_each<OutputError>(mut loaded.site, { piece => out.append("content.json", fd, piece)? })?
+        out.finish("content.json")?
     }
     each_file<OutputError>(loaded, plan, { path, bytes => out.write(path, bytes)? })?
     if plan.theme.is_some() {
         let fd = out.open(hemadoc.theme.SEARCH_INDEX)?
         defer std.sys.close_quiet(move fd)
         hemadoc.theme.search_index<OutputError>(loaded.site, { piece => out.append(hemadoc.theme.SEARCH_INDEX, fd, piece)? })?
+        out.finish(hemadoc.theme.SEARCH_INDEX)?
     }
     out.count()
 }

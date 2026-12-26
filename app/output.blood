@@ -4,6 +4,8 @@ namespace hemadoc.app
 
 /// Present in every directory hemadoc created.
 pub const MARKER: str = ".hemadoc"
+/// The file being written in pieces. The next build removes it if this one stops before its end.
+const PART: str = ".hemadoc.part"
 
 @derive(Eq, Show)
 pub struct OutputError { pub message: str }
@@ -12,6 +14,8 @@ pub struct Output {
     pub root: str
     priv written: Map<str, ()>
 }
+
+priv fn may_write(path: str) -> bool { hemadoc.core.is_safe_path(path) && path != MARKER && path != PART }
 
 priv fn io_error(path: str, kind: std.sys.IoKind) -> OutputError { OutputError { message: "`$path`: ${reason_of(kind)}" } }
 
@@ -49,10 +53,10 @@ pub fn open_output(root: str) -> Output needs { std.sys.Fs } fails { OutputError
 /// case or Unicode form, so that a site which builds on one system builds on all of them.
 pub fn check_paths(paths: Vec<str>) fails { OutputError } {
     let files: Map<str, str> = Map.new()
-    files.insert(hemadoc.core.folded(MARKER), MARKER.clone())
+    for name in [MARKER, PART] { files.insert(hemadoc.core.folded(name), name.clone()) }
     let keys: Vec<str> = []
     for path in paths {
-        if !hemadoc.core.is_safe_path(path) || path == MARKER { fail OutputError { message: "refusing to write `$path`" } }
+        if !may_write(path) { fail OutputError { message: "refusing to write `$path`" } }
         let key = hemadoc.core.folded(path)
         // No path is empty, so an empty text means that none had this key.
         let first: str = files.get(key) ?? ""
@@ -123,11 +127,40 @@ pub fn check_sources(root: str, history: str, sources: Vec<str>, out: str) needs
     }
 }
 
-/// Write one file below the root. Unsafe and repeated paths are refused.
+/// Where `path` goes, with the folders above it. Unsafe and repeated paths are refused.
+priv fn Output.claim(mut out: Output, path: str) -> str needs { std.sys.Fs } fails { OutputError } {
+    if !may_write(path) { fail OutputError { message: "refusing to write `$path`" } }
+    if out.written.contains(path) { fail OutputError { message: "two files would be written to `$path`" } }
+    out.written.insert(path.clone(), ())
+    let target = "${out.root}/$path"
+    try { std.sys.Fs.make_dir_all(std.path.parent(target) ?? out.root.clone())? } catch { std.sys.IoError { kind, .. } => fail io_error(target, kind) }
+    target
+}
+
+/// Write one file below the root. When that fails, as on a full disk, no half of it stays.
 pub fn Output.write(mut out: Output, path: str, bytes: [u8]) needs { std.sys.Fs } fails { OutputError } {
-    let fd = out.open(path)?
-    defer std.sys.close_quiet(move fd)
-    out.append(path, fd, bytes)?
+    let target = out.claim(path)?
+    try {
+        let fd = create(target)?
+        defer std.sys.close_quiet(move fd)
+        try { std.sys.Fs.write_all(fd, bytes)? } catch {
+            std.sys.IoError { kind, .. } => {
+                let _ = try std.sys.Fs.remove(target)
+                fail io_error(target, kind)
+            }
+        }
+    } catch {
+        std.sys.IoError { kind, .. } => fail io_error(target, kind)
+        OutputError { message } => fail OutputError { message }
+    }
+}
+
+/// Start a large file that is written in pieces, by the same rules as `write`. It has another name
+/// until `finish`, so that a build which is stopped halfway leaves no half of it either. All files
+/// that way would cost a tenth of the build. Only one can be open at a time.
+pub fn Output.open(mut out: Output, path: str) -> std.os.Fd needs { std.sys.Fs } fails { OutputError } {
+    let target = out.claim(path)?
+    try { create("${out.root}/$PART")? } catch { std.sys.IoError { kind, .. } => fail io_error(target, kind) }
 }
 
 /// Add `bytes` to the file that `open` made for `path`.
@@ -135,16 +168,17 @@ pub fn Output.append(out: Output, path: str, fd: std.os.Fd, bytes: [u8]) needs {
     try { std.sys.Fs.write_all(fd, bytes)? } catch { std.sys.IoError { kind, .. } => fail io_error("${out.root}/$path", kind) }
 }
 
-/// Start a file that is written in pieces, by the same rules as `write`.
-pub fn Output.open(mut out: Output, path: str) -> std.os.Fd needs { std.sys.Fs } fails { OutputError } {
-    if !hemadoc.core.is_safe_path(path) || path == MARKER { fail OutputError { message: "refusing to write `$path`" } }
-    if out.written.contains(path) { fail OutputError { message: "two files would be written to `$path`" } }
-    out.written.insert(path.clone(), ())
+/// Give the file that `open` made for `path` its name. A rename replaces what is there, and names that
+/// some systems hold for the same can get past `check_paths`, so it looks first.
+pub fn Output.finish(out: Output, path: str) needs { std.sys.Fs } fails { OutputError } {
     let target = "${out.root}/$path"
     try {
-        std.sys.Fs.make_dir_all(std.path.parent(target) ?? out.root.clone())?
-        create(target)?
-    } catch { std.sys.IoError { kind, .. } => fail io_error(target, kind) }
+        if std.sys.Fs.exists(target)? { fail OutputError { message: "`$target` is already there" } }
+        std.sys.Fs.rename("${out.root}/$PART", target)?
+    } catch {
+        std.sys.IoError { kind, .. } => fail io_error(target, kind)
+        OutputError { message } => fail OutputError { message }
+    }
 }
 
 pub fn Output.count(out: Output) -> u64 { out.written.len() }

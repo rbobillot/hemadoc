@@ -590,6 +590,26 @@ fails "two files would be written to \`hemadoc-assets/search.js\`" build --root 
 diff -r "$work/before" "$work/withscript" >&2 || die "a script at the place of the search index changed the old site"; ok
 repo=$made
 
+# No file is ever there by half under its own name. A limit on the size of a file stands for a full
+# disk: `content.json` is written in pieces, the picture at once.
+repo=$work/large && mkdir "$repo" && git -C "$repo" init -q -b main
+{ printf '# Large\n\n![A picture](a.png)\n\n'; for i in {1..400}; do printf 'Line %s of a page that is longer than the limit.\n' "$i"; done; } >"$repo/README.md"
+{ printf '\x89PNG\r\n\x1a\n'; head -c 400000 /dev/zero; } >"$repo/a.png" && save large
+"$hemadoc" build --root "$repo" --out "$work/whole" >"$work/log" 2>&1
+for case in 8:content.json 200:a.png; do
+  cp -r "$work/whole" "$work/half"
+  if (trap '' XFSZ; ulimit -f "${case%%:*}"; exec "$hemadoc" build --root "$repo" --out "$work/half") >"$work/log" 2>&1; then die "a file above the limit was written"; fi
+  has "$work/log" "${case#*:}"
+  [ ! -e "$work/half/${case#*:}" ] || die "half of ${case#*:} is left under its own name"; ok
+  (cd "$work/half" && find . -type f ! -name '.hemadoc*') | while read -r file; do
+    cmp -s "$work/half/$file" "$work/whole/$file" || die "$file is not whole"
+  done; ok
+  "$hemadoc" build --root "$repo" --out "$work/half" >"$work/log" 2>&1
+  diff -r "$work/whole" "$work/half" >&2 || die "a build after a failed one differs"; ok
+  rm -r -- "$work/half" </dev/null
+done
+repo=$made
+
 fails "not in a readable git repository" build --root "$work/mine" --out "$work/no"
 cd / && rm -r -- "$work" </dev/null
 echo "ok: test-cli ($passed checks)"

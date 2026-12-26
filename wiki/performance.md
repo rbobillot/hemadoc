@@ -91,16 +91,16 @@ Each step against the one before it, peak memory in MiB:
 
 No step made the build slower beyond the noise. One binary against itself differed by 0.1 MiB at most. Tried and undone: `escapes_bracket` without a list, 80.1 to 79.5 and 137.5 to 137.8 MiB.
 
-What is left is mostly the `Site` itself, which holds each article as `html` and again as `parts`. The bytes written did not change either:
+Also tried and undone: every file written under another name and then renamed. 1,000 pages took 0.596 s instead of 0.546 s, so only the two files written in pieces are.
+
+What is left is mostly the `Site` itself, which holds each article as `html` and again as `parts`. The bytes written did not change ([proposals](backlog.md#fewer-bytes)):
 
 | Bytes written, MB | 1,000 pages | and 5,000 source files |
 |---|---|---|
 | `content.json` | 48.0 | 83.8 |
-| The same without `page.html` (estimate) | 36 | 69 |
-| The same without `html` in the parts (estimate) | 36 | 68 |
 | Everything | 95.6 | 166.7 |
 
-A page can still be made to cost a lot. One of 4 MB that holds only `##` lines, 1.33 million empty headings, took 1,428 MiB and 6.0 s before and 1,358 MiB and 5.8 s after (one run each). Issue [102](https://github.com/rbobillot/hemadoc/issues/102) says 216 MB, which is out of date.
+A page can still be made to cost a lot. One of 4 MB that holds only `##` lines, 1.33 million empty headings, took 1,428 MiB and 6.0 s before (one run) and takes 1,357 MiB and 5.3 s (three runs), and its site is 838 MiB. Issue [102](https://github.com/rbobillot/hemadoc/issues/102) says 216 MB, which is out of date.
 
 ## Earlier measurements
 
