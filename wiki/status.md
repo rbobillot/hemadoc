@@ -48,7 +48,6 @@ dist/hemadoc preview --root ../some-repository                # http://127.0.0.1
 **Next:** make hemadoc adaptable enough to replace a site written by hand, with a preset where possible and a small theme where not.
 
 1. Custom HTML around a page (#114), when a project needs it.
-2. Links for adapted examples, reused excerpts, and required sources (#90).
-3. A small leftover: the browser tests in Firefox and Safari (#15).
+2. A small leftover: the browser tests in Firefox and Safari (#15).
 
 The rest is in the [backlog](backlog.md).

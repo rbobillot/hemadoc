@@ -50,6 +50,28 @@ test "every key is read" {
     assert std.text.join(c.scripts, " ") == "docs/a.js b.js" && c.theme.options.len() == 2 && !c.allow_scripts
 }
 
+test "required sources are asked for, and the exceptions need them" {
+    let c = parse_config("[snippets]\nrequire_source = true\nignore_languages = [\"SH\", \"text\"]\n[[unsourced]]\npage = \"a.md\"\ncontains = \"x\"\nreason = \"made up\"")?
+    assert c.require_source && std.text.join(c.ignore_languages, " ") == "sh text" && c.unsourced[0].reason == "made up"
+    assert !parse_config("")?.require_source
+    let excuse = "[[unsourced]]\npage = \"a.md\"\ncontains = \"x\"\n"
+    for reason in ["", "reason = \"\"", "reason = \" \\t\""] {
+        assert config_error("[snippets]\nrequire_source = true\n$excuse$reason") == "`unsourced.reason` is required"
+    }
+    // The report repeats the reason for each copy of a snippet.
+    let long = "x".repeat(MAX_REASON)
+    assert parse_config("[snippets]\nrequire_source = true\n${excuse}reason = \"$long\"")?.unsourced[0].reason == long
+    assert config_error("[snippets]\nrequire_source = true\n${excuse}reason = \"${long}x\"") == "`unsourced.reason` is longer than $MAX_REASON bytes"
+    let many = "\"a\", ".repeat(MAX_IGNORED)
+    assert parse_config("[snippets]\nrequire_source = true\nignore_languages = [$many]")?.ignore_languages.len() == MAX_IGNORED
+    assert config_error("[snippets]\nrequire_source = true\nignore_languages = [$many\"b\"]") == "`snippets.ignore_languages` takes $MAX_IGNORED entries at most"
+    for alone in ["${excuse}reason = \"r\"", "[snippets]\nignore_languages = [\"sh\"]", "[snippets]\nrequire_source = false\nignore_languages = [\"sh\"]"] {
+        assert config_error(alone).contains("do nothing without")
+    }
+    assert config_error("[snippets]\nrequire_source = \"yes\"") == "`snippets.require_source` must be true or false"
+    assert config_error("[snippets]\nrequired = true").contains("unknown key `snippets.required`")
+}
+
 test "content.json is published only when asked" {
     assert !parse_config("")?.publish && !parse_config("[content]\noverlay = {}")?.publish
     let c = parse_config("[content]\npublish = true\n[theme]\npalette = \"green\"")?

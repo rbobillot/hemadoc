@@ -116,6 +116,72 @@ test "no proof, no link, and the report says why" {
     assert reason_for([("README.md", "# T\n\nHi.\n\n```\na\nb\n```\n"), ("a", "a\nb\n")], [])?.contains("shorter than")
 }
 
+priv const REQUIRE: str = "[snippets]\nrequire_source = true\n"
+priv const EXCUSE: str = "[[unsourced]]\npage = \"README.md\"\ncontains = \"one()\"\nreason = \"an idea\"\n"
+
+/// The report on README.md with sources required, one line for each check.
+priv fn required_report(files: Vec<(str, str)>, more: str, edited: Vec<str>) -> str fails { SourceError, ConfigError } {
+    let site = site_of(files, "$REQUIRE$more", edited)?
+    std.text.join(["${if c.severity is .Warning { "warning" } else { "info" }} ${c.code} ${c.message}" for c in site.checks], "|")
+}
+
+test "a snippet without a source is a warning where sources are required" {
+    assert required_report([("README.md", QUOTE), ("a.rs", CODE)], "", [])? == ""
+    assert required_report([("README.md", QUOTE), ("a.rs", "fn b() {}")], "", [])? == "warning snippet-unsourced README.md:5: no tracked file holds these lines"
+    assert required_report([("README.md", QUOTE), ("a.rs", CODE), ("b.rs", CODE)], "", [])? == "warning snippet-unsourced README.md:5: several places hold these lines: a.rs:1, b.rs:1"
+    // An uncommitted edit, a short block and a mapped one are no fault.
+    assert required_report([("README.md", QUOTE), ("a.rs", CODE)], "", ["a.rs"])?.starts_with("info snippet-unlinked README.md:5: `a.rs` differs")
+    assert required_report([("README.md", "# T\n\nHi.\n\n```\na\nb\n```\n")], "", [])? == "info snippet-unlinked README.md:5: shorter than 3 lines"
+    assert required_report([("README.md", SHORT.replace("# T\n", "# T\n\nHi.\n")), ("a.rs", "fn long() {\n  one()\n} // end\n")], MAPPING, [])? == ""
+}
+
+test "a language can need no source" {
+    let files: Vec<(str, str)> = [("README.md", QUOTE)]
+    let ignore = "ignore_languages = [\"Rust\"]\n"
+    assert required_report(files, ignore, [])? == "info snippet-unlinked README.md:5: no tracked file holds these lines"
+    assert required_report(files, "ignore_languages = [\"sh\"]\n", [])?.starts_with("warning snippet-unsourced")
+    // No language is `text`, as on the page.
+    assert required_report([("README.md", QUOTE.replace("rust", ""))], "ignore_languages = [\"text\"]\n", [])?.starts_with("info snippet-unlinked")
+}
+
+test "an exception gives its reason, and must be needed" {
+    let files: Vec<(str, str)> = [("README.md", QUOTE)]
+    assert required_report(files, EXCUSE, [])? == "info snippet-unlinked README.md:5: no tracked file holds these lines; allowed: an idea"
+    assert required_report([("README.md", QUOTE), ("a.rs", CODE)], EXCUSE, [])? == "warning unsourced-unneeded README.md:5: `[[unsourced]]` is not needed here: the snippet has a source"
+    assert required_report(files, "ignore_languages = [\"rust\"]\n$EXCUSE", [])?.starts_with("warning unsourced-unneeded README.md:5: `[[unsourced]]` is not needed here: `rust` is in")
+    assert required_report([("README.md", SHORT)], EXCUSE, [])?.contains("is not needed here: it is shorter than 3 lines|info snippet-unlinked")
+    assert error_of([("README.md", "# T\n")], "$REQUIRE$EXCUSE") == "unsourced \"one()\" in `README.md`: 0 snippets hold that text; exactly one must"
+    // The reason is given for an ambiguous snippet too.
+    assert required_report([("README.md", QUOTE), ("a.rs", CODE), ("b.rs", CODE)], EXCUSE, [])? == "info snippet-unlinked README.md:5: several places hold these lines: a.rs:1, b.rs:1; allowed: an idea"
+    // One entry covers copies of a snippet, but no other snippet.
+    let twice = required_report([("README.md", "$QUOTE\n$QUOTE")], EXCUSE, [])?
+    assert twice.count("allowed: an idea") == 2 && !twice.contains("warning")
+    // It is needed when one of the copies needs it.
+    let mixed = required_report([("README.md", "$QUOTE\n${QUOTE.replace("rust", "sh")}")], "ignore_languages = [\"sh\"]\n$EXCUSE", [])?
+    assert mixed.count("allowed: an idea") == 1 && !mixed.contains("warning")
+    assert error_of([("README.md", "$QUOTE\n${QUOTE.replace("one()", "one() + 1")}")], "$REQUIRE$EXCUSE").contains("2 snippets hold that text; exactly one must, or all must be the same")
+    assert error_of([("docs/a.md", QUOTE)], "$REQUIRE$EXCUSE").contains("that page is not part of the site")
+    assert error_of(files, "$REQUIRE$EXCUSE${EXCUSE.replace("one()", "two()")}").contains("another entry already names this snippet")
+}
+
+test "sources can be required without a repository to link to" {
+    let tree: Map<str, str> = Map.new()
+    tree.insert("README.md", QUOTE.clone())
+    let nowhere = hemadoc.content.Repository { url: "", revision: "" }
+    let none: Vec<str> = []
+    provide { Source.Memory(tree, none, none) } {
+        assert build_site(parse_config(REQUIRE)?, nowhere.clone(), "test", test_key(), false)?.checks[0].code == "snippet-unsourced"
+        assert build_site(parse_config("")?, nowhere, "test", test_key(), false)?.checks[0].message.contains("no GitHub repository")
+    }
+}
+
+test "blocks past the limit of a page are not taken for sourced" {
+    assert required_report([("README.md", "$QUOTE${"```\nx\n```\n".repeat(MAX_MARKED)}"), ("a.rs", CODE)], "", [])?.contains("warning snippet-unsourced README.md:${11 + 3 * (MAX_MARKED - 1)}: more than $MAX_MARKED code blocks")
+    // Without the key, the report is as it was.
+    let site = site_of([("README.md", "$QUOTE${"```\nx\n```\n".repeat(MAX_MARKED)}"), ("a.rs", CODE)], "", [])?
+    assert !site.checks.any({ check => check.code == "snippet-unsourced" })
+}
+
 test "other Markdown is never a source" {
     assert reason_for([("README.md", QUOTE), ("notes.md", QUOTE)], [])?.contains("no tracked file")
 }

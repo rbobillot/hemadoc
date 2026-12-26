@@ -140,6 +140,8 @@ to = "} // main"
 
 If the snippet was also changed, always add `file_contains`, a text of the linked lines, even when it is the same as `contains`. `contains` is then looked for in the snippet only, and the page says "adapted" instead of "full example", which would be untrue. Choose the text that would change if the example became wrong, such as the call it shows, and not the first or the last line.
 
+Where `require_source` is true under `[snippets]`, a snippet without a source is the warning `snippet-unsourced`. Correct the snippet, or map it. Add an `[[unsourced]]` entry (`page`, `contains`, `reason`) only for code that is not meant to exist in the repository, and give the real reason. Do not turn `require_source` on or off yourself: ask the user.
+
 **Never add a mapping only to silence a message.** A mapping says that this code is what the snippet shows. If you are not sure, leave the snippet without a link.
 
 ## 3. Look and feel

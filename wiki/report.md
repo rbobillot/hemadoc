@@ -27,7 +27,8 @@ The list, with levels and meanings, is in [docs/check.md](../docs/check.md). Wha
 | `page-skipped` | `choose_pages` | Two files want the same output path, also when they differ only in case or in Unicode form (`folded` in `core/text.blood`), the path is unsafe, or a folder holds the `.hemadoc` marker |
 | `generated-missing` | `read_page` | Only with a `[content]` overlay. A generated file that is there but refused is an error instead |
 | `page-unlisted` | `navigation_of` | Only when `[[navigation]]` is written by hand, and never for a page that `unlisted` matches |
-| `snippet-unlinked`, `description-missing` | `build_site` | |
+| `snippet-unlinked`, `snippet-unsourced`, `unsourced-unneeded` | `note_source` in `core/site.blood`, for the last two only with `require_source` ([decision 24](decisions/0024-required-sources.md)) | |
+| `description-missing` | `build_site` | |
 | `script-not-allowed` | `add_scripts` | One per script, without a page. An info, so `--strict` passes |
 | `file-unsearched` | `link_snippets` | Over 1 MB, not UTF-8, or unreadable. A binary file (with a NUL byte) is skipped without a word |
 | `path-missing` | `check_paths_in_text` | Only with `hemadoc check`. Often not a mistake, so it is a hint |
@@ -41,7 +42,7 @@ To add a code: push a `Check` in `core/site.blood`, or return `Refused` from `Li
 
 ## Why did my snippet get no link?
 
-Read `reason` on the snippet, or the `snippet-unlinked` line. The rule is [decision 3](decisions/0003-source-links.md).
+Read `reason` on the snippet, or the `snippet-unlinked` line, which is `snippet-unsourced` where sources are required. The rule is [decision 3](decisions/0003-source-links.md).
 
 | Reason says | Why | What to do |
 |---|---|---|

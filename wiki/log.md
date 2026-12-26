@@ -202,3 +202,7 @@ A snippet that was changed on purpose can link to the code it came from: `file_c
 ## [2026-12-26] build | The skill answers questions
 
 The skill of hemadoc tells an agent how to answer a question from the docs, with its sources. A chat panel in the preview will not be built (#23, [decision 23](decisions/0023-no-chat-box.md)). The trial found that no page named the size limit of a page: [knowledge-base.md](../docs/knowledge-base.md) does now.
+
+## [2026-12-26] build | Required sources
+
+`[snippets] require_source = true` makes a snippet that no code backs a warning, with `ignore_languages` and `[[unsourced]]` for the exceptions (#90, [decision 24](decisions/0024-required-sources.md)). Excerpts were not built.

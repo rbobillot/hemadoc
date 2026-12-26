@@ -89,6 +89,29 @@ The page then says "adapted", not "full example". Add the key whenever you chang
 
 The build fails when one of these no longer holds.
 
+### Required sources
+
+To hear of each snippet that no code backs:
+
+```toml
+[snippets]
+require_source = true
+ignore_languages = ["sh", "text"]   # these need no source; "text" is also a block without a language
+
+[[unsourced]]                       # an exception, with its reason
+page = "docs/design.md"
+contains = "pump.later()"           # in one snippet of the page, or in copies of it
+reason = "an idea, not built yet"
+```
+
+A snippet then gives the warning `snippet-unsourced` when no tracked file holds its lines, or several places do. The build goes on, unless you ask for [`--strict`](check.md), as you would in CI.
+
+- Blocks of fewer than three lines are never looked for, so they need no source. Nor is code written as HTML, in `<pre>`.
+- Markdown files, images, files over 1 MB and files that are not UTF-8 text are never searched. A snippet that only such a file holds needs an exception.
+- An edit that is not committed yet costs the link, but is no warning.
+- An exception that is no longer needed is a warning too, `unsourced-unneeded`. One that names no snippet, or several that differ, stops the build.
+- `ignore_languages` takes 100 languages, and a reason 200 bytes, at most.
+
 ## Generated Markdown
 
 A tool of your own can write a second version of your Markdown, for example with the output of each example added, into a folder that git ignores. Name that folder, and hemadoc reads the pages from it:
