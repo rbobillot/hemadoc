@@ -166,3 +166,7 @@ A page has 10,000 headings with an anchor and 10,000 code blocks with a card at 
 ## [2026-12-26] docs | hemadoc beside seven other tools
 
 `scripts/compare.mjs` builds the same pages with each tool in a container (#116). With search and coloured code hemadoc is fastest at 10, 1,000 and 5,000 pages, while Zola without them is faster at 1,000; MkDocs Material holds less memory at 5,000, and Docusaurus and VitePress run out of it at 5,000: [docs/performance.md](../docs/performance.md).
+
+## [2026-12-26] fix | Anchors are the ones GitHub gives
+
+Of 41 headings rendered by GitHub, 14 had the same anchor on a site; now 40 do. `## <img> Features` was `#features` and is `#-features`, as on GitHub, so a contents list written there works. Text taken from HTML also reads every named character (`&eacute;`) and keeps the words around a `<br>` apart (#109). An old link to such a heading from outside must be updated.

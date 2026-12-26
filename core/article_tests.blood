@@ -286,6 +286,68 @@ test "raw headings read character references and keep one id" {
     assert std.text.count(a.html, "id=\"usage\"") == 1
 }
 
+/// The id of the only heading in `markdown`, whichever way it is written.
+priv fn anchor_of(markdown: str) -> str {
+    let a = article("# T\n\n$markdown\n")
+    if a.headings.len() == 2 { a.headings[1].id.clone() } else { a.ids[a.ids.len() - 1].clone() }
+}
+
+test "a heading written as HTML has the anchor GitHub gives it" {
+    // Each one read from a page rendered by GitHub on 2026-12-26.
+    assert anchor_of("<h2>Caf&eacute; menu<br>Prices &amp; hours</h2>") == "café-menuprices--hours"
+    assert anchor_of("<h2>One<br/>two</h2>") == "onetwo"
+    assert anchor_of("<h2>one <br> two</h2>") == "one--two"
+    assert anchor_of("<h2>A &mdash; B</h2>") == "a--b"
+    assert anchor_of("<h2>fj&fjlig;ord</h2>") == "fjfjord"
+    assert anchor_of("<h2>tab&Tab;bed&NewLine;x</h2>") == "tabbedx"
+    assert anchor_of("<h2>&nope; x</h2>") == "nope-x"
+    assert anchor_of("<h2><code>run</code>()</h2>") == "run"
+    assert anchor_of("<h2>pre<b>fix</b>ed word</h2>") == "prefixed-word"
+    assert anchor_of("<h2>two  spaces</h2>") == "two--spaces"
+    assert anchor_of("<h2>line one\nline two</h2>") == "line-oneline-two"
+    assert anchor_of("<h2>\n  Indented title\n</h2>") == "--indented-title"
+    assert anchor_of("<h2>\n\nA paragraph\n\n</h2>") == "a-paragraph"
+}
+
+test "a heading written as HTML without text has no anchor" {
+    for shape in ["<h2><a href=\"https://x.io\"><img src=\"https://x.io/a.png\"></a></h2>", "<h2>\n  <a href=\"https://x.io\"><img src=\"https://x.io/a.png\"></a>\n</h2>", "<h2><br></h2>", "<h2> </h2>"] {
+        let a = article("# T\n\n$shape\n\n## Section\n")
+        // The only one is the anchor of the title.
+        assert a.headings[1].id == "section" && std.text.count(a.html, "<span") == 1
+    }
+}
+
+test "a deep indentation doesn't take the anchor of a heading, and a very long text has none" {
+    let images = "\n${" ".repeat(60)}<img src=\"https://x.io/a.png\">".repeat(3)
+    assert anchor_of("<h2>$images\nShort name</h2>") == "${"-".repeat(180)}short-name"
+    assert anchor_of("<h2>${"n".repeat(400)}</h2>") == "n".repeat(400)
+    assert !article("<h2>${"n".repeat(401)}</h2>").html.contains("<span")
+}
+
+test "a Markdown heading has the anchor GitHub gives it" {
+    assert anchor_of("## ![Logo](https://x.io/x.png) Features") == "-features"
+    assert anchor_of("## <img src=\"https://x.io/x.png\"> Pictures") == "-pictures"
+    assert anchor_of("## Trailing ![x](https://x.io/x.png)") == "trailing-"
+    assert anchor_of("## `a`  b") == "a--b"
+    assert anchor_of("##   led  ") == "led"
+    assert anchor_of("## a <!-- note --> b") == "a--b"
+    assert anchor_of("## three<br>four") == "threefour"
+    assert anchor_of("line one\nline two\n---") == "line-oneline-two"
+    assert anchor_of("hard one  \nhard two\n---") == "hard-onehard-two"
+}
+
+test "text taken from HTML reads as on the page" {
+    let a = article("# T\n\n<h2>Caf&eacute; menu<br>Prices &amp; hours</h2>\n\nOne<br>two &CounterClockwiseContourIntegral; &nope;\n\n## three<br>four\n\n<details><summary>&Eacute;t&eacute;<br>2026</summary>\n\nx\n\n</details>\n")
+    assert a.text == "Café menu Prices & hours One two ∳ &nope; three four Été 2026 x"
+    assert a.headings[1].text == "three four"
+    assert a.parts.any({ p => p.kind == "fold" && p.text == "Été 2026" })
+    // An attribute shows the same characters.
+    assert html("<img src=\"https://x.io/x.png\" alt=\"Caf&eacute; &nope; &CounterClockwiseContourIntegral;\">").contains("alt=\"Café &amp;nope; ∳\"")
+    assert article("<div>one<hr>two</div>").text == "one two"
+    // Inside the description of an image a `<br>` shows nothing.
+    assert article("## a![b<br>c](https://x.io/x.png)d\n").headings[0].text == "ad"
+}
+
 // ---- `[[page]]` links -------------------------------------------------------------------------------
 
 test "a page name in double brackets opens the page" {
