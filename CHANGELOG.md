@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.12.0](https://github.com/rbobillot/hemadoc/compare/v0.11.0...v0.12.0) (2026-12-27)
+
+
+### Features
+
+* add your own banner, footer and text after an article ([#154](https://github.com/rbobillot/hemadoc/issues/154)) ([4bfdd97](https://github.com/rbobillot/hemadoc/commit/4bfdd979840c3bb0b4df78e6efcfaa2f214a4672)), refs [#114](https://github.com/rbobillot/hemadoc/issues/114)
+
+
+### Bug Fixes
+
+* give warnings, cautions and important alerts their own colour ([#152](https://github.com/rbobillot/hemadoc/issues/152)) ([ea2e1c9](https://github.com/rbobillot/hemadoc/commit/ea2e1c9bfbc0ccc1e829895ed8c81b1bc73392f6)), refs [#151](https://github.com/rbobillot/hemadoc/issues/151)
+* refuse a web address without // after the scheme ([#156](https://github.com/rbobillot/hemadoc/issues/156)) ([d45db59](https://github.com/rbobillot/hemadoc/commit/d45db593f31b429712e2a5a65f9ad055ea437095)), refs [#150](https://github.com/rbobillot/hemadoc/issues/150)
+
 ## [0.11.0](https://github.com/rbobillot/hemadoc/compare/v0.10.0...v0.11.0) (2026-12-26)
 
 
