@@ -1,6 +1,6 @@
 ---
 kind: record
-description: Problems in Blood 0.0.25 that cost time here, with how to reproduce and work around them.
+description: Problems in Blood that cost time here, with how to reproduce and work around them.
 paths: [workspace.blood, scripts/gate, scripts/embed.mjs]
 checked: 1c5ccdf
 ---

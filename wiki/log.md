@@ -218,3 +218,7 @@ The maintainer prefers Bun to Node. The examples, the tests and CI use it now; h
 ## [2026-12-27] toolchain | Blood 0.0.25
 
 From 0.0.21 ([143](https://github.com/rbobillot/hemadoc/issues/143)). `pkg/syntax` now lexes YAML, TOML, Swift and Kotlin and reads `a#b` in YAML as the start of a comment, so hemadoc's own table wins over it: a build of this repository writes the same bytes as before. Two recorded problems are gone, the dropped proxy password and the `blood test` that did not end. Packages and build cache moved from `.blood/` to the user's cache folder.
+
+## [2026-12-27] ci | New Blood releases propose themselves
+
+A [workflow](../.github/workflows/blood.yml) runs `scripts/update-blood` twice a day and opens a pull request ([143](https://github.com/rbobillot/hemadoc/issues/143)). The job that runs the new toolchain can only read; the job that writes runs no Blood and checks the result against the release.

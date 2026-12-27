@@ -23,6 +23,18 @@ CI runs the gate on Linux x86-64, Linux arm64 and macOS with Apple silicon. On m
 
 If a link step reports `TLS definition ... mismatches`, set `BLOOD_CPU=generic`.
 
+## Move to another Blood release
+
+Twice a day the [Blood workflow](.github/workflows/blood.yml) looks for a newer release and opens a pull request that moves to it. Read the release notes there before you merge, and push what breaks to that branch. Closing the pull request skips the version. When the update itself fails, the workflow run is red.
+
+By hand, with `gh` logged in:
+
+```sh
+scripts/update-blood 1.2.3   # scripts/install-blood, package.lock, the version in this file
+```
+
+It does not try the known problems again: see [the recipe](wiki/changes.md#move-to-another-blood-release).
+
 ## Layout
 
 | Folder | Holds | May use |

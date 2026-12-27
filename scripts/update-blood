@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Move the repository to another Blood release: scripts/install-blood, package.lock and the version
+# in CONTRIBUTING.md. Needs `gh`, logged in. Usage: scripts/update-blood VERSION
+#
+# `scripts/update-blood VERSION PATCH` applies a patch that was made elsewhere, and checks the result
+# against the release as if it made the change itself. It runs no Blood: the workflow uses it where
+# the token can write.
+set -euo pipefail
+die() { echo "update-blood: $1" >&2; exit 1; }
+version=${1:-} patch=${2:-}
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "not a version: '$version'"
+[ -z "$patch" ] || patch=$(cd "$(dirname "$patch")" && pwd)/$(basename "$patch")
+cd "$(dirname "$0")/.."
+repo=anomalyco/blood
+files="scripts/install-blood package.lock CONTRIBUTING.md"
+work=$(mktemp -d "${TMPDIR:-/tmp}/update-blood.XXXXXX")
+trap 'rm -r -- "$work"' EXIT
+mkdir "$work/scripts"
+for file in $files; do cp "$file" "$work/$file"; done
+
+# What the release says, read before any new program runs. SHA256SUMS.txt must agree with the digest
+# that GitHub computed for each archive.
+digests=$(gh api "repos/$repo/releases/tags/v$version" --jq '.assets[] | "\(.name) \(.digest)"')
+sums=$(gh release download "v$version" --repo "$repo" --pattern SHA256SUMS.txt --output -)
+commit=$(gh api "repos/$repo/commits/v$version" --jq .sha)
+[[ $commit =~ ^[0-9a-f]{40}$ ]] || die "no commit for the tag v$version"
+edit="s/^version=.*/version=$version/"
+for host in linux-x86_64 linux-arm64 macos-arm64; do
+  asset=blood-$version-$host.tar.gz
+  sum=$(awk -v name="$asset" '$2 == name { print $1 }' <<<"$sums")
+  [[ $sum =~ ^[0-9a-f]{64}$ ]] || die "SHA256SUMS.txt has no sum for $asset"
+  digest=$(awk -v name="$asset" '$1 == name { print $2 }' <<<"$digests")
+  [ "$digest" = "sha256:$sum" ] || die "$asset: SHA256SUMS.txt says $sum, GitHub says ${digest:-nothing}"
+  edit="$edit;/host=$host /s/sum=[0-9a-f]*/sum=$sum/"
+done
+
+# rewrite FILE SED_ARG... : edit in place, keeping the mode. `sed -i` differs on macOS.
+rewrite() {
+  local file=$1
+  shift
+  sed "$@" "$file" >"$work/edited"
+  cat "$work/edited" >"$file"
+}
+
+if [ -z "$patch" ]; then
+  old=$(sed -n 's/^version=//p' scripts/install-blood)
+  rewrite scripts/install-blood -e "$edit"
+  # The new toolchain does not find a token in its environment. It runs with your rights all the
+  # same, and can read the one of a parent process: what holds in the workflow is that it only reads.
+  unset GH_TOKEN GITHUB_TOKEN
+  scripts/install-blood
+  blood=${BLOOD_HOME:-$HOME/.blood}/toolchains/v$version/blood
+  BLOOD_TOOLCHAIN=local "$blood" pkg update
+  BLOOD_TOOLCHAIN=local "$blood" pkg fetch
+  rewrite CONTRIBUTING.md "s/${old//./\\.}/$version/g"
+else
+  # Only lines inside the three files: nothing created, deleted, renamed or given another mode.
+  [ -z "$(git apply --summary "$patch")" ] || die "the patch does more than change lines"
+  names=$(git apply --numstat "$patch" | cut -f3)
+  while IFS= read -r name; do
+    case " $files " in *" $name "*) ;; *) die "the patch touches $name" ;; esac
+  done <<<"$names"
+  git apply "$patch"
+fi
+
+# The two files that people and machines follow are the old ones with only the release changed.
+old=$(sed -n 's/^version=//p' "$work/scripts/install-blood")
+sed "$edit" "$work/scripts/install-blood" | cmp -s - scripts/install-blood ||
+  die "scripts/install-blood is not the one for Blood $version"
+sed "s/${old//./\\.}/$version/g" "$work/CONTRIBUTING.md" | cmp -s - CONTRIBUTING.md ||
+  die "CONTRIBUTING.md changed in more than the version"
+
+# package.lock holds nothing but lines as Blood writes them, and each package is Blood's own, at the
+# commit of the release.
+[ "$(LC_ALL=C tr -d '\n -~' <package.lock | wc -c)" -eq 0 ] || die "package.lock holds a byte that Blood does not write"
+LC_ALL=C awk -v url="https://github.com/$repo.git" -v commit="$commit" -v tag="refs/tags/v$version" '
+  function bad() { print "line " NR " is not as Blood writes it for this release"; failed = 1; exit 1 }
+  NR <= 2 { if ($0 != (NR == 1 ? "Lock {" : "  deps: [")) bad(); next }
+  !open && !end && $0 == "    LockedDep {" { open = 1; names = urls = commits = 0; next }
+  !open && !end && $0 == "  ]" { end = 1; next }
+  end == 1 && $0 == "}" { end = 2; next }
+  !open { bad() }
+  $0 == "    }" { if (names != 1 || urls != 1 || commits != 1) bad(); open = 0; next }
+  /^      name: "[a-z0-9._-]+"$/ { names++; next }
+  $0 == "      url: \"" url "\"" { urls++; next }
+  $0 == "      commit: \"" commit "\"" { commits++; next }
+  $0 == "      ref: \"" tag "\"" { next }
+  /^      (allow_ffi|test_only): true$/ { next }
+  /^      (version: "[0-9.]+"|hash: "blake3:[0-9a-f]+"|path: "pkg(\/[a-z0-9_-]+)+")$/ { next }
+  /^      (deps|allow_callbacks): \["[A-Za-z0-9._-]+"(, "[A-Za-z0-9._-]+")*\]$/ { next }
+  /^      caps: \[\.[A-Za-z]+(, \.[A-Za-z]+)*\]$/ { next }
+  { bad() }
+  END { if (!failed && end != 2) { print "it is cut short"; exit 1 } }
+' package.lock >"$work/lock-says" || die "package.lock: $(cat "$work/lock-says")"
+echo "update-blood: the repository is at Blood $version"
