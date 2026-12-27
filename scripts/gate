@@ -27,6 +27,7 @@ together "check: blood check"
 together \
   "embed: scripts/embed.mjs --check" \
   "boundaries: scripts/test-boundaries.mjs" \
+  "update-blood: scripts/test-update-blood" \
   "lint: blood lint" \
   "test: blood test" \
   "build: blood build hemadoc.app.main -o dist/hemadoc"

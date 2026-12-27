@@ -99,6 +99,17 @@ See [modules/content.md](modules/content.md). The themes in `examples/` read it 
 
 If `pkg/syntax` does not know it, or colours it badly, add a `Grammar` in `grammar_of`, `core/highlight.blood`, which wins over `pkg/syntax`. Add the name to the list in `highlighting never changes the code`. A new `tok-` class must be documented in `docs/content-json.md` and styled in `theme/assets/site.css`. `scripts/test-themes.mjs` fails until the table of classes there holds the new one.
 
+## Move to another Blood release
+
+The [workflow](../.github/workflows/blood.yml) or `scripts/update-blood VERSION` changes `scripts/install-blood`, `package.lock` and the version in `CONTRIBUTING.md`. The rest is yours:
+
+1. Read the release notes and `UPGRADE.md` of every release since the last one, then run the gate. The script runs no migration (`blood rewrite --to`).
+2. Try each problem of [blood-issues.md](blood-issues.md) again. Remove the fixed ones with their workaround, and name the new version.
+3. Run `examples.blood` of the `blood-coding` skill in a scratch package, and name the version in its first line.
+4. Build this repository's site with the binary of before and of after, and compare the bytes. Measure speed ([performance skill](../.agents/skills/performance/SKILL.md)).
+
+Write a version only where the script can change it without claiming anything: `CONTRIBUTING.md`, or a sentence in `blood-issues.md` or `examples.blood` that somebody has checked. `scripts/test-update-blood` holds what the script refuses.
+
 ## Change what is written or deleted
 
 Read [decision 8](decisions/0008-output-folder.md) and [modules/app.md](modules/app.md) first. A new file from the theme belongs in `Theme.files`, so that `check_paths` sees it before anything is deleted. One that is written in pieces, like the search index, must be named in `plan_site`.

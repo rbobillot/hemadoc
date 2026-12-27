@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # For a branch whose pull request starts no workflow: see blood.yml.
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -76,7 +78,7 @@ jobs:
   # Builds the base of a pull request and the change on one runner, and compares them there.
   speed:
     # On main there is no base to compare with.
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -92,12 +94,24 @@ jobs:
           path: ~/.blood/toolchains
           key: blood-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-blood') }}
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang lld
-      # `HEAD^1` is the base: the checkout is the merge of the change into it. Each is built with the
-      # toolchain that it names itself.
+      # On a pull request the checkout is the merge of the change into the base, so the base is
+      # `HEAD^1`. Started by hand, it is the branch itself, and the base is where it left main. Each
+      # is built with the toolchain that it names itself.
+      - name: Name the base and the change
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            base=$(git rev-parse HEAD^1)
+            change=$(git rev-parse HEAD^2)
+          else
+            base=$(git merge-base origin/main HEAD)
+            change=$(git rev-parse HEAD)
+          fi
+          printf 'BASE=%s\nCHANGE=%s\n' "$base" "$change" >>"$GITHUB_ENV"
       - name: Build the base and the change
         shell: bash
         run: |
-          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
           for dir in "$RUNNER_TEMP/base" .; do
             (
               cd "$dir"
@@ -114,7 +128,7 @@ jobs:
         run: |
           status=0
           scripts/bench.mjs "$RUNNER_TEMP/base/dist/hemadoc" dist/hemadoc --check | tee -a "$GITHUB_STEP_SUMMARY" || status=$?
-          reason=$(git log --format=%B HEAD^1..HEAD^2 | grep '^Performance-cost: .' || true)
+          reason=$(git log --format=%B "$BASE..$CHANGE" | grep '^Performance-cost: .' || true)
           if [ "$status" = 3 ] && [ -n "$reason" ]; then
             echo "::warning title=Slower or heavier, on purpose::${reason//$'\n'/; }"
             status=0
