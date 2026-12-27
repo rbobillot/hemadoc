@@ -14,7 +14,8 @@ concurrency:
   group: pages
 jobs:
   docs:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_commit.message, 'chore(main): release '))
+    if: >-
+      github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_commit.message, 'chore(main): release '))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
