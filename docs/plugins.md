@@ -1,6 +1,6 @@
 # Plugins
 
-Tabs, charts and diagrams from ordinary Markdown. They are part of hemadoc: nothing to install, and no script of your own to allow. A project can also bring [a plugin of its own](#your-own-plugin).
+Tabs, charts and diagrams from ordinary Markdown. They are part of hemadoc: nothing to install, and no script of your own to allow. A project can also bring [an engine for a playground](#playground) or [a plugin of its own](#your-own-plugin).
 
 Turn on the ones you want in `hemadoc.toml`:
 
@@ -126,6 +126,130 @@ flowchart LR
 - A picture takes 200,000 bytes at most, and those of one page 2,000,000. A diagram is limited too, such as to 400 nodes.
 - A drawn diagram needs no [source link](configuration.md#required-sources), and the report does not ask for one. You can still [name its file](configuration.md#source-links) with `[[example]]`: the report then says why if there is no link.
 
+## Playground
+
+A reader changes an example in your docs and sees at once whether it is right. hemadoc gives the editor, the list of problems and the Run button. Your project gives the **engine**, a JavaScript file that knows its language. The engine can be written by hand, or be your own code compiled to JavaScript or WebAssembly. It needs hemadoc 0.15.0 or newer.
+
+The [pond example](../examples/playground/README.md) is complete, and small enough to copy.
+
+**1. Put an engine in a folder** of the repository and commit it:
+
+```
+docs/playground/engine.js    required
+```
+
+A first engine can be this small:
+
+```js
+export function check(code) {
+  const at = code.indexOf('teh')
+  return at < 0 ? [] : [{ from: at, to: at + 3, message: 'Typo: "teh"', fix: 'the' }]
+}
+```
+
+**2. Name the folder** in `hemadoc.toml`:
+
+```toml
+[plugins]
+playground = "docs/playground"
+```
+
+**3. Ask for an editor** in a page, with a `div` around a code block. Leave a blank line inside it, at the start and at the end:
+
+````markdown
+<div data-playground>
+
+```sh
+pond status
+```
+
+</div>
+````
+
+The first code block is the starting text. With headings inside the `div`, each heading with a code block is an example that the reader chooses. The first heading sets the level, as for [tabs](#tabs).
+
+**4. Build with `--allow-scripts`**, on `build`, `preview`, `check` or `content`, or `allow-scripts: true` for the [GitHub Action](deploy.md#scripts-of-your-own):
+
+```sh
+hemadoc build --allow-scripts
+```
+
+The engine is code of your repository and can do anything its readers' browser lets a script of your site do, such as sending what they type elsewhere. Without the option the playground is off as a whole, and the [report](check.md) says so with `script-not-allowed`.
+
+Open the site from a server, such as `hemadoc preview --allow-scripts`: a browser starts no engine for a page opened from the disk.
+
+### The engine
+
+`engine.js` is an ES module. It runs in a worker, never in the page, so it has no `document`. It can import other files of its folder.
+
+```js
+// Optional: a line under the editor that says what is checked.
+export const about = 'Checks the names of flags. It does not run git.'
+
+// Required. It may be async. An empty list means that all is well.
+export function check(code, { language, title }) {
+  return [{ from: 7, to: 15, message: 'Unknown flag', fix: 'checkout' }]
+}
+
+// Optional: adds a Run button.
+export async function run(code, { language, title }) {
+  return { output: 'ok' }
+}
+```
+
+`language` is the label of the code block, and `title` the heading of the example, or empty.
+
+| Field of a problem | Meaning |
+|---|---|
+| `message` | Required, text |
+| `from`, `to` | The place, as positions in the string `code`, the way `indexOf` counts them |
+| `line` | Or a line, counted from 1. A problem can also have no place |
+| `fix` | Text that replaces `from` to `to`. It adds a Fix button |
+| `severity` | `'error'`, the default, or `'warning'` |
+
+- All that an engine returns is shown as text, never read as HTML.
+- A page shows 100 problems of 2,000 characters each at most, and 100,000 characters of output.
+- `check` is called 200 ms after the last key, and not while an input method writes a word.
+- An answer that takes more than 3 seconds for `check`, or 10 for `run`, is given up. The worker is ended, and the next edit starts a new one. All editors of a page share one worker.
+- A module that does not load within 10 seconds, or has no `check`, leaves the code block as it is, with a line that says that the check is not available. So does an editor whose first check, of the block as written, does not work.
+- After that, a `check` that throws or returns no list only says that the check failed on this text. The editor keeps the text, and the next edit is checked.
+
+**A check in the browser is not your compiler.** Say in `about` what your engine checks.
+
+### What is published
+
+`engine.js`, and every other tracked file directly in its folder that ends in `.js`, `.wasm` or `.json`: 16 files at most, `engine.js` among them. Folders inside it, other kinds of file and files that git does not track stay out. Each file is 20,000,000 bytes at most, like an image. The files are published only when a page uses the playground.
+
+The page policy lets a page with a playground start a worker of its own site; no other page can. A worker takes its policy from the headers of its own file, so on a host that sends none, such as GitHub Pages, WebAssembly works. A host that sends a content security policy must allow `'wasm-unsafe-eval'` for it.
+
+### Keep the engine honest
+
+Test the engine against your real tool in the CI of your project, so that the two can't drift apart. Keep the test outside the engine folder, or it is published too. With [Bun](https://bun.sh), in `tests/playground.test.js`, where `pond` stands for your tool:
+
+```js
+import { expect, test } from 'bun:test'
+import { check } from '../docs/playground/engine.js'
+
+const cases = ['pond status', 'pond fil --litres 4']
+
+test.each(cases)('the playground agrees with pond on %p', code => {
+  const real = Bun.spawnSync(['pond', 'check', '-'], { stdin: Buffer.from(code) })
+  expect(check(code).length === 0).toBe(real.exitCode === 0)
+})
+```
+
+```sh
+bun test
+```
+
+### For the reader
+
+- The top of the editor says "edit me".
+- Tab leaves the editor, and the browser's Undo takes back a Fix or a Reset.
+- A click on a problem selects its place.
+- On paper the text of the moment is printed, with every example.
+- Without JavaScript, on GitHub, from the disk, or with `preset = "none"` and no theme that draws it, the reader has the code blocks as you wrote them.
+
 ## Your own plugin
 
 A plugin of your own is a folder of the repository with a script, and a style if you want one:
@@ -149,7 +273,7 @@ A page asks for it with `<div data-timeline>` around ordinary Markdown. **Have y
 
 When it is on, it works like a built-in one: the name stays on a `div` of a page, without a value, and nowhere else. A page loads the files only when it uses the plugin, after the built-in ones and in the order of `hemadoc.toml`, and the site holds them only when some page does. What [a component must live with](themes.md#add-your-own-scripts) holds for it too.
 
-- A name has `a` to `z`, `0` to `9` and `-`, starts with a letter and has 32 characters at most. A name that makes a [reserved](content-json.md#reserved-names) `data-` name, such as `mode`, is refused. `tabs`, `chart` and `mermaid` are taken. `mermaid` is new in 0.14.0: if you have a plugin of that name, rename its key and its `data-` attribute.
+- A name has `a` to `z`, `0` to `9` and `-`, starts with a letter and has 32 characters at most. A name that makes a [reserved](content-json.md#reserved-names) `data-` name, such as `mode`, is refused. `tabs`, `chart`, `mermaid` and `playground` are taken. `mermaid` is new in 0.14.0 and `playground` in 0.15.0: if you have a plugin of that name, rename its key and its `data-` attribute.
 - A project has 16 plugins of its own at most, each with a folder of its own.
 - Both files must be tracked, inside the repository, with no symbolic link on the way. A wrong name or folder, or a `plugin.js` that is not tracked, is an error, with the option or without. A tracked file that is missing on disk, or behind a link by now, stops the build only when it is copied, as a script does.
 - Nothing is downloaded and nothing runs during the build.

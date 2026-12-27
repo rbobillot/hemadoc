@@ -20,7 +20,7 @@ pub enum Cli {
         revision: Option<str>
         @cli.Command(help: "Fail when the report has a warning")
         strict: bool
-        @cli.Command(help: "Publish the JavaScript of `theme.scripts` and of your own plugins")
+        @cli.Command(help: "Publish the JavaScript of `theme.scripts`, of your own plugins and of your playground")
         allow_scripts: bool
     }
     /// Preview a site on this machine and reload it on every change.
@@ -46,7 +46,7 @@ pub enum Cli {
         watch: Option<str>
         @cli.Command(value_name: "PATH", help: "With FOLDER: serve the site below this path, such as /project/")
         base: Option<str>
-        @cli.Command(help: "Publish the JavaScript of `theme.scripts` and of your own plugins")
+        @cli.Command(help: "Publish the JavaScript of `theme.scripts`, of your own plugins and of your playground")
         allow_scripts: bool
     }
     /// Check the docs against the repository and write nothing.
@@ -63,7 +63,7 @@ pub enum Cli {
         format: str
         @cli.Command(help: "Fail when the report has a warning")
         strict: bool
-        @cli.Command(help: "Publish the JavaScript of `theme.scripts` and of your own plugins")
+        @cli.Command(help: "Publish the JavaScript of `theme.scripts`, of your own plugins and of your playground")
         allow_scripts: bool
     }
     /// Print content.json without rendering a site.
@@ -76,7 +76,7 @@ pub enum Cli {
         repository: Option<str>
         @cli.Command(value_name: "TAG|COMMIT", help: "Revision links are pinned to; default: the checked-out commit")
         revision: Option<str>
-        @cli.Command(help: "Publish the JavaScript of `theme.scripts` and of your own plugins")
+        @cli.Command(help: "Publish the JavaScript of `theme.scripts`, of your own plugins and of your playground")
         allow_scripts: bool
     }
 }
@@ -99,7 +99,7 @@ priv struct Loaded {
     priv overlay: Vec<hemadoc.core.Overlay>
     /// Write `content.json` even with a preset.
     priv publish: bool
-    /// The scripts the configuration names, its plugins' files among them, published or not.
+    /// The scripts the configuration names, its plugins' files and its engine among them, published or not.
     priv scripts: Vec<str>
     /// The files of `[slots]`, which are read and are no pages.
     priv slots: Vec<str>
@@ -191,6 +191,7 @@ pub fn load(request: Request, thorough: bool) -> Loaded needs { std.sys.Env, std
             scripts.push("${plugin.folder}/plugin.js")
             scripts.push("${plugin.folder}/plugin.css")
         }
+        if !config.playground.is_empty() { scripts.push("${config.playground}/engine.js") }
         let slots = [slot.path.clone() for slot in config.slots]
         let (site, agents) = provide { hemadoc.core.Source.Git(checkout) } {
             hemadoc.core.build_docs(config, repository, "hemadoc $VERSION", key, thorough)?

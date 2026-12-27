@@ -258,3 +258,7 @@ Pictures bring their own ground on paper and with forced colours, are held once 
 ## [2026-12-27] measure | 0.14.0
 
 Builds as fast as 0.13.0, with sites of the same size. The program is 4.57 MB instead of 3.80, so the README says 5 MB ([performance.md](performance.md#the-benchmark)).
+
+## [2026-12-27] build | The frame of the playground
+
+A code block becomes an editor that an engine of the project checks in a worker ([145](https://github.com/rbobillot/hemadoc/issues/145), [decision 29](decisions/0029-playground.md)). A test found that a build could empty the folder of the engine when `--out` named it, without the switch for scripts.

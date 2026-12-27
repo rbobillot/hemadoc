@@ -30,7 +30,7 @@ There are **no unit tests** here. `scripts/test-site.mjs` uses the result in Chr
 - `agent_button` gives `site.js` the address of the page's Markdown in `data-md` ([decision 12](../decisions/0012-copy-for-an-agent.md)).
 - `head` loads `site.scripts` after the preset's own. The list is empty unless the build allows them, so the theme decides nothing ([decision 19](../decisions/0019-own-scripts.md)).
 - `head` loads the files of a plugin on the pages that name it in `Page.plugins`, after the preset's own files and before those of the project (`scripts/test-cli` holds the order). `plugin_url` takes the files of a plugin of the project from `site.plugins` ([decision 27](../decisions/0027-own-plugins.md)). `Theme.files` writes the built-in ones only when a page uses them ([decision 26](../decisions/0026-built-in-plugins.md)).
-- `POLICY` forbids inline script and style and workers started by a page, and lets scripts fetch from the site alone. Keep it: it is the second wall behind the sanitiser ([its test](../security.md#walls)). It also allows images from `https:` only, while the core accepts `http:` ones, so such an image should not show (inferred, not tried).
+- `policy` forbids inline script and style, and workers started by a page unless the page uses the playground, and lets scripts fetch from the site alone. Keep it: it is the second wall behind the sanitiser ([its test](../security.md#walls)). It also allows images from `https:` only, while the core accepts `http:` ones, so such an image should not show (inferred, not tried).
 
 ## Assets: `theme/assets/`
 
@@ -50,6 +50,15 @@ There are **no unit tests** here. `scripts/test-site.mjs` uses the result in Chr
 - A heading out of sight is placed where its row of tabs starts, so a link to it shows the tabs. One in sight gets that distance as its `scroll-margin-top`.
 - After a tab opens, the script sends a `scroll` event, so that `site.js` marks the outline again.
 - At the very end of a page `site.js` marks the last entry of the outline, also when that heading is in a closed tab.
+
+## The playground: `plugin-playground.js`, `playground-worker.js`
+
+[Decision 29](../decisions/0029-playground.md). The worker runs the engine; the frame is in the page.
+
+- The `pre` gives the editor its height, and the `textarea` lies on it. Both need the same font, padding and wrapping, or the colours slide off the text.
+- One question at a time goes to the worker (`send`), so that its time limit counts for itself. A newer one under the same key takes the place of one that waits.
+- A problem belongs to the text that was checked (`checked`). After an edit its underline goes, and its Fix does nothing until the next answer.
+- `head` passes the address of the engine in `data-hd-engine` of the frame's script tag.
 
 ## Traps
 

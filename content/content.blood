@@ -30,6 +30,11 @@ pub struct Site {
     /// without any leaves the field out.
     @std.Json(omit_empty: true)
     pub plugins: Vec<Plugin> = []
+    /// The engine of the playground, as a path in the site of a file among the assets. A page that
+    /// names `playground` in its `plugins` runs it in a worker, never in the page. A document
+    /// without such a page leaves the field out.
+    @std.Json(omit_empty: true)
+    pub playground: str = ""
 }
 
 /// A plugin of the project: a page that names it in `plugins` loads these files, which are among

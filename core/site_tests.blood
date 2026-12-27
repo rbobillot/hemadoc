@@ -851,3 +851,58 @@ test "without the plugin a diagram is a code block and the document has no field
     let written = hemadoc.content.encode(site_of([("README.md", DRAWN)], "[plugins]\ntabs = true\n", [])?)
     assert !written.contains("\"svg\"") && !written.contains("\"plugins\"") && !written.contains("diagram-")
 }
+
+priv fn play_files() -> Vec<(str, str)> {
+    [("README.md", "# T\n\nHi.\n"), ("docs/use.md", "# Use\n\n<div data-playground=\"https://example.com/e.js\">\n\n```sh\ngit comit\n```\n\n</div>\n")
+        ("p/engine.js", "e"), ("p/words.js", "w"), ("p/a.wasm", "a"), ("p/d.JSON", "{}"), ("p/a b'\".js", "q"), ("p/notes.md.txt", "n"), ("p/x.ts", "t"), ("p/sub/deep.js", "s")]
+}
+
+priv const PLAY: str = "[plugins]\nplayground = \"p\"\n"
+
+priv fn play_error(files: Vec<(str, str)>, config: str) -> str {
+    try { let _ = allowed_site(files, config)?; "" } catch {
+        ConfigError { message } => message
+        SourceError { path, reason } => "$path: $reason"
+    }
+}
+
+test "the playground is off without the option, and the page is the plain one" {
+    let off = site_of(play_files(), PLAY, [])?
+    assert off.playground.is_empty() && off.assets.is_empty() && off.pages[1].plugins.is_empty()
+    assert off.pages[1].html.contains("<div>\n") && !off.pages[1].html.contains("data-playground")
+    let written = hemadoc.content.encode(off)
+    assert !written.contains("\"playground\"") && !written.contains("engine.js\"")
+    assert ["${c.message}" for c in off.checks if c.code == "script-not-allowed" && c.severity is .Info] == ["`plugins.playground` is off: the build was not run with `--allow-scripts`"]
+}
+
+test "the playground publishes its engine and the files beside it, once a page uses it" {
+    let on = allowed_site(play_files(), PLAY)?
+    assert on.pages[1].plugins == ["playground"] && on.pages[1].html.contains("<div data-playground=\"\">")
+    assert on.playground == "p/engine.js" && on.plugins.is_empty() && on.scripts.is_empty()
+    assert ["${a.path}" for a in on.assets] == ["p/a b'\".js", "p/a.wasm", "p/d.JSON", "p/engine.js", "p/words.js"]
+    assert hemadoc.content.decode(hemadoc.content.encode(on))? == on
+    let unused = allowed_site([("README.md", "# T\n\nHi.\n"), ("p/engine.js", "e")], PLAY)?
+    assert unused.playground.is_empty() && unused.assets.is_empty()
+    // In the order of the built-in plugins, before those of the project.
+    let files = play_files()
+    files.push(("t/plugin.js", "go()"))
+    files.push(("docs/all.md", "# All\n\n<div data-zed data-playground data-tabs>\n\n## A\n\n## B\n\n</div>\n\n```mermaid\nflowchart LR\n A --> B\n```\n"))
+    let all = allowed_site(files, "[plugins]\nplayground = \"p\"\nzed = \"t\"\nmermaid = true\ntabs = true\n")?
+    assert all.pages.view_of().any({ p => std.text.join(p.plugins, ",") == "tabs,playground,mermaid,zed" })
+}
+
+test "the playground needs a tracked engine, allowed or not, and 16 files at most" {
+    for folder in ["q", "docs", "p/sub", "README.md"] {
+        let config = "[plugins]\nplayground = \"$folder\""
+        let want = "`plugins.playground`: `$folder/engine.js` is not a tracked file"
+        assert error_of(play_files(), config) == want && play_error(play_files(), config) == want
+    }
+    let many: Vec<(str, str)> = [("README.md", "# T\n\nHi.\n"), ("p/engine.js", "e")]
+    for i in 0..15 { many.push(("p/w$i.js", "w")) }
+    assert play_error(many, PLAY) == ""
+    many.push(("p/more.json", "{}"))
+    let want = "`plugins.playground`: `p` holds more than 16 files to publish"
+    assert error_of(many, PLAY) == want && play_error(many, PLAY) == want
+    let odd: Vec<(str, str)> = [("README.md", "# T\n\nHi.\n"), ("p/engine.js", "e"), ("p/a:b.js", "w")]
+    assert error_of(odd, PLAY) == "`plugins.playground`: `p/a:b.js` has a name that a site can't hold"
+}

@@ -254,3 +254,15 @@ test "a wrong name or folder of a plugin is an error with its key" {
     let many = std.text.join(["p$i = \"p$i\"" for i in 0..17], "\n")
     assert config_error("[plugins]\n$many") == "`plugins` takes 16 plugins of your own at most"
 }
+
+test "the playground is a folder of the project, and no plugin of its own" {
+    assert parse_config("")?.playground.is_empty() && parse_config("[plugins]")?.playground.is_empty()
+    let c = parse_config("[plugins]\nplayground = \"docs/engine\"\ntabs = true\n")?
+    assert c.playground == "docs/engine" && c.plugins == ["tabs"] && c.own_plugins.is_empty()
+    for wrong in ["true", "false", "1", "[]", "{}"] {
+        assert config_error("[plugins]\nplayground = $wrong") == "`plugins.playground` must be text, the folder of the engine"
+    }
+    for folder in ["", "../x", "docs/../x", "/etc", "a/", ".git/x", "docs/.GIT", "https://example.com/p", "a\\\\b"] {
+        assert config_error("[plugins]\nplayground = \"$folder\"").starts_with("`plugins.playground`: `")
+    }
+}

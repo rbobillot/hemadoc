@@ -122,6 +122,7 @@ Each site has <code>llms.txt</code>, the Markdown of each page, and a graph of w
 - [Links by page name](docs/knowledge-base.md#links-by-page-name), `[[Set up]]`, for a wiki or an Obsidian vault you already have.
 - [A banner and a footer of your own](docs/configuration.md#banner-after-the-article-and-footer), in Markdown, without writing a theme.
 - [Tabs and bar charts](docs/plugins.md) from plain headings and tables, once you turn them on, [Mermaid blocks drawn during the build](docs/plugins.md#diagrams), without a script, and [plugins of your own](docs/plugins.md#your-own-plugin).
+- A [playground](docs/plugins.md#playground): readers edit an example, and an engine of your project checks it in the browser.
 - Hostile Markdown, HTML and paths are kept out of the site.
 - [A skill for your agent](docs/agents.md): it sets the site up, and answers questions from your docs with the source of each claim.
 - [One versioned file, `content.json`](docs/content-json.md), holds all a theme needs.

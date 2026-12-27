@@ -769,6 +769,60 @@ has "$work/log" "larger than"
 [ ! -e "$work/no" ] || die "a plugin over the limit left a site"; ok
 repo=$made
 
+# The playground: the engine is code of the repository, so it needs the switch, and only tracked files
+# directly in its folder are published.
+repo=$work/play && mkdir -p "$repo/docs" "$repo/p/sub" && git -C "$repo" init -q -b main
+printf '# P\n\nHi.\n' >"$repo/README.md" && printf '# Use\n\n<div data-playground data-hd-engine="https://example.com/e.js">\n\n```sh\ngit comit\n```\n\n</div>\n' >"$repo/docs/use.md"
+printf 'ENGINE\n' >"$repo/p/engine.js" && printf 'w\n' >"$repo/p/word list.js" && printf 'q\n' >"$repo/p/it\"s#1%&<x>.json" && printf 'SECRET-TS\n' >"$repo/p/x.ts" && printf 'DEEP\n' >"$repo/p/sub/deep.js"
+ln -s "$work/secret.md" "$repo/p/leak.js" && save play && printf 'LOOSE\n' >"$repo/p/loose.js"
+"$hemadoc" build --root "$repo" --out "$work/play-none" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+printf '[plugins]\nplayground = "p"\n' >"$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --out "$work/play-off" --strict >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/log" 'info[script-not-allowed] `plugins.playground` is off: the build was not run with `--allow-scripts`'
+diff -r "$work/play-none" "$work/play-off" >&2 || die "a playground that is off changed the site"; ok
+"$hemadoc" build --root "$repo" --out "$work/play-on" --allow-scripts >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/play-on/docs/use.html" '<script defer src="../hemadoc-assets/plugin-playground.js" data-hd-engine="../p/engine.js"></script>'
+has "$work/play-on/docs/use.html" '<div data-playground="">'
+has "$work/play-on/docs/use.html" "worker-src 'self'; "
+lacks "$work/play-on/docs/use.html" "example.com/e.js"
+has "$work/play-on/index.html" "worker-src 'none'; "
+lacks "$work/play-on/index.html" playground
+[ -f "$work/play-on/hemadoc-assets/playground-worker.js" ] && [ -f "$work/play-on/hemadoc-assets/plugin-playground.css" ] || die "the frame was not written"; ok
+[ "$(cd "$work/play-on/p" && find . -type f | sort | tr '\n' '|')" = './engine.js|./it"s#1%&<x>.json|./word list.js|' ] || die "the wrong files of the engine folder: $(find "$work/play-on/p")"; ok
+! grep -rqE 'TOP-SECRET|SECRET-TS|DEEP|LOOSE' "$work/play-on" || die "a file that is not the engine's was published"; ok
+fails 'holds `p/engine.js`' build --root "$repo" --out "$repo/p"
+[ -f "$repo/p/engine.js" ] || die "a build deleted an engine"; ok
+printf '[content]\npublish = true\n[plugins]\nplayground = "p"\n[theme]\npreset = "none"\n' >"$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --out "$work/play-bare" --allow-scripts >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/play-bare/content.json" '"playground":"p/engine.js"'
+[ -f "$work/play-bare/p/engine.js" ] && [ ! -e "$work/play-bare/hemadoc-assets" ] || die "preset none: the engine and no frame"; ok
+printf '[plugins]\ntabs = true\n' >"$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --out "$work/play-unused" --allow-scripts >"$work/log" 2>&1 || die "$(cat "$work/log")"
+lacks "$work/play-unused/docs/use.html" data-playground
+lacks "$work/play-unused/docs/use.html" data-hd-engine
+# A folder outside the repository, a link as the folder, above it or as the engine, and an engine that
+# is not tracked: all refused, allowed or not.
+mkdir -p "$work/far/deep" && printf 'AWAY\n' | tee "$work/far/engine.js" >"$work/far/deep/engine.js"
+ln -s "$work/far" "$repo/linked" && mkdir "$repo/half" "$repo/new" && ln -s "$work/far/engine.js" "$repo/half/engine.js" && save links
+printf 'x\n' >"$repo/new/engine.js"
+for case in "../far:must name a folder inside the repository" "$work/far:must name a folder inside the repository" \
+  "linked:\`linked/engine.js\` is not a tracked file" "linked/deep:\`linked/deep/engine.js\` is not a tracked file" \
+  "half:\`half/engine.js\` is not a tracked file" "new:\`new/engine.js\` is not a tracked file"; do
+  printf '[plugins]\nplayground = "%s"\n' "${case%%:*}" >"$repo/hemadoc.toml"
+  fails "${case#*:}" build --root "$repo" --out "$work/no"
+  fails "${case#*:}" build --root "$repo" --out "$work/no" --allow-scripts
+done
+# Changed to a link after the commit.
+printf '[plugins]\nplayground = "p"\n' >"$repo/hemadoc.toml"
+mv "$repo/p/word list.js" "$work/word.js" && ln -s "$work/secret.md" "$repo/p/word list.js"
+if "$hemadoc" build --root "$repo" --out "$work/no" --allow-scripts >"$work/log" 2>&1; then die "an engine file was read through a link"; fi
+has "$work/log" 'p/word list.js'
+unlink "$repo/p/word list.js" && mv "$work/word.js" "$repo/p/word list.js"
+for i in {1..14}; do printf 'w\n' >"$repo/p/more$i.wasm"; done && git -C "$repo" add p/more*.wasm && commit many
+fails '`p` holds more than 16 files to publish' build --root "$repo" --out "$work/no" --allow-scripts
+[ ! -e "$work/no" ] || die "a refused playground left a site"; ok
+repo=$made
+
 # A write that fails leaves no half file under its own name. A limit on the size of a file stands for a full
 # disk: `content.json` is written in pieces, the picture at once.
 repo=$work/large && mkdir "$repo" && git -C "$repo" init -q -b main
