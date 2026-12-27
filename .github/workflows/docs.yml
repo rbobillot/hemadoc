@@ -1,6 +1,8 @@
 name: Docs
 # hemadoc's own site on GitHub Pages, built by the released action and not by the code on main.
 # It runs after the Release workflow, so that on a release the image of the new version exists.
+# Between releases main may use what the released version does not know yet, so it is not published
+# then. By hand it is, if the released version can build it.
 on:
   workflow_run:
     workflows: [Release]
@@ -12,7 +14,7 @@ concurrency:
   group: pages
 jobs:
   docs:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_commit.message, 'chore(main): release '))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

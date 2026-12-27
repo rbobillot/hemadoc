@@ -242,3 +242,7 @@ A key of `[plugins]` with a folder adds a plugin of the project, with `--allow-s
 ## [2026-12-27] measure | 0.13.0
 
 Builds as fast as 0.12.0, with the same memory and sizes ([performance.md](performance.md#the-benchmark)), so the README, the chart and the comparison keep their numbers.
+
+## [2026-12-27] ci | The docs site is published on releases only
+
+The released action builds the site, and between releases `hemadoc.toml` can use what it does not know: after #159 each `Docs` run failed until 0.13.0. `docs.yml` now skips every commit that is no release, so the site always describes the version that people can install.
