@@ -1,6 +1,6 @@
-/// Code to escaped HTML with `<span class="tok-..">` runs. `pkg/syntax` lexes ten languages; the
-/// table below covers other common ones with strings, comments, numbers and keywords. An unknown
-/// language is escaped and nothing else.
+/// Code to escaped HTML with `<span class="tok-..">` runs. The table below covers common languages
+/// with strings, comments, numbers and keywords, and wins over `pkg/syntax`, which lexes the others.
+/// An unknown language is escaped and nothing else.
 namespace hemadoc.core
 
 /// Longer snippets are escaped without colour, which keeps the output proportional to the input.
@@ -78,6 +78,10 @@ pub fn highlight(language: str, code: str) -> str {
     let out = std.bytes.Bytes.with_capacity(code.len() * 2)
     let name = lower(language, 0, language.len())
     if code.len() > MAX_HIGHLIGHT { return hemadoc.content.escape(code) }
+    if grammar_of(name) is .Some(grammar) {
+        generic_into(mut out, grammar, code)
+        return fitted(out.view_of())
+    }
     if !(syntax.lang_from_name(name) is .Plain) {
         let lexer = syntax.start(name)
         let spans: Vec<syntax.Span> = []
@@ -89,10 +93,6 @@ pub fn highlight(language: str, code: str) -> str {
             syntax.lex_line(mut lexer, line, mut spans)
             for span in spans { push_run(mut out, bytes[span.start..span.end], tone_class(span.tone)) }
         }
-        return fitted(out.view_of())
-    }
-    if grammar_of(name) is .Some(grammar) {
-        generic_into(mut out, grammar, code)
         return fitted(out.view_of())
     }
     hemadoc.content.escape(code)

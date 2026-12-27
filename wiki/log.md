@@ -214,3 +214,7 @@ The README, the docs and the chart hold the numbers of 0.11.0: 1,000 pages in 0.
 ## [2026-12-27] build | Bun runs the scripts
 
 The maintainer prefers Bun to Node. The examples, the tests and CI use it now; hemadoc itself needs neither. Every test passed on both, and the example themes write the same bytes. Bun's gzip makes files up to 5% larger than Node's, so compressed sizes of before and after can't be compared: [performance.md](performance.md).
+
+## [2026-12-27] toolchain | Blood 0.0.25
+
+From 0.0.21 ([143](https://github.com/rbobillot/hemadoc/issues/143)). `pkg/syntax` now lexes YAML, TOML, Swift and Kotlin and reads `a#b` in YAML as the start of a comment, so hemadoc's own table wins over it: a build of this repository writes the same bytes as before. Two recorded problems are gone, the dropped proxy password and the `blood test` that did not end. Packages and build cache moved from `.blood/` to the user's cache folder.
