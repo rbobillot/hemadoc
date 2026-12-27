@@ -13,8 +13,9 @@ checked: 870cdca
 
 - `plugins.awesome` also takes `{ page, facts }`. `facts` is a tracked JSON file from an address, as the list writes it, to `stars`, `updated`, `license` and `archived`.
 - The `span` is one element of plain words, the same for every reader: `1,234 stars · last commit 2026-11 · MIT · archived`. The filter leaves out "stars" and "last commit", which the build wrote.
-- The core writes a `span` after the link of each entry that has facts, in one pass over the HTML it rendered, so links written as HTML count too. An entry is what the script takes for one.
-- The script sorts each list by itself and puts it back as written.
+- The core writes a `span` after the link of each entry that has facts, in one pass over the HTML it rendered, so links written as HTML count too. An entry, in an item or a row, is what the script takes for one.
+- The script sorts each list, and the rows of each table body, by itself and puts it back as written.
+- Since this change a row of a table body is an entry too, by the rule of an item: [decision 31](0031-awesome-lists.md) counted items alone. Some lists hold most of their projects in tables, and a search that left every row on the page was wrong there. An ordinary table with links in its first column counts as well.
 - The build asks nobody. A script in `examples/awesome/` writes the file, in a workflow of the list's repository.
 - Dates are shown as written, never as an age, so a build stays reproducible.
 

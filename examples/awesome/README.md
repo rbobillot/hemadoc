@@ -16,9 +16,9 @@ GITHUB_TOKEN=... bun refresh.mjs README.md awesome.json
 git add awesome.json
 ```
 
-- It reads every address of the form `https://github.com/owner/repo`, with or without `.git`, a last `/` or a `#part`. Other addresses get no facts.
-- It asks the GraphQL API for 100 repositories a request. A repository that is gone gets no facts. One that moved gets those of its new place, under the address that your list writes. One that the token may not read keeps the facts it had.
-- When a request fails, it writes nothing and exits with status 1.
+- It reads every address of the form `https://github.com/owner/repo`, with or without `.git`, a last `/` or a `#part`. Other addresses get no facts. In a link, the address is taken whole; a bare one ends before the punctuation after it, `_` too, as in Markdown. `\_` is read as `_`.
+- It asks the GraphQL API for 100 repositories a request. A repository that is gone gets no facts. One that moved gets those of its new place, under the address that your list writes. When GitHub answers that the token may not read one, or reads only part of one, it keeps the facts it had. GitHub may answer that a private repository does not exist: its facts then go.
+- When a request fails, or `awesome.json` is there but is not a JSON object, it writes nothing and exits with status 1.
 - The last commit is that of the default branch.
 - `GITHUB_GRAPHQL_URL` names another API, such as that of GitHub Enterprise.
 

@@ -35,7 +35,7 @@ dist/hemadoc preview --root ../some-repository                # http://127.0.0.1
 - A banner, a line after the article and a footer in Safari, on paper and with a screen reader.
 - The plugins in Safari, on a touch screen and with a screen reader, and words in a closed tab found with Ctrl+F by hand.
 - The list search in Safari, on a touch screen and with a screen reader, and a list inside tabs.
-- The facts and the sort in Firefox, in Safari and with a screen reader by ear, `examples/awesome/refresh.mjs` against GitHub, and its workflow on GitHub.
+- The facts and the sort in Firefox, in Safari and with a screen reader by ear, and the workflow of `examples/awesome/` on GitHub. Its script, `refresh.mjs`, has run against the API of GitHub once, for one list (225 addresses, 3 requests, exit 0), through a local forwarder to `gh api graphql`.
 - The playground in Safari, on a touch screen, with a screen reader and with a real input method.
 - Drawn diagrams in Safari, with a screen reader and on paper in Firefox. Whether their text fits its box with a system font much wider than the one of the test machine, since the package estimates the width.
 - The comparison with other tools on another machine, and how good any tool's search is.

@@ -107,23 +107,31 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
   const headings = 'h1, h2, h3, h4, h5, h6'
   // Without case and accents.
   const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-  // The first link to the web in an item, outside its nested lists, with no text before it: null when text
-  // comes first, and nothing when there is neither.
+  // An item of a list, or a row of a table, is an entry by its first link to the web, outside what it nests,
+  // with no text before it. The build writes facts by the same rule.
+  const nested = node => ['UL', 'OL', 'TABLE'].includes(node.tagName)
+  // That link: null when text comes first, and nothing when there is neither.
   const linkOf = node => {
     for (const child of node.childNodes) {
       if (child.nodeType === Node.TEXT_NODE && child.data.trim()) return null
-      if (child.nodeType !== Node.ELEMENT_NODE || child.tagName === 'UL' || child.tagName === 'OL') continue
+      if (child.nodeType !== Node.ELEMENT_NODE || nested(child)) continue
       if (child.tagName === 'A' && /^https?:/i.test(child.getAttribute('href'))) return child
       const found = linkOf(child)
       if (found !== undefined) return found
     }
   }
-  const words = (node, out) => [...node.childNodes].filter(child => !out(child)).map(child => child.textContent).join('')
+  // A heading as written: without its anchor, and without the facts of a link in it.
+  const nameOf = head => {
+    const copy = head.cloneNode(true)
+    for (const added of copy.querySelectorAll('.hd-anchor, .hd-facts')) added.remove()
+    return copy.textContent
+  }
 
   // Each entry with its link and the headings above it.
   const entries = [], heads = []
-  for (const node of article.querySelectorAll(`${headings}, li`)) {
-    if (node.tagName === 'LI') {
+  const isRow = node => node.tagName === 'LI' || node.tagName === 'TR'
+  for (const node of article.querySelectorAll(`${headings}, li, tbody > tr`)) {
+    if (isRow(node)) {
       const link = linkOf(node)
       if (link) entries.push({ item: node, link, heads: [...heads] })
     } else {
@@ -148,10 +156,10 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
   const categories = [...article.querySelectorAll(headings)].filter(head => counts.has(head))
   const listOf = item => {
     let list
-    for (let at = item.parentElement; at !== article; at = at.parentElement) if (at.tagName === 'UL' || at.tagName === 'OL') list = at
+    for (let at = item.parentElement; at !== article; at = at.parentElement) if (nested(at)) list = at
     return list ?? item
   }
-  // The list area: from the first category, or the first list, to the end of the last list.
+  // The list area: from the first category, or the first list or table, to the end of the last one.
   const firstList = listOf(entries[0].item), last = listOf(entries.at(-1).item)
   const after = (a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
   let start = categories.length && after(categories[0], firstList) ? categories[0] : firstList
@@ -168,11 +176,11 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
   let within = false
   const walk = node => {
     for (const child of node.children) {
-      // A summary is shown exactly when its fold is.
-      if (child.tagName === 'SUMMARY') continue
+      // A summary is shown exactly when its fold is, and the head of a table when the table is.
+      if (['SUMMARY', 'CAPTION', 'COLGROUP', 'THEAD', 'TFOOT'].includes(child.tagName)) continue
       if (child === start) within = true
-      // In an item, what is no list of entries is its own text.
-      if (within && (node.tagName !== 'LI' || holders.has(child))) hideable.push(child)
+      // In an item or a cell, what holds no entry is its own text. A row keeps all its cells.
+      if (within && node.tagName !== 'TR' && (!['LI', 'TD', 'TH'].includes(node.tagName) || holders.has(child))) hideable.push(child)
       if (holders.has(child)) walk(child)
       if (child === last) within = false
     }
@@ -199,7 +207,7 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
   // A heading without an id has no place in an address.
   const byId = new Map(categories.filter(idOf).map(head => [idOf(head), head]))
   for (const [id, head] of byId) {
-    select.append(new Option(`${'\u00a0\u00a0\u00a0'.repeat(depths.get(head))}${words(head, child => child.classList?.contains('hd-anchor')).trim()} (${number(counts.get(head))})`, id))
+    select.append(new Option(`${'\u00a0\u00a0\u00a0'.repeat(depths.get(head))}${nameOf(head).trim()} (${number(counts.get(head))})`, id))
   }
   // The facts of each entry, which the build wrote after its link.
   const facts = new Map(entries.map(entry => [entry.item, entry.link.nextElementSibling]).filter(([, next]) => next?.classList.contains('hd-facts')))
@@ -216,17 +224,17 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
   if (orders.length) bar.append(sorting)
   bar.append(status, none)
 
-  // As `words`, without those that the build wrote around the facts: "stars" and "last commit" would
-  // match every entry that has them.
-  const said = (node, out) => [...node.childNodes].filter(child => !out(child)).map(child =>
+  // The words of an item or a row, without what it nests and without the words around its facts: "stars" and
+  // "last commit" would match every entry that has them. The cells of a row are apart.
+  const said = node => [...node.childNodes].filter(child => !nested(child)).map(child =>
     child.classList?.contains('hd-facts') ? child.textContent.replace(/^([\d,]+) stars?|last commit /g, '$1')
-      : child.querySelector?.('.hd-facts') ? said(child, out) : child.textContent).join('')
+      : child.querySelector?.('.hd-facts, ul, ol, table') ? said(child) : child.textContent).join(node.tagName === 'TR' ? ' ' : '')
 
   // The words of an entry are read once, at the first filter.
   const headText = new Map()
   const wordsOf = entry => entry.words ??= plain([
-    said(entry.item, child => child.tagName === 'UL' || child.tagName === 'OL'), entry.link.getAttribute('href'),
-    ...entry.heads.map(head => headText.get(head) ?? headText.set(head, words(head, child => child.classList?.contains('hd-anchor'))).get(head)),
+    said(entry.item), entry.link.getAttribute('href'),
+    ...entry.heads.map(head => headText.get(head) ?? headText.set(head, nameOf(head)).get(head)),
   ].join('\n'))
 
   // The folds that a filter opened, and those the reader has opened or closed since, which are left alone.
@@ -279,12 +287,12 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
       let order = nodes
       if (by) {
         // Those without the fact come last, as written. What is no item stays where it is.
-        const items = nodes.filter(node => node.nodeName === 'LI').sort((a, b) => {
+        const items = nodes.filter(isRow).sort((a, b) => {
           const x = value(a), y = value(b)
           return x === y ? 0 : x === undefined ? 1 : y === undefined ? -1 : x > y ? -1 : 1
         })
         let next = 0
-        order = nodes.map(node => node.nodeName === 'LI' ? items[next++] : node)
+        order = nodes.map(node => isRow(node) ? items[next++] : node)
       }
       if (order.some((node, i) => list.childNodes[i] !== node)) for (const node of order) list.append(node)
     }

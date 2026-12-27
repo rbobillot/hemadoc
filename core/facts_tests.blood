@@ -29,7 +29,7 @@ test "only the first link to the web of an item, with no text before it" {
     assert shown("<ul><li><a href=\"#x\">local</a> $A</li></ul>")? == "<ul><li><a href=\"#x\">local</a> $A</li></ul>"
     assert shown("<ul><li>$B and $A</li></ul>")? == "<ul><li>$B{B} and $A</li></ul>"
     assert shown("<ul><li><a href=\"https://c.example\">c</a> $A</li></ul>")? == "<ul><li><a href=\"https://c.example\">c</a> $A</li></ul>"
-    assert shown("<p>$A</p><table><tr><td>$A</td></tr></table>")? == "<p>$A</p><table><tr><td>$A</td></tr></table>"
+    assert shown("<p>$A</p><table><thead><tr><th>$A</th></tr></thead></table>")? == "<p>$A</p><table><thead><tr><th>$A</th></tr></thead></table>"
     assert shown("<ul><li></li></ul><p>$A</p>")? == "<ul><li></li></ul><p>$A</p>"
 }
 
@@ -47,6 +47,35 @@ test "the same address twice, an entity in it, and blanks written as references"
         assert shown("<ul><li>$blank$A</li></ul>")? == "<ul><li>$blank$A{A}</li></ul>"
     }
     assert shown("<ul><li>&amp;$A</li></ul>")? == "<ul><li>&amp;$A</li></ul>"
+}
+
+test "a row of a table is an entry, but not a row of its head or foot" {
+    let head = "<table>\n<thead>\n<tr><th>$A</th></tr>\n</thead>\n<tbody>\n"
+    assert shown("$head<tr>\n<td></td>\n<td><strong>$A</strong></td>\n<td>$B</td>\n</tr>\n<tr><td>$B</td></tr>\n</tbody>\n</table>")? == "$head<tr>\n<td></td>\n<td><strong>$A{A}</strong></td>\n<td>$B</td>\n</tr>\n<tr><td>$B{B}</td></tr>\n</tbody>\n</table>"
+    // A browser puts a row without a body in one.
+    assert shown("<table><tr><td>$A</td></tr></table>")? == "<table><tr><td>$A{A}</td></tr></table>"
+    assert shown("<table><tbody><tr><td>x</td><td>$A</td></tr></tbody><tfoot><tr><td>$B</td></tr></tfoot></table>")? == "<table><tbody><tr><td>x</td><td>$A</td></tr></tbody><tfoot><tr><td>$B</td></tr></tfoot></table>"
+    assert shown("<tr><td>$A</td></tr>")? == "<tr><td>$A</td></tr>"
+}
+
+test "a table in an item and a list in a cell are not their own text" {
+    assert shown("<ul><li><table><tbody><tr><td>$A</td></tr></tbody></table>$B</li></ul>")? == "<ul><li><table><tbody><tr><td>$A{A}</td></tr></tbody></table>$B{B}</li></ul>"
+    assert shown("<table><tbody><tr><td><ul><li>$A</li></ul></td><td>$B</td></tr></tbody></table>")? == "<table><tbody><tr><td><ul><li>$A{A}</li></ul></td><td>$B{B}</td></tr></tbody></table>"
+    assert shown("<table><tbody><tr><td><table><tr><td>x</td></tr></table></td><td>$A</td></tr></tbody></table>")? == "<table><tbody><tr><td><table><tr><td>x</td></tr></table></td><td>$A{A}</td></tr></tbody></table>"
+}
+
+test "a link that opens inside another takes no facts to the wrong place" {
+    let open = "<a href=\"https://a.example\">"
+    assert shown("<ul><li>${open}A, see $B</li></ul>")? == "<ul><li>${open}A, see $B</li></ul>"
+    assert shown("<ul><li>$open z <a href=\"https://c.example\">q</a></a></li></ul>")? == "<ul><li>$open z <a href=\"https://c.example\">q</a></a></li></ul>"
+    assert shown("<ul><li>$open<a name=\"n\"></a></a></li></ul>")? == "<ul><li>$open<a name=\"n\"></a></a></li></ul>"
+}
+
+test "an address named twice has what the last one says" {
+    for last in ["{}", "5", "{\"stars\": -1}"] {
+        assert facts_of("{\"https://a.example\": {\"stars\": 1}, \"https://a.example\": $last}")?.spans.len() == 0
+    }
+    assert facts_of("{\"https://a.example\": {}, \"https://a.example\": {\"stars\": 1}}")?.spans.len() == 1
 }
 
 test "a span holds the facts of an entry, readable and ready to sort" {

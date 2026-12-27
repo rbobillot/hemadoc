@@ -21,8 +21,18 @@ if (!token) stop('set GITHUB_TOKEN')
 // The addresses of repositories, each as the list writes it, by `owner/name`.
 const wanted = new Map()
 let count = 0
-for (const [found] of readFileSync(list, 'utf8').matchAll(/https?:\/\/[^\s<>()"'`[\]{}|\\]+/gi)) {
-  const address = found.replace(/[.,:;!?*_~]+$/, '')
+// A bare address ends before the punctuation after it, as in Markdown; one in a link is whole.
+const bare = found => {
+  let end = found.length
+  while (end && '.,:;!?*_~'.includes(found[end - 1])) end--
+  return found.slice(0, end)
+}
+// `\_` in Markdown is `_`.
+const text = readFileSync(list, 'utf8').replace(/\\([_.-])/g, '$1')
+for (const match of text.matchAll(/https?:\/\/[^\s<>()"'`[\]{}|\\]+/gi)) {
+  const [found] = match
+  const linked = /(\]\([ \t]*|<|\b(?:href|src)=["']?|\]:[ \t]*)$/i.test(text.slice(Math.max(0, match.index - 8), match.index))
+  const address = linked ? found : bare(found)
   const [, owner, name] = address.match(/^https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?(?:#.*)?$/i) ?? []
   if (!name || name === '.' || name === '..') continue
   const key = `${owner}/${name}`.toLowerCase()
@@ -33,8 +43,12 @@ for (const [found] of readFileSync(list, 'utf8').matchAll(/https?:\/\/[^\s<>()"'
 }
 if (count > MAX_ADDRESSES) stop(`${list} links to more than ${MAX_ADDRESSES} addresses of repositories`)
 
+// The facts of last time. A file that cannot be read is not taken for none.
 let previous = {}
-try { if (existsSync(out)) previous = JSON.parse(readFileSync(out, 'utf8')) ?? {} } catch {}
+if (existsSync(out)) {
+  try { previous = JSON.parse(readFileSync(out, 'utf8')) } catch (error) { stop(`${out}: ${error.message}`) }
+  if (previous === null || typeof previous !== 'object' || Array.isArray(previous)) stop(`${out} is not a JSON object`)
+}
 
 // Owners and names are of the list, so they travel as variables, never as part of the query.
 const queryFor = many => {
@@ -58,17 +72,18 @@ const ask = async batch => {
   if (!response.ok) throw new Error(`the API answered ${response.status}`)
   const { data, errors = [] } = await response.json()
   if (!data) throw new Error(errors[0]?.message ?? 'the API sent no data')
-  // A repository that is gone has no facts, and one that the token may not read keeps those it had.
-  // Anything else is a failed request.
-  const refused = new Map()
+  // A repository that is gone has no facts. One that the token may not read, or that was read only in
+  // part, keeps those it had. Anything else is a failed request.
+  const refused = new Map(), partial = new Set()
   for (const error of errors) {
-    if (error.type !== 'NOT_FOUND' && error.type !== 'FORBIDDEN' || !error.path) throw new Error(error.message)
-    refused.set(error.path[0], error.type)
+    if (error.path?.length > 1 && data[error.path[0]]) partial.add(error.path[0])
+    else if (error.type !== 'NOT_FOUND' && error.type !== 'FORBIDDEN' || !error.path) throw new Error(error.message)
+    else refused.set(error.path[0], error.type)
   }
   return batch.map((repository, i) => {
     const found = data[`r${i}`]
     if (!found && !refused.has(`r${i}`)) throw new Error(`no answer for ${repository.owner}/${repository.name}`)
-    return { repository, found, kept: refused.get(`r${i}`) === 'FORBIDDEN' }
+    return { repository, found, kept: partial.has(`r${i}`) || refused.get(`r${i}`) === 'FORBIDDEN' }
   })
 }
 
@@ -89,8 +104,8 @@ try {
   for (let from = 0; from < repositories.length; from += PER_REQUEST) {
     for (const { repository, found, kept } of await ask(repositories.slice(from, from + PER_REQUEST))) {
       for (const address of repository.addresses) {
-        if (found) facts.set(address, factsOf(found))
-        else if (kept && Object.hasOwn(previous, address)) facts.set(address, previous[address])
+        if (kept && Object.hasOwn(previous, address)) facts.set(address, previous[address])
+        else if (found) facts.set(address, factsOf(found))
       }
     }
   }

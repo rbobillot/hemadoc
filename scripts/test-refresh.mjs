@@ -23,7 +23,8 @@ const server = Bun.serve({ hostname: '127.0.0.1', port: 0, async fetch(request) 
   const { query, variables } = await request.json()
   const asked = Array.from({ length: Object.keys(variables).length / 2 }, (_, i) => ({ alias: `r${i}`, owner: variables[`o${i}`], name: variables[`n${i}`] }))
   requests.push({ query, asked, token: request.headers.get('authorization') })
-  return answer(asked)
+  // Where a redirect leads: an answer that would be taken.
+  return new URL(request.url).pathname === '/elsewhere' ? usual(asked) : answer(asked)
 } })
 const out = join(work, 'awesome.json')
 const run = async (list, env = {}) => {
@@ -75,6 +76,40 @@ answer = asked => Response.json({
 done = await run(two)
 check('a repository that is gone stops nothing, and one that may not be read keeps its facts', done.code === 0 && JSON.stringify(written()) === '{"https://github.com/a/here":{"stars":9},"https://github.com/a/shut":{"stars":8}}', `${done.said} ${readFileSync(out, 'utf8')}`)
 
+// A part of a repository that could not be read is not news that it is gone.
+writeFileSync(out, JSON.stringify({ 'https://github.com/a/part': { stars: 7, updated: '2026-01-02', license: 'MIT' } }))
+answer = asked => Response.json({
+  data: Object.fromEntries(asked.map(({ alias }) => [alias, repository(9)])),
+  errors: asked.map(a => ({ type: a.name === 'part' ? 'FORBIDDEN' : undefined, path: [a.alias, 'defaultBranchRef', 'target'], message: 'no' })),
+})
+done = await run('- https://github.com/a/part\n- https://github.com/a/new\n')
+check('a repository that is read in part keeps the facts it had', done.code === 0 && JSON.stringify(written()) === '{"https://github.com/a/new":{"stars":9},"https://github.com/a/part":{"stars":7,"updated":"2026-01-02","license":"MIT"}}', `${done.said} ${readFileSync(out, 'utf8')}`)
+
+answer = usual
+const spelled = [
+  ['[a](https://github.com/o/a_)', 'https://github.com/o/a_'],
+  ['<https://github.com/o/b_>', 'https://github.com/o/b_'],
+  ['<a href="https://github.com/o/c_">c</a>', 'https://github.com/o/c_'],
+  ['[d]: https://github.com/o/d_', 'https://github.com/o/d_'],
+  ['_https://github.com/o/e_', 'https://github.com/o/e'],
+  ['see https://github.com/o/f_.', 'https://github.com/o/f'],
+  ['[g](https://github.com/o/g\\_h)', 'https://github.com/o/g_h'],
+]
+done = await run(spelled.map(([written_]) => written_).join('\n\n'))
+check('a name is read as Markdown reads it', done.code === 0 && Object.keys(written()).join(' ') === spelled.map(([, address]) => address).join(' ') && requests[0].asked.map(a => a.name).join() === 'a_,b_,c_,d_,e,f,g_h', `${done.said} ${Object.keys(written())}`)
+
+const started = performance.now()
+done = await run(`https://example.com/${'.'.repeat(400_000)}x https://github.com/o/a`)
+check('a long run of punctuation takes no long time', done.code === 0 && performance.now() - started < 10_000, `${done.code} ${Math.round(performance.now() - started)} ms`)
+
+for (const broken of ['{', '[]', 'null', '']) {
+  writeFileSync(out, broken)
+  done = await run('- https://github.com/o/a')
+  check(`a file of facts that is "${broken}" stops it`, done.code === 1 && done.said.includes('awesome.json') && readFileSync(out, 'utf8') === broken && !requests.length, `${done.code} ${done.said}`)
+}
+writeFileSync(out, '{}')
+done = await run('- https://github.com/o/a')
+
 const before = readFileSync(out, 'utf8')
 const many = Array.from({ length: 150 }, (_, i) => `- https://github.com/o/r${i}`).join('\n')
 for (const [what, reply, env] of [
@@ -84,7 +119,7 @@ for (const [what, reply, env] of [
   ['a rate limit', asked => Response.json({ data: Object.fromEntries(asked.map(a => [a.alias, null])), errors: [{ type: 'RATE_LIMITED', message: 'slow down' }] })],
   ['a silent gap', () => Response.json({ data: {} })],
   ['a failure of the second request', asked => asked.length === 100 ? usual(asked) : new Response('', { status: 500 })],
-  ['a redirect', () => Response.redirect('http://127.0.0.1:1/', 307)],
+  ['a redirect', () => Response.redirect(`http://127.0.0.1:${server.port}/elsewhere`, 307)],
   ['no server', usual, { GITHUB_GRAPHQL_URL: 'http://127.0.0.1:1/graphql' }],
   ['no token', usual, { GITHUB_TOKEN: '' }],
 ]) {

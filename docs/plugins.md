@@ -143,11 +143,11 @@ The page stays the list as you wrote it, with a bar above it:
 - the categories, which are the headings that have entries, each with its number of entries,
 - the number of entries, or how many of them are shown.
 
-**An entry** is an item of a list with a link to `http` or `https` that no text comes before, whatever follows it: `- [Name](https://example.com) - what it does`. Bold, a logo or an anchor before the name is fine. An item that holds a list of entries can be one too. All else stays as written, such as a table of contents of links to headings.
+**An entry** is an item of a list, or a row of a table, with a link to `http` or `https` that no text comes before, whatever follows it: `- [Name](https://example.com) - what it does`, or `| [Name](https://example.com) | what it does |`. Bold, a logo or an anchor before the name is fine. In a row, only the first such link counts, and the row of column names is no entry. An item that holds a list of entries can be one too. This goes for every table of the page: an ordinary one with links in its first column counts as entries. All else stays as written, such as a table of contents of links to headings.
 
 **A match** has every word you typed, in its text, in the address of its link or in the headings above it. Case and accents don't matter. The title of the page is no category, and neither is another first-level heading over the whole list. Headings written as HTML count too.
 
-While a filter is on, the list shows the matches, the items that hold them and their headings. What stands before and after the list stays. A fold with a match opens, unless you have closed it. The bar stands above the list, and above the fold, quote or table that the list begins in. A link to something hidden, such as a heading in the outline, clears the filter first. The address of the page keeps the filter, `?q=json&in=database`, so it can be shared, and Back and Forward follow it.
+While a filter is on, the list shows the matches, the items that hold them and their headings. A table keeps its column names while one of its rows matches, and goes with them when none does. What stands before and after the list stays. A fold with a match opens, unless you have closed it. The bar stands above the list, and above the fold, quote or table that the list is or begins in. A link to something hidden, such as a heading in the outline, clears the filter first. The address of the page keeps the filter, `?q=json&in=database`, so it can be shared, and Back and Forward follow it.
 
 A page with fewer than 2 entries gets no bar. Without JavaScript, on GitHub and with `preset = "none"`, the reader has the plain list. Nothing is asked of a server, and there is no index to download.
 
@@ -175,13 +175,13 @@ After the link of each entry that has facts, the page shows `1,234 stars · last
 - A value that is none of these is left out, with one [`facts-invalid`](check.md) warning for the page.
 - The file is a tracked file of 4,000,000 bytes at most, with 20,000 addresses at most. One that is missing or no JSON object fails the build.
 
-With facts, a third control sorts: **As written**, **Most stars** or **Latest commit**, as far as an entry has that fact. Each list is sorted by itself, under its heading. Entries without the fact, and items that are no entry, come last, as written. The address keeps the sort, `?sort=stars` or `?sort=updated`, and clearing the filter leaves it. A search also finds by the facts, such as `mit`, `archived`, `1,234` or `2026-11`. The words around them, "stars" and "last commit", are not searched, so `commit` finds the entries that say it themselves.
+With facts, a third control sorts: **As written**, **Most stars** or **Latest commit**, as far as an entry has that fact. Each list is sorted by itself, under its heading, and so are the rows of each table. Entries without the fact, and items and rows that are no entry, come last, as written. The address keeps the sort, `?sort=stars` or `?sort=updated`, and clearing the filter leaves it. A search also finds by the facts, such as `mit`, `archived`, `1,234` or `2026-11`. The words around them, "stars" and "last commit", are not searched, so `commit` finds the entries that say it themselves.
 
 ### How long it takes
 
 The whole list is in the page, so a longer one takes longer. Medians of 7 loads from the disk on one machine (AMD Ryzen 5 6600H), in headless Chromium 159 and Firefox 162:
 
-| Time | [Awesome Go](https://github.com/avelino/awesome-go), 3,255 entries | A generated list, 5,100 entries in 150 categories |
+| Time | [Awesome Go](https://github.com/avelino/awesome-go), 3,256 entries | A generated list, 5,100 entries in 150 categories |
 |---|---|---|
 | The bar, added to the time the page takes without it | 36 ms in Chromium, 13 ms in Firefox | 37 ms, 23 ms |
 | One filter, with the layout | 16 ms, 28 ms | 22 ms, 38 ms |
