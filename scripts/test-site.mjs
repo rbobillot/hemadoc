@@ -13,9 +13,9 @@ const binary = resolve(process.argv[2])
 const work = mkdtempSync(join(tmpdir(), 'hemadoc-site-'))
 let checks = 0
 const failures = []
-// A wait that never ends keeps Bun busy, where Node stops.
 // Safari has one window, so there the parts take turns.
 const limit = process.env.HEMADOC_BROWSER === 'safari' ? 1500 : 300
+// A wait that never ends keeps Bun busy, where Node stops.
 setTimeout(() => { console.error(`test-site: not done in ${limit} s\n${failures.join('\n')}`); process.exit(1) }, limit * 1000).unref()
 const check = (what, ok, detail = '') => { checks++; if (!ok) failures.push(`${what}${detail ? `: ${detail}` : ''}`) }
 

@@ -240,7 +240,7 @@ async function safari() {
   }
   // A page nobody can see gets no mouse click, and checks fail that have nothing wrong.
   if (await run('return document.visibilityState') !== 'visible') {
-    await call('DELETE', `/session/${sessionId}`)
+    await call('DELETE', `/session/${sessionId}`).catch(() => {})
     throw new Error('Safari hides its page, so no mouse click would reach it: unlock the screen and keep the window in sight')
   }
   return {
