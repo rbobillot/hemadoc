@@ -52,7 +52,12 @@ function start(args = ['mcp', '--root', repo, '--repository', 'owner/name']) {
     }
   })
   child.stderr.on('data', data => { server.log += data })
-  server.gone = new Promise(done => child.once('exit', (code, signal) => done({ code, signal })))
+  const gone = new Promise(done => child.once('exit', (code, signal) => done({ code, signal })))
+  server.gone = why => {
+    let timer
+    const late = new Promise((done, fail) => { timer = setTimeout(() => fail(new Error(`still runs 10 s after ${why}\n${server.log}`)), 10_000) })
+    return Promise.race([gone, late]).finally(() => clearTimeout(timer))
+  }
   server.next = () => server.answers.length ? Promise.resolve(server.answers.shift()) : new Promise((done, fail) => {
     const timer = setTimeout(() => fail(new Error(`no answer in 10 s\n${server.log}`)), 10_000)
     server.waiting.push(answer => { clearTimeout(timer); done(answer) })
@@ -159,7 +164,7 @@ write('docs/guide.md', '# Guide\n\n## Install\n\nRun the blimp installer.\n')
 answer = await call(server, 'search', { query: 'blimp' })
 check('and loads again when it can', answer.text.includes('docs/guide.md#install') && !answer.text.includes(stale), answer.text)
 server.child.stdin.end()
-const ended = await server.gone
+const ended = await server.gone('the end of its input')
 check('ends with the input', ended.code === 0, JSON.stringify(ended) + server.log)
 
 // ---- The modern era, without a handshake
@@ -170,15 +175,19 @@ answer = await call(plain, 'read', { page: 'docs/guide.md', section: 'install' }
 check('read without a handshake', content(answer.text)?.body.includes('blimp'), JSON.stringify(answer))
 
 // ---- A closed standard output
+// It notices at an answer that it can't write. The pipe can close a little after `destroy`, when all of a few
+// answers are written already and the program rightly waits for the next question: so ask until it ends.
+plain.child.stdin.on('error', () => {})
 plain.child.stdout.destroy()
-for (let i = 0; i < 20; i++) plain.send(JSON.stringify({ jsonrpc: '2.0', id: 100 + i, method: 'tools/call', params: { name: 'search', arguments: { query: 'blimp' }, ...modern } }))
-const closed = await plain.gone
+let asked = 100
+const asking = setInterval(() => plain.send(JSON.stringify({ jsonrpc: '2.0', id: ++asked, method: 'tools/call', params: { name: 'search', arguments: { query: 'blimp' }, ...modern } })), 5)
+const closed = await plain.gone('its standard output was closed').finally(() => clearInterval(asking))
 check('a closed standard output ends it quietly', closed.code === 0 && closed.signal === null, JSON.stringify(closed) + plain.log)
 
 // ---- Nothing to serve
 const none = start(['mcp', '--root', work])
 none.child.stdin.on('error', () => {})
-const failed = await none.gone
+const failed = await none.gone('it started without a repository')
 check('without a repository it fails before it speaks', failed.code === 1 && none.out === '' && none.log.startsWith('hemadoc: '), JSON.stringify(failed) + none.out + none.log)
 
 rmSync(work, { recursive: true, force: true })
