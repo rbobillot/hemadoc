@@ -17,7 +17,7 @@ If you had another version of Blood, run `blood toolchain default 0.0.25` after 
 
 Blood keeps packages and its build cache in your user cache folder, not in the checkout; `BLOOD_CACHE_DIR` moves them.
 
-The gate uses Chromium. To run the site test in Firefox or Safari too, build the binary and run `HEMADOC_BROWSER=firefox scripts/test-site.mjs dist/hemadoc`, or `safari`.
+The gate uses Chromium, and CI also runs the site test in Firefox. To run it in Firefox or Safari yourself, build the binary and run `HEMADOC_BROWSER=firefox scripts/test-site.mjs dist/hemadoc`, or `safari`.
 
 CI runs the gate on Linux x86-64, Linux arm64 and macOS with Apple silicon. On macOS, also install `lld` and `coreutils` with Homebrew. Blood has no build for Intel Macs.
 
