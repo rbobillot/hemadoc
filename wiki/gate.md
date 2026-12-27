@@ -69,7 +69,7 @@ With `safari`, on macOS, they run in Safari, after "Allow remote automation" is 
 
 ## It is red
 
-The gate prints the last 60 lines of the failed step and the folder with full logs. Then:
+The gate prints the last 60 lines of the failed step and the folder with full logs. Each step says how many seconds it took, and the site test names its slowest parts by the line they begin on. It stops itself after 300 s, so look there first when it gets slow. Then:
 
 | Red | Look at |
 |---|---|

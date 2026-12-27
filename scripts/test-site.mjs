@@ -11,12 +11,15 @@ import { launch } from './browser.mjs'
 
 const binary = resolve(process.argv[2])
 const work = mkdtempSync(join(tmpdir(), 'hemadoc-site-'))
-let checks = 0, ended = 0
-const failures = []
+let checks = 0, ready = 0
+const failures = [], parts = [], times = []
+// Where to look when the whole gets slow: the seconds before the first part, then those of the slowest parts,
+// each with the line it begins on.
+const slowest = () => `slowest: ${ready.toFixed(0)} s to build the sites and start the browser; ${times.sort((a, b) => b[0] - a[0]).slice(0, 6).map(([seconds, line]) => `${seconds.toFixed(0)} s from line ${line}`).join(', ')}`
 // Safari has one window, so there the parts take turns.
 const limit = process.env.HEMADOC_BROWSER === 'safari' ? 1500 : 300
 // A wait that never ends keeps Bun busy, where Node stops.
-setTimeout(() => { console.error(`test-site: not done in ${limit} s, after ${checks} checks and ${ended} parts\n${failures.join('\n')}`); process.exit(1) }, limit * 1000).unref()
+setTimeout(() => { console.error(`test-site: not done in ${limit} s, after ${checks} checks and ${times.length} of ${parts.length} parts\n${slowest()}\n${failures.join('\n')}`); process.exit(1) }, limit * 1000).unref()
 const check = (what, ok, detail = '') => { checks++; if (!ok) failures.push(`${what}${detail ? `: ${detail}` : ''}`) }
 
 // ---- A repository with the shapes that break layouts, and a hostile page
@@ -511,19 +514,21 @@ const browser = await launch()
 
 // The parts share nothing but the server and the browser, so they run at the same time, one for each
 // core. Each tab is a process: all 79 at once made a browser on 3 cores silent for a minute (#125).
-const parts = [], waiting = []
+const waiting = []
+ready = performance.now() / 1000
 let ran = 0
 let places = browser.serial ? 1 : availableParallelism()
-const part = run => parts.push((async () => {
+const part = run => parts.push((async line => {
   if (places > 0) places--
   else await new Promise(go => waiting.push(go))
   ran++
+  const start = performance.now()
   try { await run() } catch (error) { failures.push(error.stack) }
-  ended++
+  times.push([(performance.now() - start) / 1000, line])
   // The next in line takes over the place.
   if (waiting.length) waiting.shift()()
   else places++
-})())
+})(new Error().stack.match(/test-site\.mjs:(\d+)/g)?.[1]?.split(':')[1]))
 // What this browser cannot do is counted and said, never passed.
 let skipped = 0
 const clean = (what, tab) => browser.lacks?.errors ? void skipped++ : check(what, tab.problems.length === 0, [...new Set(tab.problems)].join(' / '))
@@ -1497,13 +1502,19 @@ for (const look of ['grove-green', 'paper-green']) part(async () => {
   await tab.close()
 })
 
-// Engines that fail or lie. Its own tabs: the browser reports some of it as errors.
-part(async () => {
+// Engines that fail or lie. Their own tabs: the browser reports some of it as errors. Several parts, since
+// most of the time is spent waiting for an engine to be given up.
+const engineOf = name => `${host}play-${name}/docs/one.html`
+const output = `document.querySelector('.hd-play-output')`
+const withHostile = run => part(async () => {
   const tab = await browser.tab({ width: 1280 })
-  const page = name => `${host}play-${name}/docs/one.html`
-  await tab.open(page('hostile'))
+  await tab.open(engineOf('hostile'))
   await wait(tab, `${field}`)
-  const images = `document.querySelectorAll('.article img, .article b').length === 0 && typeof window.hacked === 'undefined'`
+  await run(tab)
+  await tab.close()
+})
+const images = `document.querySelectorAll('.article img, .article b').length === 0 && typeof window.hacked === 'undefined'`
+withHostile(async tab => {
   await tab.evaluate(put('html'))
   check('playground, hostile: HTML stays text', await wait(tab, `${said}[0] === 'Error, line 1: <img src=x onerror="window.hacked=1">' && document.querySelector('.hd-play-about').textContent.startsWith('<img') && ${images}`))
   await tab.click('.hd-play-fix')
@@ -1517,13 +1528,14 @@ part(async () => {
   check('playground, hostile: a million problems are cut to 100 of 2,000 characters', await wait(tab, `${said}.length === 100 && ${said}[0].length === 'Error, line 1: '.length + 2000`))
   await tab.evaluate(put('info'))
   check('playground: the engine learns the language and the title', await wait(tab, `${said}[0] === 'Error: {"language":"sh","title":""}'`))
-  for (const word of ['never', 'loop']) {
-    await tab.evaluate(put(word))
-    check(`playground, hostile: an answer that does not come (${word}) is given up, and the page lives`, await wait(tab, `${report}.textContent === 'The check took too long and was stopped.' && ${field}`))
-    await tab.evaluate(put('fine'))
-    check(`playground, hostile: and the next edit is checked (after ${word})`, await wait(tab, `${report}.textContent === 'No problem found.'`))
-  }
-  const output = `document.querySelector('.hd-play-output')`
+})
+for (const word of ['never', 'loop']) withHostile(async tab => {
+  await tab.evaluate(put(word))
+  check(`playground, hostile: an answer that does not come (${word}) is given up, and the page lives`, await wait(tab, `${report}.textContent === 'The check took too long and was stopped.' && ${field}`))
+  await tab.evaluate(put('fine'))
+  check(`playground, hostile: and the next edit is checked (after ${word})`, await wait(tab, `${report}.textContent === 'No problem found.'`))
+})
+withHostile(async tab => {
   await tab.click('.hd-play figcaption button')
   check('playground, hostile: an output is text, cut at 100,000 characters', await wait(tab, `${output}.textContent.startsWith('<img') && ${output}.textContent.length === 100000 && ${images}`))
   for (const [word, want] of [['throw', 'Run failed.'], ['wrong', 'Run failed: the engine gave no output.'], ['loop', 'The run took too long and was stopped.']]) {
@@ -1531,7 +1543,8 @@ part(async () => {
     await tab.click('.hd-play figcaption button')
     check(`playground, hostile: a run that fails (${word}) says so`, await wait(tab, `${output}.textContent === '${want}' && ${field}`), await tab.evaluate(`return ${output}.textContent`))
   }
-  await tab.open(page('hostile'))
+})
+withHostile(async tab => {
   await wait(tab, `${report}?.textContent`)
   await tab.evaluate(put('count'))
   await wait(tab, `${said}[0] === 'Error: answer 1'`)
@@ -1558,18 +1571,23 @@ part(async () => {
   await wait(tab, `${output}.textContent === 'after 501'`)
   check('playground: a run never shows the output of the one before it', await tab.evaluate(`return [...new Set(window.outputs)].join()`) === 'Running…,after 501', await tab.evaluate('return window.outputs.join()'))
   check('playground: the output can be scrolled from the keyboard and has a name', await tab.evaluate(`return ${output}.tabIndex === 0 && ${output}.getAttribute('role') === 'group' && ${output}.getAttribute('aria-label') === 'Output'`))
-  // Two editors on a page, and the first check of one fails.
-  await tab.open(page('hostile').replace('one.html', 'three.html'))
+})
+// Two editors on a page, and the first check of one fails.
+withHostile(async tab => {
+  await tab.open(engineOf('hostile').replace('one.html', 'three.html'))
   check('playground: an editor whose first check fails gives the card back, and the other stays', await wait(tab, `document.querySelectorAll('.hd-play').length === 1 && document.querySelectorAll('.hd-play-off').length === 1 && ${report}.textContent === 'No problem found.' && ${field}.value === 'fine' && ${card}.checkVisibility()`))
   await tab.evaluate(put('loop'))
   check('playground: one editor that loops leaves the card of the other alone', await wait(tab, `${report}.textContent === 'The check took too long and was stopped.' && document.querySelectorAll('.hd-play').length === 1`))
+})
+part(async () => {
+  const tab = await browser.tab({ width: 1280 })
   for (const name of ['syntax', 'unchecked', 'throwing', 'unloaded', 'half']) {
-    await tab.open(page(name))
+    await tab.open(engineOf(name))
     check(`playground: an engine that does not load (${name}) leaves the card, with a line`, await wait(tab, `${plain} && document.querySelector('.hd-play-off')?.textContent === 'The check is not available.'`))
   }
-  await tab.open(page('several').replace('one.html', 'several.html'))
+  await tab.open(engineOf('several').replace('one.html', 'several.html'))
   check('playground: an engine for each language, and a language without one keeps its card', await wait(tab, `document.querySelectorAll('.hd-play').length === 2 && ${said}.join() === 'Error: sh,Error: js' && [...document.querySelectorAll('.hd-play-about')].map(one => one.textContent).join() === 'About sh,About js' && [...document.querySelectorAll('.hd-play')].map(one => [...one.querySelectorAll('button')].some(button => button.textContent === 'Run')).join() === 'true,false' && document.querySelectorAll('.article figure.code:not(.hd-play):not([hidden])').length === 1 && !document.querySelector('.hd-play-off')`), await tab.evaluate(`return document.querySelector('.article').innerText`))
-  await tab.open(page('off'))
+  await tab.open(engineOf('off'))
   check('playground, built without the switch: the plain card', await tab.evaluate(`return !document.querySelector('.hd-play, .hd-play-off, [data-playground]') && document.querySelector('.article figure.code').checkVisibility()`))
   await tab.open('file://' + join(work, 'www/play-example/docs/one.html'))
   await tab.evaluate('await new Promise(done => setTimeout(done, 500))')
@@ -2010,6 +2028,7 @@ else part(async () => {
 })
 
 await Promise.all(parts)
+console.log(slowest())
 check('every part of the test ran', ran === parts.length, `${ran} of ${parts.length}`)
 await browser.close()
 server.close()
