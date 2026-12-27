@@ -52,7 +52,7 @@ claude mcp add --transport stdio hemadoc -- hemadoc mcp --root /path/to/reposito
 
 - A page is named by its Markdown file, such as `docs/install.md`, and a section by the id it has on the site, such as `windows`.
 - A section ends at the next heading, of any level.
-- An id of more than 200 bytes is given as `~` and the number of the section on its page, such as `~3`, and `read` takes it.
+- An id of more than 200 bytes is given as `~` and the number of the section on its page, such as `~3`, and `read` takes it. The count starts at 0, and the number holds only until the page changes.
 - Search counts whole words, and case and accents don't matter. A rare word weighs more, and a word in a heading more than one in text. A section counts for more when its page holds more of the words. Of a query it reads 500 bytes and 16 words.
 - An answer holds up to 16,000 bytes of the docs. A longer one of `read` says from where to ask for the rest, with `from`.
 
