@@ -90,8 +90,9 @@ pub const PLUGIN_AWESOME_CSS: str = r##"/* The plugin `awesome`. Only a page tha
 .hd-awesome-count { color: var(--soft); font: 14px/1.4 var(--sans) }
 .hd-awesome-none button { min-height: 44px; margin-top: 8px; padding: 8px 14px; border: 1px solid var(--soft); border-radius: 9px; color: var(--accent); font-weight: 650 }
 .article .hd-awesome-off { display: none !important }
-/* Out of sight, but with a place below the screen: the outline takes a heading without one for one that was read. */
-@media screen { .article :is(h1, h2, h3, h4, h5, h6).hd-awesome-off { display: block !important; position: fixed; top: 200vh; visibility: hidden } }
+/* A heading, or what holds one: out of sight, but with a place below the screen, as the outline takes a heading
+   without a place for one that was read. */
+@media screen { .article :is(h1, h2, h3, h4, h5, h6, :has(h1, h2, h3, h4, h5, h6)).hd-awesome-off { display: block !important; position: fixed; top: 200vh; visibility: hidden } }
 /* What is shown is what is printed. */
 @media print { .hd-awesome { display: none } }
 "##
@@ -218,6 +219,7 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
   let filtered = false, waiting
   const apply = () => {
     clearTimeout(waiting)
+    waiting = 0
     const terms = plain(input.value).split(/\s+/).filter(Boolean), category = byId.get(select.value)
     filtered = terms.length > 0 || !!category
     const found = filtered ? entries.filter(entry => (!category || entry.heads.includes(category)) && terms.every(term => wordsOf(entry).includes(term))) : entries
@@ -293,7 +295,11 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
     // Not when it goes to another tab of the browser, or nowhere.
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
     const link = event.target.closest?.('a[href]')
-    if (link?.hash && link.href.split('#')[0] === location.href.split('#')[0]) reveal(named(link.hash))
+    if (!link) return
+    // Words typed a moment ago: going to a heading reads the address again, so they are in it first. Not at
+    // the `change` of the field, which comes as the button goes down and would move the link away.
+    if (waiting) change()
+    if (link.hash && link.href.split('#')[0] === location.href.split('#')[0]) reveal(named(link.hash))
   })
   addEventListener('hashchange', () => {
     const target = named(location.hash)

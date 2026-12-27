@@ -59,8 +59,8 @@ There are **no unit tests** here. `scripts/test-site.mjs` uses the result in Chr
 - The bar stands before the outermost `details`, list, quote or table that holds the start of the area. A `summary` is never hidden itself: it goes with its fold.
 - The id of a heading written as HTML is that of the empty `span` in it.
 - `walk` goes through the page once, with a flag for the area. Comparing the position of each element made a list with a heading for each entry quadratic.
-- A hidden heading is moved below the screen, not taken out, for the same reason as a closed tab.
-- A filter runs 200 ms after the last key. The words of an entry are read at the first filter.
+- A hidden heading, or a hidden element that holds one (a `div`, a tab), is moved below the screen, not taken out, for the same reason as a closed tab.
+- A filter runs 200 ms after the last key, or at the click on a link if that comes first: `popstate` reads the address, which has to hold the words by then. Not at the field's `change`, which comes as the button goes down and would move the link away. The words of an entry are read at the first filter.
 
 ## The playground: `plugin-playground.js`, `playground-worker.js`
 

@@ -120,6 +120,7 @@
   let filtered = false, waiting
   const apply = () => {
     clearTimeout(waiting)
+    waiting = 0
     const terms = plain(input.value).split(/\s+/).filter(Boolean), category = byId.get(select.value)
     filtered = terms.length > 0 || !!category
     const found = filtered ? entries.filter(entry => (!category || entry.heads.includes(category)) && terms.every(term => wordsOf(entry).includes(term))) : entries
@@ -195,7 +196,11 @@
     // Not when it goes to another tab of the browser, or nowhere.
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
     const link = event.target.closest?.('a[href]')
-    if (link?.hash && link.href.split('#')[0] === location.href.split('#')[0]) reveal(named(link.hash))
+    if (!link) return
+    // Words typed a moment ago: going to a heading reads the address again, so they are in it first. Not at
+    // the `change` of the field, which comes as the button goes down and would move the link away.
+    if (waiting) change()
+    if (link.hash && link.href.split('#')[0] === location.href.split('#')[0]) reveal(named(link.hash))
   })
   addEventListener('hashchange', () => {
     const target = named(location.hash)

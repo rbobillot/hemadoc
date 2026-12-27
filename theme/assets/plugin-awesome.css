@@ -7,7 +7,8 @@
 .hd-awesome-count { color: var(--soft); font: 14px/1.4 var(--sans) }
 .hd-awesome-none button { min-height: 44px; margin-top: 8px; padding: 8px 14px; border: 1px solid var(--soft); border-radius: 9px; color: var(--accent); font-weight: 650 }
 .article .hd-awesome-off { display: none !important }
-/* Out of sight, but with a place below the screen: the outline takes a heading without one for one that was read. */
-@media screen { .article :is(h1, h2, h3, h4, h5, h6).hd-awesome-off { display: block !important; position: fixed; top: 200vh; visibility: hidden } }
+/* A heading, or what holds one: out of sight, but with a place below the screen, as the outline takes a heading
+   without a place for one that was read. */
+@media screen { .article :is(h1, h2, h3, h4, h5, h6, :has(h1, h2, h3, h4, h5, h6)).hd-awesome-off { display: block !important; position: fixed; top: 200vh; visibility: hidden } }
 /* What is shown is what is printed. */
 @media print { .hd-awesome { display: none } }
