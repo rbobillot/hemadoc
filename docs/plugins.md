@@ -90,7 +90,8 @@ A table with a label and a number in each row becomes a bar chart:
 
 The numbers are digits, with a decimal part if you like: `20` or `48.5`. With anything else, such as `1,000`, `10%` or `-3`, the table stays a table. Only the first table in the `div` is drawn, and the others stay below it. The chart shows the text of the cells, without their links and images, and a link to an `id` inside the table leads nowhere once the chart is drawn.
 
-<<<<<<< HEAD
+Did you copy the [chart example](../examples/chart/README.md) before? With `chart = true` you can drop your script and `data-chart` under `keep`.
+
 ## Diagrams
 
 A `mermaid` block, which GitHub draws too, becomes a picture while the site is built. The page holds an SVG: no script, nothing loaded from elsewhere, nothing to install.
@@ -122,9 +123,6 @@ flowchart LR
 - `click` and links do nothing.
 - A picture takes 200,000 bytes at most, and those of one page 2,000,000. A diagram is limited too, such as to 400 nodes.
 - A drawn diagram needs no [source link](configuration.md#required-sources), and the report does not ask for one.
-=======
-Did you copy the [chart example](../examples/chart/README.md) before? With `chart = true` you can drop your script and `data-chart` under `keep`.
->>>>>>> origin/main
 
 ## Your own plugin
 

@@ -44,7 +44,7 @@ A cost that is meant goes through with a line `Performance-cost: REASON` in a co
 
 ## Package boundaries
 
-`content` uses no other package, `core` and `theme` use what their `package.blood` declares, and only `app` does I/O. **Blood does not enforce this** ([how to see it](blood-issues.md)). `scripts/test-boundaries.mjs` does: it reads each manifest and looks in the code, subfolders included, for undeclared `hemadoc` packages, for five of Blood's own (`git`, `http`, `md`, `syntax`, `toml`) and, outside `app`, for the parts of `std` that do I/O.
+`content` uses no other package, `core` and `theme` use what their `package.blood` declares, and only `app` does I/O. **Blood does not enforce this** ([how to see it](blood-issues.md)). `scripts/test-boundaries.mjs` does: it reads each manifest and looks in the code, subfolders included, for undeclared `hemadoc` packages, for seven of Blood's own (`color`, `git`, `http`, `md`, `mermaid`, `syntax`, `toml`) and, outside `app`, for the parts of `std` that do I/O.
 
 It finds mistakes, not a name hidden on purpose. Known limits:
 
