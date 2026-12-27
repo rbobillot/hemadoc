@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.13.0](https://github.com/rbobillot/hemadoc/compare/v0.12.0...v0.13.0) (2026-12-27)
+
+
+### Features
+
+* add plugins from a folder of the project ([#163](https://github.com/rbobillot/hemadoc/issues/163)) ([a220134](https://github.com/rbobillot/hemadoc/commit/a2201347b52091994e53140b941e5e4e59fec35a))
+* add tabs and charts as built-in plugins ([#159](https://github.com/rbobillot/hemadoc/issues/159)) ([6f7f47e](https://github.com/rbobillot/hemadoc/commit/6f7f47e1804a2823b04c0ce3cfcf3f1055bef561))
+
+
+### Bug Fixes
+
+* keep "Skip to content" off the paper ([#161](https://github.com/rbobillot/hemadoc/issues/161)) ([b1ae469](https://github.com/rbobillot/hemadoc/commit/b1ae469f30b6bff34644e5397cd55c242a047052))
+
 ## [0.12.0](https://github.com/rbobillot/hemadoc/compare/v0.11.0...v0.12.0) (2026-12-27)
 
 

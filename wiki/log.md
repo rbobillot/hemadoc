@@ -239,6 +239,10 @@ Builds as fast as 0.11.0, with the same memory and sizes ([performance.md](perfo
 
 A key of `[plugins]` with a folder adds a plugin of the project, with `--allow-scripts` ([144](https://github.com/rbobillot/hemadoc/issues/144), [decision 27](decisions/0027-own-plugins.md)). Review found that the example also acted in a banner, and that its dots sat 2 px off the line under `border-box`, which no test had measured.
 
+## [2026-12-27] measure | 0.13.0
+
+Builds as fast as 0.12.0, with the same memory and sizes ([performance.md](performance.md#the-benchmark)), so the README, the chart and the comparison keep their numbers.
+
 ## [2026-12-27] build | Mermaid blocks drawn during the build
 
 `[plugins] mermaid` draws them into SVG with `pkg/mermaid` ([144](https://github.com/rbobillot/hemadoc/issues/144), [decision 28](decisions/0028-diagrams.md)). The rule of the preset that draws every `svg` as a small icon also reached the pictures, and the one that fits images to the article shrank wide ones on a phone.
