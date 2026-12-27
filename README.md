@@ -121,7 +121,7 @@ Each site has <code>llms.txt</code>, the Markdown of each page, and a graph of w
 - [A source for every snippet](docs/configuration.md#required-sources) of three lines or more, if you ask for it: one that no code backs is then a warning. An example you shortened or adapted can [link to its code](docs/configuration.md#source-links) too.
 - [Links by page name](docs/knowledge-base.md#links-by-page-name), `[[Set up]]`, for a wiki or an Obsidian vault you already have.
 - [A banner and a footer of your own](docs/configuration.md#banner-after-the-article-and-footer), in Markdown, without writing a theme.
-- [Tabs and bar charts](docs/plugins.md) from plain headings and tables, once you turn them on.
+- [Tabs and bar charts](docs/plugins.md) from plain headings and tables, once you turn them on, and [plugins of your own](docs/plugins.md#your-own-plugin).
 - Hostile Markdown, HTML and paths are kept out of the site.
 - [A skill for your agent](docs/agents.md): it sets the site up, and answers questions from your docs with the source of each claim.
 - [One versioned file, `content.json`](docs/content-json.md), holds all a theme needs.
@@ -151,9 +151,9 @@ It arranges what people wrote and generates no prose. Not there yet: API referen
 | Installed | **4 MB** | 13 | 96 | 137 | 173 | 389 | 268 | 466 |
 | Site in several languages | – | plugin | option | plugin | option | option | option | option |
 | Versioned docs | – | – | – | plugin | option | plugin | plugin | ✅ |
-| Plugins, or parts to reuse | – | ✅ | partly | ✅ | partly | ✅ | ✅ | ✅ |
+| Plugins, or parts to reuse | partly | ✅ | partly | ✅ | partly | ✅ | ✅ | ✅ |
 
-Zola is measured with the Goyo theme, Hugo with Book, MkDocs with Material: another theme gives other numbers. Pick another tool if you need the last three rows. Zola is faster at 1,000 pages without search and coloured code. Above 300 pages hemadoc's sidebar lists the current section only: with every page listed, its site is 126 MB, larger than those of Hugo, mdBook and Docusaurus, and a page weighs 34 kB. [Every result, how it was measured, and where hemadoc does worse](docs/performance.md) · [What the table compares](docs/performance.md#what-each-tool-does)
+Zola is measured with the Goyo theme, Hugo with Book, MkDocs with Material: another theme gives other numbers. Pick another tool if you need several languages, versioned docs, or plugins that others wrote. Zola is faster at 1,000 pages without search and coloured code. Above 300 pages hemadoc's sidebar lists the current section only: with every page listed, its site is 126 MB, larger than those of Hugo, mdBook and Docusaurus, and a page weighs 34 kB. [Every result, how it was measured, and where hemadoc does worse](docs/performance.md) · [What the table compares](docs/performance.md#what-each-tool-does)
 
 ## How it works
 

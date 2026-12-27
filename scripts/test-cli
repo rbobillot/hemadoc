@@ -686,9 +686,87 @@ printf '[plugins]\ntabs = true\n[theme]\npreset = "none"\n' >"$repo/hemadoc.toml
 has "$work/plugins-none/content.json" '"plugins":["tabs"]'
 [ ! -e "$work/plugins-none/hemadoc-assets" ] || die "preset none got the files of a plugin"; ok
 printf '[plugins]\ntabz = true\n' >"$repo/hemadoc.toml"
-fails "unknown key \`plugins.tabz\`; known keys: tabs chart" build --root "$repo" --out "$work/no"
+fails "\`plugins.tabz\` must be text, the folder of a plugin of your own" build --root "$repo" --out "$work/no"
 printf '[plugins]\ntabs = "yes"\n' >"$repo/hemadoc.toml"
 fails "\`plugins.tabs\` must be true or false" build --root "$repo" --out "$work/no"
+repo=$made
+
+# A plugin of the project: a folder with `plugin.js` and maybe `plugin.css`. It is code of the
+# repository, so it needs `--allow-scripts`, and is off as a whole without it.
+repo=$work/own-plugins && mkdir -p "$repo/docs" "$repo/p/time" && git -C "$repo" init -q -b main
+printf '# P\n\nHi.\n' >"$repo/README.md" && printf '# Use\n\n<div data-time data-tabs>\n\n## A\n\n## B\n\n</div>\n' >"$repo/docs/use.md"
+printf 'PLUGIN-BODY\n' >"$repo/p/time/plugin.js" && printf '.plugin-body {}\n' >"$repo/p/time/plugin.css"
+printf 'own\n' >"$repo/own.js" && printf '.x {}\n' >"$repo/own.css" && save own
+named() { printf '[content]\npublish = true\n[plugins]\ntabs = true\n%b[theme]\ncss = "own.css"\nscripts = ["own.js"]\n' "$1" >"$repo/hemadoc.toml"; }
+named ''
+"$hemadoc" build --root "$repo" --out "$work/own-without" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+named 'time = "p/time"\n'
+"$hemadoc" build --root "$repo" --out "$work/own-off" --strict >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/log" 'info[script-not-allowed] `plugins.time` is off: the build was not run with `--allow-scripts`'
+# But for the line of the report, the site is the one of a configuration without the plugin.
+diff -r -x content.json "$work/own-without" "$work/own-off" >&2 || die "a plugin that is off changed the site"; ok
+cmp -s "$work/own-without/content.json" <(sed 's/{"severity":"info","code":"script-not-allowed","page":"","message":"`plugins.time` is off[^}]*},//' "$work/own-off/content.json") || die "a plugin that is off changed content.json"; ok
+"$hemadoc" build --root "$repo" --out "$work/own-on" --allow-scripts >"$work/log" 2>&1 || die "$(cat "$work/log")"
+lacks "$work/log" "script-not-allowed"
+has "$work/own-on/docs/use.html" '<div data-time="" data-tabs="">'
+order=$(grep -oE '(hemadoc-assets/|\.\./)(site|plugin-tabs|p/time/plugin|own)\.(css|js)"' "$work/own-on/docs/use.html" | tr -d '\n')
+[ "$order" = 'hemadoc-assets/site.css"hemadoc-assets/plugin-tabs.css"../p/time/plugin.css"../own.css"hemadoc-assets/site.js"hemadoc-assets/plugin-tabs.js"../p/time/plugin.js"../own.js"' ] || die "the files load in the wrong order: $order"; ok
+has "$work/own-on/docs/use.html" '<script defer src="../p/time/plugin.js"></script>'
+lacks "$work/own-on/index.html" 'p/time'
+cmp -s "$repo/p/time/plugin.js" "$work/own-on/p/time/plugin.js" && cmp -s "$repo/p/time/plugin.css" "$work/own-on/p/time/plugin.css" || die "the files of the plugin were not copied"; ok
+has "$work/own-on/content.json" '"plugins":[{"name":"time","script":"p/time/plugin.js","style":"p/time/plugin.css"}]'
+HEMADOC_ALLOW_SCRIPTS=true "$hemadoc" build --root "$repo" --out "$work/own-env" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+diff -r "$work/own-on" "$work/own-env" >&2 || die "the variable of the action differs from the option"; ok
+# An output folder that holds a file of a plugin is not emptied, also when the plugin is off.
+touch "$repo/p/time/.hemadoc"
+fails "holds \`p/time/plugin" build --root "$repo" --out "$repo/p/time"
+[ -f "$repo/p/time/plugin.js" ] || die "a build deleted a plugin"; ok
+unlink "$repo/p/time/.hemadoc"
+# A folder outside the repository, a symbolic link as the folder, above it or as a file, and a file
+# that is not tracked: all refused, allowed or not.
+mkdir -p "$work/away/deep" && printf 'AWAY\n' | tee "$work/away/plugin.js" >"$work/away/deep/plugin.js"
+ln -s "$work/away" "$repo/linked" && mkdir "$repo/half" "$repo/half-css" "$repo/new" "$repo/new-css"
+ln -s "$work/away/plugin.js" "$repo/half/plugin.js"
+printf 'x\n' >"$repo/half-css/plugin.js" && ln -s "$work/secret.md" "$repo/half-css/plugin.css"
+printf 'x\n' >"$repo/new-css/plugin.js" && save links
+printf 'x\n' >"$repo/new/plugin.js" && printf 'a{}\n' >"$repo/new-css/plugin.css"
+for case in "../away:must name a folder inside the repository" "$work/away:must name a folder inside the repository" \
+  "linked:\`linked/plugin.js\` is not a tracked file" "linked/deep:\`linked/deep/plugin.js\` is not a tracked file" \
+  "half:\`half/plugin.js\` is not a tracked file" "half-css:\`half-css/plugin.css\`: " \
+  "new:\`new/plugin.js\` is not a tracked file" "new-css:\`new-css/plugin.css\` is not a tracked file"; do
+  named "x = \"${case%%:*}\"\\n"
+  fails "${case#*:}" build --root "$repo" --out "$work/no"
+  has "$work/log" '`plugins.x`'
+  fails "${case#*:}" build --root "$repo" --out "$work/no" --allow-scripts
+done
+for case in 'hd-x:`data-hd-x` is reserved' 'mode:`data-mode` is reserved' 'root:`data-root` is reserved' '"<script>":a plugin is named with' 'tabs:must be true or false' 'chart:must be true or false'; do
+  printf '[plugins]\n%s = "p/time"\n' "${case%%:*}" >"$repo/hemadoc.toml"
+  fails "${case#*:}" build --root "$repo" --out "$work/no" --allow-scripts
+done
+[ ! -e "$work/no" ] || die "a refused plugin left a site"; ok
+# A folder that git would not look into: the reason is told, not that the style is untracked.
+mkdir "$repo/walled" && printf 'x\n' >"$repo/walled/plugin.js" && save walled && git init -q "$repo/walled"
+named 'x = "walled"\n'
+fails '`walled/plugin.css`: a folder on its way holds a git repository of its own' build --root "$repo" --out "$work/no"
+lacks "$work/log" "is not a tracked file"
+rm -r -- "$repo/walled/.git"
+mv "$repo/p/time" "$work/time-away" && ln -s "$work/time-away" "$repo/p/time"
+named 'time = "p/time"\n'
+if "$hemadoc" build --root "$repo" --out "$work/no" --allow-scripts >"$work/log" 2>&1; then die "a plugin was read through a link"; fi
+has "$work/log" 'p/time/plugin'
+[ ! -e "$work/no" ] || die "a plugin behind a link left a site"; ok
+unlink "$repo/p/time" && mv "$work/time-away" "$repo/p/time"
+# A theme of one's own gets the files and the list.
+named 'time = "p/time"\n' && sed -i.bak 's/^css = "own.css"$/preset = "none"/' "$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --out "$work/own-none" --allow-scripts >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/own-none/content.json" '"plugins":[{"name":"time"'
+[ -f "$work/own-none/p/time/plugin.js" ] || die "preset none lacks the plugin"; ok
+# A file over the limit of an asset.
+head -c 20000001 /dev/zero >"$repo/p/time/plugin.js" && save big
+named 'time = "p/time"\n'
+fails "p/time/plugin.js" build --root "$repo" --out "$work/no" --allow-scripts
+has "$work/log" "larger than"
+[ ! -e "$work/no" ] || die "a plugin over the limit left a site"; ok
 repo=$made
 
 # A write that fails leaves no half file under its own name. A limit on the size of a file stands for a full

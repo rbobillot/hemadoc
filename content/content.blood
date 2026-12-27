@@ -26,6 +26,19 @@ pub struct Site {
     /// `banner`, `after` and `footer`. A document without any leaves the field out.
     @std.Json(omit_empty: true)
     pub slots: Vec<Slot> = []
+    /// The project's own plugins that pages use, in the order of the configuration. A document
+    /// without any leaves the field out.
+    @std.Json(omit_empty: true)
+    pub plugins: Vec<Plugin> = []
+}
+
+/// A plugin of the project: a page that names it in `plugins` loads these files, which are among
+/// the assets, as paths in the site. `style` is empty when the plugin has none.
+@derive(std.Json, Eq)
+pub struct Plugin {
+    pub name: str
+    pub script: str
+    pub style: str = ""
 }
 
 /// Sanitized HTML for one named place, the same on every page. Put the path from the page to the
@@ -107,8 +120,8 @@ pub struct Page {
     pub text: str
     /// `html` cut into pieces, in order: their `html` joined is `html`.
     pub parts: Vec<Part> = []
-    /// The built-in plugins the page uses: `html` holds a `<div data-NAME>` for each. A page without
-    /// any leaves the field out.
+    /// The plugins the page uses, built in first: `html` holds a `<div data-NAME>` for each. A page
+    /// without any leaves the field out.
     @std.Json(omit_empty: true)
     pub plugins: Vec<str> = []
 }

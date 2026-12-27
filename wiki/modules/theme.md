@@ -29,7 +29,7 @@ There are **no unit tests** here. `scripts/test-site.mjs` uses the result in Chr
 - `push_lines` opens a list for each run of items with the same `group`. In a shortened section, a "more" line belongs to the group of the entries it hides, and to none when they differ (`shared_group`).
 - `agent_button` gives `site.js` the address of the page's Markdown in `data-md` ([decision 12](../decisions/0012-copy-for-an-agent.md)).
 - `head` loads `site.scripts` after the preset's own. The list is empty unless the build allows them, so the theme decides nothing ([decision 19](../decisions/0019-own-scripts.md)).
-- `head` loads the files of a plugin on the pages that name it in `Page.plugins`, after the preset's own files and before those of the project (`scripts/test-cli` holds the order). `Theme.files` writes them only when a page uses them ([decision 26](../decisions/0026-built-in-plugins.md)).
+- `head` loads the files of a plugin on the pages that name it in `Page.plugins`, after the preset's own files and before those of the project (`scripts/test-cli` holds the order). `plugin_url` takes the files of a plugin of the project from `site.plugins` ([decision 27](../decisions/0027-own-plugins.md)). `Theme.files` writes the built-in ones only when a page uses them ([decision 26](../decisions/0026-built-in-plugins.md)).
 - `POLICY` forbids inline script and style and workers started by a page, and lets scripts fetch from the site alone. Keep it: it is the second wall behind the sanitiser ([its test](../security.md#walls)). It also allows images from `https:` only, while the core accepts `http:` ones, so such an image should not show (inferred, not tried).
 
 ## Assets: `theme/assets/`

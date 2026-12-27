@@ -185,9 +185,10 @@ An article can't use the names that hemadoc [reserves for itself](content-json.m
 [plugins]
 tabs = true
 chart = true
+timeline = "docs/plugins/timeline"   # your own, from a folder
 ```
 
-Tabs and bar charts from ordinary Markdown: see [plugins](plugins.md). Any other name is an error. While a plugin is on, its `data-` name is its own: on a page it stays on a `div`, without `keep`, and on nothing else, whatever `keep` says. In a [slot](#banner-after-the-article-and-footer), `keep` works as without the plugin, and the plugin does nothing.
+`tabs` and `chart`, tabs and bar charts from ordinary Markdown, are built in and take `true` or `false`: see [plugins](plugins.md). Any other key is the name of [a plugin of your own](plugins.md#your-own-plugin), and takes the folder that holds its `plugin.js`, as text. Such a plugin needs `--allow-scripts`. While a plugin is on, its `data-` name is its own: on a page it stays on a `div`, without `keep`, and on nothing else, whatever `keep` says. In a [slot](#banner-after-the-article-and-footer), `keep` works as without the plugin, and no built-in plugin acts there. A script of your own should look inside the article only.
 
 ## Theme
 

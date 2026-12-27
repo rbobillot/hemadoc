@@ -60,6 +60,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | [0024](decisions/0024-required-sources.md) | A project can require a source for its snippets, as a warning |
 | [0025](decisions/0025-slots.md) | A project fills three places of a preset with Markdown of its own |
 | [0026](decisions/0026-built-in-plugins.md) | Tabs and charts are built in, and asked for by name |
+| [0027](decisions/0027-own-plugins.md) | A plugin of the project is a folder, and needs the switch for scripts |
 
 ## What we learned
 

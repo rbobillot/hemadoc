@@ -62,7 +62,7 @@ A banner under the header, a line after each article and a footer of your own ne
 
 ## Add your own scripts
 
-For tabs and a bar chart, turn on a [plugin](plugins.md): it needs no script of yours. Any other component is HTML that you [keep](configuration.md#classes-and-data-attributes) and a script that finds it:
+For tabs and a bar chart, turn on a [plugin](plugins.md): it needs no script of yours. A component that some pages use is best [a plugin of your own](plugins.md#your-own-plugin): only those pages load it. A script for every page, such as one for HTML that you [keep](configuration.md#classes-and-data-attributes), is named like this:
 
 ```toml
 [html]

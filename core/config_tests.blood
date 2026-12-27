@@ -217,7 +217,33 @@ test "plugins are turned on by name" {
     assert parse_config("")?.plugins.is_empty() && parse_config("[plugins]")?.plugins.is_empty()
     assert parse_config("[plugins]\nchart = true\ntabs = true")?.plugins == ["tabs", "chart"]
     assert parse_config("[plugins]\nchart = true\ntabs = false")?.plugins == ["chart"]
-    assert config_error("[plugins]\ntab = true") == "unknown key `plugins.tab`; known keys: tabs chart"
+    assert config_error("[plugins]\ntab = true") == "`plugins.tab` must be text, the folder of a plugin of your own; the built-in ones are tabs and chart"
     for wrong in ["\"true\"", "1", "[]", "{}"] { assert config_error("[plugins]\ntabs = $wrong") == "`plugins.tabs` must be true or false" }
     assert config_error("plugins = [\"tabs\"]") == "`plugins` must be a table"
+}
+
+test "a plugin of the project is a name and a folder" {
+    let c = parse_config("[plugins]\nzed = \"docs/z\"\nchart = true\nt1-line = \"docs/t\"\n")?
+    // In the order of the configuration, apart from the built-in ones.
+    assert c.plugins == ["chart"] && ["${p.name}=${p.folder}" for p in c.own_plugins] == ["zed=docs/z", "t1-line=docs/t"]
+    assert parse_config("[plugins]\na${"b".repeat(31)} = \"p\"")?.own_plugins.len() == 1
+}
+
+test "a wrong name or folder of a plugin is an error with its key" {
+    for name in ["\"A\"", "\"1a\"", "\"-a\"", "\"a_b\"", "\"a.b\"", "\"<script>\"", "\"a b\"", "\"\"", "a${"b".repeat(32)}"] {
+        assert config_error("[plugins]\n$name = \"p\"").ends_with("a plugin is named with a to z, 0 to 9 and -, starting with a letter, 32 characters at most")
+    }
+    for name in ["hd-x", "mode", "root", "md"] {
+        assert config_error("[plugins]\n$name = \"p\"") == "`plugins.$name`: `data-$name` is reserved by hemadoc"
+    }
+    for folder in ["", "../x", "docs/../x", "/etc", "a/", ".git/x", "docs/.GIT", "https://example.com/p", "a\\\\b"] {
+        assert config_error("[plugins]\nx = \"$folder\"").starts_with("`plugins.x`: `")
+    }
+    for wrong in ["true", "1", "[]", "{}"] {
+        assert config_error("[plugins]\nx = $wrong") == "`plugins.x` must be text, the folder of a plugin of your own; the built-in ones are tabs and chart"
+    }
+    assert config_error("[plugins]\na = \"p\"\nb = \"q\"\nc = \"p\"") == "`plugins.c`: `p` is the folder of `plugins.a` too"
+    for name in ["tabs", "chart"] { assert config_error("[plugins]\n$name = \"docs/p\"") == "`plugins.$name` must be true or false" }
+    let many = std.text.join(["p$i = \"p$i\"" for i in 0..17], "\n")
+    assert config_error("[plugins]\n$many") == "`plugins` takes 16 plugins of your own at most"
 }

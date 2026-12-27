@@ -20,6 +20,7 @@ Only `html` fields hold HTML, already sanitised. Escape every other text.
 | `theme` | `preset` and `options` from the configuration, as `key` and `value`. The options `logo` and `css` are paths in the site |
 | `scripts` | [Scripts of the repository](themes.md#add-your-own-scripts) for every page to load, in this order, each a `path` among the `assets`. A theme loads them as classic scripts, with `defer`. Empty unless the build ran with `--allow-scripts` |
 | `slots` | What the project wrote for [named places](#slots). The field is absent when there is nothing |
+| `plugins` | The [plugins of the project](plugins.md#your-own-plugin) that pages use, in the order of the configuration, as `name`, `script` and `style`. The last two are paths among the `assets`, and `style` is empty when there is none. A theme loads them on the pages that have the name in their own `plugins`. The field is absent when there are none, as in a build without `--allow-scripts`. The built-in plugins are not listed here |
 
 Links in `home` start from the site root.
 
@@ -43,7 +44,7 @@ A page matched by `unlisted` is in `pages` and in no section.
 | `snippets` | See below |
 | `text` | The article as plain text without code, for search |
 | `parts` | The same article, cut into pieces. See [parts](#parts) |
-| `plugins` | Names of the [plugins](plugins.md) that the page uses, such as `tabs`: `html` then holds a `div` with the attribute `data-tabs`. Load a script and styles of your own for them, or ignore the field, and the reader has plain sections and tables. The field is absent when there are none |
+| `plugins` | Names of the [plugins](plugins.md) that the page uses, such as `tabs`, the built-in ones first: `html` then holds a `div` with the attribute `data-tabs`. For a built-in one, load a script and styles of your own; for one of the project, the files that the `plugins` of the document name. Or ignore the field, and the reader has the plain Markdown. The field is absent when there are none |
 
 A code block appears in `html` as `<hd-snippet data-id="s1"><pre><code>...</code></pre></hd-snippet>`. Replace it with your own markup, or leave it: it shows the code. After 10,000 on one page, a block is only `<pre><code>...</code></pre>` and no snippet.
 

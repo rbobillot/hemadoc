@@ -1,0 +1,7 @@
+/* The plugin `timeline`: a line with a dot for each entry. The colours are those of the theme. */
+.article div[data-timeline] > :is(ul, ol) { list-style: none; margin-left: 6px; padding-left: 0; border-left: 2px solid var(--accent, currentColor) }
+.article div[data-timeline] > :is(ul, ol) > li { position: relative; margin: 0; padding: 0 0 16px 22px }
+.article div[data-timeline] > :is(ul, ol) > li::before { content: ""; position: absolute; box-sizing: border-box; top: .45em; left: -7px; width: 12px; height: 12px; border: 2px solid var(--accent, currentColor); border-radius: 50%; background: var(--paper, Canvas) }
+.article .hd-timeline-order { min-height: 44px; padding: 0 14px; border: 1px solid var(--border, currentColor); border-radius: 9px; color: var(--accent, inherit) }
+.article .hd-timeline-order[aria-pressed="true"] { border-color: var(--accent, currentColor); background: var(--tint, ButtonFace) }
+@media print { .article .hd-timeline-order { display: none } }

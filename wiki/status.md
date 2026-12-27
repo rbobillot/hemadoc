@@ -50,7 +50,7 @@ dist/hemadoc preview --root ../some-repository                # http://127.0.0.1
 
 **Next:** make hemadoc adaptable enough to replace a site written by hand, with a preset where possible and a small theme where not.
 
-1. Plugins from a folder of the project ([144](https://github.com/rbobillot/hemadoc/issues/144)). The first two, `tabs` and `chart`, are built in ([decision 26](decisions/0026-built-in-plugins.md)).
+1. Plugins ([144](https://github.com/rbobillot/hemadoc/issues/144)): `tabs` and `chart` are built in ([decision 26](decisions/0026-built-in-plugins.md)), and a project brings its own from a folder ([decision 27](decisions/0027-own-plugins.md)).
 2. A playground that a project plugs its own language or library into ([145](https://github.com/rbobillot/hemadoc/issues/145)).
 3. Awesome lists as sites to search and filter ([146](https://github.com/rbobillot/hemadoc/issues/146)).
 4. An MCP server, if it does more than the skill ([147](https://github.com/rbobillot/hemadoc/issues/147)).

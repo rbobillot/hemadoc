@@ -28,7 +28,7 @@ It reads the repository the way a build does, and reports what the files can pro
 | `snippet-unlinked` | info | A code block has no source link, and why |
 | `snippet-unsourced` | warning | Only where [sources are required](configuration.md#required-sources): no tracked file holds the lines of a code block, or several places do. Markdown files, images, files over 1 MB and files that are not UTF-8 text are not searched. Or a page has more than 10,000 code blocks, and the ones from the named line on were not looked for |
 | `unsourced-unneeded` | warning | An `[[unsourced]]` entry names a snippet that needs none: it has a source, is too short, or its language is left out |
-| `script-not-allowed` | info | A [script of the repository](themes.md#add-your-own-scripts) is left out, because the run has no `--allow-scripts` |
+| `script-not-allowed` | info | A [script of the repository](themes.md#add-your-own-scripts) is left out, or a [plugin of your own](plugins.md#your-own-plugin) is off, because the run has no `--allow-scripts` |
 | `file-unsearched` | info | A file was not compared with the snippets |
 | `description-missing` | info | The site has no introduction |
 | `path-missing` | info, check only | Inline code names a path that is not tracked. It can be a mistake, or a generated file, a symbolic link, a submodule or an example |
