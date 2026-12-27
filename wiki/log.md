@@ -287,4 +287,6 @@ A row of a table with a head is an entry too, as an item of a list is, so the se
 
 ## [2026-12-27] fix | The site test ran out of its time on macOS
 
-One run on macOS reached the limit of 300 s, and the next took nearly as long. Nothing said where the time went, so the gate now prints it for each step. On Linux one part of the site test, which waits for engines that never answer, took 41 of its 71 seconds. It is seven parts now, with the same checks ([gate.md](gate.md#it-is-red)).
+One run on macOS reached the limit of 300 s, and the next took nearly as long. Nothing said where the time went, so the gate now prints it for each step. In one run on Linux, a part of the site test that waits for engines that never answer took 41 of its 71 seconds. It is seven parts now, with the same checks, and the test took 45 s.
+
+On macOS it still took 242 s, with no part above 14: 275 parts on 3 cores are that much work. Twice as many at once saved 15 s of 95 on 3 cores here, and too many at once had made the browser silent (#125), so their number stays. The limit is 480 s now ([gate.md](gate.md#it-is-red)).

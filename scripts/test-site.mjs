@@ -12,14 +12,15 @@ import { launch } from './browser.mjs'
 const binary = resolve(process.argv[2])
 const work = mkdtempSync(join(tmpdir(), 'hemadoc-site-'))
 let checks = 0, ready = 0
-const failures = [], parts = [], times = []
+const failures = [], parts = [], times = [], running = new Set()
 // Where to look when the whole gets slow: the seconds before the first part, then those of the slowest parts,
 // each with the line it begins on.
-const slowest = () => `slowest: ${ready.toFixed(0)} s to build the sites and start the browser; ${times.sort((a, b) => b[0] - a[0]).slice(0, 6).map(([seconds, line]) => `${seconds.toFixed(0)} s from line ${line}`).join(', ')}`
-// Safari has one window, so there the parts take turns.
-const limit = process.env.HEMADOC_BROWSER === 'safari' ? 1500 : 300
+const slowest = () => `slowest: ${(ready || performance.now() / 1000).toFixed(0)} s to build the sites and start the browser; ${times.sort((a, b) => b[0] - a[0]).slice(0, 6).map(([seconds, line]) => `${seconds.toFixed(0)} s from line ${line}`).join(', ')}`
+// Twice what macOS in CI takes, with 3 cores: this ends a test that hangs, not one that is slow. Safari has one
+// window, so there the parts take turns.
+const limit = process.env.HEMADOC_BROWSER === 'safari' ? 1500 : 480
 // A wait that never ends keeps Bun busy, where Node stops.
-setTimeout(() => { console.error(`test-site: not done in ${limit} s, after ${checks} checks and ${times.length} of ${parts.length} parts\n${slowest()}\n${failures.join('\n')}`); process.exit(1) }, limit * 1000).unref()
+setTimeout(() => { console.error(`test-site: not done in ${limit} s, after ${checks} checks and ${times.length} of ${parts.length} parts\n${slowest()}\nstill running: ${[...running].map(({ line }) => `line ${line}`).join(', ')}\n${failures.join('\n')}`); process.exit(1) }, limit * 1000).unref()
 const check = (what, ok, detail = '') => { checks++; if (!ok) failures.push(`${what}${detail ? `: ${detail}` : ''}`) }
 
 // ---- A repository with the shapes that break layouts, and a hostile page
@@ -522,8 +523,10 @@ const part = run => parts.push((async line => {
   if (places > 0) places--
   else await new Promise(go => waiting.push(go))
   ran++
-  const start = performance.now()
+  const start = performance.now(), one = { line }
+  running.add(one)
   try { await run() } catch (error) { failures.push(error.stack) }
+  running.delete(one)
   times.push([(performance.now() - start) / 1000, line])
   // The next in line takes over the place.
   if (waiting.length) waiting.shift()()
