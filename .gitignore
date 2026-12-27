@@ -7,3 +7,6 @@
 /.tmp/
 # Worker checkouts
 /.claude/worktrees/
+# Made by scripts/playground
+/playground/config.wasm
+/playground/pond.js

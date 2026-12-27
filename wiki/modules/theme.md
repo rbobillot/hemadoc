@@ -56,6 +56,7 @@ There are **no unit tests** here. `scripts/test-site.mjs` uses the result in Chr
 [Decision 29](../decisions/0029-playground.md). The worker runs the engine; the frame is in the page.
 
 - The `pre` gives the editor its height, and the `textarea` lies on it. Both need the same font, padding and wrapping, or the colours slide off the text.
+- An engine with `engines` has one for each label. The worker says what each can do, and the frame leaves a card alone whose language has none.
 - One question at a time goes to the worker (`send`), so that its time limit counts for itself. A newer one under the same key takes the place of one that waits.
 - A problem belongs to the text that was checked (`checked`). After an edit its underline goes, and its Fix does nothing until the next answer.
 - `head` passes the address of the engine in `data-hd-engine` of the frame's script tag.

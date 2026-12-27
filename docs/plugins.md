@@ -130,7 +130,7 @@ flowchart LR
 
 A reader changes an example in your docs and sees at once whether it is right. hemadoc gives the editor, the list of problems and the Run button. Your project gives the **engine**, a JavaScript file that knows its language. The engine can be written by hand, or be your own code compiled to JavaScript or WebAssembly. It needs hemadoc 0.15.0 or newer.
 
-The [pond example](../examples/playground/README.md) is complete, and small enough to copy.
+The [pond example](../examples/playground/README.md) is complete, and small enough to copy. The [first example of the configuration page](https://rbobillot.github.io/hemadoc/docs/configuration.html) is checked by hemadoc itself, compiled to WebAssembly.
 
 **1. Put an engine in a folder** of the repository and commit it:
 
@@ -215,6 +215,35 @@ export async function run(code, { language, title }) {
 - After that, a `check` that throws or returns no list only says that the check failed on this text. The editor keeps the text, and the next edit is checked.
 
 **A check in the browser is not your compiler.** Say in `about` what your engine checks.
+
+### Several languages
+
+When your docs show more than one language, `engine.js` can export `engines` in place of `check`: an engine for each label of a code block, each with its own `check`, `about` and `run`. A block of another language stays as it is.
+
+```js
+import * as config from './config.js'
+import * as shell from './shell.js'
+
+export const engines = { toml: config, sh: shell }
+```
+
+### An engine that is compiled
+
+When your own code can become JavaScript or WebAssembly, the playground gives the answers of your real tool. Such a file need not be committed. hemadoc publishes tracked files only, and a file counts as tracked once it is staged. So build it in the workflow and stage it, before the step of hemadoc:
+
+```yaml
+- run: make playground                    # writes docs/playground/checker.wasm
+- run: git add -f docs/playground/checker.wasm
+```
+
+`engine.js` loads it from beside itself:
+
+```js
+const file = await fetch(new URL('checker.wasm', import.meta.url))
+const { instance } = await WebAssembly.instantiate(await file.arrayBuffer())
+```
+
+hemadoc does this for its own docs: [the check in Blood](../playground/check.blood), [its engine](../playground/config.js) and [the workflow](../.github/workflows/docs.yml).
 
 ### What is published
 

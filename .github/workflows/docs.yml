@@ -37,7 +37,14 @@ jobs:
         with:
           ref: ${{ steps.released.outputs.tag }}
           path: .released
+      # The playgrounds of the docs run hemadoc's own check, compiled here from the same commit. The site
+      # holds tracked files only, so the made ones are staged.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang lld
+      - run: scripts/install-blood && echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: blood pkg fetch && scripts/playground && git add -f playground/config.wasm playground/pond.js
       - uses: ./.released
+        with:
+          allow-scripts: true
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site

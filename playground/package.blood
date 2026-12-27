@@ -1,0 +1,13 @@
+/// `hemadoc.playground`: the check of a `hemadoc.toml`, for a page of the docs. `scripts/playground`
+/// compiles it to WebAssembly.
+Package {
+    name: "hemadoc.playground"
+    src: "."
+    deps: [
+        Dep { name: "hemadoc.content" }
+        Dep { name: "hemadoc.core" }
+        Dep { name: "hemadoc.theme" }
+    ]
+    caps: []
+    ffi: Ffi { symbols: ["check_config"] }
+}

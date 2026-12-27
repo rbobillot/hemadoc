@@ -2,6 +2,8 @@
 
 hemadoc needs no configuration. To change something, add `hemadoc.toml` at the root of the repository. Every key is optional, and an unknown key is an error.
 
+<div data-playground>
+
 ```toml
 title = "Pump"
 description = "Moves water without noise."
@@ -12,6 +14,10 @@ exclude = ["docs/drafts/**"]       # never these
 [theme]
 palette = "violet"                 # see the themes page
 ```
+
+</div>
+
+On [the docs site](https://rbobillot.github.io/hemadoc/docs/configuration.html) you can edit this example: hemadoc itself, compiled to WebAssembly, checks it there. It is a [playground](plugins.md#playground), and your project can have one.
 
 In patterns, `*` stays inside a folder and `**` spans folders.
 

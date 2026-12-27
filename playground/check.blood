@@ -1,0 +1,35 @@
+/// What hemadoc says about a `hemadoc.toml`, without a repository: its keys, their values and the
+/// options of the theme. Whether a page or a file that it names exists is not known here.
+namespace hemadoc.playground
+
+/// Write what is wrong with `text` into `out`, cut to its size, and return the length: 0 when all is well.
+@export("check_config") pub fn check_config(text: [u8], mut out: [u8]) -> u32 {
+    let said: str = problem(text)
+    let bytes: [u8] = said
+    let length = if bytes.len < out.len { bytes.len } else { out.len }
+    for i in 0..length { out[i] = bytes[i] }
+    length.to_u32()
+}
+
+pub fn problem(text: [u8]) -> str {
+    try {
+        let config = hemadoc.core.parse_config(std.text.from_utf8_slice(text)?)?
+        // A theme of the user's own judges its options itself.
+        if config.theme.preset != "none" { let _ = hemadoc.theme.Theme.new(site_with(config.theme))? }
+        ""
+    } catch {
+        hemadoc.core.ConfigError { message } => message.clone()
+        hemadoc.theme.ThemeError { message } => message.clone()
+        std.Malformed { .. } => "the file is not UTF-8"
+    }
+}
+
+/// `Theme.new` reads the theme settings of a site and nothing else.
+priv fn site_with(theme: hemadoc.content.Theme) -> hemadoc.content.Site {
+    hemadoc.content.Site {
+        schema: hemadoc.content.SCHEMA, generator: "", title: "", description: ""
+        repository: hemadoc.content.Repository {}
+        home: hemadoc.content.Home { page: "", start: .None, cards: [] }
+        navigation: [], pages: [], assets: [], checks: [], theme: theme.clone()
+    }
+}

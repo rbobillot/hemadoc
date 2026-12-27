@@ -87,9 +87,12 @@
 
   // ---- One editor, in the place of a card
   let count = 0
-  const editor = (card, title, engine) => {
+  const editor = (card, title, all) => {
     const id = ++count
     const language = card.querySelector('.language')?.textContent ?? ''
+    // A language that has no engine keeps its card.
+    const engine = !all.engines ? all : Object.hasOwn(all.engines, language) ? all.engines[language] : null
+    if (!engine) return
     const info = { language, title }
     const original = card.querySelector('code').textContent.replace(/\n$/, '')
     const words = new Set([...card.querySelectorAll('.tok-keyword')].map(word => word.textContent.trim()))

@@ -262,3 +262,7 @@ Builds as fast as 0.13.0, with sites of the same size. The program is 4.57 MB in
 ## [2026-12-27] build | The frame of the playground
 
 A code block becomes an editor that an engine of the project checks in a worker ([145](https://github.com/rbobillot/hemadoc/issues/145), [decision 29](decisions/0029-playground.md)). A test found that a build could empty the folder of the engine when `--out` named it, without the switch for scripts.
+
+## [2026-12-27] build | Our own playground
+
+The first example of the configuration page is checked by hemadoc itself, compiled to WebAssembly in the docs workflow (118 KB compressed). An engine can hold one for each language ([decision 30](decisions/0030-own-playground.md)).
