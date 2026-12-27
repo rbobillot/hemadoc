@@ -35,9 +35,9 @@ const distance = (a, b) => {
 const places = (code, name) => {
   const last = name.split('.').at(-1), found = []
   // A name in a text or a comment is none, so both are blank here, at the same length.
-  const bare = code.replace(/"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'[^'\n]*'|#.*/g, text => text.replace(/[^\n]/g, ' '))
+  const bare = code.replace(/"""(?:\\[\s\S]|[^\\])*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'[^'\n]*'|#[^\n]*/g, text => text.replace(/[^\n]/g, ' '))
   let table = ''
-  for (const { 0: line, index } of bare.matchAll(/.+/g)) {
+  for (const { 0: line, index } of bare.matchAll(/[^\n]+/g)) {
     const [head, path] = line.match(/^\s*\[\[?\s*([\w.-]+)/) ?? line.match(/^\s*([\w.-]+)(?=\s*=)/) ?? []
     if (!path) continue
     const isTable = head.includes('[')
@@ -57,8 +57,9 @@ export function check(code) {
   if (line) return [{ line: Number(line), message: rest }]
   const [, kind, name = ''] = message.match(/^(?:unknown ([a-z ]+) )?`([^`]+)`/) ?? []
   if (!kind) {
-    const all = places(code, name)
-    return [{ ...all.length === 1 ? all[0] : {}, message }]
+    // Of several tables of one name, the message does not say which is wrong. No place is better than a wrong one.
+    const all = places(code, name), tables = places(code, name.split('.').slice(0, -1).join('.'))
+    return [{ ...all.length === 1 && tables.length < 2 ? all[0] : {}, message }]
   }
   // What is unknown is wrong wherever it stands, so the first place will do.
   let [at] = places(code, OPTIONS[kind] ?? (kind === 'theme option' ? `theme.${name}` : name))
