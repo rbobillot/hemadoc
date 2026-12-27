@@ -14,7 +14,7 @@ It reads the repository the way a build does, and reports what the files can pro
 | Code | Level | Meaning |
 |---|---|---|
 | `link-missing` | warning | A link or image leads to nothing in the repository or the pinned revision, or no GitHub repository is known for it |
-| `link-unsafe` | warning | An address of a kind that is not allowed, such as `javascript:`, or a file that is not a supported image |
+| `link-unsafe` | warning | An address of a kind that is not allowed, such as `javascript:`, an `http:` or `https:` one without `//` after it, or a file that is not a supported image |
 | `image-unsafe` | warning | An SVG that could run script |
 | `anchor-missing` | warning | The page exists, the heading does not |
 | `page-skipped` | warning | A document can't become a page, or a folder marked as a built site is not read |
