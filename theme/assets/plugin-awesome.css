@@ -5,6 +5,8 @@
 .hd-awesome select { flex: 1 1 200px }
 .hd-awesome > :is(.hd-awesome-count, .hd-awesome-none) { flex-basis: 100%; margin: 0 }
 .hd-awesome-count { color: var(--soft); font: 14px/1.4 var(--sans) }
+/* The facts that the build wrote after a link. Without the script too. */
+.article .hd-facts { color: var(--soft); font: .85em/1.4 var(--sans) }
 .hd-awesome-none button { min-height: 44px; margin-top: 8px; padding: 8px 14px; border: 1px solid var(--soft); border-radius: 9px; color: var(--accent); font-weight: 650 }
 .article .hd-awesome-off { display: none !important }
 /* A heading, or what holds one: out of sight, but with a place below the screen, as the outline takes a heading

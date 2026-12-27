@@ -153,6 +153,32 @@ A page with fewer than 2 entries gets no bar. Without JavaScript, on GitHub and 
 
 Do not put the list in [tabs](#tabs): a match in a closed tab stays there.
 
+### Stars, dates and licences
+
+A JSON file of the repository can say how alive each link is. Name it in a table:
+
+```toml
+[plugins]
+awesome = { page = "README.md", facts = "awesome.json" }
+```
+
+```json
+{
+  "https://github.com/a/b": { "stars": 1234, "updated": "2026-11-30", "license": "MIT", "archived": true }
+}
+```
+
+After the link of each entry that has facts, the page shows `1,234 stars · last commit 2026-11 · MIT · archived`, the same words for every reader. The dates are shown as they are, never as an age, so a build gives the same bytes on any day. hemadoc writes them into the page, so they show without JavaScript, and neither the build nor the reader asks anyone for them. The search of the site, the files for agents and the published Markdown don't change. [The awesome example](../examples/awesome/README.md) writes the file from GitHub, each week in a workflow.
+
+- The key is the address exactly as the list writes it.
+- Each field is optional, and other fields are ignored. `stars` is a whole number from 0 to 1,000,000,000, `updated` a day as `YYYY-MM-DD`, `license` 1 to 40 characters of `A` to `Z`, `a` to `z`, `0` to `9`, `.`, `+` and `-` but not `NOASSERTION`, and `archived` is `true` or `false`.
+- A value that is none of these is left out, with one [`facts-invalid`](check.md) warning for the page.
+- The file is a tracked file of 4,000,000 bytes at most, with 20,000 addresses at most. One that is missing or no JSON object fails the build.
+
+With facts, a third control sorts: **As written**, **Most stars** or **Latest commit**, as far as an entry has that fact. Each list is sorted by itself, under its heading. Entries without the fact, and items that are no entry, come last, as written. The address keeps the sort, `?sort=stars` or `?sort=updated`, and clearing the filter leaves it. A search also finds by the facts, such as `mit`, `archived`, `1,234` or `2026-11`. The words around them, "stars" and "last commit", are not searched, so `commit` finds the entries that say it themselves.
+
+### How long it takes
+
 The whole list is in the page, so a longer one takes longer. Medians of 7 loads from the disk on one machine (AMD Ryzen 5 6600H), in headless Chromium 159 and Firefox 162:
 
 | Time | [Awesome Go](https://github.com/avelino/awesome-go), 3,255 entries | A generated list, 5,100 entries in 150 categories |
@@ -162,6 +188,14 @@ The whole list is in the page, so a longer one takes longer. Medians of 7 loads 
 | Clearing the filter | 70 ms, 58 ms | 75 ms, 88 ms |
 
 The first filter also reads the words of every entry: a median of 28 to 51 ms here. A filter runs 200 ms after the last key.
+
+Facts make the page larger and slower. With made-up facts for every address on GitHub, on the same machine in Chromium 159, medians of 9 loads, without and with facts:
+
+| | [Awesome Go](https://github.com/avelino/awesome-go), 3,000 entries with facts | The generated list, 5,100 |
+|---|---|---|
+| The page, compressed | 156 to 215 KB | 47 to 132 KB |
+| Until the page is ready (`DOMContentLoaded`) | 154 to 198 ms | 174 to 236 ms |
+| One sort, with the layout | 112 ms | 190 ms |
 
 ## Playground
 

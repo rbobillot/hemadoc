@@ -203,6 +203,13 @@ has "$work/listed/docs/guide.html" '<script defer src="../hemadoc-assets/plugin-
 lacks "$work/listed/index.html" awesome
 lacks "$work/listed/docs/guide.html" TOP-SECRET
 [ -f "$work/listed/hemadoc-assets/plugin-awesome.css" ] || die "the files of the plugin were not written"; ok
+# The file of `facts` is a tracked file of the repository: not missing, not a link, not outside.
+for facts in no.json ../secret.md "$work/secret.md" docs/leak.md outside/secret.md; do
+  printf '[plugins]\nawesome = { page = "docs/guide.md", facts = "%s" }\n' "$facts" >"$repo/hemadoc.toml"
+  fails "\`plugins.awesome.facts\`: \`$facts\` is not a tracked file" build --root "$repo" --out "$work/no"
+done
+printf '[plugins]\nawesome = { page = "docs/guide.md", facts = "docs/guide.md" }\n' >"$repo/hemadoc.toml"
+fails "\`plugins.awesome.facts\`: \`docs/guide.md\` is not a JSON object" build --root "$repo" --out "$work/no"
 # Sidebar entries are configuration: an icon is a tracked, inert image, and text stays text.
 svg='<svg xmlns="http://www.w3.org/2000/svg"/>'
 printf '%s' "$svg" >"$repo/art/i.svg" && printf '<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>' >"$repo/art/run.svg"

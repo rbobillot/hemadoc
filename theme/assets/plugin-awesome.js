@@ -1,5 +1,5 @@
-// The plugin `awesome`: a bar above a long list of links that hides what does not match. The list is the
-// HTML of the page, so without this file the reader has all of it.
+// The plugin `awesome`: a bar above a long list of links that hides what does not match, and sorts what
+// the build wrote facts for. The list is the HTML of the page, so without this file the reader has all of it.
 (() => {
   const article = document.querySelector('.article')
   if (!article) return
@@ -100,18 +100,31 @@
   for (const [id, head] of byId) {
     select.append(new Option(`${'\u00a0\u00a0\u00a0'.repeat(depths.get(head))}${words(head, child => child.classList?.contains('hd-anchor')).trim()} (${number(counts.get(head))})`, id))
   }
+  // The facts of each entry, which the build wrote after its link.
+  const facts = new Map(entries.map(entry => [entry.item, entry.link.nextElementSibling]).filter(([, next]) => next?.classList.contains('hd-facts')))
+  const orders = [['stars', 'Most stars'], ['updated', 'Latest commit']].filter(([key]) => [...facts.values()].some(span => key in span.dataset))
+  const sorting = make('select', 'hd-awesome-sort')
+  sorting.setAttribute('aria-label', 'Sort')
+  for (const [value, name] of [['', 'As written'], ...orders]) sorting.append(new Option(name, value))
   status.setAttribute('role', 'status')
   clear.type = 'button'
   none.append(make('p', '', 'No entry matches.'), clear)
   none.hidden = true
   bar.append(label)
   if (byId.size) bar.append(select)
+  if (orders.length) bar.append(sorting)
   bar.append(status, none)
+
+  // As `words`, without those that the build wrote around the facts: "stars" and "last commit" would
+  // match every entry that has them.
+  const said = (node, out) => [...node.childNodes].filter(child => !out(child)).map(child =>
+    child.classList?.contains('hd-facts') ? child.textContent.replace(/^([\d,]+) stars?|last commit /g, '$1')
+      : child.querySelector?.('.hd-facts') ? said(child, out) : child.textContent).join('')
 
   // The words of an entry are read once, at the first filter.
   const headText = new Map()
   const wordsOf = entry => entry.words ??= plain([
-    words(entry.item, child => child.tagName === 'UL' || child.tagName === 'OL'), entry.link.getAttribute('href'),
+    said(entry.item, child => child.tagName === 'UL' || child.tagName === 'OL'), entry.link.getAttribute('href'),
     ...entry.heads.map(head => headText.get(head) ?? headText.set(head, words(head, child => child.classList?.contains('hd-anchor'))).get(head)),
   ].join('\n'))
 
@@ -146,9 +159,40 @@
     // The outline looks again at which section is on the screen.
     dispatchEvent(new Event('scroll'))
   }
+  // The nodes of each list as the page has them, taken before the first sort.
+  let written
+  const sort = () => {
+    const by = sorting.value
+    if (!written) {
+      if (!by) return
+      written = new Map(entries.map(entry => [entry.item.parentElement, [...entry.item.parentElement.childNodes]]))
+    }
+    const value = item => {
+      const text = facts.get(item)?.dataset[by]
+      return by === 'stars' && text !== undefined ? Number(text) : text
+    }
+    // Moving a node takes the focus and the selection from it.
+    const focused = document.activeElement, selection = getSelection()
+    const selected = selection.rangeCount > 0 && [selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset]
+    for (const [list, nodes] of written) {
+      let order = nodes
+      if (by) {
+        // Those without the fact come last, as written. What is no item stays where it is.
+        const items = nodes.filter(node => node.nodeName === 'LI').sort((a, b) => {
+          const x = value(a), y = value(b)
+          return x === y ? 0 : x === undefined ? 1 : y === undefined ? -1 : x > y ? -1 : 1
+        })
+        let next = 0
+        order = nodes.map(node => node.nodeName === 'LI' ? items[next++] : node)
+      }
+      if (order.some((node, i) => list.childNodes[i] !== node)) for (const node of order) list.append(node)
+    }
+    if (focused !== document.activeElement) focused.focus({ preventScroll: true })
+    if (selected && article.contains(selected[0])) selection.setBaseAndExtent(...selected)
+  }
   const remember = () => {
     const url = new URL(location.href)
-    for (const [key, value] of [['q', input.value.trim()], ['in', select.value]]) value ? url.searchParams.set(key, value) : url.searchParams.delete(key)
+    for (const [key, value] of [['q', input.value.trim()], ['in', select.value], ['sort', sorting.value]]) value ? url.searchParams.set(key, value) : url.searchParams.delete(key)
     // Browsers limit how often a page may do this.
     try { if (url.href !== location.href) history.replaceState(history.state, '', url) } catch {}
   }
@@ -161,6 +205,7 @@
   // Not at each key: the list is long, and a screen reader tells each new count.
   input.addEventListener('input', () => { clearTimeout(waiting); waiting = setTimeout(change, 200) })
   select.addEventListener('change', change)
+  sorting.addEventListener('change', () => { sort(); change() })
   clear.addEventListener('click', () => { reset(); input.focus() })
 
   article.addEventListener('click', event => {
@@ -174,6 +219,8 @@
     const asked = new URLSearchParams(location.search)
     input.value = asked.get('q') ?? ''
     select.value = byId.has(asked.get('in')) ? asked.get('in') : ''
+    sorting.value = orders.some(([key]) => key === asked.get('sort')) ? asked.get('sort') : ''
+    sort()
     apply()
   }
   start.before(bar)

@@ -45,6 +45,8 @@ pub struct Config {
     pub playground: str = ""
     /// The page that holds a long list to search, or empty: `[plugins] awesome`.
     pub awesome: str = ""
+    /// The JSON file with the facts of that list, or empty: the `facts` of `[plugins] awesome`.
+    pub awesome_facts: str = ""
     /// Markdown files that fill named places of a preset: `[slots]`, in the order of `SLOTS`.
     pub slots: Vec<SlotFile> = []
     /// The built-in plugins that are on: `[plugins]`, in the order of `PLUGINS`.
@@ -227,14 +229,7 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
             let toml.Value.Str { v } = value else { fail ConfigError { message: "`plugins.playground` must be text, the folder of the engine" } }
             config.playground = inner_folder("`plugins.playground`", v)?
         }
-        if plugins.get(AWESOME) is .Some(value) {
-            let page: str = match value {
-                .Str { v } => v.clone()
-                _ => ""
-            }
-            if page.is_empty() { fail ConfigError { message: "`plugins.awesome` must be text, the page that holds the list" } }
-            config.awesome = page
-        }
+        if plugins.get(AWESOME) is .Some(value) { read_awesome(value, mut config)? }
         for entry in entries {
             if PLUGINS.contains(entry.key) || entry.key == "mermaid" || entry.key == PLAYGROUND || entry.key == AWESOME { continue }
             let plugin = own_plugin(entry.key, entry.value)?
@@ -261,6 +256,28 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
         }
     }
     config
+}
+
+/// The page alone, or a table with the page and the file of facts.
+priv fn read_awesome(value: toml.Value, mut config: Config) fails { ConfigError } {
+    let table = value is .Table { .. }
+    if table { only_keys(value, "plugins.awesome.", " page facts ")? }
+    let written: Option<toml.Value> = if table { value.get("page") } else { .Some(value.clone()) }
+    config.awesome = match written {
+        .Some(.Str { v }) => v.clone()
+        _ => ""
+    }
+    if config.awesome.is_empty() {
+        let key: str = if table { "plugins.awesome.page" } else { "plugins.awesome" }
+        fail ConfigError { message: "`$key` must be text, the page that holds the list" }
+    }
+    if !table { return }
+    let .Some(facts) = value.get("facts") else { return }
+    config.awesome_facts = match facts {
+        .Str { v } => v.clone()
+        _ => ""
+    }
+    if config.awesome_facts.is_empty() { fail ConfigError { message: "`plugins.awesome.facts` must be text, a JSON file of the repository" } }
 }
 
 priv fn scripts_of(theme: toml.Value) -> Vec<str> fails { ConfigError } {

@@ -271,7 +271,22 @@ test "awesome names the page that holds a list, as text" {
     assert parse_config("")?.awesome.is_empty()
     let c = parse_config("[plugins]\nawesome = \"docs/list.md\"\ntabs = true\n")?
     assert c.awesome == "docs/list.md" && c.plugins == ["tabs"] && c.own_plugins.is_empty()
-    for wrong in ["true", "1", "[]", "{}", "\"\""] {
+    for wrong in ["true", "1", "[]", "\"\""] {
         assert config_error("[plugins]\nawesome = $wrong") == "`plugins.awesome` must be text, the page that holds the list"
     }
+}
+
+test "awesome takes a table with the page and a file of facts" {
+    let c = parse_config("[plugins]\nawesome = { page = \"docs/list.md\", facts = \"awesome.json\" }\n")?
+    assert c.awesome == "docs/list.md" && c.awesome_facts == "awesome.json" && c.own_plugins.is_empty()
+    let only = parse_config("[plugins.awesome]\npage = \"README.md\"\n")?
+    assert only.awesome == "README.md" && only.awesome_facts.is_empty()
+    assert parse_config("[plugins]\nawesome = \"a.md\"")?.awesome_facts.is_empty()
+    for wrong in ["{}", "{ page = 1 }", "{ page = \"\" }"] {
+        assert config_error("[plugins]\nawesome = $wrong") == "`plugins.awesome.page` must be text, the page that holds the list"
+    }
+    for wrong in ["1", "\"\"", "true", "[]"] {
+        assert config_error("[plugins]\nawesome = { page = \"a.md\", facts = $wrong }") == "`plugins.awesome.facts` must be text, a JSON file of the repository"
+    }
+    assert config_error("[plugins]\nawesome = { page = \"a.md\", stars = true }") == "unknown key `plugins.awesome.stars`; known keys: page facts"
 }

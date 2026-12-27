@@ -407,7 +407,8 @@ withList('few', 'grove-green', 'docs/few.md')
 for (const kind of ['js', 'css']) check(`awesome: the site has plugin-awesome.${kind} as it is in theme/assets/`, asset('grove-green-list', `plugin-awesome.${kind}`) === readFileSync(new URL(`../theme/assets/plugin-awesome.${kind}`, import.meta.url), 'utf8'))
 const [listStyle, listScript] = ['css', 'js'].map(kind => asset('grove-green-list', `plugin-awesome.${kind}`).replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/ .*$/gm, ''))
 const listActed = [...names(listStyle, /\.([a-z][\w-]*)/g), ...names(listScript, /(hd-[\w-]+)/g)].filter(name => !reserved.has(name) && !prefixed(name))
-check('awesome: it acts on no class of an author and reads no data name', listScript.includes('hd-awesome') && !listActed.filter(name => name !== 'article').length && !/data-[\w-]+|dataset/.test(listStyle + listScript), listActed.join(' '))
+// The data it reads is of the facts that the build wrote, in a `span` whose class no author can write.
+check('awesome: it acts on no class of an author and reads no data name but of its facts', listScript.includes('hd-awesome') && !listActed.filter(name => name !== 'article').length && !/data-[\w-]+/.test(listStyle + listScript) && listScript.match(/\S*dataset\S*/g).join(' ') === 'span.dataset)) facts.get(item)?.dataset[by]', `${listActed.join(' ')} ${listScript.match(/\S*dataset\S*/g)}`)
 check('awesome: only the page of the list loads it', loads('grove-green-list', 'docs/list.html') === 'plugin-awesome.css plugin-awesome.js' && loads('grove-green-list', 'index.html') === '' && loads('grove-green-list', 'docs/few.html') === '')
 
 // Lists in folds, quotes and divs, a second title, other forms of entry, and a page with every other plugin.
@@ -446,6 +447,27 @@ for (const preset of ['grove', 'paper']) for (const name of Object.keys(shapePag
   const others = name === 'mixed' ? 'tabs = true\nchart = true\nmermaid = true\nplayground = "engine"\ntimeline = "docs/plugins/timeline"\n' : name === 'hidden' ? 'tabs = true\n' : ''
   writeFileSync(join(shapes, 'hemadoc.toml'), `[theme]\npreset = "${preset}"\n[plugins]\nawesome = "docs/${name}.md"\n${others}`)
   execFileSync(binary, ['build', '--root', shapes, '--out', join(work, 'www', `${preset}-${name}`), '--allow-scripts'], { stdio: 'pipe' })
+}
+
+// ---- With `facts`: stars, a date, a licence and more, beside each entry that has them
+const signs = join(work, 'signs')
+const item = name => `[${name}](https://${name.toLowerCase()}.example)`
+mkdirSync(signs)
+writeFileSync(join(signs, 'README.md'), [
+  '# Signs', 'Intro.', '## Tools', `- ${item('Aa')} - first\n- ${item('Bb')}\n- Holder\n  - ${item('Dd')} - commit hooks\n  - ${item('Ee')} - a star map\n- ${item('Cc')}`,
+  '## Other', `<details><summary>More</summary>\n\n- ${item('Ff')}\n- ${item('Gg')}\n\n</details>`, ...Array(30).fill('Text.'),
+].join('\n\n') + '\n')
+const signed = {
+  Aa: { stars: 5, updated: '2026-01-02', license: 'MIT' }, Bb: { stars: 1234, updated: '2025-12-31', archived: true },
+  Dd: { stars: 1 }, Ee: { stars: 9, updated: '2026-11-30' }, Ff: { license: 'Apache-2.0' }, Gg: { stars: 3 },
+}
+writeFileSync(join(signs, 'awesome.json'), JSON.stringify(Object.fromEntries(Object.entries(signed).map(([name, facts]) => [`https://${name.toLowerCase()}.example`, facts]))))
+execFileSync('git', ['init', '-q', signs])
+execFileSync('git', ['-C', signs, 'add', '-A'])
+for (const look of looks) {
+  const [preset, palette] = look.split('-')
+  writeFileSync(join(signs, 'hemadoc.toml'), `[theme]\npreset = "${preset}"\npalette = "${palette}"\n[plugins]\nawesome = { page = "README.md", facts = "awesome.json" }\n`)
+  execFileSync(binary, ['build', '--root', signs, '--out', join(work, 'www', `${look}-signs`)], { stdio: 'pipe' })
 }
 
 // ---- Served below a sub-path, like a GitHub project page
@@ -1594,6 +1616,7 @@ for (const look of ['grove-green-list', 'paper-green-list']) part(async () => {
   check(`awesome ${look}: the bar counts the entries, in a status`, await get(counted) === '12 entries' && await get(`document.querySelector('.hd-awesome-count').getAttribute('role')`) === 'status', await get(counted))
   check(`awesome ${look}: the field is named, and stands before the list`, await get(`document.querySelector('.hd-awesome label').textContent === 'Search this list' && !!(document.querySelector('.hd-awesome').compareDocumentPosition(document.getElementById('audio')) & 4) && !!(document.getElementById('contents').compareDocumentPosition(document.querySelector('.hd-awesome')) & 4)`))
   const options = await get(`[...document.querySelectorAll('.hd-awesome option')].map(o => o.textContent.replaceAll('\\u00a0', '.') + '=' + o.value).join('|')`)
+  check(`awesome ${look}: a list without facts has no sort control`, await get(`!document.querySelector('.hd-awesome-sort')`))
   check(`awesome ${look}: the categories with their numbers, nested ones indented`, options === 'All categories=|Audio (5)=audio|...Synths (3)=synths|Tools (4)=tools|Loose (3)=loose', options)
   check(`awesome ${look}: a fold stays closed without a filter`, await get(seen) === all && !await get(`document.querySelector('.article details').open`), await get(seen))
 
@@ -1691,6 +1714,89 @@ else part(async () => {
   await tab.open(`${host}grove-green-list/docs/list.html?q=json`)
   await tab.send('Emulation.setEmulatedMedia', { media: 'print' })
   check('awesome, on paper: what was shown, without the bar', await tab.evaluate(`return ${seen} === 'Alpha,Zeta' && !document.querySelector('.hd-awesome').checkVisibility() && ![...document.querySelectorAll('.article h3')].some(h => h.checkVisibility({ visibilityProperty: true }))`))
+  await tab.close()
+})
+
+// The links of the entries, in the order of the page.
+const ordered = `[...document.querySelectorAll('.article li a[href^="https:"]')].map(a => a.textContent).join()`
+const showing = `[...document.querySelectorAll('.article li a[href^="https:"]')].filter(a => a.checkVisibility({ visibilityProperty: true })).map(a => a.textContent).join()`
+const asWritten = 'Aa,Bb,Dd,Ee,Cc,Ff,Gg'
+const sortBy = value => `const select = document.querySelector('.hd-awesome-sort'); select.value = '${value}'; select.dispatchEvent(new Event('change'))`
+for (const look of ['grove-green-signs', 'paper-green-signs']) part(async () => {
+  const tab = await browser.tab({ width: 1280, height: 800 })
+  const page = `${host}${look}/index.html`
+  const get = code => tab.evaluate(`return ${code}`)
+  await tab.open(page)
+  const html = `document.querySelector('.article').innerHTML.replace(document.querySelector('.hd-awesome').outerHTML, '')`
+  const before = await get(html)
+  const options = await get(`[...document.querySelectorAll('.hd-awesome-sort option')].map(o => o.textContent + '=' + o.value).join('|')`)
+  check(`facts ${look}: a third control sorts, by the facts that the list has`, options === 'As written=|Most stars=stars|Latest commit=updated' && await get(`document.querySelector('.hd-awesome-sort').getAttribute('aria-label')`) === 'Sort', options)
+  const shown = await get(`[...document.querySelectorAll('.hd-facts')].map(f => f.innerText).join(' / ')`)
+  check(`facts ${look}: they follow the link of their entry`, await get(`document.querySelectorAll('.article li > a + .hd-facts, .article li p > a + .hd-facts').length`) === 6 && shown.startsWith('5 stars'), shown)
+  const sorted = async (by, want, search) => {
+    await tab.evaluate(sortBy(by))
+    check(`facts ${look}: sorted by "${by}" among siblings, those without last`, await get(ordered) === want && await get('location.search') === search, `${await get(ordered)} ${await get('location.search')}`)
+  }
+  await sorted('stars', 'Bb,Aa,Ee,Dd,Cc,Gg,Ff', '?sort=stars')
+  check(`facts ${look}: the headings stay, and the lists under them`, await get(`[...document.querySelectorAll('.article > :is(h2, ul, details)')].map(e => e.id || e.tagName).join()`) === 'tools,UL,other,DETAILS')
+  await sorted('updated', 'Aa,Bb,Ee,Dd,Cc,Ff,Gg', '?sort=updated')
+  await sorted('', asWritten, '')
+  check(`facts ${look}: as written is the page to the letter`, await get(html) === before)
+
+  await tab.evaluate(sortBy('stars'))
+  for (const [text, want] of [['archived', 'Bb'], ['mit', 'Aa,Dd'], ['apache', 'Ff'], ['star', 'Ee'], ['stars', ''], ['commit', 'Dd'], ['last commit', ''], ['1,234', 'Bb'], ['2026-11', 'Ee']]) {
+    await tab.evaluate(search(text))
+    check(`facts ${look}: "${text}" finds by the facts and by the words of an entry, not by those around the facts`, await wait(tab, `${showing} === '${want}'`), await get(showing))
+  }
+  await tab.evaluate(search(''))
+  await wait(tab, `!location.search.includes('q=')`)
+  await tab.evaluate(pick('tools'))
+  await tab.evaluate(sortBy('updated'))
+  check(`facts ${look}: a sort keeps the filter`, await get(showing) === 'Aa,Bb,Ee,Dd,Cc' && await get(`document.querySelector('.hd-awesome select').value`) === 'tools' && await get('location.search') === '?sort=updated&in=tools', `${await get(showing)} ${await get('location.search')}`)
+  await tab.evaluate(search('zzz'))
+  await wait(tab, `!document.querySelector('.hd-awesome-none').hidden`)
+  await tab.evaluate(`document.querySelector('.hd-awesome-none button').click()`)
+  check(`facts ${look}: clearing the filter leaves the sort`, await get('location.search') === '?sort=updated' && await get(ordered) === 'Aa,Bb,Ee,Dd,Cc,Ff,Gg', `${await get('location.search')} ${await get(ordered)}`)
+
+  await tab.evaluate(`document.querySelector('.article details').open = true; const link = document.querySelector('.article details a'); link.focus(); getSelection().selectAllChildren(link)`)
+  await tab.evaluate(sortBy('stars'))
+  const kept = `document.querySelector('.article details').open + ' ' + document.activeElement.textContent + ' ' + getSelection().toString()`
+  check(`facts ${look}: folds, focus and selection stay through a sort`, await get(kept) === 'true Ff Ff', await get(kept))
+
+  await tab.evaluate(`history.pushState(null, '', '?sort=updated'); history.pushState(null, '', '?sort=zzz'); history.back()`)
+  check(`facts ${look}: Back follows the address`, await wait(tab, `document.querySelector('.hd-awesome-sort').value === 'updated' && ${ordered} === 'Aa,Bb,Ee,Dd,Cc,Ff,Gg'`), await get(ordered))
+  await tab.evaluate('history.forward()')
+  check(`facts ${look}: Forward too, and an unknown value is as written`, await wait(tab, `document.querySelector('.hd-awesome-sort').value === '' && ${ordered} === '${asWritten}'`), await get(ordered))
+  await tab.open(`${page}?sort=stars`)
+  check(`facts ${look}: the address is read at the start`, await get(ordered) === 'Bb,Aa,Ee,Dd,Cc,Gg,Ff' && await get(`document.querySelector('.hd-awesome-sort').value`) === 'stars', await get(ordered))
+  if (!process.env.HEMADOC_BROWSER) {
+    const { nodes } = await tab.send('Accessibility.getFullAXTree')
+    const told = nodes.filter(node => !node.ignored && node.role?.value === 'StaticText').map(node => node.name.value).join('')
+    check(`facts ${look}: a screen reader is told what the numbers are`, told.includes('1,234 stars') && told.includes('last commit 2025-12'), told.slice(0, 300))
+  }
+  clean(`facts ${look}: no browser errors`, tab)
+  await tab.close()
+})
+if (!browser.lacks?.scripts) part(async () => {
+  const tab = await browser.tab({ width: 1280, scripts: false })
+  await tab.send('Emulation.setScriptExecutionDisabled', { value: true })
+  await tab.open(`${host}grove-green-signs/index.html?sort=stars`, { settle: false })
+  await tab.send('Emulation.setScriptExecutionDisabled', { value: false })
+  const shown = await tab.evaluate(`return [...document.querySelectorAll('.hd-facts')].map(f => f.textContent).join(' / ')`)
+  check('facts, no JavaScript: shown in plain words', shown.startsWith('5 stars \u00b7 last commit 2026-01 \u00b7 MIT / ') && shown.includes('1,234 stars') && shown.includes('1 star /') && shown.includes('archived') && await tab.evaluate(`return !document.querySelector('.hd-facts *') && ${ordered} === '${asWritten}'`), shown)
+  await tab.close()
+})
+for (const look of ['grove-green-signs', 'paper-green-signs']) for (const width of [320, 390]) if (!narrow(width)) part(async () => {
+  const tab = await browser.tab({ width, height: 800, phone: true })
+  await tab.open(`${host}${look}/index.html?sort=stars`)
+  check(`facts ${look} at ${width}px: no sideways scrolling, controls 44 px high and in the page`, await tab.evaluate('return document.scrollingElement.scrollWidth') <= width && await tab.evaluate(`return [...document.querySelectorAll('.hd-awesome :is(input, select)')].every(e => (box => box.height >= 44 && box.left >= 0 && box.right <= ${width})(e.getBoundingClientRect()))`))
+  await tab.close()
+})
+for (const look of looks) for (const mode of ['light', 'dark']) part(async () => {
+  const tab = await browser.tab({ width: 1440, mode })
+  await tab.open(`${host}${look}-signs/index.html`)
+  const low = await tab.evaluate(contrast)
+  check(`contrast: facts ${look} ${mode}`, !low, low)
   await tab.close()
 })
 

@@ -1,0 +1,87 @@
+namespace hemadoc.core
+
+priv fn facts_of(json: str) -> Facts fails { ConfigError } {
+    parse_facts("awesome.json", std.bytes.of_str(json), test_key())?
+}
+
+priv fn span_for(entry: str) -> str fails { ConfigError } {
+    let facts = facts_of("{\"https://a.example\": $entry}")?
+    facts.spans.get_cloned_str("https://a.example") ?? ""
+}
+
+priv fn shown(html: str) -> str fails { ConfigError } {
+    let facts = facts_of("{\"https://a.example\": {\"license\": \"A\"}, \"https://b.example\": {\"license\": \"B\"}, \"https://a.example/?x=1&y=2\": {\"license\": \"Q\"}}")?
+    add_facts(html, facts).replace(" <span class=\"hd-facts\">A</span>", "{A}").replace(" <span class=\"hd-facts\">B</span>", "{B}").replace(" <span class=\"hd-facts\">Q</span>", "{Q}")
+}
+
+const A: str = "<a href=\"https://a.example\">a</a>"
+const B: str = "<a href=\"https://b.example\">b</a>"
+
+test "facts are written after the link of an entry" {
+    assert shown("<ul>\n<li>$A - text</li>\n<li>$B</li>\n</ul>")? == "<ul>\n<li>$A{A} - text</li>\n<li>$B{B}</li>\n</ul>"
+    assert shown("<ol><li><p> <strong>$A</strong></p></li></ol>")? == "<ol><li><p> <strong>$A{A}</strong></p></li></ol>"
+    assert shown("<ul><li><input type=\"checkbox\" disabled> <img src=\"x.svg\" alt=\"logo\"><a name=\"n\"></a>$A</li></ul>")? == "<ul><li><input type=\"checkbox\" disabled> <img src=\"x.svg\" alt=\"logo\"><a name=\"n\"></a>$A{A}</li></ul>"
+}
+
+test "only the first link to the web of an item, with no text before it" {
+    assert shown("<ul><li>see $A</li></ul>")? == "<ul><li>see $A</li></ul>"
+    assert shown("<ul><li><em>see</em> $A</li></ul>")? == "<ul><li><em>see</em> $A</li></ul>"
+    assert shown("<ul><li><a href=\"#x\">local</a> $A</li></ul>")? == "<ul><li><a href=\"#x\">local</a> $A</li></ul>"
+    assert shown("<ul><li>$B and $A</li></ul>")? == "<ul><li>$B{B} and $A</li></ul>"
+    assert shown("<ul><li><a href=\"https://c.example\">c</a> $A</li></ul>")? == "<ul><li><a href=\"https://c.example\">c</a> $A</li></ul>"
+    assert shown("<p>$A</p><table><tr><td>$A</td></tr></table>")? == "<p>$A</p><table><tr><td>$A</td></tr></table>"
+    assert shown("<ul><li></li></ul><p>$A</p>")? == "<ul><li></li></ul><p>$A</p>"
+}
+
+test "a nested list is not the text of the item that holds it" {
+    assert shown("<ul><li>Holder<ul><li>$A</li></ul>$B</li></ul>")? == "<ul><li>Holder<ul><li>$A{A}</li></ul>$B</li></ul>"
+    assert shown("<ul><li><ul><li>$A</li></ul><ol><li>x</li></ol> $B</li></ul>")? == "<ul><li><ul><li>$A{A}</li></ul><ol><li>x</li></ol> $B{B}</li></ul>"
+    assert shown("<ul><li><ul>loose $A</ul>$B</li></ul>")? == "<ul><li><ul>loose $A</ul>$B{B}</li></ul>"
+}
+
+test "the same address twice, an entity in it, and blanks written as references" {
+    assert shown("<ul><li>$A</li><li>$A</li></ul>")? == "<ul><li>$A{A}</li><li>$A{A}</li></ul>"
+    let q = "<a title=\"t\" href=\"https://a.example/?x=1&amp;y=2\">q</a>"
+    assert shown("<ul><li>$q</li></ul>")? == "<ul><li>$q{Q}</li></ul>"
+    for blank in ["&nbsp;", "&#32;&#x9;", "\u{A0}\n"] {
+        assert shown("<ul><li>$blank$A</li></ul>")? == "<ul><li>$blank$A{A}</li></ul>"
+    }
+    assert shown("<ul><li>&amp;$A</li></ul>")? == "<ul><li>&amp;$A</li></ul>"
+}
+
+test "a span holds the facts of an entry, readable and ready to sort" {
+    assert span_for("{\"stars\": 1234, \"updated\": \"2026-11-30\", \"license\": \"MIT\", \"archived\": true, \"other\": [1]}")? == " <span class=\"hd-facts\" data-stars=\"1234\" data-updated=\"2026-11-30\">1,234 stars · last commit 2026-11 · MIT · archived</span>"
+    assert span_for("{\"stars\": 1}")?.contains("data-stars=\"1\">1 star</span>")
+    assert span_for("{\"stars\": 1000000000}")?.contains("1,000,000,000")
+    assert span_for("{\"stars\": 0}")?.contains("data-stars=\"0\"")
+    assert span_for("{}")? == "" && span_for("{\"archived\": false}")? == ""
+}
+
+test "a value that is wrong is left out, and counted" {
+    for wrong in [
+        "\"stars\": -1", "\"stars\": 1000000001", "\"stars\": 1.5", "\"stars\": 1e3", "\"stars\": \"5\"", "\"stars\": null", "\"stars\": 99999999999999999999",
+        "\"updated\": \"2026-02-30\"", "\"updated\": \"2026-1-01\"", "\"updated\": \"2026-11-30T00:00:00Z\"", "\"updated\": \"<script>\"", "\"updated\": 2026", "\"updated\": \"+026-11-30\"",
+        "\"license\": \"\"", "\"license\": \"NOASSERTION\"", "\"license\": \"a b\"", "\"license\": \"<b>\"", "\"license\": \"\\u003cb\\u003e\"", "\"license\": \"abcdefghijabcdefghijabcdefghijabcdefghijk\"", "\"license\": 1",
+        "\"archived\": \"true\"", "\"archived\": 1",
+    ] {
+        let facts = facts_of("{\"https://a.example\": {$wrong}}")?
+        assert facts.bad == 1 && facts.spans.len() == 0
+    }
+    let facts = facts_of("{\"https://a.example\": {\"stars\": -1, \"license\": \"MIT\"}, \"https://b.example\": 5}")?
+    assert facts.bad == 2 && facts.first_bad == "`stars` of `https://a.example`" && facts.spans.len() == 1
+    assert facts_of("{\"a\\nb\": []}")?.first_bad == "the entry of `a?b`"
+    assert facts_of("{\"${"x".repeat(1000)}\": 1}")?.first_bad.len() < 200
+}
+
+test "a file that is no JSON object, or names too much, is refused" {
+    for wrong in ["", "[]", "1", "\"x\"", "{", "{\"a\": {}", "{\"a\": {}} x", "{\"a\": {\"stars\": 01}}", "{a: 1}", "${"[".repeat(100000)}"] {
+        assert error_of_facts(wrong) == "`plugins.awesome.facts`: `awesome.json` is not a JSON object"
+    }
+    let many = "{${std.text.join(["\"$i\": {}" for i in 0..20001], ",")}}"
+    assert error_of_facts(many) == "`plugins.awesome.facts`: `awesome.json` names more than 20000 addresses"
+    assert facts_of("  { }  \n")?.spans.len() == 0
+}
+
+priv fn error_of_facts(json: str) -> str {
+    try { let _ = facts_of(json)?; "" } catch { ConfigError { message } => message }
+}

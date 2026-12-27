@@ -9,7 +9,7 @@ checked: 49c5781
 
 `scripts/gate` runs every check. CI runs the same script. Setup is in [CONTRIBUTING.md](../CONTRIBUTING.md#set-up).
 
-It has three stages and stops after a red one: `check` alone, then eight steps, then twelve that use what stage two built. In a stage, as many steps run at once as the machine has cores. `check` runs alone because of a [Blood problem](blood-issues.md) with a cold store.
+It has three stages and stops after a red one: `check` alone, then eight steps, then thirteen that use what stage two built. In a stage, as many steps run at once as the machine has cores. `check` runs alone because of a [Blood problem](blood-issues.md) with a cold store.
 
 | Step | Alone | Proves | Does not prove |
 |---|---|---|---|
@@ -27,6 +27,7 @@ It has three stages and stops after a red one: `check` alone, then eight steps, 
 | playground | `scripts/playground`, then `scripts/test-playground.mjs dist/hemadoc` | In Chromium: the playgrounds of our own docs, built as the docs workflow builds them, give the answers of hemadoc, with the right place and fix | The workflow itself. The frame with other engines: see `site` |
 | themes | `scripts/test-themes.mjs dist/hemadoc` | Every contract field is in `docs/content-json.md`, the JavaScript, TypeScript and Blood examples draw a site, an article's `figure` does not look like their code cards (in a browser, with and without `html.keep`), sidebars of large sites | How those pages look. That the TypeScript types are right: Node removes them unread |
 | skill | `scripts/test-skill.mjs dist/hemadoc` | Every command, flag, TOML block, action input, version and documentation link in `skills/hemadoc/SKILL.md` exists, and so does a name in backticks | That the skill's advice is right, or that an agent can follow it |
+| refresh | `scripts/test-refresh.mjs dist/hemadoc` | `examples/awesome/refresh.mjs`, against a server on this machine: the file it writes, which the binary takes, and that a failed request changes nothing | GitHub's real answers, and the workflow |
 | serve | `scripts/test-serve.mjs dist/hemadoc` | The preview answers this machine only, serves only the site, reloads on a change and keeps the last good site | Firefox. On macOS, that other addresses are refused, when the machine has none to try |
 | preview | `scripts/test-preview.mjs dist/hemadoc` | A folder that hemadoc did not build is served as GitHub Pages would, nothing leads out of it or is written in it, and `--run` starts on the right changes only | Firefox. A folder near the size limits |
 | theme-command | `scripts/test-theme-command.mjs dist/hemadoc` | `preview --theme` runs the command after the preset, reloads on its files, keeps the last good site, stops it with Ctrl+C, serves no link from its output, and answers a request that arrived during a slow build | A theme that runs for long |

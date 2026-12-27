@@ -65,6 +65,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | [0029](decisions/0029-playground.md) | The playground is a frame of ours and an engine of the project, in a worker |
 | [0030](decisions/0030-own-playground.md) | Our own docs run our own check, built in the workflow and not committed; an engine for each language |
 | [0031](decisions/0031-awesome-lists.md) | A long list is searched in the page as it is, without data beside it |
+| [0032](decisions/0032-facts-of-a-list.md) | Stars and dates of a list come from a file of the repository, and the build writes them into the page |
 
 ## What we learned
 
