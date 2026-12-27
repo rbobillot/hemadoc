@@ -77,7 +77,9 @@ toml.forEach(({ text }, i) => {
   put('README.md', `# Demo\n\nA demo.\n\n\`\`\`\n${snippet}\n\`\`\`\n`)
   for (const [path] of text.matchAll(/[\w./-]+\.(?:md|svg|css)(?=")/g)) {
     if (path === 'README.md') continue
-    put(path, path.endsWith('.svg') ? '<svg xmlns="http://www.w3.org/2000/svg"/>\n' : path.endsWith('.css') ? ':root {}\n' : '# Page\n')
+    // A file of `[slots]` is no page, and holds no heading.
+    const slot = new RegExp(`^(banner|after|footer) *= *"${path}"`, 'm').test(text)
+    put(path, path.endsWith('.svg') ? '<svg xmlns="http://www.w3.org/2000/svg"/>\n' : path.endsWith('.css') ? ':root {}\n' : slot ? 'Text.\n' : '# Page\n')
   }
   // An overlay needs a tracked page and its generated twin, which `--strict` then demands.
   for (const [, tracked, generated] of text.matchAll(/^overlay *= *\{ *"([\w./-]+)" *= *"([\w./-]+)"/gm)) {

@@ -612,3 +612,98 @@ test "the landing page draws six cards at most" {
     let cards = site_of(files, "", [])?.home.cards
     assert ["${c.title}" for c in cards] == ["P0", "P1", "P2", "P3", "P4", "P5"]
 }
+
+// ---- Slots ----------------------------------------------------------------------------------------
+
+priv fn slot_config() -> str { "[slots]\nfooter = \"parts/footer.md\"\nbanner = \"parts/banner.md\"\n" }
+
+priv fn slot_of(site: hemadoc.content.Site, name: str, root: str) -> str {
+    for slot in site.slots { if slot.name == name { return std.text.join(slot.html, root) } }
+    "(none)"
+}
+
+/// The HTML of one slot that holds `text`, for a page at the root of the site.
+priv fn banner_of(text: str) -> str fails { SourceError, ConfigError } {
+    slot_of(site_of([("README.md", "# R"), ("docs/a.md", "# A"), ("p/b.md", text.clone())], "[html]\nkeep = [\"class\", \"data-*\"]\n[slots]\nbanner = \"p/b.md\"\n", [])?, "banner", "")
+}
+
+priv fn slot_error(text: str) -> str {
+    error_of([("README.md", "# R"), ("p/b.md", text.clone())], "[slots]\nbanner = \"p/b.md\"\n")
+}
+
+test "a slot is rendered once, in the order of the names, and its file is no page" {
+    let site = site_of([
+        ("README.md", "# R\n\n[footer](parts/footer.md)"), ("docs/a.md", "# A"), ("docs/img/x.png", "png"), ("src/x.rs", "x")
+        ("parts/banner.md", "See [the guide](../docs/a.md#a), [code](../src/x.rs), [here](#top) and ![x](../docs/img/x.png).")
+        ("parts/footer.md", "Made **here**.")
+    ], "include = [\"**/*.md\"]\n${slot_config()}", [])?
+    assert ["${s.name}" for s in site.slots] == ["banner", "footer"]
+    assert site.pages.len() == 2 && site.page("parts/banner").is_none() && site.page("parts/footer").is_none()
+    assert slot_of(site, "footer", "") == "<p>Made <strong>here</strong>.</p>"
+    assert slot_of(site, "banner", "") == "<p>See <a href=\"docs/a.html#a\">the guide</a>, <a href=\"https://github.com/o/r/blob/abc123/src/x.rs\">code</a>, <a href=\"#top\">here</a> and <img src=\"docs/img/x.png\" alt=\"x\" loading=\"lazy\">.</p>"
+    assert slot_of(site, "banner", "../../").contains("<a href=\"../../docs/a.html#a\">") && slot_of(site, "banner", "../../").contains("<img src=\"../../docs/img/x.png\"")
+    assert ["${a.path}" for a in site.assets] == ["docs/img/x.png"]
+    // A link to it is a link to any other file.
+    let .Some(home) = site.page("index") else { fail ConfigError { message: "no page" } }
+    assert home.html.contains("href=\"https://github.com/o/r/blob/abc123/parts/footer.md\"")
+    assert hemadoc.content.encode(site).contains("\"slots\":[{\"name\":\"banner\",\"html\":[\"")
+}
+
+test "without slots the document has no field for them" {
+    let site = site_of([("README.md", "# R")], "", [])?
+    assert !hemadoc.content.encode(site).contains("slots")
+}
+
+test "a slot that shows nothing changes nothing" {
+    for text in ["", "\n\n", "<!-- soon -->\n", "%% later %%\n", "<script>x()</script>\n", "---\ntitle: T\n---\n"] {
+        assert site_of([("README.md", "# R"), ("p/b.md", text.clone())], "[slots]\nbanner = \"p/b.md\"\n", [])?.slots.is_empty()
+    }
+}
+
+test "the root of the site goes where hemadoc wrote an address, and nowhere else" {
+    let text = "<a href=\"../docs/a.md\" title=\"../x\" data-src=\"../y\">href=\"../z\"</a> ` src=\"../w` <abbr title=' href=\"../'>t</abbr> [e](https://e.example/?a=../b)\n\n<picture><source srcset=\"../i.png 1x, https://e.example/j.png 2x, ../i.png 3x\"><img src=\"../i.png\" alt='srcset=\"../'></picture>\n"
+    let site = site_of([("README.md", "# R"), ("docs/a.md", "# A"), ("i.png", "png"), ("p/b.md", text)], "[html]\nkeep = [\"data-src\"]\n[slots]\nbanner = \"p/b.md\"\n", [])?
+    let marked = slot_of(site, "banner", "ROOT/")
+    assert marked.split("ROOT/").len() == 5
+    assert marked.contains("<a href=\"ROOT/docs/a.html\" title=\"../x\" data-src=\"../y\">href=&quot;../z&quot;</a>")
+    assert marked.contains("<code> src=&quot;../w</code>")
+    assert marked.contains("<source srcset=\"ROOT/i.png 1x, https://e.example/j.png 2x, ROOT/i.png 3x\"><img src=\"ROOT/i.png\"")
+    assert marked.contains("alt=\"srcset=&quot;../\"") && marked.contains("title=\" href=&quot;../\"")
+    assert marked.contains("href=\"https://e.example/?a=../b\"")
+}
+
+test "a slot passes the same cleaning as a page" {
+    let cleaned = banner_of("<script>a()</script>\n\n<img src=x onerror=a()> <a href=\"javascript:a()\" onclick=\"a()\" style=\"x\">x</a> [y](javascript:a()) <iframe src=//e></iframe>\n\n</div></main><style>body{}</style>\n\n<div id=\"one\" name=\"two\" class=\"bar hd-slot mine\"><a id=\"three\">open")?
+    for bad in ["<script", "onerror", "javascript:", "onclick", "style", "<iframe", "</main", "id=", "name=", "bar", "hd-slot"] { assert !cleaned.contains(bad) }
+    assert cleaned.contains("class=\"mine\"") && std.text.trim(cleaned).ends_with("<a>open\n</a></div>")
+    assert cleaned.split("<div").len() == cleaned.split("</div>").len()
+}
+
+test "a slot holds no heading and no code block" {
+    for text in ["# T", "Text\n\n## T", "T\n===", "<h2>T</h2>", "a <H3>b</H3>", "<h1>T</h1>"] {
+        let message = slot_error(text)
+        assert message.starts_with("`slots.banner`: p/b.md:") && message.contains("a heading is not allowed in a slot")
+    }
+    for text in ["```\nx\n```", "Text\n\n    x", "<pre>x</pre>", "> ```\n> x\n> ```", "a <pre>b"] {
+        let message = slot_error(text)
+        assert message.starts_with("`slots.banner`: p/b.md:") && message.contains("a code block is not allowed in a slot")
+    }
+    assert slot_error("a\n\nb\n\n## T").starts_with("`slots.banner`: p/b.md:5: ")
+    // What the page does not show is no heading.
+    assert slot_error("<!-- # T -->\n\n%%\n## T\n%%\n\n<script><pre></script>\n") == ""
+}
+
+test "a slot file is checked like any file the configuration names" {
+    let tree: Vec<(str, str)> = [("README.md", "# R"), ("p/b.html", "x"), ("p/big.md", std.text.repeat("x", 10_001)), ("p/edge.md", std.text.repeat("x", 10_000))]
+    assert error_of(tree, "[slots]\nafter = \"../x.md\"\n") == "`slots.after`: `../x.md` is not a tracked file"
+    assert error_of(tree, "[slots]\nafter = \"p/none.md\"\n") == "`slots.after`: `p/none.md` is not a tracked file"
+    assert error_of(tree, "[slots]\nafter = \"p/b.html\"\n") == "`slots.after`: `p/b.html` is not a .md file"
+    assert error_of(tree, "[slots]\nafter = \"p/big.md\"\n") == "`slots.after`: `p/big.md`: larger than 10000 bytes"
+    assert error_of(tree, "[slots]\nafter = \"p/edge.md\"\n") == ""
+}
+
+test "what is wrong in a slot is reported with its file" {
+    let site = site_of([("README.md", "# R\n\n## One"), ("docs/a.md", "# A"), ("p/b.md", "[gone](none.md) [no](../docs/a.md#no) [ok](../README.md#one) [any](#x)")], "[slots]\nbanner = \"p/b.md\"\n", [])?
+    let told = ["${c.code} ${c.page}" for c in site.checks if c.code == "link-missing" || c.code == "anchor-missing"]
+    assert told == ["anchor-missing p/b.md", "link-missing p/b.md"]
+}

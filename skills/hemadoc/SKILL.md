@@ -157,6 +157,13 @@ logo = "docs/logo.svg"
 css = "docs/site.css"
 ```
 
+A banner under the header, text after each article and a footer need no theme. Each is a tracked Markdown file, without headings or code blocks, and is not a page:
+
+```toml
+[slots]
+banner = "docs/parts/banner.md"      # also after = and footer =
+```
+
 `scripts = ["docs/chart.js"]` under `[theme]` names JavaScript files of the repository for every page. They are published only with `--allow-scripts`, or the input `allow-scripts: true` of the action. **Do not add either yourself, and do not allow a script you have not read:** ask the user. An allowed script can do anything on the origin of the site. More: [add your own scripts](https://github.com/rbobillot/hemadoc/blob/main/docs/themes.md#add-your-own-scripts).
 
 With a preset, a build writes `content.json` only when `publish` is true under `[content]`. For a theme of the user's own, `preset = "none"` writes only `content.json`, the copied files and the files for agents: see [themes](https://github.com/rbobillot/hemadoc/blob/main/docs/themes.md).

@@ -562,3 +562,26 @@ ${text}${text.endsWith('\n') ? '' : '\n'}----- END PAGE ${mark} -----
   })
 })()
 "##
+
+pub const SLOTS_CSS: str = r##"/* What a project puts at the named places. Only a site with `[slots]` gets these rules. */
+.hd-slot { overflow-wrap: anywhere }
+.hd-slot > :first-child { margin-top: 0 }
+.hd-slot > :last-child { margin-bottom: 0 }
+.hd-slot p { margin: .6em 0 }
+.hd-slot :is(img, video) { max-width: 100%; height: auto; vertical-align: middle }
+.hd-slot a { text-decoration: underline; text-underline-offset: 3px }
+.hd-slot a:has(> img) { text-decoration: none }
+.hd-slot [align=center] { text-align: center }
+.hd-slot [align=right] { text-align: right }
+.hd-slot :not(pre) > code { padding: .1em .32em; border: 1px solid var(--border); border-radius: 6px; font: .9em var(--mono) }
+.hd-slot blockquote { margin: .8em 0; padding: 0 16px; border-left: 4px solid var(--border) }
+.hd-slot .hd-table { overflow-x: auto }
+.hd-slot table { border-collapse: collapse; margin-inline: auto }
+.hd-slot :is(th, td) { padding: 6px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top }
+.hd-slot thead:not(:has(th:not(:empty))) { display: none }
+.hd-slot-banner { padding: 10px max(3%, 20px); border-bottom: 1px solid var(--border); background: var(--mint); color: var(--ink); font-size: 14.5px; text-align: center }
+.hd-slot-after { margin-top: 40px; padding: 20px 0 0; border-top: 1px solid var(--border) }
+/* The landing page: under the README, where its bottom margin was. */
+.hd-slot-after.overview { margin-top: -40px; margin-bottom: 72px; padding: 20px 0 0 }
+.hd-slot-footer { margin-bottom: 14px }
+"##

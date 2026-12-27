@@ -22,6 +22,18 @@ pub struct Site {
     /// Scripts that every page loads, in this order, as paths in the site of files among the assets.
     /// Empty unless the build allows the scripts of the repository.
     pub scripts: Vec<str> = []
+    /// What the project puts at named places around the articles, in the order of the names
+    /// `banner`, `after` and `footer`. A document without any leaves the field out.
+    @std.Json(omit_empty: true)
+    pub slots: Vec<Slot> = []
+}
+
+/// Sanitized HTML for one named place, the same on every page. Put the path from the page to the
+/// root of the site, such as `../`, between the pieces of `html`: `html.join("../")`.
+@derive(std.Json, Eq)
+pub struct Slot {
+    pub name: str
+    pub html: Vec<str>
 }
 
 /// Where the sources live. Both fields are empty when no GitHub repository is known, and then no

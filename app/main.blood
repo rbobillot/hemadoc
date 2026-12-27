@@ -101,6 +101,8 @@ priv struct Loaded {
     priv publish: bool
     /// The scripts the configuration names, published or not.
     priv scripts: Vec<str>
+    /// The files of `[slots]`, which are read and are no pages.
+    priv slots: Vec<str>
     priv site: hemadoc.content.Site
     /// The graph, `llms.txt` and the Markdown of each page.
     priv agents: Vec<hemadoc.core.TextFile>
@@ -185,10 +187,11 @@ pub fn load(request: Request, thorough: bool) -> Loaded needs { std.sys.Env, std
         let overlay = config.overlay.clone()
         let publish = config.publish
         let scripts = config.scripts.clone()
+        let slots = [slot.path.clone() for slot in config.slots]
         let (site, agents) = provide { hemadoc.core.Source.Git(checkout) } {
             hemadoc.core.build_docs(config, repository, "hemadoc $VERSION", key, thorough)?
         }
-        Loaded { checkout, config: request.config.clone(), overlay, publish, scripts, site, agents }
+        Loaded { checkout, config: request.config.clone(), overlay, publish, scripts, slots, site, agents }
     } catch {
         CheckoutError { message } => fail Failure { message }
         hemadoc.core.ConfigError { message } => fail Failure { message: "${request.config}: $message" }
@@ -275,19 +278,21 @@ priv struct Report { priv pages: u64, priv warnings: u64, priv checks: Vec<Line>
 
 priv fn check(request: Request, format: str, strict: bool) needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random } fails { Failure, std.sys.IoError } {
     if format != "text" && format != "json" && format != "github" { fail Failure { message: "unknown format `$format`; use text, json or github" } }
-    let site = load(request, true)?.site
+    let loaded = load(request, true)?
     let warnings: u64 = 0
-    for item in site.checks { if item.severity is .Warning { warnings += 1 } }
-    let summary = "Checked ${site.pages.len()} pages. $warnings warnings."
+    for item in loaded.site.checks { if item.severity is .Warning { warnings += 1 } }
+    let summary = "Checked ${loaded.site.pages.len()} pages. $warnings warnings."
     if format == "text" {
-        let _ = report(site)
+        let _ = report(loaded.site)
         std.sys.Stdio.write_out("$summary\n")?
     } else {
         let sources: Map<str, str> = Map.new()
-        for page in site.pages { sources.insert(page.id.clone(), page.source.clone()) }
-        let lines: Vec<Line> = [Line { severity: item.severity, code: item.code.clone(), source: sources.get(item.page) ?? "", message: item.message.clone() } for item in site.checks]
+        for page in loaded.site.pages { sources.insert(page.id.clone(), page.source.clone()) }
+        // A slot has no page: its lines name the file itself.
+        for slot in loaded.slots { sources.insert(slot.clone(), slot.clone()) }
+        let lines: Vec<Line> = [Line { severity: item.severity, code: item.code.clone(), source: sources.get(item.page) ?? "", message: item.message.clone() } for item in loaded.site.checks]
         if format == "json" {
-            std.sys.Stdio.write_out("${hemadoc.core.plain_json(std.json.encode<Report>(Report { pages: site.pages.len(), warnings, checks: lines }))}\n")?
+            std.sys.Stdio.write_out("${hemadoc.core.plain_json(std.json.encode<Report>(Report { pages: loaded.site.pages.len(), warnings, checks: lines }))}\n")?
         } else {
             for line in lines { std.sys.Stdio.write_out(annotation(line))? }
             std.sys.Stdio.eprintln(summary)
@@ -370,6 +375,8 @@ priv fn write_site(mut loaded: Loaded, root: str) -> u64 needs { std.sys.Fs } fa
     sources.push(loaded.config.clone())
     // Also those that are not published: an old output folder must not take one with it.
     for script in loaded.scripts { sources.push(script.clone()) }
+    // A slot that shows nothing is in no page, and its file is a source all the same.
+    for slot in loaded.slots { sources.push(slot.clone()) }
     for page in loaded.site.pages {
         sources.push(page.source.clone())
         if hemadoc.core.generated_twin(loaded.overlay, page.source) is .Some(twin) {

@@ -58,6 +58,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | [0022](decisions/0022-content-on-request.md) | A preset publishes `content.json` only when asked |
 | [0023](decisions/0023-no-chat-box.md) | The reader's own agent answers, not one built into hemadoc |
 | [0024](decisions/0024-required-sources.md) | A project can require a source for its snippets, as a warning |
+| [0025](decisions/0025-slots.md) | A project fills three places of a preset with Markdown of its own |
 
 ## What we learned
 

@@ -87,6 +87,8 @@ Tests: `core/snippets_tests.blood`, and `no proof, no link, and the report says 
 - `build_docs` moves the title, description, headings, text, HTML, parts and code out of each article. After that loop they are empty there: `agent_files` gets the pages for those.
 - `page_id` cuts five bytes, because every page path ends in `.html`.
 
+- `[slots]` files are no pages: `choose_pages` passes over them. `render_slots` renders each once, for `SLOT_PAGE`, a page one folder deep in a folder that no file can have, and `cut_at_root` cuts the HTML where the path to the root goes ([decision 25](../decisions/0025-slots.md)). Anything new that writes an address into an article must write it with `relative_url`, in `href`, `src` or `srcset`, or a slot gets it wrong. Their links are checked and count for `page-unlinked`, and their images are published.
+
 Tests: `core/site_tests.blood`.
 
 ## Files for agents

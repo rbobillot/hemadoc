@@ -120,6 +120,7 @@ Each site has <code>llms.txt</code>, the Markdown of each page, and a graph of w
 - [Live preview](docs/preview.md) of your repository, of your own theme, or of a site that any other tool built.
 - [A source for every snippet](docs/configuration.md#required-sources) of three lines or more, if you ask for it: one that no code backs is then a warning. An example you shortened or adapted can [link to its code](docs/configuration.md#source-links) too.
 - [Links by page name](docs/knowledge-base.md#links-by-page-name), `[[Set up]]`, for a wiki or an Obsidian vault you already have.
+- [A banner and a footer of your own](docs/configuration.md#banner-after-the-article-and-footer), in Markdown, without writing a theme.
 - Hostile Markdown, HTML and paths are kept out of the site.
 - [A skill for your agent](docs/agents.md): it sets the site up, and answers questions from your docs with the source of each claim.
 - [One versioned file, `content.json`](docs/content-json.md), holds all a theme needs.

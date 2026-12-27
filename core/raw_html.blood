@@ -385,6 +385,9 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
             return
         }
     }
+    let is_heading = name.len() == 2 && name.byte(0) == 'h' && is_digit(name.byte(1))
+    if is_heading { note_heading(mut w) }
+    if name == "pre" { note_code(mut w) }
     // The page already has an `h1`: a raw one keeps its look, not its rank.
     let is_title = name == "h1"
     let tag: str = if is_title { "div" } else if name == "center" { "div" } else { name.clone() }
@@ -411,7 +414,7 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
             "href" => if name == "a" { if link_url(mut w, links, a.value, .Link) is .Some(url) { push_attribute(mut w, "href", url) } }
             "alt" => if name == "img" { push_attribute(mut w, "alt", a.value) }
             "title" => push_attribute(mut w, "title", a.value)
-            "id" | "name" => if is_anchor(a.value) && !listed(seen, "anchor") {
+            "id" | "name" => if !w.slot && is_anchor(a.value) && !listed(seen, "anchor") {
                 push_attribute(mut w, "id", a.value)
                 note_id(mut w, a.value)
                 id = a.value.clone()
@@ -431,7 +434,6 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
         if name == "br" || name == "hr" { w.text.push_byte(GAP) }
         return
     }
-    let is_heading = name.len() == 2 && name.byte(0) == 'h' && is_digit(name.byte(1))
     let link: Option<StartTag> = if name == "a" { .Some(StartTag { from, to: w.out.len(), id: id.clone() }) } else { .None }
     let fold: Option<u64> = if name == "details" {
         .Some(start_fold(mut w, from, id))

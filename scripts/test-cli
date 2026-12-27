@@ -631,6 +631,38 @@ fails "two files would be written to \`hemadoc-assets/search.js\`" build --root 
 diff -r "$work/before" "$work/withscript" >&2 || die "a script at the place of the search index changed the old site"; ok
 repo=$made
 
+# `[slots]`: a banner, a line after the article and a footer from files of the repository, which are
+# no pages.
+repo=$work/slots && mkdir -p "$repo/docs/parts" && git -C "$repo" init -q -b main
+printf '# S\n\nHi.\n\n[use](docs/use.md)\n' >"$repo/README.md" && printf '# Use\n\nText.\n' >"$repo/docs/use.md"
+printf '**New.** [Gone](gone.md) <script>x()</script> [j](javascript:x())\n' >"$repo/docs/parts/banner.md" && save slots
+printf '[slots]\nbanner = "docs/parts/banner.md"\n' >"$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --repository o/r --out "$work/slots-site" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/log" "warning[link-missing] docs/parts/banner.md: \`gone.md\`: \`docs/parts/gone.md\` is not a tracked file"
+has "$work/slots-site/docs/use.html" '<div class="hd-slot hd-slot-banner" role="region" aria-label="Announcement"><p><strong>New.</strong>'
+has "$work/slots-site/hemadoc-assets/site.css" '.hd-slot-banner'
+lacks "$work/slots-site/docs/use.html" "javascript:"
+lacks "$work/slots-site/docs/use.html" "<script>x"
+[ ! -e "$work/slots-site/docs/parts" ] || die "a slot file is on the site"; ok
+for file in llms.txt graph.json hemadoc-assets/search.js; do lacks "$work/slots-site/$file" "parts/banner"; done
+"$hemadoc" check --root "$repo" --repository o/r --format github >"$work/log" 2>/dev/null || die "$(cat "$work/log")"
+has "$work/log" "::warning file=docs/parts/banner.md,title=link-missing::"
+# An output folder that holds a slot file is not emptied.
+touch "$repo/docs/parts/.hemadoc"
+fails "holds \`docs/parts/banner.md\`" build --root "$repo" --out "$repo/docs/parts"
+[ -f "$repo/docs/parts/banner.md" ] || die "a build deleted a slot file"; ok
+unlink "$repo/docs/parts/.hemadoc"
+# A file outside the repository, a symbolic link, an untracked file and a large one are no slots.
+echo "TOP-SECRET" >"$repo/docs/parts/new.md.tmp" && mv "$repo/docs/parts/new.md.tmp" "$repo/new.md"
+ln -s "$work/secret.md" "$repo/docs/leak.md" && git -C "$repo" add docs/leak.md && commit leak
+head -c 10001 < <(yes x) >"$repo/big.md" && git -C "$repo" add big.md && commit big
+for case in '../secret.md:is not a tracked file' "$work/secret.md:is not a tracked file" 'docs/leak.md:is not a tracked file' 'new.md:is not a tracked file' 'big.md:larger than 10000 bytes'; do
+  printf '[slots]\nfooter = "%s"\n' "${case%:*}" >"$repo/hemadoc.toml"
+  fails "${case##*:}" build --root "$repo" --out "$work/no"
+done
+[ ! -e "$work/no" ] || die "a refused slot wrote a site"; ok
+repo=$made
+
 # A write that fails leaves no half file under its own name. A limit on the size of a file stands for a full
 # disk: `content.json` is written in pieces, the picture at once.
 repo=$work/large && mkdir "$repo" && git -C "$repo" init -q -b main

@@ -8,6 +8,11 @@ pub const MAX_MARKDOWN: u64 = 4_000_000
 const MAX_CODE: u64 = 1_000_000
 pub const MAX_IMAGE: u64 = 20_000_000
 const MAX_CARDS: u64 = 6
+/// Every page holds its slots, so they are as small as a paragraph or two.
+const MAX_SLOT: u64 = 10_000
+/// A slot is rendered for a page one folder deep, in a folder that no file name can be: so every
+/// address of the site in it starts with `../`, and nothing is shared with it.
+const SLOT_PAGE: str = "\0/slot.html"
 
 priv struct Chosen {
     priv source: str
@@ -53,7 +58,8 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
         articles.push(move article)
     }
 
-    check_anchors(chosen, articles, key, thorough, mut checks)
+    let (slot_files, slot_articles) = render_slots(config, links, key)?
+    check_anchors(chosen, articles, slot_files, slot_articles, key, thorough, mut checks)
     let (snippets, findings) = link_snippets(config, repository, files, chosen, mut articles, key, mut checks)?
     // What a page holds is moved to it. The files for agents need the rest of each article.
     let pages: Vec<hemadoc.content.Page> = []
@@ -89,6 +95,20 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     for i in 0..pages.len() { places.insert(pages[i].source.clone(), i) }
     let navigation = navigation_of(config, pages, unlisted, places, key, mut checks)?
     let home = home_of(config, pages, unlisted, places, navigation, key)?
+    let slots: Vec<hemadoc.content.Slot> = []
+    for i in 0..slot_files.len() {
+        let id: str = slot_files[i].source.clone()
+        for problem in slot_articles[i].problems {
+            checks.push(hemadoc.content.Check { severity: .Warning, code: problem.code.clone(), page: id.clone(), message: problem.message.clone() })
+        }
+        for hint in slot_articles[i].hints {
+            checks.push(hemadoc.content.Check { severity: .Info, code: hint.code.clone(), page: id.clone(), message: hint.message.clone() })
+        }
+        // One that shows nothing draws no frame either, and publishes nothing.
+        if slot_articles[i].html.trim().is_empty() { continue }
+        for image in slot_articles[i].images { images.insert(image.clone(), ()) }
+        slots.push(hemadoc.content.Slot { name: config.slots[i].name.clone(), html: cut_at_root(slot_articles[i].html) })
+    }
     add_theme_files(config.theme, links, mut images)?
     add_icons(config.navigation, links, mut images)?
     let scripts = add_scripts(config, links, mut images, mut checks)?
@@ -102,16 +122,75 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
         for i in 0..chosen.len() {
             for message in articles[i].unmatched { checks.push(hemadoc.content.Check { severity: .Info, code: "page-unmatched", page: page_id(chosen[i].output), message: message.clone() }) }
         }
+        for i in 0..slot_files.len() {
+            for message in slot_articles[i].unmatched { checks.push(hemadoc.content.Check { severity: .Info, code: "page-unmatched", page: slot_files[i].source.clone(), message: message.clone() }) }
+        }
         check_paths_in_text(chosen, articles, links, key, mut checks)
-        check_reach(chosen, articles, pages, home.page, key, mut checks)
+        check_reach(chosen, articles, slot_articles, pages, home.page, key, mut checks)
         check_history(chosen, articles, pages, links, key, mut checks)?
     }
     let site = hemadoc.content.Site {
         schema: hemadoc.content.SCHEMA, generator: generator.clone(), title, description
-        repository: move repository, home, navigation, pages, assets, checks, theme: placed(config.theme), scripts
+        repository: move repository, home, navigation, pages, assets, checks, theme: placed(config.theme), scripts, slots
     }
     let files = agent_files(config, site, articles, move copies, links, key)
     (site, files)
+}
+
+/// The files that `[slots]` names, rendered like pages, in the order of `config.slots`. They are no
+/// pages: see `choose_pages`.
+priv fn render_slots(config: Config, links: Links, key: std.crypto.SipKey) -> (Vec<Chosen>, Vec<Article>) needs { Source } fails { ConfigError } {
+    let files: Vec<Chosen> = []
+    let articles: Vec<Article> = []
+    for slot in config.slots {
+        let path: str = slot.path.clone()
+        let named = "`slots.${slot.name}`: `$path`"
+        if !links.files.contains_str(path) || !is_safe_path(path) { fail ConfigError { message: "$named is not a tracked file" } }
+        if extension_of(path) != "md" { fail ConfigError { message: "$named is not a .md file" } }
+        let bytes = try { Source.read(path, MAX_SLOT)? } catch {
+            SourceError { reason, .. } => fail ConfigError { message: "$named: $reason" }
+        }
+        let text = try { std.bytes.to_str(bytes)? } catch {
+            std.Malformed { .. } => fail ConfigError { message: "$named is not UTF-8 text" }
+        }
+        let article = render_article(text, path, SLOT_PAGE, links, config.keep, key)
+        let at = "`slots.${slot.name}`: $path"
+        if article.heading_line > 0 { fail ConfigError { message: "$at:${article.heading_line}: a heading is not allowed in a slot: it would be a heading of every page, beside the article's own" } }
+        if article.code_line > 0 { fail ConfigError { message: "$at:${article.code_line}: a code block is not allowed in a slot: code blocks and their source links belong to an article" } }
+        files.push(Chosen { source: path.clone(), output: SLOT_PAGE.clone() })
+        articles.push(move article)
+    }
+    (files, articles)
+}
+
+/// `html`, rendered for `SLOT_PAGE`, cut where a page writes its path to the root of the site. Only
+/// an address that hemadoc wrote starts an attribute with `../`: text escapes the quote, and every
+/// relative link of an author is resolved from the repository first.
+priv fn cut_at_root(html: str) -> Vec<str> {
+    let pieces: Vec<str> = []
+    let bytes: [u8] = html
+    let from: u64 = 0
+    let at: u64 = 0
+    let in_set = false
+    while at < bytes.len {
+        let value: u64 = if has_at(bytes, at, " href=\"") { at + 7 }
+            else if has_at(bytes, at, " src=\"") { at + 6 }
+            else if has_at(bytes, at, " srcset=\"") { in_set = true; at + 9 }
+            // The candidates of a `srcset` after the first.
+            else if in_set && has_at(bytes, at, ", ") { at + 2 }
+            else {
+                if bytes[at] == '"' { in_set = false }
+                at += 1
+                continue
+            }
+        if has_at(bytes, value, "../") {
+            pieces.push(html[from..value].clone())
+            from = value + 3
+        }
+        at = value
+    }
+    pieces.push(html[from..html.len()].clone())
+    pieces
 }
 
 /// Each tracked folder must reach a page, or its name is a mistake, and each generated folder must
@@ -217,7 +296,7 @@ priv fn choose_pages(files: Vec<str>, config: Config, mut checks: Vec<hemadoc.co
         for path in files {
             if !is_markdown(path) || index_rank(base_of(path)) != wanted_rank { continue }
             let wanted = if config.include.is_empty() { is_default_page(path) } else { matches_any(config.include, path) }
-            if !wanted || matches_any(config.exclude, path) { continue }
+            if !wanted || matches_any(config.exclude, path) || config.slots.view_of().any({ slot => slot.path == path }) { continue }
             if marked_above(outputs, path) is .Some(folder) {
                 // Said once, or a page could leave the site without a word.
                 if !told.contains(folder) {
@@ -321,30 +400,35 @@ priv fn placed(theme: hemadoc.content.Theme) -> hemadoc.content.Theme {
     out
 }
 
-/// Report links to a heading or id that their page does not have, once per page and target.
-priv fn check_anchors(chosen: Vec<Chosen>, articles: Vec<Article>, key: std.crypto.SipKey, thorough: bool, mut checks: Vec<hemadoc.content.Check>) {
+/// Report links to a heading or id that their page does not have, once per page and target, in the
+/// pages and in the slots.
+priv fn check_anchors(chosen: Vec<Chosen>, articles: Vec<Article>, slot_files: Vec<Chosen>, slot_articles: Vec<Article>, key: std.crypto.SipKey, thorough: bool, mut checks: Vec<hemadoc.content.Check>) {
     // A space can't be in an id, so `path id` is a clear key.
     let known: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
     for i in 0..chosen.len() {
         for heading in articles[i].headings { known.insert("${heading.id} ${chosen[i].output}", ()) }
         for id in articles[i].ids { known.insert("$id ${chosen[i].output}", ()) }
     }
-    for i in 0..chosen.len() {
-        let told: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
-        for jump in articles[i].jumps {
-            let target = "${jump.anchor} ${jump.page}"
-            if jump.anchor.is_empty() || known.contains_str(target) || told.contains_str(target) { continue }
-            if jump.named {
-                // Text in double brackets was no link before, so it must not fail a strict build.
-                if thorough && !told.contains_str(jump.written) {
-                    told.insert(jump.written.clone(), ())
-                    checks.push(hemadoc.content.Check { severity: .Info, code: "page-unmatched", page: page_id(chosen[i].output), message: "`${shorten(jump.written, 120)}`: that page has no such heading" })
-                }
-                continue
+    for i in 0..chosen.len() { check_jumps(page_id(chosen[i].output), articles[i].jumps, known, key, thorough, mut checks) }
+    for i in 0..slot_files.len() { check_jumps(slot_files[i].source, slot_articles[i].jumps, known, key, thorough, mut checks) }
+}
+
+priv fn check_jumps(page: str, jumps: Vec<Jump>, known: std.SecureMap<str, ()>, key: std.crypto.SipKey, thorough: bool, mut checks: Vec<hemadoc.content.Check>) {
+    let told: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+    for jump in jumps {
+        let target = "${jump.anchor} ${jump.page}"
+        // `#x` in a slot means the page that the slot stands on, whichever that is.
+        if jump.anchor.is_empty() || jump.page == SLOT_PAGE || known.contains_str(target) || told.contains_str(target) { continue }
+        if jump.named {
+            // Text in double brackets was no link before, so it must not fail a strict build.
+            if thorough && !told.contains_str(jump.written) {
+                told.insert(jump.written.clone(), ())
+                checks.push(hemadoc.content.Check { severity: .Info, code: "page-unmatched", page: page.clone(), message: "`${shorten(jump.written, 120)}`: that page has no such heading" })
             }
-            told.insert(target, ())
-            checks.push(hemadoc.content.Check { severity: .Warning, code: "anchor-missing", page: page_id(chosen[i].output), message: "`${shorten(jump.written, 120)}`: that page has no such heading" })
+            continue
         }
+        told.insert(target, ())
+        checks.push(hemadoc.content.Check { severity: .Warning, code: "anchor-missing", page: page.clone(), message: "`${shorten(jump.written, 120)}`: that page has no such heading" })
     }
 }
 
@@ -382,11 +466,13 @@ priv fn check_paths_in_text(chosen: Vec<Chosen>, articles: Vec<Article>, links: 
 fn Links.holds(links: Links, path: str) -> bool { links.files.contains_str(path) || links.directories.contains_str(path) }
 
 /// Say which pages no other page links to, and which share a title.
-priv fn check_reach(chosen: Vec<Chosen>, articles: Vec<Article>, pages: Vec<hemadoc.content.Page>, home: str, key: std.crypto.SipKey, mut checks: Vec<hemadoc.content.Check>) {
+priv fn check_reach(chosen: Vec<Chosen>, articles: Vec<Article>, slots: Vec<Article>, pages: Vec<hemadoc.content.Page>, home: str, key: std.crypto.SipKey, mut checks: Vec<hemadoc.content.Check>) {
     let reached: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
     for i in 0..chosen.len() {
         for jump in articles[i].jumps { if jump.page != chosen[i].output { reached.insert(jump.page.clone(), ()) } }
     }
+    // A link in a slot is on every page.
+    for slot in slots { for jump in slot.jumps { reached.insert(jump.page.clone(), ()) } }
     let titles: std.SecureMap<str, str> = std.SecureMap.with_key(key)
     for page in pages {
         if page.id != home && !reached.contains_str(page.path) {

@@ -56,6 +56,10 @@ Colours are custom properties, listed at the top of [site.css](../theme/assets/s
 
 Class names can change between versions. Only this one file is copied: images, fonts and other stylesheets it names are not, and web fonts do not load.
 
+## Add your own words
+
+A banner under the header, a line after each article and a footer of your own need no theme: see [banner, after the article, and footer](configuration.md#banner-after-the-article-and-footer). Their frames have the classes `hd-slot`, and `hd-slot-banner`, `hd-slot-after` or `hd-slot-footer`, for your CSS.
+
 ## Add your own scripts
 
 A component of your own, such as a chart or a set of tabs, is HTML that you [keep](configuration.md#classes-and-data-attributes) and a script that finds it:
