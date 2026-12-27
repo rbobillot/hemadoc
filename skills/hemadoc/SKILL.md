@@ -33,9 +33,11 @@ Use the first that works:
 Look for notes that were not written for the public: a `wiki/` folder, an Obsidian vault (it holds `.obsidian/`), notes kept by agents, `AGENTS.md`. If there is any, list the pages of the site:
 
 ```sh
-hemadoc content | python3 -c 'import json,sys
-for page in json.load(sys.stdin)["pages"]: print(page["source"])'
+hemadoc content | bun --config=/dev/null --no-env-file -e '
+for (const page of (await Bun.stdin.json()).pages) console.log(page.source)'
 ```
+
+Without Bun, read the same fields with any tool that reads JSON. The two options keep the repository's own Bun settings from running code.
 
 Say which of those notes are on the list, and ask the user:
 
@@ -119,10 +121,9 @@ It reports and writes nothing. `--strict` makes it fail on a `warning`; other li
 The report does not judge the links that were made. A snippet links to the only copy of its lines, and that copy can be an old or unused file. List each link's file and check that it is the code the page talks about:
 
 ```sh
-hemadoc content | python3 -c 'import json,sys
-for page in json.load(sys.stdin)["pages"]:
-    for s in page["snippets"]:
-        if s["source"]: print(page["source"], "->", s["source"]["url"])'
+hemadoc content | bun --config=/dev/null --no-env-file -e '
+for (const page of (await Bun.stdin.json()).pages)
+  for (const { source } of page.snippets) if (source) console.log(page.source, "->", source.url)'
 ```
 
 If one is wrong, map the snippet to the right code, as below: a mapping wins over the search. No option leaves a code file out of the search.
