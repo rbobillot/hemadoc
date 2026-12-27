@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Blood's std can't normalize text, so core/unicode.blood holds the tables that core/text.blood needs.
 // To renew it: download UnicodeData.txt of a version from https://www.unicode.org/Public/, then run
 // `scripts/unicode.mjs VERSION path/to/UnicodeData.txt`.

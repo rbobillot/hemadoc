@@ -167,7 +167,7 @@ The feature rows of the [README's table](../README.md#next-to-the-others), read 
 
 ## Run it yourself
 
-On Linux, with Docker, Node 22.18 or newer, git and Chromium:
+On Linux, with Docker, Bun 1.4 or newer, git and Chromium:
 
 ```sh
 scripts/compare.mjs --results results.json      # everything: about two hours

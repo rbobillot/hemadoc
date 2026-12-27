@@ -5,7 +5,7 @@ One file, no dependency. It reads `content.json` and writes a page per document.
 While you write your theme, from the root of this repository:
 
 ```sh
-hemadoc preview --theme "node examples/js-theme/build.mjs"
+hemadoc preview --theme "bun examples/js-theme/build.mjs"
 ```
 
 Save the theme, a page or `hemadoc.toml`, and the open page reloads. See [preview](../../docs/preview.md#your-own-theme).
@@ -21,7 +21,7 @@ Then draw the site:
 
 ```sh
 hemadoc build
-node examples/js-theme/build.mjs _site
+bun examples/js-theme/build.mjs _site
 ```
 
 A theme with a framework works the same way: read `_site/content.json` where your build loads its data. [The contract](../../docs/content-json.md) describes every field.

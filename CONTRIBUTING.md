@@ -4,7 +4,7 @@ How to build hemadoc, test it and send a change.
 
 ## Set up
 
-You need Git, Clang 16 or newer, lld, Node 22.18 or newer, Chromium, and Blood 0.0.25:
+You need Git, Clang 16 or newer, lld, Bun 1.4 or newer, Chromium, and Blood 0.0.25:
 
 ```sh
 scripts/install-blood      # downloads it, checks its SHA-256, installs under ~/.blood

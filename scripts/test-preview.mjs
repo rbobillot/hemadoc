@@ -1,5 +1,6 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Run `hemadoc preview FOLDER` on sites that hemadoc did not build. Usage: scripts/test-preview.mjs BINARY
+import './stop-on-error.mjs'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'

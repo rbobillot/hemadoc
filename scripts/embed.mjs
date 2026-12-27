@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Blood can't embed files, so theme/assets/* become string constants in theme/assets.blood.
 // `scripts/embed.mjs` writes the file; `scripts/embed.mjs --check` fails when it is out of date.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'

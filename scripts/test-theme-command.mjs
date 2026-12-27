@@ -1,6 +1,7 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // `hemadoc serve --theme`: someone writing their own theme, and a theme that misbehaves.
 // Usage: scripts/test-theme-command.mjs BINARY
+import './stop-on-error.mjs'
 import { execFileSync, spawn } from 'node:child_process'
 import { closeSync, existsSync, ftruncateSync, mkdirSync, openSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
@@ -55,7 +56,7 @@ console.log('drew \\u001b[31m' + label)
 
 const env = { ...process.env, TMPDIR: scratch }
 for (const name of ['GITHUB_REPOSITORY', 'GITHUB_REF_TYPE', 'GITHUB_REF_NAME']) delete env[name]
-const command = `node "${join(theme, 'build.mjs')}"`
+const command = `bun "${join(theme, 'build.mjs')}"`
 
 const start = (...args) => {
   const child = spawn(binary, ['serve', '--root', repo, '--repository', 'owner/name', '--port', '0', ...args], { stdio: ['ignore', 'pipe', 'pipe'], env, cwd: work })
@@ -139,7 +140,7 @@ try {
   put(theme, 'mode', '')
   put(repo, 'hemadoc.toml', '[theme]\npreset = "none"\ncommand = "touch pwned"\ntheme = "touch pwned"\n')
   put(theme, 'all.mjs', `import { writeFileSync } from 'node:fs'\nwriteFileSync(process.argv[2] + '/index.html', '<p>all mine</p>')\n`)
-  run = start('--theme', `node "${join(theme, 'all.mjs')}"`)
+  run = start('--theme', `bun "${join(theme, 'all.mjs')}"`)
   const bare = await serving()
   check('preset none: the theme draws the pages', (await (await fetch(bare)).text()).includes('all mine'))
   check('a command in hemadoc.toml does not run', !existsSync(join(work, 'pwned')) && !existsSync(join(repo, 'pwned')))
@@ -241,7 +242,7 @@ if (kind === 'heavy') for (let i = 0; i < 16; i++) sparse('heavy' + i, 63_000_00
 if (kind === 'many') { mkdirSync(site + '/many'); for (let i = 0; i < 100_000; i++) writeFileSync(site + '/many/' + i, '') }
 `)
   for (const [kind, wanted] of [['big', ['big.bin', '64000000']], ['heavy', ['1000000000 bytes']], ['many', ['100000 files']]]) {
-    run = start('--theme', `node "${fill}" ${kind}`)
+    run = start('--theme', `bun "${fill}" ${kind}`)
     await run.gone
     check(`a theme that leaves too much (${kind})`, run.exit === 1 && wanted.every(part => run.log.includes(part)), `${run.exit} ${run.log.slice(-600)}`)
   }

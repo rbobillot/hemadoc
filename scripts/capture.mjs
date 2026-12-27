@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // A picture or an animation of a built site, for a pull request.
 // Usage: scripts/capture.mjs STEPS.mjs SITE OUT.png|OUT.gif
 //   SITE is a folder that `hemadoc build` wrote, or the address of `hemadoc serve`.
@@ -14,6 +14,7 @@
 // A .png is taken after the last step, at twice the size; `crop: '.sidebar'` in the view cuts it to
 // one element. A .gif shows every step.
 // Needs Chromium, and ffmpeg for a .gif.
+import './stop-on-error.mjs'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
