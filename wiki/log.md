@@ -283,4 +283,4 @@ On a Mac with a locked screen, Safari hides its page and no mouse click arrives,
 
 `plugins.awesome` takes a table with `facts`, a JSON file whose values the core writes after the link of each entry, as one element of plain words. The reader can sort by stars or by the last commit ([146](https://github.com/rbobillot/hemadoc/issues/146), [decision 32](decisions/0032-facts-of-a-list.md)).
 
-A row of a table is an entry too, as an item of a list is, so the search, the facts and the sort reach the lists that are kept in tables.
+A row of a table with a head is an entry too, as an item of a list is, so the search, the facts and the sort reach the lists that are kept in tables.

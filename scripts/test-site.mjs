@@ -474,15 +474,19 @@ for (const look of looks) {
 const grid = join(work, 'grid')
 mkdirSync(grid)
 const table = (head, ...rows) => [head, head.replace(/[^|]+/g, '---'), ...rows].join('\n')
+// A table without a head lays out, such as that of a sponsor.
+const layout = (...cells) => `<table>\n<tr>${cells.map(cell => `<td>${cell}</td>`).join('')}</tr>\n</table>`
 writeFileSync(join(grid, 'README.md'), [
-  '# Grid', 'Intro.', '## Libraries', table('| Name | Author | What |',
+  '# Grid', 'Intro.', layout('<a href="https://sp.example">Sponsor</a>'), 'Welcome.', '## Libraries', table('| Name | Author | What |',
     `| ${item('Ta')} | ${item('Xx')} | bson |`, `| | ${item('Tb')} | json |`, '| No link | here | kafka |', `| ${item('Tc')} | | kafka |`),
-  '## Others', table('| Name | What |', `| ${item('Td')} | zed |`), '<table>\n<tr><td><a href="https://rr.example">Rr</a></td><td>raw</td></tr>\n</table>',
+  '## Others', table('| Name | What |', `| ${item('Td')} | zed |`), '<table>\n<thead></thead>\n<tr><td><a href="https://rr.example">Rr</a></td><td>raw</td></tr>\n</table>',
   '## Words', table('| Word | Meaning |', `| one | ${item('Te')} |`),
-  '## Nested', '<table>\n<tr><td><a href="https://ca.example">Ca</a><ul><li><a href="https://cb.example">Cb</a> inner</li></ul></td><td>outer</td></tr>\n</table>',
+  '## Nested', '<table>\n<thead></thead>\n<tr><td><a href="https://ca.example">Ca</a><ul><li><a href="https://cb.example">Cb</a> inner</li></ul></td><td>outer</td></tr>\n</table>',
+  // What holds no entry is the text of its item: a table, and a list in a fold.
+  `- ${item('Wa')} tool\n\n  ${table('| System | State |', '| windows | fine |').replaceAll('\n', '\n  ')}\n\n  <details><summary>More</summary>\n\n  - solaris\n\n  </details>`,
   '## Headed', `- ### ${item('Ja')}\n- ### ${item('Jb')}\n  words`, ...Array(30).fill('Text.'),
 ].join('\n\n') + '\n')
-writeFileSync(join(grid, 'awesome.json'), JSON.stringify(Object.fromEntries(Object.entries({ Ta: 5, Tb: 1234, Xx: 9, Td: 2, Ja: 1, Jb: 3 }).map(([name, stars]) => [`https://${name.toLowerCase()}.example`, { stars }]))))
+writeFileSync(join(grid, 'awesome.json'), JSON.stringify(Object.fromEntries(Object.entries({ Ta: 5, Tb: 1234, Xx: 9, Td: 2, Ja: 1, Jb: 3, Sp: 4 }).map(([name, stars]) => [`https://${name.toLowerCase()}.example`, { stars }]))))
 execFileSync('git', ['init', '-q', grid])
 execFileSync('git', ['-C', grid, 'add', '-A'])
 for (const preset of ['grove', 'paper']) {
@@ -1825,8 +1829,10 @@ for (const preset of ['grove', 'paper']) part(async () => {
   const get = code => tab.evaluate(`return ${code}`)
   const page = `${host}${preset}-grid/index.html`
   const sight = `e => e.checkVisibility({ visibilityProperty: true })`
-  const rows = `[...document.querySelectorAll('.article tbody tr')].filter(${sight}).map(r => r.querySelector('a')?.textContent ?? r.cells[0].textContent).join()`
-  const bodies = `[...document.querySelectorAll('.article tbody tr')].map(r => r.querySelector('a')?.textContent ?? r.cells[0].textContent).join()`
+  // Without the table of the sponsor, which no filter touches.
+  const listed = `[...document.querySelectorAll('.article tbody tr')].filter(r => !r.textContent.includes('Sponsor'))`
+  const rows = `${listed}.filter(${sight}).map(r => r.querySelector('a')?.textContent ?? r.cells[0].textContent).join()`
+  const bodies = `${listed}.map(r => r.querySelector('a')?.textContent ?? r.cells[0].textContent).join()`
   const headers = `[...document.querySelectorAll('.article thead')].filter(${sight}).map(h => h.textContent.replace(/\\s+/g, '')).join()`
   const items = `[...document.querySelectorAll('.article li h3 > a[href^=https]')].filter(${sight}).map(a => a.textContent).join()`
   const html = `document.querySelector('.article').innerHTML.replace(document.querySelector('.hd-awesome').outerHTML, '')`
@@ -1835,30 +1841,34 @@ for (const preset of ['grove', 'paper']) part(async () => {
     return wait(tab, `${counted} === '${count}'`)
   }
   await tab.open(page)
-  const written = 'Ta,Tb,No link,Tc,Td,Rr,Te,Ca'
-  check(`tables ${preset}: a row is an entry, but not a row of the head, and the bar stands before the table`, await get(counted) === '9 entries' && await get(`!document.querySelector('table .hd-awesome') && !!document.querySelector('.hd-awesome + h2, .hd-awesome + table, .hd-awesome + div')`), await get(counted))
+  const written = 'Ta,Tb,No link,Tc,Td,Rr,Te,Ca,windows'
+  check(`tables ${preset}: a row is an entry, but not a row of the head, and the bar stands before the table`, await get(counted) === '10 entries' && await get(`!document.querySelector('table .hd-awesome') && document.querySelector('.hd-awesome').nextElementSibling.id === 'libraries'`), await get(counted))
   const options = await get(`[...document.querySelectorAll('.hd-awesome select:not(.hd-awesome-sort) option')].map(o => o.textContent.replaceAll('\\u00a0', '.')).join('|')`)
-  check(`tables ${preset}: rows count in their category, and a heading in an item is named without its facts`, options === 'All categories|Libraries (3)|Others (2)|Nested (2)|Headed (2)|...Ja (1)', options)
+  check(`tables ${preset}: rows count in their category, and a heading in an item is named without its facts`, options === 'All categories|Libraries (3)|Others (2)|Nested (3)|Headed (2)|...Ja (1)', options)
   const marked = await get(`[...document.querySelectorAll('.hd-facts')].map(f => f.previousElementSibling.textContent).join()`)
   check(`tables ${preset}: facts follow the first link of a row, in its cell`, marked === 'Ta,Tb,Td,Ja,Jb', marked)
   const before = await get(html)
-  check(`tables ${preset}: "bson" leaves one row, under the header of its table, and no other table`, await filter('bson', '1 of 9 entries') && await get(rows) === 'Ta' && await get(headers) === 'NameAuthorWhat' && await get(items) === '', `${await get(rows)} / ${await get(headers)}`)
-  check(`tables ${preset}: a row is found by each of its cells, not across two`, await filter('', '9 entries') && await filter('raw', '1 of 9 entries') && await get(rows) === 'Rr' && await filter('rrraw', '0 of 9 entries'), await get(counted))
-  check(`tables ${preset}: the words around the facts of a heading find nothing`, await filter('star', '0 of 9 entries') && await get(rows) === '' && await get(headers) === '', await get(counted))
-  await filter('', '9 entries')
+  check(`tables ${preset}: "bson" leaves one row, under the header of its table, and no other table`, await filter('bson', '1 of 10 entries') && await get(rows) === 'Ta' && await get(headers) === 'NameAuthorWhat' && await get(items) === '', `${await get(rows)} / ${await get(headers)}`)
+  check(`tables ${preset}: a row is found by each of its cells, not across two`, await filter('', '10 entries') && await filter('raw', '1 of 10 entries') && await get(rows) === 'Rr' && await filter('rrraw', '0 of 10 entries'), await get(counted))
+  check(`tables ${preset}: the words around the facts of a heading find nothing`, await filter('star', '0 of 10 entries') && await get(rows) === '' && await get(headers) === '', await get(counted))
+  await filter('', '10 entries')
   const cells = `[...document.querySelector('.article td > ul').closest('tr').cells].every(${sight}) + ' ' + ${sight.replace('e =>', '(e =>')})(document.querySelector('.article td > ul'))`
-  check(`tables ${preset}: a list in a cell has entries of its own, and no cell is taken from its row`, await filter('inner', '1 of 9 entries') && await get(cells) === 'true true' && await filter('', '9 entries') && await filter('outer', '1 of 9 entries') && await get(cells) === 'true false', await get(cells))
-  await filter('', '9 entries')
+  check(`tables ${preset}: a list in a cell has entries of its own, and no cell is taken from its row`, await filter('inner', '1 of 10 entries') && await get(cells) === 'true true' && await filter('', '10 entries') && await filter('outer', '1 of 10 entries') && await get(cells) === 'true false', await get(cells))
+  await filter('', '10 entries')
+  const above = `[...document.querySelectorAll('.article > p, .article > table:first-of-type')].filter(${sight}).map(e => e.textContent.trim()).filter(t => /^(Intro|Welcome|Sponsor)/.test(t)).join()`
+  check(`tables ${preset}: what stands above the list stays under a filter, a sponsor's table too`, await filter('', '10 entries') && await filter('bson', '1 of 10 entries') && await get(above) === 'Intro.,Sponsor,Welcome.', await get(above))
+  for (const word of ['windows', 'solaris']) check(`tables ${preset}: "${word}", in a table or a list that holds no entry, finds its item`, await filter('', '10 entries') && await filter(word, '1 of 10 entries') && await get(`[...document.querySelectorAll('.article li > a, .article li > p > a')].filter(${sight}).map(a => a.textContent).join()`) === 'Wa', await get(counted))
+  await filter('', '10 entries')
   await tab.evaluate(pick('libraries'))
   check(`tables ${preset}: a category holds its rows`, await get(rows) === 'Ta,Tb,Tc' && await get(headers) === 'NameAuthorWhat', await get(rows))
   await tab.evaluate(pick(''))
-  await wait(tab, `${counted} === '9 entries'`)
+  await wait(tab, `${counted} === '10 entries'`)
   await tab.evaluate(sortBy('stars'))
-  check(`tables ${preset}: rows sort in each body`, await get(bodies) === 'Tb,Ta,No link,Tc,Td,Rr,Te,Ca' && await get('location.search') === '?sort=stars', await get(bodies))
+  check(`tables ${preset}: rows sort in each body`, await get(bodies) === 'Tb,Ta,No link,Tc,Td,Rr,Te,Ca,windows' && await get('location.search') === '?sort=stars', await get(bodies))
   await tab.evaluate(sortBy(''))
   check(`tables ${preset}: as written is the page to the letter`, await get(bodies) === written && await get(html) === before, await get(bodies))
   await tab.open(`${page}?q=json&sort=stars`)
-  check(`tables ${preset}: the address is read at the start`, await get(rows) === 'Tb' && await get(counted) === '1 of 9 entries', await get(rows))
+  check(`tables ${preset}: the address is read at the start`, await get(rows) === 'Tb' && await get(counted) === '1 of 10 entries', await get(rows))
   clean(`tables ${preset}: no browser errors`, tab)
   await tab.close()
 })

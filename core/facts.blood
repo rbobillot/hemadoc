@@ -163,22 +163,29 @@ priv struct Item {
     priv row: bool = false
     /// Neither a link to the web nor text has come yet.
     priv looking: bool = true
-    /// The lists and tables open inside it: what they hold is not its own.
+    /// The lists, and tables with a head, open inside it: what they hold is not its own.
     priv lists: u64 = 0
+}
+
+/// A list or a table begins or ends in the item or row that is open.
+priv fn nest(mut items: Vec<Item>, closing: bool) {
+    if items.is_empty() { return }
+    let top = items.len() - 1
+    if !closing { items[top].lists += 1 } else if items[top].lists > 0 { items[top].lists -= 1 }
 }
 
 /// Write the facts after the link of each entry that has some, in one pass over `html`, which is
 /// what hemadoc rendered: every `<` of it opens markup. An entry is what `plugin-awesome.js` takes
-/// for one: the first link to the web of an item of a list, or of a row of a table, outside what it
-/// nests, with no text before it.
+/// for one: the first link to the web of an item of a list, or of a row of a table with a head,
+/// outside what it nests, with no text before it. A table without a head lays out.
 pub fn add_facts(html: str, facts: Facts) -> str {
     let bytes: [u8] = html
     let out = std.bytes.Bytes.with_capacity(bytes.len + bytes.len / 2)
     let copied: u64 = 0
     let at: u64 = 0
     let items: Vec<Item> = []
-    // The tables that are open, and the heads and feet of tables: their rows are no entries.
-    let tables: u64 = 0
+    // For each table that is open, whether its head has come. In a head or a foot, a row is no entry.
+    let tables: Vec<bool> = []
     let outside: u64 = 0
     // What to write at the end of the link that is open.
     let span: str = ""
@@ -202,20 +209,24 @@ pub fn add_facts(html: str, facts: Facts) -> str {
         } else if name == "tr" {
             // The end of a row may be left unwritten.
             if !items.is_empty() && items[items.len() - 1].row && items[items.len() - 1].lists == 0 { let _ = items.pop() ?? Item {} }
-            if !closing && tables > 0 && outside == 0 { items.push(Item { row: true }) }
+            if !closing && !tables.is_empty() && tables[tables.len() - 1] && outside == 0 { items.push(Item { row: true }) }
         } else if name == "thead" || name == "tfoot" {
             if !closing { outside += 1 } else if outside > 0 { outside -= 1 }
-        } else if name == "ul" || name == "ol" || name == "table" {
-            if name == "table" {
-                if !closing { tables += 1 } else if tables > 0 {
-                    tables -= 1
-                    if !items.is_empty() && items[items.len() - 1].row && items[items.len() - 1].lists == 0 { let _ = items.pop() ?? Item {} }
-                }
+            // With its head, a table begins to nest.
+            if name == "thead" && !closing && !tables.is_empty() && !tables[tables.len() - 1] {
+                let last = tables.len() - 1
+                tables[last] = true
+                nest(mut items, false)
             }
-            if !items.is_empty() {
-                let top = items.len() - 1
-                if !closing { items[top].lists += 1 } else if items[top].lists > 0 { items[top].lists -= 1 }
+        } else if name == "table" {
+            if !closing {
+                tables.push(false)
+            } else if !tables.is_empty() && (tables.pop() ?? false) {
+                if !items.is_empty() && items[items.len() - 1].row && items[items.len() - 1].lists == 0 { let _ = items.pop() ?? Item {} }
+                nest(mut items, true)
             }
+        } else if name == "ul" || name == "ol" {
+            nest(mut items, closing)
         } else if name == "a" && !closing {
             // A link ends the one that is open: what waited for its end has no place.
             span = ""

@@ -49,19 +49,33 @@ test "the same address twice, an entity in it, and blanks written as references"
     assert shown("<ul><li>&amp;$A</li></ul>")? == "<ul><li>&amp;$A</li></ul>"
 }
 
-test "a row of a table is an entry, but not a row of its head or foot" {
+test "a row of a table with a head is an entry, but not a row of its head or foot" {
     let head = "<table>\n<thead>\n<tr><th>$A</th></tr>\n</thead>\n<tbody>\n"
     assert shown("$head<tr>\n<td></td>\n<td><strong>$A</strong></td>\n<td>$B</td>\n</tr>\n<tr><td>$B</td></tr>\n</tbody>\n</table>")? == "$head<tr>\n<td></td>\n<td><strong>$A{A}</strong></td>\n<td>$B</td>\n</tr>\n<tr><td>$B{B}</td></tr>\n</tbody>\n</table>"
     // A browser puts a row without a body in one.
-    assert shown("<table><tr><td>$A</td></tr></table>")? == "<table><tr><td>$A{A}</td></tr></table>"
-    assert shown("<table><tbody><tr><td>x</td><td>$A</td></tr></tbody><tfoot><tr><td>$B</td></tr></tfoot></table>")? == "<table><tbody><tr><td>x</td><td>$A</td></tr></tbody><tfoot><tr><td>$B</td></tr></tfoot></table>"
+    assert shown("<table><thead></thead><tr><td>$A</td></tr></table>")? == "<table><thead></thead><tr><td>$A{A}</td></tr></table>"
+    assert shown("<table><thead></thead><tbody><tr><td>x</td><td>$A</td></tr></tbody><tfoot><tr><td>$B</td></tr></tfoot></table>")? == "<table><thead></thead><tbody><tr><td>x</td><td>$A</td></tr></tbody><tfoot><tr><td>$B</td></tr></tfoot></table>"
     assert shown("<tr><td>$A</td></tr>")? == "<tr><td>$A</td></tr>"
 }
 
+test "a table without a head lays out, and has no entries of its own" {
+    for table in ["<table><tr><td>$A</td></tr></table>", "<table><tbody><tr><td>$A</td></tr></tbody></table>"] {
+        assert shown(table)? == table
+    }
+    // Rows before the head are none either.
+    assert shown("<table><tr><td>$A</td></tr><thead></thead><tr><td>$B</td></tr></table>")? == "<table><tr><td>$A</td></tr><thead></thead><tr><td>$B{B}</td></tr></table>"
+    // What such a table holds in an item is the item's own.
+    assert shown("<ul><li><table><tr><td>$A</td></tr></table></li></ul>")? == "<ul><li><table><tr><td>$A{A}</td></tr></table></li></ul>"
+    assert shown("<ul><li><table><tr><td>x</td></tr></table>$A</li></ul>")? == "<ul><li><table><tr><td>x</td></tr></table>$A</li></ul>"
+    // A head is that of its own table only.
+    assert shown("<table><thead></thead><tr><td><table><tr><td>$A</td></tr></table></td></tr></table>")? == "<table><thead></thead><tr><td><table><tr><td>$A</td></tr></table></td></tr></table>"
+}
+
 test "a table in an item and a list in a cell are not their own text" {
-    assert shown("<ul><li><table><tbody><tr><td>$A</td></tr></tbody></table>$B</li></ul>")? == "<ul><li><table><tbody><tr><td>$A{A}</td></tr></tbody></table>$B{B}</li></ul>"
-    assert shown("<table><tbody><tr><td><ul><li>$A</li></ul></td><td>$B</td></tr></tbody></table>")? == "<table><tbody><tr><td><ul><li>$A{A}</li></ul></td><td>$B{B}</td></tr></tbody></table>"
-    assert shown("<table><tbody><tr><td><table><tr><td>x</td></tr></table></td><td>$A</td></tr></tbody></table>")? == "<table><tbody><tr><td><table><tr><td>x</td></tr></table></td><td>$A{A}</td></tr></tbody></table>"
+    let head = "<table><thead></thead><tbody>"
+    assert shown("<ul><li>$head<tr><td>$A</td></tr></tbody></table>$B</li></ul>")? == "<ul><li>$head<tr><td>$A{A}</td></tr></tbody></table>$B{B}</li></ul>"
+    assert shown("$head<tr><td><ul><li>$A</li></ul></td><td>$B</td></tr></tbody></table>")? == "$head<tr><td><ul><li>$A{A}</li></ul></td><td>$B{B}</td></tr></tbody></table>"
+    assert shown("$head<tr><td>$head<tr><td>x</td></tr></tbody></table></td><td>$A</td></tr></tbody></table>")? == "$head<tr><td>$head<tr><td>x</td></tr></tbody></table></td><td>$A{A}</td></tr></tbody></table>"
 }
 
 test "a link that opens inside another takes no facts to the wrong place" {

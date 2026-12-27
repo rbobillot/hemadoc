@@ -6,9 +6,13 @@
   const headings = 'h1, h2, h3, h4, h5, h6'
   // Without case and accents.
   const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-  // An item of a list, or a row of a table, is an entry by its first link to the web, outside what it nests,
-  // with no text before it. The build writes facts by the same rule.
-  const nested = node => ['UL', 'OL', 'TABLE'].includes(node.tagName)
+  // An item of a list, or a row of a table with a head, is an entry by its first link to the web, outside what
+  // it nests, with no text before it. The build writes facts by the same rule. A table without a head lays out,
+  // such as that of a sponsor: it is text like any other.
+  const headed = node => node.tagName === 'TABLE' && !!node.tHead
+  const nested = node => node.tagName === 'UL' || node.tagName === 'OL' || headed(node)
+  // A row of a body that comes after the head.
+  const underHead = row => !!(row.closest('table').tHead?.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING)
   // That link: null when text comes first, and nothing when there is neither.
   const linkOf = node => {
     for (const child of node.childNodes) {
@@ -31,7 +35,7 @@
   const isRow = node => node.tagName === 'LI' || node.tagName === 'TR'
   for (const node of article.querySelectorAll(`${headings}, li, tbody > tr`)) {
     if (isRow(node)) {
-      const link = linkOf(node)
+      const link = (node.tagName === 'LI' || underHead(node)) && linkOf(node)
       if (link) entries.push({ item: node, link, heads: [...heads] })
     } else {
       while (heads.length && heads.at(-1).tagName >= node.tagName) heads.pop()
@@ -79,7 +83,9 @@
       if (['SUMMARY', 'CAPTION', 'COLGROUP', 'THEAD', 'TFOOT'].includes(child.tagName)) continue
       if (child === start) within = true
       // In an item or a cell, what holds no entry is its own text. A row keeps all its cells.
-      if (within && node.tagName !== 'TR' && (!['LI', 'TD', 'TH'].includes(node.tagName) || holders.has(child))) hideable.push(child)
+      const cell = (node.tagName === 'TD' || node.tagName === 'TH') && headed(node.closest('table'))
+      const row = node.tagName === 'TR' && headed(node.closest('table'))
+      if (within && !row && (!(node.tagName === 'LI' || cell) || holders.has(child))) hideable.push(child)
       if (holders.has(child)) walk(child)
       if (child === last) within = false
     }
@@ -123,9 +129,10 @@
   if (orders.length) bar.append(sorting)
   bar.append(status, none)
 
-  // The words of an item or a row, without what it nests and without the words around its facts: "stars" and
-  // "last commit" would match every entry that has them. The cells of a row are apart.
-  const said = node => [...node.childNodes].filter(child => !nested(child)).map(child =>
+  // The words of an item or a row, without the lists and tables that have entries of their own, and without the
+  // words around its facts: "stars" and "last commit" would match every entry that has them. The cells of a row
+  // are apart.
+  const said = node => [...node.childNodes].filter(child => !(nested(child) && holders.has(child))).map(child =>
     child.classList?.contains('hd-facts') ? child.textContent.replace(/^([\d,]+) stars?|last commit /g, '$1')
       : child.querySelector?.('.hd-facts, ul, ol, table') ? said(child) : child.textContent).join(node.tagName === 'TR' ? ' ' : '')
 

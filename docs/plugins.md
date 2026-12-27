@@ -143,7 +143,7 @@ The page stays the list as you wrote it, with a bar above it:
 - the categories, which are the headings that have entries, each with its number of entries,
 - the number of entries, or how many of them are shown.
 
-**An entry** is an item of a list, or a row of a table, with a link to `http` or `https` that no text comes before, whatever follows it: `- [Name](https://example.com) - what it does`, or `| [Name](https://example.com) | what it does |`. Bold, a logo or an anchor before the name is fine. In a row, only the first such link counts, and the row of column names is no entry. An item that holds a list of entries can be one too. This goes for every table of the page: an ordinary one with links in its first column counts as entries. All else stays as written, such as a table of contents of links to headings.
+**An entry** is an item of a list, or a row of a table with a head, with a link to `http` or `https` that no text comes before, whatever follows it: `- [Name](https://example.com) - what it does`, or `| [Name](https://example.com) | what it does |`. Bold, a logo or an anchor before the name is fine. In a row, only the first such link counts, and the row of column names is no entry. A Markdown table always has such a head (`<thead>`). A table written as HTML without one lays out the page, such as a sponsor's, and its rows are no entries. An item that holds a list of entries can be one too. This goes for every table with a head on the page: an ordinary one with links in its first column counts as entries. All else stays as written, such as a table of contents of links to headings.
 
 **A match** has every word you typed, in its text, in the address of its link or in the headings above it. Case and accents don't matter. The title of the page is no category, and neither is another first-level heading over the whole list. Headings written as HTML count too.
 
@@ -151,7 +151,7 @@ While a filter is on, the list shows the matches, the items that hold them and t
 
 A page with fewer than 2 entries gets no bar. Without JavaScript, on GitHub and with `preset = "none"`, the reader has the plain list. Nothing is asked of a server, and there is no index to download.
 
-Do not put the list in [tabs](#tabs): a match in a closed tab stays there.
+Do not put the list in [tabs](#tabs) or in a [chart](#chart): a match in a closed tab stays there, and a chart is no list.
 
 ### Stars, dates and licences
 
@@ -175,13 +175,13 @@ After the link of each entry that has facts, the page shows `1,234 stars · last
 - A value that is none of these is left out, with one [`facts-invalid`](check.md) warning for the page.
 - The file is a tracked file of 4,000,000 bytes at most, with 20,000 addresses at most. One that is missing or no JSON object fails the build.
 
-With facts, a third control sorts: **As written**, **Most stars** or **Latest commit**, as far as an entry has that fact. Each list is sorted by itself, under its heading, and so are the rows of each table. Entries without the fact, and items and rows that are no entry, come last, as written. The address keeps the sort, `?sort=stars` or `?sort=updated`, and clearing the filter leaves it. A search also finds by the facts, such as `mit`, `archived`, `1,234` or `2026-11`. The words around them, "stars" and "last commit", are not searched, so `commit` finds the entries that say it themselves.
+With facts, a third control sorts: **As written**, **Most stars** or **Latest commit**, as far as an entry has that fact. Each list is sorted by itself, under its heading, and so are the rows of each table. A cell with a `rowspan`, or a row that groups the rows below it, loses its place in a sort, and **As written** brings it back. Entries without the fact, and items and rows that are no entry, come last, as written. The address keeps the sort, `?sort=stars` or `?sort=updated`, and clearing the filter leaves it. A search also finds by the facts, such as `mit`, `archived`, `1,234` or `2026-11`. The words around them, "stars" and "last commit", are not searched, so `commit` finds the entries that say it themselves.
 
 ### How long it takes
 
 The whole list is in the page, so a longer one takes longer. Medians of 7 loads from the disk on one machine (AMD Ryzen 5 6600H), in headless Chromium 159 and Firefox 162:
 
-| Time | [Awesome Go](https://github.com/avelino/awesome-go), 3,256 entries | A generated list, 5,100 entries in 150 categories |
+| Time | [Awesome Go](https://github.com/avelino/awesome-go), 3,255 entries | A generated list, 5,100 entries in 150 categories |
 |---|---|---|
 | The bar, added to the time the page takes without it | 36 ms in Chromium, 13 ms in Firefox | 37 ms, 23 ms |
 | One filter, with the layout | 16 ms, 28 ms | 22 ms, 38 ms |
