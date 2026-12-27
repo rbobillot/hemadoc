@@ -556,11 +556,6 @@ priv fn parts_of(w: Writer) -> Vec<hemadoc.content.Part> {
 
 // ---- Blocks ---------------------------------------------------------------------------------------
 
-/// A quote, a list or a table of Markdown that starts straight in a raw `<table>`, outside a cell:
-/// a browser draws it before the table, and a table in it ends that one and all that is in it, the
-/// Markdown elements too. So the raw table ends first. Markdown is then never open in such a place.
-priv fn end_bare_table(mut w: Writer) { let _ = start_table_part(mut w, "table") }
-
 priv fn list_tag(kind: md.ListKind) -> str { if kind is .Bullet { "ul" } else { "ol" } }
 
 priv fn write_batch(mut w: Writer, batch: md.Batch, mut inl: md.Inlines, links: Links, body: str, mut lines: LineCounter, numbers: Vec<u64>, first: u64) {

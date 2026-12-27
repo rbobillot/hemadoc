@@ -145,6 +145,15 @@ test "a table that a browser would end is ended where it would" {
     assert flat("<table>\n\ntext <tr>x") == "<table><p>text x</p></table>"
 }
 
+test "raw HTML too deep in Markdown is left out, and its text kept" {
+    let deep = "- ${"*a **b ".repeat(200)}<li>x<tr>y<td>z<h2>w</h2>${" c** d*".repeat(200)}"
+    let out = article(deep).html
+    for tag in ["<li>x", "<tr", "<td"] { assert !out.contains(tag) }
+    assert out.contains("x") && out.contains("y") && out.contains("z")
+    // A raw table still ends where a quote opens in it, with as many raw elements as may lie above.
+    assert flat("<table>${"<div>".repeat(70)}\n\n> x").contains("</table><blockquote>")
+}
+
 test "a table as a browser reads it stays as it is" {
     let data = "<div class=\"hd-table\" tabindex=\"0\" role=\"region\" aria-label=\"Table\"><table><thead><tr><th>a</th></tr></thead></table></div>"
     for whole in ["<table><thead><tr><th>a</th></tr></thead><tbody><tr><td>b</td></tr></tbody><tfoot><tr><td>c</td></tr></tfoot></table>", "<table><tr><td><table><tr><td>a</td></tr></table></td></tr></table>", "<table><tr><th><div><table></table></div></th></tr></table>", "<div><tr><td>a</td></tr></div>"] {
@@ -160,6 +169,9 @@ test "an item that is left out still starts its own line" {
     assert flat("- [x] <li>a</li>") == flat("- [x] a")
     assert flat("- <div><li>x</li></div>") == "<ul><li><div>x</div></li></ul>"
     assert flat("- ![i](https://x.io/i.png)<li>x").contains("loading=\"lazy\"><br>x")
+    // One `<br>` is enough, whoever wrote it.
+    assert flat("- a <br><li>x") == "<ul><li>a <br>x</li></ul>"
+    assert flat("- a  \n<b><li>x</b>") == "<ul><li>a<br><b>x</b></li></ul>"
     // The start of the item is not looked for again and again.
     assert article("- ${"<wbr><li>".repeat(100_000)}x").html.contains("<wbr><br>")
 }
@@ -338,6 +350,10 @@ test "hostile repetition takes linear time" {
     let drawn = article(text_of(headings))
     // The first is the title. All others are on the page, with an anchor or without.
     assert drawn.headings.len() == MAX_MARKED && drawn.html.split("</h1>").len() == 100_000
+    // Raw HTML deep inside Markdown, whose depth has no limit: no walk goes through all that is open.
+    assert article("<table><tr><td>\n\n${"- ".repeat(100_000)}x").html.contains("x")
+    let marked = "- ${"*a **b ".repeat(10_000)}${"<li>x".repeat(40_000)}${" c** d*".repeat(10_000)}"
+    assert !article(marked).html.contains("<li>x")
     // The number of a repeated anchor, where no limit holds it back.
     let raw = article("<h2>a</h2>\n\n".repeat(100_000))
     assert raw.ids.len() == 100_000 && raw.ids[99_999] == "a-99999"

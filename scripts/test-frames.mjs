@@ -17,9 +17,16 @@ const one = list => list[random(list.length)]
 const inline = ['a', 'b', 'p', 'div', 'span']
 const blocks = ['li', 'dt', 'dd', 'ul', 'ol', 'dl', 'div', 'center', 'table', 'tr', 'td', 'th', 'thead', 'tbody', 'tfoot', 'details', 'summary', 'p', 'address', 'button', 'a', 'b', 'blockquote', 'figure', 'figcaption']
 // A slot holds no heading and no code block.
-const headings = ['h1', 'h2', 'h3', 'pre']
+const headings = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre']
+// Closed, nested elements, as of an author who means them: `<h2><div><h3><h4>x</h4></h3></div></h2>`.
+const tree = (names, depth) => {
+  const name = one(names), inside = depth && random(4) ? tree(names, depth - 1) : 'x'
+  return `<${name}>${inside}${random(4) ? '' : tree(names, 0)}</${name}>`
+}
+const nested = tags => tree(tags.includes('h2') ? ['h2', 'h3', 'h4', 'h5', 'h6', 'h2', 'h3', 'div', 'b', 'p'] : ['ul', 'li', 'div', 'table', 'tr', 'td', 'b', 'p'], 4)
 const piece = tags => {
-  switch (random(12)) {
+  switch (random(13)) {
+    case 12: return nested(tags)
     case 0: case 1: case 2: return `<${one(tags)}${one(['', '', '', ' href="x"', ' align="center"'])}>`
     case 3: case 4: return `</${one(tags)}>`
     case 5: return one(['<table>', '<table><tr>', '<table><tr><td>', '<div>', '<ul>', '<li>', '<dl>', '</table>', '</div>', '</li>'])
