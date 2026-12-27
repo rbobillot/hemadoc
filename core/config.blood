@@ -10,6 +10,10 @@ const MAX_REASON: u64 = 200
 /// Every page loads every script.
 const MAX_SCRIPTS: u64 = 16
 
+/// A page can use every plugin, and then loads every script of them.
+const MAX_OWN_PLUGINS: u64 = 16
+const MAX_PLUGIN_NAME: u64 = 32
+
 pub struct Config {
     pub title: str = ""
     pub description: str = ""
@@ -41,6 +45,15 @@ pub struct Config {
     pub slots: Vec<SlotFile> = []
     /// The built-in plugins that are on: `[plugins]`, in the order of `PLUGINS`.
     pub plugins: Vec<str> = []
+    /// The project's own plugins, in the order of the file. Like scripts, they need `allow_scripts`.
+    pub own_plugins: Vec<OwnPlugin> = []
+}
+
+/// A folder of the repository that holds `plugin.js` and maybe `plugin.css`. A page uses it with
+/// `<div data-NAME>`.
+pub struct OwnPlugin {
+    pub name: str
+    pub folder: str
 }
 
 /// A place around the articles and the tracked file that fills it.
@@ -197,8 +210,13 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
         }
     }
     if root.get("plugins") is .Some(plugins) {
-        only_keys(plugins, "plugins.", " tabs chart ")?
+        let toml.Value.Table { entries } = plugins else { fail ConfigError { message: "`plugins` must be a table" } }
         for name in PLUGINS { if flag_at(plugins, "plugins.", name)? { config.plugins.push(name.clone()) } }
+        for entry in entries {
+            if PLUGINS.contains(entry.key) { continue }
+            config.own_plugins.push(own_plugin(entry.key, entry.value)?)
+            if config.own_plugins.len() > MAX_OWN_PLUGINS { fail ConfigError { message: "`plugins` takes $MAX_OWN_PLUGINS plugins of your own at most" } }
+        }
     }
     if root.get("theme") is .Some(theme) {
         let toml.Value.Table { entries } = theme else { fail ConfigError { message: "`theme` must be a table" } }
@@ -227,6 +245,29 @@ priv fn scripts_of(theme: toml.Value) -> Vec<str> fails { ConfigError } {
         }
     }
     scripts
+}
+
+priv fn own_plugin(name: str, value: toml.Value) -> OwnPlugin fails { ConfigError } {
+    let key = "`plugins.$name`"
+    let toml.Value.Str { v } = value else {
+        fail ConfigError { message: "$key must be text, the folder of a plugin of your own; the built-in ones are tabs and chart" }
+    }
+    if !is_plugin_name(name) {
+        fail ConfigError { message: "$key: a plugin is named with a to z, 0 to 9 and -, starting with a letter, $MAX_PLUGIN_NAME characters at most" }
+    }
+    if is_reserved_data("data-$name") { fail ConfigError { message: "$key: `data-$name` is reserved by hemadoc" } }
+    if !is_inner_folder(v) { fail ConfigError { message: "$key: `$v` must name a folder inside the repository, without `..`, `.git` or a `/` at either end" } }
+    OwnPlugin { name: name.clone(), folder: v.clone() }
+}
+
+priv fn is_plugin_name(name: str) -> bool {
+    let bytes: [u8] = name
+    if bytes.len == 0 || bytes.len > MAX_PLUGIN_NAME { return false }
+    for i in 0..bytes.len {
+        let c = bytes[i]
+        if !((c >= 'a' && c <= 'z') || (i > 0 && (is_digit(c) || c == '-'))) { return false }
+    }
+    true
 }
 
 priv fn overlay_of(table: toml.Value) -> Vec<Overlay> fails { ConfigError } {

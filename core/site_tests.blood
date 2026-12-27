@@ -765,3 +765,43 @@ test "a plugin is not active in a slot" {
     let site = site_of(files, "[plugins]\ntabs = true\nchart = true\n[slots]\nbanner = \"p/b.md\"\n", [])?
     assert slot_of(site, "banner", "").trim() == "<div>t</div>" && site.pages[0].plugins.is_empty()
 }
+
+priv fn own_files() -> Vec<(str, str)> {
+    [("README.md", "# T\n\nHi.\n"), ("docs/use.md", "# Use\n\n<div data-time>\n\nx\n\n</div>\n"), ("p/time/plugin.js", "go()"), ("p/time/plugin.css", "a{}")
+        ("p/bare/plugin.js", "b()"), (".github/p/plugin.js", "g()")]
+}
+
+const OWN: str = "[plugins]\ntime = \"p/time\"\nidle = \"p/bare\"\ntabs = true\n"
+
+test "a plugin of the project is off without the option" {
+    let off = site_of(own_files(), OWN, [])?
+    assert off.plugins.is_empty() && off.assets.is_empty() && off.pages[1].plugins.is_empty()
+    let written = hemadoc.content.encode(off)
+    assert off.pages[1].html.contains("<div>\n") && !off.pages[1].html.contains("data-time") && !written.contains("\"plugins\"") && !written.contains("plugin.js")
+    let told = [c.message.clone() for c in off.checks if c.code == "script-not-allowed" && c.severity is .Info]
+    assert told.len() == 2 && told[0] == "`plugins.time` is off: the build was not run with `--allow-scripts`"
+}
+
+test "a plugin of the project works like a built-in one, and only a used one is published" {
+    let on = allowed_site(own_files(), OWN)?
+    assert on.pages[1].plugins == ["time"] && on.pages[1].html.contains("<div data-time=\"\">")
+    assert ["${p.name} ${p.script} ${p.style}" for p in on.plugins] == ["time p/time/plugin.js p/time/plugin.css"]
+    assert on.scripts.is_empty() && on.assets.len() == 2 && on.assets.any({ a => a.path == "p/time/plugin.js" })
+    assert hemadoc.content.decode(hemadoc.content.encode(on))? == on
+    // At a place that GitHub Pages keeps, and without a style when there is none.
+    let hidden = allowed_site(own_files(), "[plugins]\ntime = \".github/p\"\n")?
+    assert ["${p.script}|${p.style}" for p in hidden.plugins] == ["dot-github/p/plugin.js|"]
+}
+
+test "a plugin of the project needs its script, allowed or not" {
+    for folder in ["p/none", "p", "README.md"] {
+        let config = "[plugins]\nx = \"$folder\""
+        let want = "`plugins.x`: `$folder/plugin.js` is not a tracked file"
+        assert error_of(own_files(), config) == want
+        let message: str = try { let _ = allowed_site(own_files(), config)?; "" } catch {
+            ConfigError { message } => message
+            SourceError { path, reason } => "$path: $reason"
+        }
+        assert message == want
+    }
+}

@@ -197,14 +197,28 @@ priv fn head(theme: Theme, site: hemadoc.content.Site, path: str, title: str, de
     // Last, so it wins over the built-in rules.
     let own: str = if theme.css.is_empty() { "" } else { "<link rel=\"stylesheet\" href=\"${esc(hemadoc.content.relative_url(path, theme.css))}\">" }
     out.push_str("$icon<link rel=\"stylesheet\" href=\"$root$ASSETS/site.css\">")
-    for name in plugins { out.push_str("<link rel=\"stylesheet\" href=\"$root$ASSETS/plugin-$name.css\">") }
+    for name in plugins {
+        let style = plugin_url(site, path, name, "css")
+        if !style.is_empty() { out.push_str("<link rel=\"stylesheet\" href=\"$style\">") }
+    }
     out.push_str("$own<script src=\"$root$ASSETS/mode.js\"></script><script defer src=\"$root$ASSETS/site.js\"></script>")
-    for name in plugins { out.push_str("<script defer src=\"$root$ASSETS/plugin-$name.js\"></script>") }
+    for name in plugins { out.push_str("<script defer src=\"${plugin_url(site, path, name, "js")}\"></script>") }
     // The repository's own, after ours, and classic: a module does not load from `file://`.
     for script in site.scripts { out.push_str("<script defer src=\"${esc(hemadoc.content.relative_url(path, script))}\"></script>") }
     out.push_str("</head>")
     out.push_str("<body><a class=\"skip\" href=\"#hd:main\">Skip to content</a>$SPRITE")
     out
+}
+
+/// The address, from the page at `path`, of the script (`js`) or the style (`css`) of a plugin: the
+/// project's file, or else the one that hemadoc brings. Empty when the project's has no style.
+priv fn plugin_url(site: hemadoc.content.Site, path: str, name: str, kind: str) -> str {
+    for plugin in site.plugins {
+        if plugin.name != name { continue }
+        let file: str = if kind == "js" { plugin.script.clone() } else { plugin.style.clone() }
+        return if file.is_empty() { "" } else { esc(hemadoc.content.relative_url(path, file)) }
+    }
+    "${root_of(path)}$ASSETS/plugin-$name.$kind"
 }
 
 /// `../` once per folder, so the site works below any address and from the disk.

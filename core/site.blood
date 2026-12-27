@@ -45,6 +45,10 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     block_unsafe_images(mut links, files)
 
     check_overlay(config, files, chosen)?
+    // The project's plugins that are on, and those of them whose folder has a style.
+    let own = own_plugins(config, links, mut checks)?
+    let enabled: Vec<str> = config.plugins.clone()
+    for plugin in own { enabled.push(plugin.name.clone()) }
     let articles: Vec<Article> = []
     let copies: Vec<str> = []
     // The file each page was read from.
@@ -55,7 +59,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
             std.Malformed { .. } => fail SourceError { path: from, reason: "not UTF-8 text" }
         }
         read_from.push(from)
-        let article = render_article(text, page.source, page.output, links, config.keep, config.plugins, key)
+        let article = render_article(text, page.source, page.output, links, config.keep, enabled, key)
         copies.push(published_markdown(text))
         articles.push(move article)
     }
@@ -117,6 +121,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     add_theme_files(config.theme, links, mut images)?
     add_icons(config.navigation, links, mut images)?
     let scripts = add_scripts(config, links, mut images, mut checks)?
+    let plugins = add_plugins(own, pages, mut images)
     let assets: Vec<hemadoc.content.Asset> = [hemadoc.content.Asset { source: path.clone(), path: asset_path(path) } for path in images.keys_view()]
     let title: str = if !config.title.is_empty() { config.title.clone() } else { page_text(pages, home.page).0 }
     let description: str = if !config.description.is_empty() { config.description.clone() } else { page_text(pages, home.page).1 }
@@ -137,7 +142,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     }
     let site = hemadoc.content.Site {
         schema: hemadoc.content.SCHEMA, generator: generator.clone(), title, description
-        repository: move repository, home, navigation, pages, assets, checks, theme: placed(config.theme), scripts, slots
+        repository: move repository, home, navigation, pages, assets, checks, theme: placed(config.theme), scripts, slots, plugins
     }
     let files = agent_files(config, site, articles, move copies, links, key)
     (site, files)
@@ -395,6 +400,44 @@ priv fn add_scripts(config: Config, links: Links, mut published: std.SecureMap<s
         }
         published.insert(path.clone(), ())
         out.push(asset_path(path))
+    }
+    out
+}
+
+/// Check the files of every plugin of the project, and return those that are on: none without
+/// `--allow-scripts`, which their code needs like `theme.scripts`. Their paths are those of the
+/// repository.
+priv fn own_plugins(config: Config, links: Links, mut checks: Vec<hemadoc.content.Check>) -> Vec<hemadoc.content.Plugin> needs { Source } fails { ConfigError } {
+    let out: Vec<hemadoc.content.Plugin> = []
+    for plugin in config.own_plugins {
+        let key = "`plugins.${plugin.name}`"
+        let script = "${plugin.folder}/plugin.js"
+        if !links.files.contains_str(script) { fail ConfigError { message: "$key: `$script` is not a tracked file" } }
+        let style = "${plugin.folder}/plugin.css"
+        let styled = links.files.contains_str(style)
+        // Optional, but one that is there and would be left out must not go unnoticed.
+        if !styled {
+            let there = try { Source.read_generated(style, 0)?.is_some() } catch { SourceError { .. } => true }
+            if there { fail ConfigError { message: "$key: `$style` is not a tracked file" } }
+        }
+        if !config.allow_scripts {
+            checks.push(hemadoc.content.Check { severity: .Info, code: "script-not-allowed", page: "", message: "$key is off: the build was not run with `--allow-scripts`" })
+            continue
+        }
+        out.push(hemadoc.content.Plugin { name: plugin.name.clone(), script, style: if styled { style } else { "" } })
+    }
+    out
+}
+
+/// Publish the files of the plugins that a page uses, and return them with their paths in the site.
+priv fn add_plugins(own: Vec<hemadoc.content.Plugin>, pages: Vec<hemadoc.content.Page>, mut published: std.SecureMap<str, ()>) -> Vec<hemadoc.content.Plugin> {
+    let out: Vec<hemadoc.content.Plugin> = []
+    for plugin in own {
+        if !pages.view_of().any({ page => page.plugins.contains(plugin.name) }) { continue }
+        published.insert(plugin.script.clone(), ())
+        if !plugin.style.is_empty() { published.insert(plugin.style.clone(), ()) }
+        let style: str = if plugin.style.is_empty() { "" } else { asset_path(plugin.style) }
+        out.push(hemadoc.content.Plugin { name: plugin.name.clone(), script: asset_path(plugin.script), style })
     }
     out
 }

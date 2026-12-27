@@ -247,6 +247,29 @@ try {
   write('hemadoc.toml', before)
   git('rm', '-qf', 'site/own.js')
 
+  // ---- An edit of a file of the project's own plugin builds again
+  write('p/time/plugin.js', 'first()\n')
+  write('p/time/plugin.css', '.first {}\n')
+  write('docs/timed.md', '# Timed\n\n<div data-time>\n\nx\n\n</div>\n')
+  write('hemadoc.toml', `${before}[plugins]\ntime = "p/time"\n`)
+  git('add', 'p', 'docs/timed.md')
+  const plugged = spawn(binary, [...options, '--port', '0', '--allow-scripts'], { stdio: ['ignore', 'pipe', 'ignore'], env })
+  process.on('exit', () => plugged.kill('SIGKILL'))
+  let pluggedOut = ''
+  plugged.stdout.on('data', data => { pluggedOut += data })
+  const [, served] = await until('the preview with a plugin', () => pluggedOut.match(/(http:\/\/127\.0\.0\.1:\d+\/)/))
+  const holds = (path, text) => until(`${path} to hold ${text}`, async () => (await (await fetch(`${served}${path}`)).text()).includes(text))
+  await holds('docs/timed.html', '<script defer src="../p/time/plugin.js">')
+  for (const [file, text] of [['p/time/plugin.js', 'second()'], ['p/time/plugin.css', '.second {}']]) {
+    await holds(file, 'first')
+    write(file, `${text}\n`)
+    await holds(file, text)
+    check(`an edit of ${file} builds again`, true)
+  }
+  plugged.kill('SIGKILL')
+  write('hemadoc.toml', before)
+  git('rm', '-qrf', 'p', 'docs/timed.md')
+
   // ---- A file of `[slots]` is no page, and an edit of it builds again
   write('parts/banner.md', 'First banner.\n')
   git('add', 'parts/banner.md')

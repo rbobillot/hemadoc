@@ -42,6 +42,13 @@ test "the plugins of a page are written only when there are some" {
     assert encode(site).contains("\"plugins\":[\"tabs\"]") && decode(encode(site))? == site
 }
 
+test "the plugins of the project are written only when there are some" {
+    let site = sample()
+    assert !encode(site).contains("\"plugins\"")
+    site.plugins = [Plugin { name: "time", script: "p/plugin.js" }]
+    assert encode(site).contains("\"plugins\":[{\"name\":\"time\",\"script\":\"p/plugin.js\",\"style\":\"\"}]") && decode(encode(site))? == site
+}
+
 test "a newer schema is named, not misread" {
     let found: u64 = try { let _ = decode("{\"schema\":2,\"pages\":0}")?; 0 } catch {
         DecodeError.Schema { found } => found

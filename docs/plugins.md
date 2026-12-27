@@ -1,6 +1,6 @@
 # Plugins
 
-Tabs and charts from ordinary Markdown. They are part of hemadoc: nothing to install, and no script of your own to allow.
+Tabs and charts from ordinary Markdown. They are part of hemadoc: nothing to install, and no script of your own to allow. A project can also bring [a plugin of its own](#your-own-plugin).
 
 Turn on the ones you want in `hemadoc.toml`:
 
@@ -10,7 +10,7 @@ tabs = true
 chart = true
 ```
 
-There are these two, and each is off until you ask for it. A page loads the files of a plugin only when it uses it, and a site that uses none has none of them.
+hemadoc brings these two, and each is off until you ask for it. A page loads the files of a plugin only when it uses it, and a site that uses none has none of them.
 
 Each works on a `div` with its name, around plain Markdown. **Leave a blank line after `<div ...>` and before `</div>`**, or Markdown reads what is inside as HTML. Where there is no JavaScript, and on GitHub, the reader sees the Markdown as you wrote it.
 
@@ -89,9 +89,37 @@ A table with a label and a number in each row becomes a bar chart:
 
 The numbers are digits, with a decimal part if you like: `20` or `48.5`. With anything else, such as `1,000`, `10%` or `-3`, the table stays a table. Only the first table in the `div` is drawn, and the others stay below it. The chart shows the text of the cells, without their links and images, and a link to an `id` inside the table leads nowhere once the chart is drawn.
 
+## Your own plugin
+
+A plugin of your own is a folder of the repository with a script, and a style if you want one:
+
+```
+docs/plugins/timeline/plugin.js     required
+docs/plugins/timeline/plugin.css    optional
+```
+
+Name it in `hemadoc.toml`. The key is the name of the plugin, and the value is its folder:
+
+```toml
+[plugins]
+tabs = true
+timeline = "docs/plugins/timeline"
+```
+
+A page asks for it with `<div data-timeline>` around ordinary Markdown, and your script looks for `div[data-timeline]`. The [timeline example](../examples/plugin/README.md) is complete, and small enough to copy.
+
+**It is code of your repository, so it needs `--allow-scripts`**, as [your own scripts](themes.md#add-your-own-scripts) do: on `build`, `preview`, `check` or `content`, or `allow-scripts: true` for the [GitHub Action](deploy.md#scripts-of-your-own). The script can do anything on the origin of your site. Without the option the plugin is off as a whole: no script, no style, and the markup stays plain. The [report](check.md) says so with `script-not-allowed`.
+
+When it is on, it works like a built-in one: the name stays on a `div` of a page, without a value, and nowhere else. A page loads the files only when it uses the plugin, after the built-in ones and in the order of `hemadoc.toml`, and the site holds them only when some page does. What [a component must live with](themes.md#add-your-own-scripts) holds for it too.
+
+- A name has `a` to `z`, `0` to `9` and `-`, starts with a letter and has 32 characters at most. A name that makes a [reserved](content-json.md#reserved-names) `data-` name, such as `mode`, is refused. `tabs` and `chart` are taken.
+- A project has 16 plugins of its own at most. Two names can point to one folder.
+- Both files must be tracked, inside the repository, with no symbolic link on the way. A wrong name or folder, or a missing `plugin.js`, is an error, with the option or without.
+- Nothing is downloaded and nothing runs during the build.
+
 ## Limits
 
 - The name goes on a `div` of a page. On any other element of a page, such as `center` or `td`, it is left out while the plugin is on, also when [`html.keep`](configuration.md#classes-and-data-attributes) asks for it, and the [report](check.md) says so. On a `div` it loses its value. A [banner, a footer or a line after the article](configuration.md#banner-after-the-article-and-footer) can't use a plugin: `html.keep` can keep the name there, with its value, but nothing acts on it.
 - In Firefox, a link to words of a page (`#:~:text=`) does not open the closed tab that holds them. A link to a heading does.
 - With `preset = "none"`, hemadoc adds no script or style. [`content.json`](content-json.md) says which plugins each page uses, and your theme draws them.
-- For something else, [add your own script](themes.md#add-your-own-scripts). The [chart example](../examples/chart/README.md) shows how one is made.
+- For something else, make [your own plugin](#your-own-plugin), or [add a script](themes.md#add-your-own-scripts) that every page loads.

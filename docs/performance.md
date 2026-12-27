@@ -163,7 +163,7 @@ The feature rows of the [README's table](../README.md#next-to-the-others), read 
 - **Memory, site size, page weight, installed size:** measured, from the tables above, each tool with its default sidebar. The speed chart takes the shortest sidebar each tool offers.
 - **Site in several languages:** [mdbook-i18n-helpers](https://github.com/google/mdbook-i18n-helpers), [mkdocs-static-i18n](https://github.com/ultrabug/mkdocs-static-i18n).
 - **Versioned docs:** [mike](https://github.com/jimporter/mike) for MkDocs, [starlight-versions](https://github.com/HiDeoo/starlight-versions), [vitepress-versioning-plugin](https://github.com/imb11/vitepress-versioning-plugin).
-- **Plugins, or parts to reuse:** Zola and Hugo have no plugins, but shortcodes, which a page can call, and Hugo has modules. hemadoc has [two plugins built in](plugins.md), tabs and a bar chart, and no way yet to add one of your own, so it has "–".
+- **Plugins, or parts to reuse:** Zola and Hugo have no plugins, but shortcodes, which a page can call, and Hugo has modules. hemadoc has [two plugins built in](plugins.md), tabs and a bar chart, and takes [your own from a folder](plugins.md#your-own-plugin). There are none by others to install, and a plugin works in the page, not in the build, so it has "partly".
 
 ## Run it yourself
 
