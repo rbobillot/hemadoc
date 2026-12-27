@@ -417,7 +417,9 @@ priv fn own_plugins(config: Config, links: Links, mut checks: Vec<hemadoc.conten
         let styled = links.files.contains_str(style)
         // Optional, but one that is there and would be left out must not go unnoticed.
         if !styled {
-            let there = try { Source.read_generated(style, 0)?.is_some() } catch { SourceError { .. } => true }
+            let there = try { Source.read_generated(style, MAX_IMAGE)?.is_some() } catch {
+                SourceError { reason, .. } => fail ConfigError { message: "$key: `$style`: $reason" }
+            }
             if there { fail ConfigError { message: "$key: `$style` is not a tracked file" } }
         }
         if !config.allow_scripts {

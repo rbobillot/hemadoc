@@ -106,20 +106,20 @@ tabs = true
 timeline = "docs/plugins/timeline"
 ```
 
-A page asks for it with `<div data-timeline>` around ordinary Markdown, and your script looks for `div[data-timeline]`. The [timeline example](../examples/plugin/README.md) is complete, and small enough to copy.
+A page asks for it with `<div data-timeline>` around ordinary Markdown. **Have your script and your style look inside the article only**, `.article div[data-timeline]` in the presets: a banner or a footer can [keep the name](#limits), and they would act there too. The [timeline example](../examples/plugin/README.md) is complete, and small enough to copy.
 
 **It is code of your repository, so it needs `--allow-scripts`**, as [your own scripts](themes.md#add-your-own-scripts) do: on `build`, `preview`, `check` or `content`, or `allow-scripts: true` for the [GitHub Action](deploy.md#scripts-of-your-own). The script can do anything on the origin of your site. Without the option the plugin is off as a whole: no script, no style, and the markup stays plain. The [report](check.md) says so with `script-not-allowed`.
 
 When it is on, it works like a built-in one: the name stays on a `div` of a page, without a value, and nowhere else. A page loads the files only when it uses the plugin, after the built-in ones and in the order of `hemadoc.toml`, and the site holds them only when some page does. What [a component must live with](themes.md#add-your-own-scripts) holds for it too.
 
 - A name has `a` to `z`, `0` to `9` and `-`, starts with a letter and has 32 characters at most. A name that makes a [reserved](content-json.md#reserved-names) `data-` name, such as `mode`, is refused. `tabs` and `chart` are taken.
-- A project has 16 plugins of its own at most. Two names can point to one folder.
-- Both files must be tracked, inside the repository, with no symbolic link on the way. A wrong name or folder, or a missing `plugin.js`, is an error, with the option or without.
+- A project has 16 plugins of its own at most, each with a folder of its own.
+- Both files must be tracked, inside the repository, with no symbolic link on the way. A wrong name or folder, or a `plugin.js` that is not tracked, is an error, with the option or without. A tracked file that is missing on disk, or behind a link by now, stops the build only when it is copied, as a script does.
 - Nothing is downloaded and nothing runs during the build.
 
 ## Limits
 
-- The name goes on a `div` of a page. On any other element of a page, such as `center` or `td`, it is left out while the plugin is on, also when [`html.keep`](configuration.md#classes-and-data-attributes) asks for it, and the [report](check.md) says so. On a `div` it loses its value. A [banner, a footer or a line after the article](configuration.md#banner-after-the-article-and-footer) can't use a plugin: `html.keep` can keep the name there, with its value, but nothing acts on it.
+- The name goes on a `div` of a page. On any other element of a page, such as `center` or `td`, it is left out while the plugin is on, also when [`html.keep`](configuration.md#classes-and-data-attributes) asks for it, and the [report](check.md) says so. On a `div` it loses its value. A [banner, a footer or a line after the article](configuration.md#banner-after-the-article-and-footer) can't use a plugin: `html.keep` can keep the name there, with its value. No built-in plugin acts on it there, and a plugin of your own should not either.
 - In Firefox, a link to words of a page (`#:~:text=`) does not open the closed tab that holds them. A link to a heading does.
 - With `preset = "none"`, hemadoc adds no script or style. [`content.json`](content-json.md) says which plugins each page uses, and your theme draws them.
 - For something else, make [your own plugin](#your-own-plugin), or [add a script](themes.md#add-your-own-scripts) that every page loads.

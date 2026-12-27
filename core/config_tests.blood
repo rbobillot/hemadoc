@@ -223,9 +223,9 @@ test "plugins are turned on by name" {
 }
 
 test "a plugin of the project is a name and a folder" {
-    let c = parse_config("[plugins]\nzed = \"docs/z\"\nchart = true\nt1-line = \"docs/t\"\nsame = \"docs/t\"\n")?
+    let c = parse_config("[plugins]\nzed = \"docs/z\"\nchart = true\nt1-line = \"docs/t\"\n")?
     // In the order of the configuration, apart from the built-in ones.
-    assert c.plugins == ["chart"] && ["${p.name}=${p.folder}" for p in c.own_plugins] == ["zed=docs/z", "t1-line=docs/t", "same=docs/t"]
+    assert c.plugins == ["chart"] && ["${p.name}=${p.folder}" for p in c.own_plugins] == ["zed=docs/z", "t1-line=docs/t"]
     assert parse_config("[plugins]\na${"b".repeat(31)} = \"p\"")?.own_plugins.len() == 1
 }
 
@@ -242,7 +242,8 @@ test "a wrong name or folder of a plugin is an error with its key" {
     for wrong in ["true", "1", "[]", "{}"] {
         assert config_error("[plugins]\nx = $wrong") == "`plugins.x` must be text, the folder of a plugin of your own; the built-in ones are tabs and chart"
     }
+    assert config_error("[plugins]\na = \"p\"\nb = \"q\"\nc = \"p\"") == "`plugins.c`: `p` is the folder of `plugins.a` too"
     for name in ["tabs", "chart"] { assert config_error("[plugins]\n$name = \"docs/p\"") == "`plugins.$name` must be true or false" }
-    let many = std.text.join(["p$i = \"p\"" for i in 0..17], "\n")
+    let many = std.text.join(["p$i = \"p$i\"" for i in 0..17], "\n")
     assert config_error("[plugins]\n$many") == "`plugins` takes 16 plugins of your own at most"
 }

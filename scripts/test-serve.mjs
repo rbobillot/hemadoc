@@ -2,7 +2,7 @@
 // Run `hemadoc serve` like someone editing their docs. Usage: scripts/test-serve.mjs BINARY
 import './stop-on-error.mjs'
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { connect } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
@@ -253,10 +253,11 @@ try {
   write('docs/timed.md', '# Timed\n\n<div data-time>\n\nx\n\n</div>\n')
   write('hemadoc.toml', `${before}[plugins]\ntime = "p/time"\n`)
   git('add', 'p', 'docs/timed.md')
-  const plugged = spawn(binary, [...options, '--port', '0', '--allow-scripts'], { stdio: ['ignore', 'pipe', 'ignore'], env })
+  const plugged = spawn(binary, [...options, '--port', '0', '--allow-scripts'], { stdio: ['ignore', 'pipe', 'pipe'], env })
   process.on('exit', () => plugged.kill('SIGKILL'))
-  let pluggedOut = ''
+  let pluggedOut = '', pluggedLog = ''
   plugged.stdout.on('data', data => { pluggedOut += data })
+  plugged.stderr.on('data', data => { pluggedLog += data })
   const [, served] = await until('the preview with a plugin', () => pluggedOut.match(/(http:\/\/127\.0\.0\.1:\d+\/)/))
   const holds = (path, text) => until(`${path} to hold ${text}`, async () => (await (await fetch(`${served}${path}`)).text()).includes(text))
   await holds('docs/timed.html', '<script defer src="../p/time/plugin.js">')
@@ -266,6 +267,19 @@ try {
     await holds(file, text)
     check(`an edit of ${file} builds again`, true)
   }
+  // A style that is not tracked stops the build, so its coming and going are changes too.
+  unlinkSync(join(repo, 'p/time/plugin.css'))
+  git('rm', '-q', '--cached', 'p/time/plugin.css')
+  await holds('docs/timed.html', '<script defer src="../p/time/plugin.js">')
+  await until('a page without the style', async () => !(await (await fetch(`${served}docs/timed.html`)).text()).includes('plugin.css'))
+  await new Promise(done => setTimeout(done, 1200))
+  write('p/time/plugin.css', '.untracked {}\n')
+  await until('the error about an untracked style', () => pluggedLog.includes('`p/time/plugin.css` is not a tracked file'))
+  check('an untracked style that appears builds again', true)
+  const counted = count(pluggedOut, 'Built ')
+  unlinkSync(join(repo, 'p/time/plugin.css'))
+  await until('a build after the style is gone', () => count(pluggedOut, 'Built ') > counted)
+  check('an untracked style that goes away builds again', true)
   plugged.kill('SIGKILL')
   write('hemadoc.toml', before)
   git('rm', '-qrf', 'p', 'docs/timed.md')

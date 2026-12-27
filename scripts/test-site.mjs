@@ -185,12 +185,14 @@ const own = join(work, 'own-plugin')
 mkdirSync(join(own, 'docs/plugins/timeline'), { recursive: true })
 for (const file of ['plugin.js', 'plugin.css']) writeFileSync(join(own, 'docs/plugins/timeline', file), readFileSync(new URL(`../examples/plugin/${file}`, import.meta.url)))
 writeFileSync(join(own, 'README.md'), '# Water\n\nHi.\n')
+// A banner can keep the name. The plugin acts in the article only.
+writeFileSync(join(own, 'banner.md'), '<div data-timeline>\n\n- One.\n- Two.\n\n</div>\n')
 const past = '<div data-timeline>\n\n- **2019** First pump.\n- **2021** <img src=x onerror=window.hacked=1> Solar.\n- **2024** Third.\n\n</div>\n'
 writeFileSync(join(own, 'docs/history.md'), `# History\n\n${past}\n<div data-timeline>\n\n- Alone.\n\n</div>\n\n<div data-timeline>\n\nWords only.\n\n</div>\n`)
 execFileSync('git', ['init', '-q', own])
 execFileSync('git', ['-C', own, 'add', '-A'])
 for (const preset of ['grove', 'paper']) {
-  writeFileSync(join(own, 'hemadoc.toml'), `[theme]\npreset = "${preset}"\n[plugins]\ntimeline = "docs/plugins/timeline"\n`)
+  writeFileSync(join(own, 'hemadoc.toml'), `[theme]\npreset = "${preset}"\n[plugins]\ntimeline = "docs/plugins/timeline"\n[html]\nkeep = ["data-timeline"]\n[slots]\nbanner = "banner.md"\n`)
   execFileSync(binary, ['build', '--root', own, '--out', join(work, 'www', `${preset}-timeline`), '--allow-scripts'], { stdio: 'pipe' })
 }
 
@@ -802,12 +804,24 @@ for (const look of ['grove-timeline', 'paper-timeline']) {
     await tab.open(`${host}${look}/docs/history.html`)
     const low = await tab.evaluate(contrast)
     check(`own plugin ${look} ${mode}: contrast`, !low, low)
-    check(`own plugin ${look} ${mode}: the line takes the accent of the theme`, await tab.evaluate(`const probe = document.body.appendChild(document.createElement('i')); probe.style.color = 'var(--accent)'; const want = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(document.querySelector('[data-timeline] ul')).borderLeftColor === want`))
+    check(`own plugin ${look} ${mode}: the line takes the accent of the theme`, await tab.evaluate(`const probe = document.body.appendChild(document.createElement('i')); probe.style.color = 'var(--accent)'; const want = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(document.querySelector('.article [data-timeline] ul')).borderLeftColor === want`))
+    check(`own plugin ${look} ${mode}: a kept name in the banner stays plain`, await tab.evaluate(`const box = document.querySelector('.hd-slot [data-timeline]'); return !!box && !box.querySelector('button') && getComputedStyle(box.querySelector('ul')).borderLeftStyle === 'none'`))
+    // A pseudo-element has no box of its own to ask for.
+    const off = await tab.evaluate(`const list = document.querySelector('.article [data-timeline] ul'), line = list.getBoundingClientRect().left + parseFloat(getComputedStyle(list).borderLeftWidth) / 2
+      return Math.max(...[...list.children].map(item => { const dot = getComputedStyle(item, '::before'), edges = dot.boxSizing === 'border-box' ? 0 : parseFloat(dot.borderLeftWidth) + parseFloat(dot.borderRightWidth)
+        return Math.abs(item.getBoundingClientRect().left + parseFloat(dot.left) + (parseFloat(dot.width) + edges) / 2 - line) }))`)
+    check(`own plugin ${look} ${mode}: the dots sit on the line`, off <= .5, `${off}px off`)
     check(`own plugin ${look} ${mode}: no sideways scrolling`, await tab.evaluate('return document.scrollingElement.scrollWidth') <= Math.max(390, browser.minWidth ?? 0))
     check(`own plugin ${look} ${mode}: one button, for the list that has an order`, await tab.evaluate(`return document.querySelectorAll('.article [data-timeline] button').length`) === 1)
     check(`own plugin ${look} ${mode}: the list as written`, await tab.evaluate(`return ${events}`) === '2019,2021,2024')
     await tab.click('.article [data-timeline] button')
-    check(`own plugin ${look} ${mode}: the button turns it around`, await tab.evaluate(`return ${events} + document.querySelector('[data-timeline] button').getAttribute('aria-pressed')`) === '2024,2021,2019true')
+    check(`own plugin ${look} ${mode}: the button turns it around`, await tab.evaluate(`return ${events} + document.querySelector('.article [data-timeline] button').getAttribute('aria-pressed')`) === '2024,2021,2019true')
+    const face = pressed => tab.evaluate(`const button = document.querySelector('.article [data-timeline] button'); button.setAttribute('aria-pressed', '${pressed}'); const style = getComputedStyle(button); return style.backgroundColor + ' ' + style.borderTopColor`)
+    check(`own plugin ${look} ${mode}: a pressed button looks pressed`, await face(false) !== await face(true))
+    // The pointer is elsewhere, so this is the pressed look alone.
+    await tab.evaluate('document.activeElement.blur()')
+    const pressedLow = await tab.evaluate(contrast)
+    check(`own plugin ${look} ${mode}: contrast while pressed`, !pressedLow, pressedLow)
     await tab.click('.article [data-timeline] button')
     check(`own plugin ${look} ${mode}: and back`, await tab.evaluate(`return ${events}`) === '2019,2021,2024')
     check(`own plugin ${look} ${mode}: no script of the page ran`, await tab.evaluate('return typeof window.hacked') === 'undefined')
@@ -820,7 +834,7 @@ if (!browser.lacks?.scripts) part(async () => {
   await tab.send('Emulation.setScriptExecutionDisabled', { value: true })
   await tab.open(`${host}grove-timeline/docs/history.html`, { settle: false })
   await tab.send('Emulation.setScriptExecutionDisabled', { value: false })
-  check('own plugin, no JavaScript: the list is there with its line, and no button', await tab.evaluate(`return ${events} === '2019,2021,2024' && !document.querySelector('[data-timeline] button') && getComputedStyle(document.querySelector('[data-timeline] ul')).borderLeftStyle === 'solid'`))
+  check('own plugin, no JavaScript: the list is there with its line, and no button', await tab.evaluate(`return ${events} === '2019,2021,2024' && !document.querySelector('[data-timeline] button') && getComputedStyle(document.querySelector('.article [data-timeline] ul')).borderLeftStyle === 'solid'`))
   await tab.close()
 })
 

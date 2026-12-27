@@ -214,7 +214,11 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
         for name in PLUGINS { if flag_at(plugins, "plugins.", name)? { config.plugins.push(name.clone()) } }
         for entry in entries {
             if PLUGINS.contains(entry.key) { continue }
-            config.own_plugins.push(own_plugin(entry.key, entry.value)?)
+            let plugin = own_plugin(entry.key, entry.value)?
+            for other in config.own_plugins {
+                if other.folder == plugin.folder { fail ConfigError { message: "`plugins.${plugin.name}`: `${plugin.folder}` is the folder of `plugins.${other.name}` too" } }
+            }
+            config.own_plugins.push(move plugin)
             if config.own_plugins.len() > MAX_OWN_PLUGINS { fail ConfigError { message: "`plugins` takes $MAX_OWN_PLUGINS plugins of your own at most" } }
         }
     }

@@ -234,3 +234,7 @@ Builds as fast as 0.11.0, with the same memory and sizes ([performance.md](perfo
 ## [2026-12-27] build | Tabs and charts, built in
 
 `[plugins]` turns on `tabs` and `chart` ([144](https://github.com/rbobillot/hemadoc/issues/144), [decision 26](decisions/0026-built-in-plugins.md)). A link with a text fragment showed that the browser tells only the innermost closed tab, so a tab in a tab stayed shut: the script now opens all of them.
+
+## [2026-12-27] build | Plugins from a folder of the project
+
+A key of `[plugins]` with a folder adds a plugin of the project, with `--allow-scripts` ([144](https://github.com/rbobillot/hemadoc/issues/144), [decision 27](decisions/0027-own-plugins.md)). Review found that the example also acted in a banner, and that its dots sat 2 px off the line under `border-box`, which no test had measured.

@@ -732,7 +732,7 @@ printf 'x\n' >"$repo/new-css/plugin.js" && save links
 printf 'x\n' >"$repo/new/plugin.js" && printf 'a{}\n' >"$repo/new-css/plugin.css"
 for case in "../away:must name a folder inside the repository" "$work/away:must name a folder inside the repository" \
   "linked:\`linked/plugin.js\` is not a tracked file" "linked/deep:\`linked/deep/plugin.js\` is not a tracked file" \
-  "half:\`half/plugin.js\` is not a tracked file" "half-css:\`half-css/plugin.css\` is not a tracked file" \
+  "half:\`half/plugin.js\` is not a tracked file" "half-css:\`half-css/plugin.css\`: " \
   "new:\`new/plugin.js\` is not a tracked file" "new-css:\`new-css/plugin.css\` is not a tracked file"; do
   named "x = \"${case%%:*}\"\\n"
   fails "${case#*:}" build --root "$repo" --out "$work/no"
@@ -744,7 +744,12 @@ for case in 'hd-x:`data-hd-x` is reserved' 'mode:`data-mode` is reserved' 'root:
   fails "${case#*:}" build --root "$repo" --out "$work/no" --allow-scripts
 done
 [ ! -e "$work/no" ] || die "a refused plugin left a site"; ok
-# A tracked folder that is a link by now leads nowhere either.
+# A folder that git would not look into: the reason is told, not that the style is untracked.
+mkdir "$repo/walled" && printf 'x\n' >"$repo/walled/plugin.js" && save walled && git init -q "$repo/walled"
+named 'x = "walled"\n'
+fails '`walled/plugin.css`: a folder on its way holds a git repository of its own' build --root "$repo" --out "$work/no"
+lacks "$work/log" "is not a tracked file"
+rm -r -- "$repo/walled/.git"
 mv "$repo/p/time" "$work/time-away" && ln -s "$work/time-away" "$repo/p/time"
 named 'time = "p/time"\n'
 if "$hemadoc" build --root "$repo" --out "$work/no" --allow-scripts >"$work/log" 2>&1; then die "a plugin was read through a link"; fi

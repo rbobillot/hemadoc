@@ -29,7 +29,7 @@ The list, with levels and meanings, is in [docs/check.md](../docs/check.md). Wha
 | `page-unlisted` | `navigation_of` | Only when `[[navigation]]` is written by hand, and never for a page that `unlisted` matches |
 | `snippet-unlinked`, `snippet-unsourced`, `unsourced-unneeded` | `note_source` in `core/site.blood`, for the last two only with `require_source` ([decision 24](decisions/0024-required-sources.md)) | |
 | `description-missing` | `build_site` | |
-| `script-not-allowed` | `add_scripts` | One per script, without a page. An info, so `--strict` passes |
+| `script-not-allowed` | `add_scripts`, `own_plugins` | One per script and per plugin of the project, without a page. An info, so `--strict` passes |
 | `file-unsearched` | `link_snippets` | Over 1 MB, not UTF-8, or unreadable. A binary file (with a NUL byte) is skipped without a word |
 | `path-missing` | `check_paths_in_text` | Only with `hemadoc check`. Often not a mistake, so it is a hint |
 | `page-unmatched` | `Links.named`, pushed in `build_site`; `check_anchors` for a heading | Only with `hemadoc check`: text in double brackets is often no link at all. Once per page and text |

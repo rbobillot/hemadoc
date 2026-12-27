@@ -194,14 +194,14 @@ pub struct Options {
 }
 
 /// Everything a build reads: the index, the configuration, the tracked files, their generated
-/// twins, and the commit that links are pinned to, which can move alone. `watch` adds the files of a
+/// twins, the styles of the project's plugins, and the commit that links are pinned to, which can move alone. `watch` adds the files of a
 /// theme. Equal as long as none of it changed.
 pub fn stamp(checkout: Checkout, config: str, watch: str) -> Stamp needs { std.sys.Fs } {
     let head = try { head_commit(checkout)? ?? "" } catch { CheckoutError { message } => message.clone() }
     let paths: Vec<str> = ["${checkout.repo.git_dir}/index", "${checkout.root}/$config"]
     for file in checkout.files { paths.push("${checkout.root}/$file") }
     let generated = generated_of(checkout, config)
-    for twin in generated.twins { paths.push("${checkout.root}/$twin") }
+    for file in generated.files { paths.push("${checkout.root}/$file") }
     // Only that it is there: the stat of a folder changes with any file in it, such as one that a
     // theme command writes on every build, which would then start the next one.
     let folders = [is_folder(checkout.root, folder) for folder in generated.folders]
@@ -213,19 +213,22 @@ pub fn stamp(checkout: Checkout, config: str, watch: str) -> Stamp needs { std.s
     Stamp { head, paths, stats, folders, cut: theme.cut }
 }
 
-/// The generated folders of the overlay, and where the twins of the tracked files can be in them.
+/// The generated folders of the overlay, and the files that a build looks for and need not be
+/// tracked: where the twins of the tracked files can be, and the style of each plugin of the project,
+/// which stops the build when it is there and not tracked.
 priv struct Generated {
     priv folders: Vec<str>
-    priv twins: Vec<str>
+    priv files: Vec<str>
 }
 
-/// A configuration that can't be read has no overlay, and it is watched itself.
+/// A configuration that can't be read names none of them, and it is watched itself.
 priv fn generated_of(checkout: Checkout, config: str) -> Generated needs { std.sys.Fs } {
-    let out = Generated { folders: [], twins: [] }
-    let overlay = try { read_config(checkout, config)?.overlay } catch { hemadoc.core.ConfigError { .. } => return out }
-    if overlay.is_empty() { return out }
-    for one in overlay { out.folders.push(one.generated.clone()) }
-    for file in checkout.files { if hemadoc.core.generated_twin(overlay, file) is .Some(twin) { out.twins.push(twin) } }
+    let out = Generated { folders: [], files: [] }
+    let parsed = try { read_config(checkout, config)? } catch { hemadoc.core.ConfigError { .. } => return out }
+    for plugin in parsed.own_plugins { out.files.push("${plugin.folder}/plugin.css") }
+    if parsed.overlay.is_empty() { return out }
+    for one in parsed.overlay { out.folders.push(one.generated.clone()) }
+    for file in checkout.files { if hemadoc.core.generated_twin(parsed.overlay, file) is .Some(twin) { out.files.push(twin) } }
     out
 }
 
