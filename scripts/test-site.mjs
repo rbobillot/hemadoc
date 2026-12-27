@@ -14,7 +14,9 @@ const work = mkdtempSync(join(tmpdir(), 'hemadoc-site-'))
 let checks = 0
 const failures = []
 // A wait that never ends keeps Bun busy, where Node stops.
-setTimeout(() => { console.error(`test-site: not done in 300 s\n${failures.join('\n')}`); process.exit(1) }, 300_000).unref()
+// Safari has one window, so there the parts take turns.
+const limit = process.env.HEMADOC_BROWSER === 'safari' ? 1500 : 300
+setTimeout(() => { console.error(`test-site: not done in ${limit} s\n${failures.join('\n')}`); process.exit(1) }, limit * 1000).unref()
 const check = (what, ok, detail = '') => { checks++; if (!ok) failures.push(`${what}${detail ? `: ${detail}` : ''}`) }
 
 // ---- A repository with the shapes that break layouts, and a hostile page
@@ -1757,7 +1759,7 @@ for (const preset of ['grove', 'paper']) part(async () => {
     await tab.evaluate(`${folded}.querySelector('summary').click()`)
   }
   await filter('aa.example', '1 of 5 entries')
-  check(`awesome ${preset}: what the other plugins drew is hidden with the rest`, await get(`[...document.querySelectorAll('.article :is(.hd-tab-row, .hd-chart, .hd-play, [data-timeline], .hd-diagram')].every(e => !e.checkVisibility({ visibilityProperty: true })) && ['.hd-tab-row', '.hd-chart', '.hd-play', '[data-timeline]', '.hd-diagram'].every(s => document.querySelector('.article ' + s))`))
+  check(`awesome ${preset}: what the other plugins drew is hidden with the rest`, await get(`[...document.querySelectorAll('.article :is(.hd-tab-row, .hd-chart, .hd-play, [data-timeline], .hd-diagram)')].every(e => !e.checkVisibility({ visibilityProperty: true })) && ['.hd-tab-row', '.hd-chart', '.hd-play', '[data-timeline]', '.hd-diagram'].every(s => document.querySelector('.article ' + s))`))
   await filter('cc.example', '1 of 5 entries')
   await filter('', '5 entries')
   check(`awesome ${preset}: without a filter the article is as before, to the letter`, await get(html) === before, await tab.evaluate(`const now = ${html}, was = ${JSON.stringify(before)}; let i = 0; while (now[i] === was[i] && i < now.length) i++; return now.slice(i - 80, i + 80)`))

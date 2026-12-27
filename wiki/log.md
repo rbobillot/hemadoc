@@ -274,3 +274,7 @@ Builds as fast as 0.14.0, with sites of the same size and a program of 4.61 MB, 
 ## [2026-12-27] build | A search for long lists
 
 `plugins.awesome` names a page whose list of links can then be searched by words and by category ([146](https://github.com/rbobillot/hemadoc/issues/146), [decision 31](decisions/0031-awesome-lists.md)).
+
+## [2026-12-27] fix | The Safari test says when it cannot click
+
+On a Mac with a locked screen, Safari hides its page and no mouse click arrives, so two checks failed with nothing wrong in the site. The test now refuses to start there, and has 25 minutes in Safari, where its parts take turns ([gate.md](gate.md#firefox-and-safari)).
