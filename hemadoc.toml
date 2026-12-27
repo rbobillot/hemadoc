@@ -39,6 +39,7 @@ pages = [
   "examples/chart/README.md",
   "examples/plugin/README.md",
   "examples/playground/README.md",
+  "examples/awesome/README.md",
 ]
 
 [[navigation]]

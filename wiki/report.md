@@ -26,6 +26,7 @@ The list, with levels and meanings, is in [docs/check.md](../docs/check.md). Wha
 | `page-limit` | `render_article`, from `heading` and `fence` | Once per page for headings and once for code blocks, with the line of the first one past `MAX_MARKED`. An info, because nothing is lost from the page. An `[[example]]` for a page with too many code blocks fails the build, because nothing proves that only one block holds its text |
 | `page-skipped` | `choose_pages` | Two files want the same output path, also when they differ only in case or in Unicode form (`folded` in `core/text.blood`), the path is unsafe, or a folder holds the `.hemadoc` marker |
 | `generated-missing` | `read_page` | Only with a `[content]` overlay. A generated file that is there but refused is an error instead |
+| `facts-invalid` | `build_docs`, from `parse_facts` in `core/facts.blood` | Only with `facts` in `plugins.awesome`. Once per page, with the number of values and the first, its address cut. A file that is missing or no JSON object is an error instead |
 | `page-unlisted` | `navigation_of` | Only when `[[navigation]]` is written by hand, and never for a page that `unlisted` matches |
 | `snippet-unlinked`, `snippet-unsourced`, `unsourced-unneeded` | `note_source` in `core/site.blood`, for the last two only with `require_source` ([decision 24](decisions/0024-required-sources.md)) | |
 | `description-missing` | `build_site` | |

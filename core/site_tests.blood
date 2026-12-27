@@ -932,3 +932,35 @@ test "awesome must name a page of the site" {
         assert error_of(awesome_files(), config) == "`plugins.awesome`: `$path` is not a page of the site"
     }
 }
+
+priv fn listed_files(json: str) -> Vec<(str, str)> {
+    [("README.md", "# T\n\n- [a](https://a.example/é)\n- <a href=\"https://b.example/?x&amp;y\">b</a>\n- [c](<https://c.example/a b>) and [a](https://a.example/é)\n\n[a](https://a.example/é)\n"), ("facts.json", json.clone()), ("docs/other.md", "- [a](https://a.example/é)\n")]
+}
+
+test "the facts of a list are written into its page, and nowhere else" {
+    let json = "{\"https://a.example/é\": {\"stars\": 2}, \"https://b.example/?x&y\": {\"license\": \"MIT\"}, \"https://c.example/a b\": {\"archived\": true}, \"https://none.example\": {\"stars\": 1}}"
+    let table = "[plugins]\nawesome = { page = \"README.md\", facts = \"facts.json\" }"
+    let site = site_of(listed_files(json), table, [])?
+    let plain = site_of(listed_files(json), "[plugins]\nawesome = \"README.md\"", [])?
+    let bare = site_of(listed_files(json), "[plugins]\nawesome = { page = \"README.md\" }", [])?
+    let html = site.pages[0].html
+    assert std.text.split(html, "class=\"hd-facts\"").len() == 4
+    assert html.contains("</a> <span class=\"hd-facts\" data-stars=\"2\">")
+    assert bare.pages[0].html == plain.pages[0].html && !plain.pages[0].html.contains("hd-facts")
+    assert site.pages[1].html == plain.pages[1].html && site.pages[0].text == plain.pages[0].text
+    assert site.pages[0].parts.len() == plain.pages[0].parts.len()
+    for i in 0..plain.pages[0].parts.len() { assert site.pages[0].parts[i].text == plain.pages[0].parts[i].text }
+    assert site.checks.len() == plain.checks.len()
+}
+
+test "facts that are wrong give one warning, and a missing file stops the build" {
+    let table = "[plugins]\nawesome = { page = \"README.md\", facts = \"facts.json\" }"
+    let site = site_of(listed_files("{\"https://a.example/é\": {\"stars\": -2, \"license\": \"<\"}}"), table, [])?
+    let found = [check.clone() for check in site.checks if check.code == "facts-invalid"]
+    assert found.len() == 1 && found[0].page == "index"
+    assert found[0].message == "`facts.json`: 2 values are left out, the first is `stars` of `https://a.example/é`"
+    let missing = "[plugins]\nawesome = { page = \"README.md\", facts = \"no.json\" }"
+    assert error_of(listed_files("{}"), missing) == "`plugins.awesome.facts`: `no.json` is not a tracked file"
+    assert error_of(listed_files("[]"), table) == "`plugins.awesome.facts`: `facts.json` is not a JSON object"
+    assert error_of(listed_files("{${" ".repeat(4_000_000)}}"), table) == "`plugins.awesome.facts`: `facts.json`: larger than 4000000 bytes"
+}

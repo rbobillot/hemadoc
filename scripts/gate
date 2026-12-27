@@ -42,6 +42,7 @@ together \
   "playground: scripts/test-playground.mjs dist/hemadoc" \
   "themes: scripts/test-themes.mjs dist/hemadoc" \
   "skill: scripts/test-skill.mjs dist/hemadoc" \
+  "refresh: scripts/test-refresh.mjs dist/hemadoc" \
   "serve: scripts/test-serve.mjs dist/hemadoc" \
   "preview: scripts/test-preview.mjs dist/hemadoc" \
   "theme-command: scripts/test-theme-command.mjs dist/hemadoc" \

@@ -88,6 +88,8 @@ pub const PLUGIN_AWESOME_CSS: str = r##"/* The plugin `awesome`. Only a page tha
 .hd-awesome select { flex: 1 1 200px }
 .hd-awesome > :is(.hd-awesome-count, .hd-awesome-none) { flex-basis: 100%; margin: 0 }
 .hd-awesome-count { color: var(--soft); font: 14px/1.4 var(--sans) }
+/* The facts that the build wrote after a link. Without the script too. */
+.article .hd-facts { color: var(--soft); font: .85em/1.4 var(--sans) }
 .hd-awesome-none button { min-height: 44px; margin-top: 8px; padding: 8px 14px; border: 1px solid var(--soft); border-radius: 9px; color: var(--accent); font-weight: 650 }
 .article .hd-awesome-off { display: none !important }
 /* A heading, or what holds one: out of sight, but with a place below the screen, as the outline takes a heading
@@ -97,32 +99,44 @@ pub const PLUGIN_AWESOME_CSS: str = r##"/* The plugin `awesome`. Only a page tha
 @media print { .hd-awesome { display: none } }
 "##
 
-pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a long list of links that hides what does not match. The list is the
-// HTML of the page, so without this file the reader has all of it.
+pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a long list of links that hides what does not match, and sorts what
+// the build wrote facts for. The list is the HTML of the page, so without this file the reader has all of it.
 (() => {
   const article = document.querySelector('.article')
   if (!article) return
   const headings = 'h1, h2, h3, h4, h5, h6'
   // Without case and accents.
   const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-  // The first link to the web in an item, outside its nested lists, with no text before it: null when text
-  // comes first, and nothing when there is neither.
+  // An item of a list, or a row of a table with a head, is an entry by its first link to the web, outside what
+  // it nests, with no text before it. The build writes facts by the same rule. A table without a head lays out,
+  // such as that of a sponsor: it is text like any other.
+  const headed = node => node.tagName === 'TABLE' && !!node.tHead
+  const nested = node => node.tagName === 'UL' || node.tagName === 'OL' || headed(node)
+  // A row of a body that comes after the head.
+  const underHead = row => !!(row.closest('table').tHead?.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING)
+  // That link: null when text comes first, and nothing when there is neither.
   const linkOf = node => {
     for (const child of node.childNodes) {
       if (child.nodeType === Node.TEXT_NODE && child.data.trim()) return null
-      if (child.nodeType !== Node.ELEMENT_NODE || child.tagName === 'UL' || child.tagName === 'OL') continue
+      if (child.nodeType !== Node.ELEMENT_NODE || nested(child)) continue
       if (child.tagName === 'A' && /^https?:/i.test(child.getAttribute('href'))) return child
       const found = linkOf(child)
       if (found !== undefined) return found
     }
   }
-  const words = (node, out) => [...node.childNodes].filter(child => !out(child)).map(child => child.textContent).join('')
+  // A heading as written: without its anchor, and without the facts of a link in it.
+  const nameOf = head => {
+    const copy = head.cloneNode(true)
+    for (const added of copy.querySelectorAll('.hd-anchor, .hd-facts')) added.remove()
+    return copy.textContent
+  }
 
   // Each entry with its link and the headings above it.
   const entries = [], heads = []
-  for (const node of article.querySelectorAll(`${headings}, li`)) {
-    if (node.tagName === 'LI') {
-      const link = linkOf(node)
+  const isRow = node => node.tagName === 'LI' || node.tagName === 'TR'
+  for (const node of article.querySelectorAll(`${headings}, li, tbody > tr`)) {
+    if (isRow(node)) {
+      const link = (node.tagName === 'LI' || underHead(node)) && linkOf(node)
       if (link) entries.push({ item: node, link, heads: [...heads] })
     } else {
       while (heads.length && heads.at(-1).tagName >= node.tagName) heads.pop()
@@ -146,10 +160,10 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
   const categories = [...article.querySelectorAll(headings)].filter(head => counts.has(head))
   const listOf = item => {
     let list
-    for (let at = item.parentElement; at !== article; at = at.parentElement) if (at.tagName === 'UL' || at.tagName === 'OL') list = at
+    for (let at = item.parentElement; at !== article; at = at.parentElement) if (nested(at)) list = at
     return list ?? item
   }
-  // The list area: from the first category, or the first list, to the end of the last list.
+  // The list area: from the first category, or the first list or table, to the end of the last one.
   const firstList = listOf(entries[0].item), last = listOf(entries.at(-1).item)
   const after = (a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
   let start = categories.length && after(categories[0], firstList) ? categories[0] : firstList
@@ -166,11 +180,13 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
   let within = false
   const walk = node => {
     for (const child of node.children) {
-      // A summary is shown exactly when its fold is.
-      if (child.tagName === 'SUMMARY') continue
+      // A summary is shown exactly when its fold is, and the head of a table when the table is.
+      if (['SUMMARY', 'CAPTION', 'COLGROUP', 'THEAD', 'TFOOT'].includes(child.tagName)) continue
       if (child === start) within = true
-      // In an item, what is no list of entries is its own text.
-      if (within && (node.tagName !== 'LI' || holders.has(child))) hideable.push(child)
+      // In an item or a cell, what holds no entry is its own text. A row keeps all its cells.
+      const cell = (node.tagName === 'TD' || node.tagName === 'TH') && headed(node.closest('table'))
+      const row = node.tagName === 'TR' && headed(node.closest('table'))
+      if (within && !row && (!(node.tagName === 'LI' || cell) || holders.has(child))) hideable.push(child)
       if (holders.has(child)) walk(child)
       if (child === last) within = false
     }
@@ -197,21 +213,35 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
   // A heading without an id has no place in an address.
   const byId = new Map(categories.filter(idOf).map(head => [idOf(head), head]))
   for (const [id, head] of byId) {
-    select.append(new Option(`${'\u00a0\u00a0\u00a0'.repeat(depths.get(head))}${words(head, child => child.classList?.contains('hd-anchor')).trim()} (${number(counts.get(head))})`, id))
+    select.append(new Option(`${'\u00a0\u00a0\u00a0'.repeat(depths.get(head))}${nameOf(head).trim()} (${number(counts.get(head))})`, id))
   }
+  // The facts of each entry, which the build wrote after its link.
+  const facts = new Map(entries.map(entry => [entry.item, entry.link.nextElementSibling]).filter(([, next]) => next?.classList.contains('hd-facts')))
+  const orders = [['stars', 'Most stars'], ['updated', 'Latest commit']].filter(([key]) => [...facts.values()].some(span => key in span.dataset))
+  const sorting = make('select', 'hd-awesome-sort')
+  sorting.setAttribute('aria-label', 'Sort')
+  for (const [value, name] of [['', 'As written'], ...orders]) sorting.append(new Option(name, value))
   status.setAttribute('role', 'status')
   clear.type = 'button'
   none.append(make('p', '', 'No entry matches.'), clear)
   none.hidden = true
   bar.append(label)
   if (byId.size) bar.append(select)
+  if (orders.length) bar.append(sorting)
   bar.append(status, none)
+
+  // The words of an item or a row, without the lists and tables that have entries of their own, and without the
+  // words around its facts: "stars" and "last commit" would match every entry that has them. The cells of a row
+  // are apart.
+  const said = node => [...node.childNodes].filter(child => !(nested(child) && holders.has(child))).map(child =>
+    child.classList?.contains('hd-facts') ? child.textContent.replace(/^([\d,]+) stars?|last commit /g, '$1')
+      : child.querySelector?.('.hd-facts, ul, ol, table') ? said(child) : child.textContent).join(node.tagName === 'TR' ? ' ' : '')
 
   // The words of an entry are read once, at the first filter.
   const headText = new Map()
   const wordsOf = entry => entry.words ??= plain([
-    words(entry.item, child => child.tagName === 'UL' || child.tagName === 'OL'), entry.link.getAttribute('href'),
-    ...entry.heads.map(head => headText.get(head) ?? headText.set(head, words(head, child => child.classList?.contains('hd-anchor'))).get(head)),
+    said(entry.item), entry.link.getAttribute('href'),
+    ...entry.heads.map(head => headText.get(head) ?? headText.set(head, nameOf(head)).get(head)),
   ].join('\n'))
 
   // The folds that a filter opened, and those the reader has opened or closed since, which are left alone.
@@ -245,9 +275,40 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
     // The outline looks again at which section is on the screen.
     dispatchEvent(new Event('scroll'))
   }
+  // The nodes of each list as the page has them, taken before the first sort.
+  let written
+  const sort = () => {
+    const by = sorting.value
+    if (!written) {
+      if (!by) return
+      written = new Map(entries.map(entry => [entry.item.parentElement, [...entry.item.parentElement.childNodes]]))
+    }
+    const value = item => {
+      const text = facts.get(item)?.dataset[by]
+      return by === 'stars' && text !== undefined ? Number(text) : text
+    }
+    // Moving a node takes the focus and the selection from it.
+    const focused = document.activeElement, selection = getSelection()
+    const selected = selection.rangeCount > 0 && [selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset]
+    for (const [list, nodes] of written) {
+      let order = nodes
+      if (by) {
+        // Those without the fact come last, as written. What is no item stays where it is.
+        const items = nodes.filter(isRow).sort((a, b) => {
+          const x = value(a), y = value(b)
+          return x === y ? 0 : x === undefined ? 1 : y === undefined ? -1 : x > y ? -1 : 1
+        })
+        let next = 0
+        order = nodes.map(node => isRow(node) ? items[next++] : node)
+      }
+      if (order.some((node, i) => list.childNodes[i] !== node)) for (const node of order) list.append(node)
+    }
+    if (focused !== document.activeElement) focused.focus({ preventScroll: true })
+    if (selected && article.contains(selected[0])) selection.setBaseAndExtent(...selected)
+  }
   const remember = () => {
     const url = new URL(location.href)
-    for (const [key, value] of [['q', input.value.trim()], ['in', select.value]]) value ? url.searchParams.set(key, value) : url.searchParams.delete(key)
+    for (const [key, value] of [['q', input.value.trim()], ['in', select.value], ['sort', sorting.value]]) value ? url.searchParams.set(key, value) : url.searchParams.delete(key)
     // Browsers limit how often a page may do this.
     try { if (url.href !== location.href) history.replaceState(history.state, '', url) } catch {}
   }
@@ -260,6 +321,7 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
   // Not at each key: the list is long, and a screen reader tells each new count.
   input.addEventListener('input', () => { clearTimeout(waiting); waiting = setTimeout(change, 200) })
   select.addEventListener('change', change)
+  sorting.addEventListener('change', () => { sort(); change() })
   clear.addEventListener('click', () => { reset(); input.focus() })
 
   article.addEventListener('click', event => {
@@ -273,6 +335,8 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
     const asked = new URLSearchParams(location.search)
     input.value = asked.get('q') ?? ''
     select.value = byId.has(asked.get('in')) ? asked.get('in') : ''
+    sorting.value = orders.some(([key]) => key === asked.get('sort')) ? asked.get('sort') : ''
+    sort()
     apply()
   }
   start.before(bar)

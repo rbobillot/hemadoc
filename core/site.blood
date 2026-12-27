@@ -57,6 +57,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     let engine = playground_files(config, files, mut checks)?
     if !engine.is_empty() { enabled.push(PLAYGROUND.clone()) }
     for plugin in own { enabled.push(plugin.name.clone()) }
+    let facts = list_facts(config, links, key)?
     let articles: Vec<Article> = []
     let copies: Vec<str> = []
     // The file each page was read from.
@@ -101,10 +102,16 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
         if config.require_source && articles[i].plain_fence > 0 {
             checks.push(hemadoc.content.Check { severity: .Warning, code: "snippet-unsourced", page: id.clone(), message: "${read_from[i]}:${articles[i].plain_fence}: more than $MAX_MARKED code blocks, so from here on none was looked for in the code" })
         }
+        let html: str = std.mem.take(mut articles[i].html)
+        let listed = source == config.awesome
+        if listed && facts.bad > 0 {
+            let many: str = if facts.bad == 1 { "value is" } else { "values are" }
+            checks.push(hemadoc.content.Check { severity: .Warning, code: "facts-invalid", page: id.clone(), message: "`${config.awesome_facts}`: ${facts.bad} $many left out, the first is ${facts.first_bad}" })
+        }
         pages.push(hemadoc.content.Page {
             id, path: chosen[i].output.clone(), title, description: std.mem.take(mut articles[i].description)
             source_url: if links.committed.contains_str(source) { pinned_url(repository, "blob", source) ?? "" } else { "" }, source
-            html: std.mem.take(mut articles[i].html), headings: std.mem.take(mut articles[i].headings)
+            html: if listed && facts.spans.len() > 0 { add_facts(html, facts) } else { html }, headings: std.mem.take(mut articles[i].headings)
             snippets: std.mem.take(mut snippets[i]), text: std.mem.take(mut articles[i].text), parts: std.mem.take(mut articles[i].parts)
             plugins: if findings[i].view_of().any({ one => one.drawn }) { with_built_in(plugins, "mermaid") } else { plugins }
         })
@@ -161,6 +168,19 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     }
     let files = agent_files(config, site, articles, move copies, links, key)
     (site, files)
+}
+
+/// The facts that `plugins.awesome` names a file of, or none.
+priv fn list_facts(config: Config, links: Links, key: std.crypto.SipKey) -> Facts needs { Source } fails { ConfigError } {
+    let path: str = config.awesome_facts.clone()
+    if path.is_empty() { return Facts { spans: std.SecureMap.with_key(key) } }
+    let named = "`plugins.awesome.facts`: `$path`"
+    // Tracked files only, so no symbolic link and nothing outside the repository.
+    if !links.files.contains_str(path) || !is_safe_path(path) { fail ConfigError { message: "$named is not a tracked file" } }
+    let bytes = try { Source.read(path, MAX_FACTS)? } catch {
+        SourceError { reason, .. } => fail ConfigError { message: "$named: $reason" }
+    }
+    parse_facts(path, bytes, key)?
 }
 
 /// The files that `[slots]` names, rendered like pages, in the order of `config.slots`. They are no

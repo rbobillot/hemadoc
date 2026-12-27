@@ -143,15 +143,41 @@ The page stays the list as you wrote it, with a bar above it:
 - the categories, which are the headings that have entries, each with its number of entries,
 - the number of entries, or how many of them are shown.
 
-**An entry** is an item of a list with a link to `http` or `https` that no text comes before, whatever follows it: `- [Name](https://example.com) - what it does`. Bold, a logo or an anchor before the name is fine. An item that holds a list of entries can be one too. All else stays as written, such as a table of contents of links to headings.
+**An entry** is an item of a list, or a row of a table with a head, with a link to `http` or `https` that no text comes before, whatever follows it: `- [Name](https://example.com) - what it does`, or `| [Name](https://example.com) | what it does |`. Bold, a logo or an anchor before the name is fine. In a row, only the first such link counts, and the row of column names is no entry. A Markdown table always has such a head (`<thead>`). A table written as HTML without one lays out the page, such as a sponsor's, and its rows are no entries. An item that holds a list of entries can be one too. This goes for every table with a head on the page: an ordinary one with links in its first column counts as entries. All else stays as written, such as a table of contents of links to headings.
 
 **A match** has every word you typed, in its text, in the address of its link or in the headings above it. Case and accents don't matter. The title of the page is no category, and neither is another first-level heading over the whole list. Headings written as HTML count too.
 
-While a filter is on, the list shows the matches, the items that hold them and their headings. What stands before and after the list stays. A fold with a match opens, unless you have closed it. The bar stands above the list, and above the fold, quote or table that the list begins in. A link to something hidden, such as a heading in the outline, clears the filter first. The address of the page keeps the filter, `?q=json&in=database`, so it can be shared, and Back and Forward follow it.
+While a filter is on, the list shows the matches, the items that hold them and their headings. A table keeps its column names while one of its rows matches, and goes with them when none does. What stands before and after the list stays. A fold with a match opens, unless you have closed it. The bar stands above the list, and above the fold, quote or table that the list is or begins in. A link to something hidden, such as a heading in the outline, clears the filter first. The address of the page keeps the filter, `?q=json&in=database`, so it can be shared, and Back and Forward follow it.
 
 A page with fewer than 2 entries gets no bar. Without JavaScript, on GitHub and with `preset = "none"`, the reader has the plain list. Nothing is asked of a server, and there is no index to download.
 
-Do not put the list in [tabs](#tabs): a match in a closed tab stays there.
+Do not put the list in [tabs](#tabs) or in a [chart](#chart): a match in a closed tab stays there, and a chart is no list.
+
+### Stars, dates and licences
+
+A JSON file of the repository can say how alive each link is. Name it in a table:
+
+```toml
+[plugins]
+awesome = { page = "README.md", facts = "awesome.json" }
+```
+
+```json
+{
+  "https://github.com/a/b": { "stars": 1234, "updated": "2026-11-30", "license": "MIT", "archived": true }
+}
+```
+
+After the link of each entry that has facts, the page shows `1,234 stars · last commit 2026-11 · MIT · archived`, the same words for every reader. The dates are shown as they are, never as an age, so a build gives the same bytes on any day. hemadoc writes them into the page, so they show without JavaScript, and neither the build nor the reader asks anyone for them. The search of the site, the files for agents and the published Markdown don't change. [The awesome example](../examples/awesome/README.md) writes the file from GitHub, each week in a workflow.
+
+- The key is the address exactly as the list writes it.
+- Each field is optional, and other fields are ignored. `stars` is a whole number from 0 to 1,000,000,000, `updated` a day as `YYYY-MM-DD`, `license` 1 to 40 characters of `A` to `Z`, `a` to `z`, `0` to `9`, `.`, `+` and `-` but not `NOASSERTION`, and `archived` is `true` or `false`.
+- A value that is none of these is left out, with one [`facts-invalid`](check.md) warning for the page.
+- The file is a tracked file of 4,000,000 bytes at most, with 20,000 addresses at most. One that is missing or no JSON object fails the build.
+
+With facts, a third control sorts: **As written**, **Most stars** or **Latest commit**, as far as an entry has that fact. Each list is sorted by itself, under its heading, and so are the rows of each table. A cell with a `rowspan`, or a row that groups the rows below it, loses its place in a sort, and **As written** brings it back. Entries without the fact, and items and rows that are no entry, come last, as written. The address keeps the sort, `?sort=stars` or `?sort=updated`, and clearing the filter leaves it. A search also finds by the facts, such as `mit`, `archived`, `1,234` or `2026-11`. The words around them, "stars" and "last commit", are not searched, so `commit` finds the entries that say it themselves.
+
+### How long it takes
 
 The whole list is in the page, so a longer one takes longer. Medians of 7 loads from the disk on one machine (AMD Ryzen 5 6600H), in headless Chromium 159 and Firefox 162:
 
@@ -162,6 +188,14 @@ The whole list is in the page, so a longer one takes longer. Medians of 7 loads 
 | Clearing the filter | 70 ms, 58 ms | 75 ms, 88 ms |
 
 The first filter also reads the words of every entry: a median of 28 to 51 ms here. A filter runs 200 ms after the last key.
+
+Facts make the page larger and slower. With made-up facts for every address on GitHub, on the same machine in Chromium 159, medians of 9 loads, without and with facts:
+
+| | [Awesome Go](https://github.com/avelino/awesome-go), 3,000 entries with facts | The generated list, 5,100 |
+|---|---|---|
+| The page, compressed | 156 to 215 KB | 47 to 132 KB |
+| Until the page is ready (`DOMContentLoaded`) | 154 to 198 ms | 174 to 236 ms |
+| One sort, with the layout | 112 ms | 190 ms |
 
 ## Playground
 
