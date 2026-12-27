@@ -190,7 +190,7 @@ const slotFiles = {
   ...files,
   'docs/items.md': `# Items\n\n${items('End of the article.')}`,
   'hemadoc.toml': '',
-  'parts/banner.md': `**Pump 2** is out: [what changed](../docs/guide.md#the-valve), \`pump --version\`. ${long}${listed}`,
+  'parts/banner.md': `**Pump 2** is out: [what changed](../docs/guide.md#the-valve), \`pump --version\`. ${long}${listed}\n<details open><summary>More</summary><ul><li>in details</li></ul></details>\n\n<div><ul><li>in a div</li><li><ul><li>nested</li></ul></li></ul></div>\n`,
   'parts/after.md': `Was this useful? [Start over](../README.md).${listed}\n${items('End of the lists.')}\n` + '</div></main><script>window.hacked = 1</script><img src=x onerror="window.hacked = 1">\n\n<div id="hd:search" class="bar">still here\n',
   'parts/footer.md': `By the pump team · [Guide](../docs/guide.md) · ![mark](../docs/mark.svg)${listed}\n| Call | ${'Column | '.repeat(9)}\n|${'---|'.repeat(10)}\n`,
   'docs/mark.svg': '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><rect width="12" height="12" fill="#888"/></svg>',
@@ -683,7 +683,7 @@ for (const look of ['grove-green-slots', 'paper-green-slots']) for (const width 
       const look = e => getComputedStyle(e)
       const alerts = [banner, after, footer].every(slot => { const a = slot?.querySelector('blockquote.alert'); return !!a && parseFloat(look(a).paddingTop) > 8 && look(a).borderLeftColor === look(a.querySelector('.alert-title')).color && look(a).textAlign !== 'center' })
       // A list keeps its bullets beside its words, and stands in the middle of a centred place.
-      const lists = [banner, footer].every(slot => { const list = slot?.querySelector(':scope > ul'); if (!list) return false; const room = box(slot), seen = box(list); return look(list).textAlign !== 'center' && Math.abs((seen.left - room.left) - (room.right - seen.right)) <= 2 })
+      const lists = [banner, footer].every(slot => { const all = [...slot?.querySelectorAll('ul:not(li ul)') ?? []]; return all.length > 0 && all.every(list => { const room = box(list.parentElement), seen = box(list); return look(list).textAlign !== 'center' && Math.abs((seen.left - room.left) - (room.right - seen.right)) <= 2 }) })
       return { alerts, lists,
         banner: !!banner && banner.previousElementSibling.matches('header.bar') && box(banner).width === document.documentElement.clientWidth && banner.getAttribute('aria-label') === 'Announcement',
         after: !!after && !!article && after.parentElement.id === 'hd:main' && !!(article.compareDocumentPosition(after) & 4) && box(after).top >= box(article).bottom - 41 && (!document.querySelector('.pager') || after.nextElementSibling.matches('.pager')) && Math.abs(box(after).left - box(article).left) <= 1,

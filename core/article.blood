@@ -556,6 +556,11 @@ priv fn parts_of(w: Writer) -> Vec<hemadoc.content.Part> {
 
 // ---- Blocks ---------------------------------------------------------------------------------------
 
+/// A quote, a list or a table of Markdown that starts straight in a raw `<table>`, outside a cell:
+/// a browser draws it before the table, and a table in it ends that one and all that is in it, the
+/// Markdown elements too. So the raw table ends first. Markdown is then never open in such a place.
+priv fn end_bare_table(mut w: Writer) { let _ = start_table_part(mut w, "table") }
+
 priv fn list_tag(kind: md.ListKind) -> str { if kind is .Bullet { "ul" } else { "ol" } }
 
 priv fn write_batch(mut w: Writer, batch: md.Batch, mut inl: md.Inlines, links: Links, body: str, mut lines: LineCounter, numbers: Vec<u64>, first: u64) {
@@ -568,6 +573,7 @@ priv fn write_batch(mut w: Writer, batch: md.Batch, mut inl: md.Inlines, links: 
         match batch.events[i] {
             .Quote { count } => {
                 let alert = if i + 1 < batch.events.len { alert_of(batch.events[i + 1], batch.text) } else { "" }
+                end_bare_table(mut w)
                 for n in 0..count {
                     let marked = n + 1 == count && !alert.is_empty()
                     open_tag(mut w, "blockquote", if marked { " class=\"alert alert-$alert\"" } else { "" })
@@ -577,6 +583,7 @@ priv fn write_batch(mut w: Writer, batch: md.Batch, mut inl: md.Inlines, links: 
             .EndQuote { count } => for _n in 0..count { close_tag(mut w, "blockquote") }
             .Item { kind, position, task } => {
                 if position is .First { .. } {
+                    end_bare_table(mut w)
                     let start: str = if kind is .Ordered { start } && start != 1 { " start=\"$start\"" } else { "" }
                     open_tag(mut w, list_tag(kind), start)
                 }
@@ -661,6 +668,8 @@ priv fn skip_alert_marker(content: [u8], first_in_quote: bool) -> [u8] from { co
 }
 
 priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, content: [u8]) {
+    // A raw heading that is still open would be ended by the browser.
+    let _ = start_heading(mut w)
     if level > 1 { w.sections = true }
     note_heading(mut w)
     if w.headings.len() == MAX_MARKED {
@@ -833,6 +842,7 @@ priv fn cell_attributes(align: md.Align) -> str {
 }
 
 priv fn table(mut w: Writer, mut inl: md.Inlines, links: Links, text: [u8], columns: [md.TableColumn], body: u64) {
+    end_bare_table(mut w)
     w.out.push_str("<div class=\"hd-table\" tabindex=\"0\" role=\"region\" aria-label=\"Table\">")
     w.open.push(Open { tag: "div", raw: false })
     open_tag(mut w, "table", "")

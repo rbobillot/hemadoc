@@ -9,7 +9,7 @@ checked: 49c5781
 
 `scripts/gate` runs every check. CI runs the same script. Setup is in [CONTRIBUTING.md](../CONTRIBUTING.md#set-up).
 
-It has three stages and stops after a red one: `check` alone, then five steps, then ten that use the binary built in stage two. In a stage, as many steps run at once as the machine has cores. `check` runs alone because of a [Blood problem](blood-issues.md) with a cold store.
+It has three stages and stops after a red one: `check` alone, then five steps, then eleven that use the binary built in stage two. In a stage, as many steps run at once as the machine has cores. `check` runs alone because of a [Blood problem](blood-issues.md) with a cold store.
 
 | Step | Alone | Proves | Does not prove |
 |---|---|---|---|
@@ -27,6 +27,7 @@ It has three stages and stops after a red one: `check` alone, then five steps, t
 | preview | `scripts/test-preview.mjs dist/hemadoc` | A folder that hemadoc did not build is served as GitHub Pages would, nothing leads out of it or is written in it, and `--run` starts on the right changes only | Firefox. A folder near the size limits |
 | theme-command | `scripts/test-theme-command.mjs dist/hemadoc` | `preview --theme` runs the command after the preset, reloads on its files, keeps the last good site, stops it with Ctrl+C, serves no link from its output, and answers a request that arrived during a slow build | A theme that runs for long |
 | fuzz | `scripts/test-fuzz.mjs dist/hemadoc [SEED]` | 2,000 random pages build, close their tags and hold no script | Theme output, links to source. The seed is fixed, so it is the same 2,000 each time |
+| frames | `scripts/test-frames.mjs dist/hemadoc [SEED] [ROUNDS]` | Random raw HTML and Markdown, in an article or a slot, leaves the frame of the page as it was once Chromium has parsed it | Other browsers. The frame is a copy of the skeleton of the presets, not a built page |
 | self | `dist/hemadoc build --strict --out dist/site` | This repository's own docs have no warning | The wiki: `hemadoc.toml` excludes it |
 | wiki | `dist/hemadoc check --strict --config wiki/hemadoc.toml` | No dead link or heading in the wiki, the skills and `AGENTS.md` | That a sentence is true, or that a page [is up to date](../.agents/skills/wiki-maintain/SKILL.md#check) |
 

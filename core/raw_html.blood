@@ -8,7 +8,15 @@ namespace hemadoc.core
 const ALLOWED_TAGS: str = " a abbr b blockquote br center code dd del details div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p picture pre q s samp small source span strong sub summary sup table tbody td tfoot th thead tr u ul var wbr "
 const VOID_TAGS: str = " br hr img source wbr "
 /// Inside one of these, a browser leaves an open item of a list alone when another starts.
-const ITEM_HOLDERS: str = " blockquote dd details dl dt figcaption figure li ol pre summary ul "
+const ITEM_HOLDERS: str = " blockquote dd details dl dt figcaption figure li ol pre summary table ul "
+/// How far `at_item_start` looks for the start of an item.
+const MAX_LOOK_BACK: u64 = 200
+/// The elements a browser arranges by their own rules.
+const TABLE_PARTS: str = " table tbody td tfoot th thead tr "
+/// The elements that a text runs through: the start of a heading ends a `<p>` around them with them.
+const PHRASING_TAGS: str = " a abbr b cite code del em i ins kbd mark q s samp small span strong sub sup u var "
+/// An `<h1>` of the author is written as a `div`, so none of these is one.
+const HEADING_TAGS: str = " h1 h2 h3 h4 h5 h6 "
 /// Elements whose content is dropped too, up to their end tag.
 const DROPPED_TAGS: str = " script style iframe object embed template noscript svg math textarea select title xmp noembed noframes plaintext "
 
@@ -380,31 +388,102 @@ priv fn splits_text(html: [u8]) -> bool {
 /// would. False when it is Markdown's to end, so the new tag must be left out and only its text kept.
 priv fn start_item(mut w: Writer, name: str) -> bool {
     let i = w.open.len()
-    let held = false
-    let cell = false
     let raw = true
     while i > 0 {
         i -= 1
         if !w.open[i].raw { raw = false }
         let tag: str = w.open[i].tag.clone()
         if (name == "li" && tag == "li") || (name != "li" && (tag == "dt" || tag == "dd")) {
-            if held { return true }
             if raw { close_raw(mut w, tag) }
             return raw
         }
-        if tag == "td" || tag == "th" { cell = true }
-        // A table that starts straight in another one ends it, with all that is inside: outside a
-        // cell, nothing under a table can be counted on.
-        if tag == "table" { held = cell; cell = false }
-        else if listed(ITEM_HOLDERS, tag) { held = true }
+        if listed(ITEM_HOLDERS, tag) { break }
     }
     true
+}
+
+/// A browser makes room for a row, a cell or a table inside a table: it ends what is open down to
+/// the element that can hold it, and a table that starts outside a cell ends the one around it.
+/// The end tags written after that then close what is around the page. End them here instead. False
+/// when Markdown opened one of them, so the new tag must be left out and only its text kept.
+priv fn start_table_part(mut w: Writer, name: str) -> bool {
+    if !w.open.view_of().any({ element => element.tag == "table" }) { return true }
+    // The elements that stay open, counted from the outermost.
+    let keep = w.open.len()
+    while keep > 0 {
+        let tag: str = w.open[keep - 1].tag.clone()
+        if name == "table" {
+            if tag == "td" || tag == "th" { return true }
+            if listed(TABLE_PARTS, tag) {
+                while keep > 0 && w.open[keep - 1].tag != "table" { keep -= 1 }
+                if keep > 0 { keep -= 1 }
+                break
+            }
+        } else if tag == "table" || ((name == "td" || name == "th") && (tag == "tr" || tag == "tbody" || tag == "thead" || tag == "tfoot")) || (name == "tr" && (tag == "tbody" || tag == "thead" || tag == "tfoot")) {
+            break
+        }
+        keep -= 1
+    }
+    // No table is around the new tag: a browser ignores a row or a cell there.
+    if keep == 0 && name != "table" { return true }
+    for i in keep..w.open.len() { if !w.open[i].raw { return false } }
+    while w.open.len() > keep { close_top(mut w) }
+    true
+}
+
+/// A browser ends a heading when another starts right in it, and the end tags of headings written
+/// after that then end whatever heading is further out, with all that is in it. End it here as the
+/// browser would. False when it is Markdown's to end.
+priv fn start_heading(mut w: Writer) -> bool {
+    // Outside a table, a browser never saw its rows and cells.
+    let table = w.open.len()
+    for at in 0..w.open.len() { if w.open[at].tag == "table" { table = at; break } }
+    // Each `<p>` around it ends first, and takes what runs through it.
+    let end = w.open.len()
+    let i = end
+    while i > 0 {
+        let tag: str = w.open[i - 1].tag.clone()
+        if tag == "p" { end = i - 1 }
+        else if i - 1 < table && listed(TABLE_PARTS, tag) { if end == i { end -= 1 } }
+        else if !listed(PHRASING_TAGS, tag) { break }
+        i -= 1
+    }
+    if end == 0 || !listed(HEADING_TAGS, w.open[end - 1].tag) { return true }
+    let keep = end - 1
+    for at in keep..w.open.len() { if !w.open[at].raw { return false } }
+    while w.open.len() > keep { close_top(mut w) }
+    true
+}
+
+/// Whether `out` ends where the text of a list item begins: only tags follow its start. It looks
+/// `MAX_LOOK_BACK` bytes back at most, as an item can hold any number of tags without a text.
+priv fn at_item_start(out: [u8]) -> bool {
+    let end = out.len
+    let last = if end > MAX_LOOK_BACK { end - MAX_LOOK_BACK } else { 0 }
+    while end > last {
+        if out[end - 1] <= ' ' { end -= 1; continue }
+        if out[end - 1] != '>' { return false }
+        let start = end - 1
+        while start > last && out[start] != '<' { start -= 1 }
+        if has_at(out, start, "<li") || has_at(out, start, "<dt") || has_at(out, start, "<dd") { return true }
+        if has_at(out, start, "</") || has_at(out, start, "<img") || has_at(out, start, "<br") { return false }
+        end = start
+    }
+    last == 0
 }
 
 priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Attribute>) {
     let void = listed(VOID_TAGS, name)
     if !void && w.raw_depth >= MAX_RAW_DEPTH { return }
-    if (name == "li" || name == "dt" || name == "dd") && !start_item(mut w, name) { return }
+    let is_heading = name.len() == 2 && name.byte(0) == 'h' && is_digit(name.byte(1))
+    if is_heading { note_heading(mut w) }
+    if (name == "li" || name == "dt" || name == "dd") && !start_item(mut w, name) {
+        // Its text must not run into the text before it.
+        if !at_item_start(w.out.view_of()) { w.out.push_str("<br>"); w.text.push_byte(GAP) }
+        return
+    }
+    if listed(TABLE_PARTS, name) && !start_table_part(mut w, name) { return }
+    if is_heading && name != "h1" && !start_heading(mut w) { return }
     // Resolve first: an image without a usable source shows its description instead.
     let source: str = ""
     if name == "img" || name == "source" {
@@ -417,8 +496,6 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
             return
         }
     }
-    let is_heading = name.len() == 2 && name.byte(0) == 'h' && is_digit(name.byte(1))
-    if is_heading { note_heading(mut w) }
     if name == "pre" { note_code(mut w) }
     // The page already has an `h1`: a raw one keeps its look, not its rank.
     let is_title = name == "h1"

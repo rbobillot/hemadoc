@@ -42,6 +42,7 @@ together \
   "preview: scripts/test-preview.mjs dist/hemadoc" \
   "theme-command: scripts/test-theme-command.mjs dist/hemadoc" \
   "fuzz: scripts/test-fuzz.mjs dist/hemadoc" \
+  "frames: scripts/test-frames.mjs dist/hemadoc" \
   "self: dist/hemadoc build --strict --out dist/site" \
   "wiki: dist/hemadoc check --strict --config wiki/hemadoc.toml"
 [ $failed = 0 ] || { echo "gate: red (logs in $logs)"; exit 1; }

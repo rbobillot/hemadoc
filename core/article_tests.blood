@@ -118,7 +118,7 @@ test "a list item never ends another one from inside it" {
     assert flat("- <div><li>x</li></div>") == "<ul><li><div>x</div></li></ul>"
     assert flat("- <li>x") == "<ul><li>x</li></ul>"
     // A table that starts straight in a table ends it, and the list inside goes with it.
-    assert flat("<ul><li><div><table><ul><table></table><li>x") == "<ul><li><div><table><ul><table></table></ul></table></div></li><li>x</li></ul>"
+    assert flat("<ul><li><div><table><ul><table></table><li>x") == "<ul><li><div><table><ul></ul></table><table></table></div></li><li>x</li></ul>"
 }
 
 test "list items that a browser keeps apart stay as they are" {
@@ -127,6 +127,82 @@ test "list items that a browser keeps apart stay as they are" {
     }
     assert flat("<ul><li>a<li>b</ul>") == "<ul><li>a</li><li>b</li></ul>"
     assert flat("<dl><dt>a<dd>b<dt>c</dl>") == "<dl><dt>a</dt><dd>b</dd><dt>c</dt></dl>"
+}
+
+test "a table that a browser would end is ended where it would" {
+    let data = "<div class=\"hd-table\" tabindex=\"0\" role=\"region\" aria-label=\"Table\"><table><thead><tr><th>a</th></tr></thead></table></div>"
+    assert flat("<table><div><table></table></div></table>") == "<table><div></div></table><table></table>"
+    assert flat("<table>\n\n| a |\n|---|\n") == "<table></table>$data"
+    assert flat("<table><tr>\n\n| a |\n|---|\n\n</tr></table>") == "<table><tr></tr></table>$data"
+    // A row or a cell ends what was drawn before the table.
+    assert flat("<table><div><td>x") == "<table><div></div><td>x</td></table>"
+    assert flat("<table><tr><td><tr><div><table></table></div>") == "<table><tr><td></td></tr><tr><div></div></tr></table><table></table>"
+    // A quote or a list straight in a table is drawn before it: the table ends first.
+    assert flat("<table>\n\n> <table>") == "<table></table><blockquote><table></table></blockquote>"
+    assert flat("<table>\n\n- x") == "<table></table><ul><li>x</li></ul>"
+    // What Markdown opened is not the author's to end.
+    assert flat("<table>\n\ntext <table>x") == "<table><p>text x</p></table>"
+    assert flat("<table>\n\ntext <tr>x") == "<table><p>text x</p></table>"
+}
+
+test "a table as a browser reads it stays as it is" {
+    let data = "<div class=\"hd-table\" tabindex=\"0\" role=\"region\" aria-label=\"Table\"><table><thead><tr><th>a</th></tr></thead></table></div>"
+    for whole in ["<table><thead><tr><th>a</th></tr></thead><tbody><tr><td>b</td></tr></tbody><tfoot><tr><td>c</td></tr></tfoot></table>", "<table><tr><td><table><tr><td>a</td></tr></table></td></tr></table>", "<table><tr><th><div><table></table></div></th></tr></table>", "<div><tr><td>a</td></tr></div>"] {
+        assert flat(whole) == whole
+    }
+    assert flat("<table><tr><td>\n\n| a |\n|---|\n\n</td></tr></table>") == "<table><tr><td>$data</td></tr></table>"
+    assert flat("<table><tr><td>\n\n- x\n\n</td></tr></table>") == "<table><tr><td><ul><li>x</li></ul></td></tr></table>"
+}
+
+test "an item that is left out still starts its own line" {
+    assert flat("- Fruits: <li>apple</li><li>pear</li>") == "<ul><li>Fruits: <br>apple<br>pear</li></ul>"
+    assert flat("- <li>a</li>") == "<ul><li>a</li></ul>"
+    assert flat("- [x] <li>a</li>") == flat("- [x] a")
+    assert flat("- <div><li>x</li></div>") == "<ul><li><div>x</div></li></ul>"
+    assert flat("- ![i](https://x.io/i.png)<li>x").contains("loading=\"lazy\"><br>x")
+    // The start of the item is not looked for again and again.
+    assert article("- ${"<wbr><li>".repeat(100_000)}x").html.contains("<wbr><br>")
+}
+
+test "a list item inside an element that holds it does not end the one around" {
+    for holder in ["blockquote", "details", "summary", "figure", "figcaption", "pre", "table", "ul", "ol", "dl"] {
+        let whole = "<ul><li><$holder><li>a</li></$holder></li></ul>"
+        assert flat(whole) == whole
+    }
+    for holder in ["dd", "dt"] {
+        let whole = "<ul><li><$holder><li>a</li></$holder></li></ul>"
+        assert flat(whole) == whole
+    }
+    assert flat("<dl><dt><li><dd>a</dd></li></dt></dl>") == "<dl><dt><li><dd>a</dd></li></dt></dl>"
+    let inner = "<ul><li><table><tr><td><li>a</li></td></tr></table></li></ul>"
+    assert flat(inner) == inner
+    // A cell outside a table is nothing to a browser, so it holds nothing.
+    assert flat("<ul><li><td><div><li>x</li></div></td></li></ul>") == "<ul><li><td><div></div></td></li><li>x</li></ul>"
+}
+
+/// The first heading of two, its anchors left out.
+priv fn headless(markdown: str) -> str {
+    let out = flat(markdown)
+    for n in ["", "-1", "-2"] {
+        for name in ["x", "xy"] { out = out.replace("<span id=\"$name$n\"></span>", "") }
+    }
+    out
+}
+
+test "a heading never starts right in another one" {
+    assert headless("<h2><h3>x</h3></h2>") == "<h2></h2><h3>x</h3>"
+    assert headless("<h2><p><h3>x</h3></p></h2>") == "<h2><p></p></h2><h3>x</h3>"
+    assert headless("<h2><td><h3>x</h3></td></h2>") == "<h2><td></td></h2><h3>x</h3>"
+    // A browser never sees a row outside a table, nor a `<p>` that another one has ended.
+    assert headless("<h2><p><tr><h3>x</h3></tr></p></h2>") == "<h2><p><tr></tr></p></h2><h3>x</h3>"
+    assert headless("<h2><tr><h3>x</h3></tr></h2>") == "<h2><tr></tr></h2><h3>x</h3>"
+    assert headless("<h2><p><b><p><h3>x</h3>") == "<h2><p><b><p></p></b></p></h2><h3>x</h3>"
+    // Through anything else it nests, and `<h1>` is written as a `div`.
+    for whole in ["<h2><b><h3>x</h3></b></h2>", "<h2><div><h3>x</h3></div></h2>"] { assert headless(whole) == whole }
+    assert headless("<h2><h1>x</h1></h2>") == "<h2><div class=\"hd-h1\">x</div></h2>"
+    // A heading of Markdown ends a raw one, and is not the author's to end.
+    assert flat("<h2>\n\n## T") == "<h2></h2><h2 id=\"t\">T<a class=\"hd-anchor\" href=\"#t\" aria-hidden=\"true\" tabindex=\"-1\"></a></h2>"
+    assert flat("## a <h3>x</h3>").contains("\">a x<a ")
 }
 
 /// Whether `markup` holds a tag or attribute that could run script.
