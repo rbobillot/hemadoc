@@ -349,12 +349,15 @@ const engines = {
   syntax: 'export function check( {\n',
   unchecked: 'export const about = "x"\n',
   throwing: 'throw new Error("no")\n',
+  several: `const says = message => ({ about: 'About ' + message, check: () => [{ message }] })\nexport const engines = { sh: { ...says('sh'), run: () => ({ output: 'ran' }) }, js: says('js') }\n`,
+  half: 'export const engines = { sh: { check: () => [] }, js: {} }\n',
 }
 const playFiles = {
   'README.md': '# Water\n\nHi.\n',
   'docs/one.md': `# One\n\n<div data-playground>\n\n${fenced('# The pond.', 'pond fil --litres 400', 'pond status')}\n</div>\n`,
   'docs/two.md': `# Two\n\n<div data-playground>\n\nBefore the examples.\n\n## Fill\n\nSome words.\n\n${fenced('pond fil --litres 1')}\n## Words only\n\nNo block.\n\n## Drain <a name="low"></a>\n\n### Deeper\n\n${fenced(longLine, 'pond drain --litres 2000')}\n</div>\n\n[to the second](#deeper)\n\n<div data-playground>\n\nNo block at all.\n\n</div>\n`,
   'docs/none.md': '# None\n\nHi.\n',
+  'docs/several.md': `# Several\n\n${['sh', 'js', 'constructor'].map(language => `<div data-playground>\n\n\`\`\`${language}\nx\n\`\`\`\n\n</div>\n`).join('\n')}`,
   'docs/three.md': `# Three\n\n<div data-playground>\n\n${fenced('throw')}\n</div>\n\n<div data-playground>\n\n${fenced('fine')}\n</div>\n`,
 }
 for (const [name, source] of Object.entries(engines)) playFiles[`engines/${name}/engine.js`] = source
@@ -1436,10 +1439,12 @@ part(async () => {
   check('playground: an editor whose first check fails gives the card back, and the other stays', await wait(tab, `document.querySelectorAll('.hd-play').length === 1 && document.querySelectorAll('.hd-play-off').length === 1 && ${report}.textContent === 'No problem found.' && ${field}.value === 'fine' && ${card}.checkVisibility()`))
   await tab.evaluate(put('loop'))
   check('playground: one editor that loops leaves the card of the other alone', await wait(tab, `${report}.textContent === 'The check took too long and was stopped.' && document.querySelectorAll('.hd-play').length === 1`))
-  for (const name of ['syntax', 'unchecked', 'throwing', 'unloaded']) {
+  for (const name of ['syntax', 'unchecked', 'throwing', 'unloaded', 'half']) {
     await tab.open(page(name))
     check(`playground: an engine that does not load (${name}) leaves the card, with a line`, await wait(tab, `${plain} && document.querySelector('.hd-play-off')?.textContent === 'The check is not available.'`))
   }
+  await tab.open(page('several').replace('one.html', 'several.html'))
+  check('playground: an engine for each language, and a language without one keeps its card', await wait(tab, `document.querySelectorAll('.hd-play').length === 2 && ${said}.join() === 'Error: sh,Error: js' && [...document.querySelectorAll('.hd-play-about')].map(one => one.textContent).join() === 'About sh,About js' && [...document.querySelectorAll('.hd-play')].map(one => [...one.querySelectorAll('button')].some(button => button.textContent === 'Run')).join() === 'true,false' && document.querySelectorAll('.article figure.code:not(.hd-play):not([hidden])').length === 1 && !document.querySelector('.hd-play-off')`), await tab.evaluate(`return document.querySelector('.article').innerText`))
   await tab.open(page('off'))
   check('playground, built without the switch: the plain card', await tab.evaluate(`return !document.querySelector('.hd-play, .hd-play-off, [data-playground]') && document.querySelector('.article figure.code').checkVisibility()`))
   await tab.open('file://' + join(work, 'www/play-example/docs/one.html'))

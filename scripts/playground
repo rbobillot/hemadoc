@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Make the files of playground/ that are not in git: the check of a hemadoc.toml as WebAssembly, and a
+# copy of the example engine. A site publishes tracked files only, so `git add -f` them before a
+# build that shall show the playgrounds, and don't commit them.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+blood build hemadoc.playground --target wasm32-unknown-unknown --emit cdylib --opt z -o playground/config.wasm
+cp examples/playground/engine.js playground/pond.js

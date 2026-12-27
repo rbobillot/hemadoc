@@ -31,13 +31,15 @@ together \
   "update-blood: scripts/test-update-blood" \
   "lint: blood lint" \
   "test: blood test" \
-  "build: blood build hemadoc.app.main -o dist/hemadoc"
+  "build: blood build hemadoc.app.main -o dist/hemadoc" \
+  "engine: scripts/playground"
 [ $failed = 0 ] || { echo "gate: red (logs in $logs)"; exit 1; }
 
 # These use the binary built above. The last one builds this repository's own site.
 together \
   "cli: scripts/test-cli dist/hemadoc" \
   "site: scripts/test-site.mjs dist/hemadoc" \
+  "playground: scripts/test-playground.mjs dist/hemadoc" \
   "themes: scripts/test-themes.mjs dist/hemadoc" \
   "skill: scripts/test-skill.mjs dist/hemadoc" \
   "serve: scripts/test-serve.mjs dist/hemadoc" \

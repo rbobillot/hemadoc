@@ -43,6 +43,7 @@ It does not try the known problems again: see [the recipe](wiki/changes.md#move-
 | `core/` | Markdown, links, snippets, navigation. No I/O of its own | `content` |
 | `theme/` | HTML, CSS and JavaScript of the built-in presets. After editing `theme/assets/`, run `scripts/embed.mjs` | `content` |
 | `app/` | Command line, git, disk | all of them |
+| `playground/` | The engine of the playgrounds in the docs: the check of a `hemadoc.toml`, for the browser. `scripts/playground` makes the files that are not in git | `content`, `core`, `theme` |
 | `examples/` | Example themes. The Blood one is a member of the workspace | `content` |
 | `skills/` | The skill that teaches a user's agent to use hemadoc. Name only what exists: the gate checks it | |
 | `scripts/` | The gate and its parts | |

@@ -1,0 +1,24 @@
+namespace hemadoc.playground
+
+test "a configuration that hemadoc takes says nothing" {
+    assert problem(b"") == ""
+    assert problem(b"title = \"Pump\"\n[theme]\npreset = \"paper\"\npalette = \"violet\"\n[plugins]\ntabs = true\n") == ""
+}
+
+test "a mistake is named as on the command line" {
+    assert problem(b"titel = \"Pump\"").starts_with("unknown key `titel`; known keys: title ")
+    assert problem(b"title = ").starts_with("line 1, column ")
+}
+
+test "the options of the theme are judged too, but for a theme of the user's own" {
+    assert problem(b"[theme]\npreset = \"grov\"").starts_with("unknown theme preset `grov`")
+    assert problem(b"[theme]\npallete = \"violet\"").starts_with("unknown theme option `pallete`")
+    assert problem(b"[theme]\npreset = \"none\"\nanything = \"goes\"") == ""
+}
+
+test "what is no text, and an answer too long for its place" {
+    assert problem([0xff, 0xfe]) == "the file is not UTF-8"
+    let small: [u8; 7] = [0; 7]
+    assert check_config(b"titel = 1", mut small) == 7
+    assert std.text.from_utf8_slice(small)? == "unknown"
+}

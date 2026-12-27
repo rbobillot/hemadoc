@@ -9,20 +9,22 @@ checked: 49c5781
 
 `scripts/gate` runs every check. CI runs the same script. Setup is in [CONTRIBUTING.md](../CONTRIBUTING.md#set-up).
 
-It has three stages and stops after a red one: `check` alone, then seven steps, then eleven that use the binary built in stage two. In a stage, as many steps run at once as the machine has cores. `check` runs alone because of a [Blood problem](blood-issues.md) with a cold store.
+It has three stages and stops after a red one: `check` alone, then eight steps, then twelve that use what stage two built. In a stage, as many steps run at once as the machine has cores. `check` runs alone because of a [Blood problem](blood-issues.md) with a cold store.
 
 | Step | Alone | Proves | Does not prove |
 |---|---|---|---|
 | check | `blood check` | All code compiles | Behaviour. That a package uses only what it declares: see `boundaries` |
 | boundaries | `scripts/test-boundaries.mjs` | [What it enforces](#package-boundaries) | A name hidden on purpose |
-| files | `scripts/test-files.mjs` | Every workflow, `action.yml` and example is valid YAML, and no tracked file holds conflict markers | That a workflow does what it should: only GitHub runs it. A key written twice in one YAML file, of which the last counts here |
+| files | `scripts/test-files.mjs` | Every workflow, `action.yml` and example is valid YAML, no tracked file holds conflict markers, and an image that builds hemadoc copies every member of the workspace | That a workflow does what it should: only GitHub runs it. A key written twice in one YAML file, of which the last counts here |
 | embed | `scripts/embed.mjs --check` | `theme/assets.blood` equals `theme/assets/` | |
 | update-blood | `scripts/test-update-blood` | `scripts/update-blood` refuses a bad version, sums that GitHub does not confirm and a patch that does more than move to a release, offline with a stand-in `gh` and toolchain | The workflow, and a real release |
 | lint | `blood lint` | Blood's own style rules | |
 | test | `blood test`, `blood test -k NAME` | The core, the contract and the output rules, in memory | Anything in `theme/`: it has no unit test. Real git and disk |
 | build | `blood build hemadoc.app.main -o dist/hemadoc` | The binary links | |
+| engine | `scripts/playground` | The check of a `hemadoc.toml` compiles to WebAssembly | That it answers: see `playground` |
 | cli | `scripts/test-cli dist/hemadoc` | Real repositories: pinning, symbolic links, output safety, `--strict`, equal bytes twice | How a page looks |
 | site | `scripts/test-site.mjs dist/hemadoc` | In Chromium: links, layout at five widths, search, keyboard, phone menu, no JavaScript, contrast of every palette, a hostile page | Firefox and Safari, unless you [ask for them](#firefox-and-safari). Safari on a phone ([issue 15](https://github.com/rbobillot/hemadoc/issues/15)). |
+| playground | `scripts/playground`, then `scripts/test-playground.mjs dist/hemadoc` | In Chromium: the playgrounds of our own docs, built as the docs workflow builds them, give the answers of hemadoc, with the right place and fix | The workflow itself. The frame with other engines: see `site` |
 | themes | `scripts/test-themes.mjs dist/hemadoc` | Every contract field is in `docs/content-json.md`, the JavaScript, TypeScript and Blood examples draw a site, an article's `figure` does not look like their code cards (in a browser, with and without `html.keep`), sidebars of large sites | How those pages look. That the TypeScript types are right: Node removes them unread |
 | skill | `scripts/test-skill.mjs dist/hemadoc` | Every command, flag, TOML block, action input, version and documentation link in `skills/hemadoc/SKILL.md` exists, and so does a name in backticks | That the skill's advice is right, or that an agent can follow it |
 | serve | `scripts/test-serve.mjs dist/hemadoc` | The preview answers this machine only, serves only the site, reloads on a change and keeps the last good site | Firefox. On macOS, that other addresses are refused, when the machine has none to try |
