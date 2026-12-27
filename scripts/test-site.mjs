@@ -11,12 +11,12 @@ import { launch } from './browser.mjs'
 
 const binary = resolve(process.argv[2])
 const work = mkdtempSync(join(tmpdir(), 'hemadoc-site-'))
-let checks = 0
+let checks = 0, ended = 0
 const failures = []
 // Safari has one window, so there the parts take turns.
 const limit = process.env.HEMADOC_BROWSER === 'safari' ? 1500 : 300
 // A wait that never ends keeps Bun busy, where Node stops.
-setTimeout(() => { console.error(`test-site: not done in ${limit} s\n${failures.join('\n')}`); process.exit(1) }, limit * 1000).unref()
+setTimeout(() => { console.error(`test-site: not done in ${limit} s, after ${checks} checks and ${ended} parts\n${failures.join('\n')}`); process.exit(1) }, limit * 1000).unref()
 const check = (what, ok, detail = '') => { checks++; if (!ok) failures.push(`${what}${detail ? `: ${detail}` : ''}`) }
 
 // ---- A repository with the shapes that break layouts, and a hostile page
@@ -315,14 +315,16 @@ for (const look of looks) {
 // ---- The playground of `[plugins]`, with the engine of examples/playground and with engines that fail
 const play = join(work, 'play')
 const fenced = (...lines) => `\`\`\`sh\n${lines.join('\n')}\n\`\`\`\n`
+// One long message for all: a million of their own took 600 MB, which a small machine may not have.
 const hostileEngine = `let answers = 0
+const long = 'm'.repeat(3000)
 export const about = '<img src=x onerror="window.hacked=1">'
 export async function check(code, info) {
   switch (code.split('\\n')[0]) {
     case 'html': return [{ from: 0, to: 4, message: '<img src=x onerror="window.hacked=1">', fix: '<b onclick="window.hacked=1">' }]
     case 'types': return [null, 1, 'x', {}, { message: 7 }, { message: 'text for a number', from: '0', to: 4, fix: 'no' }, { message: 'no such line', line: 99 }, { message: 'odd severity', severity: '<x>', line: 1, fix: 'no' }]
     case 'ranges': return [{ from: -1, to: 2, message: 'a', fix: 'x' }, { from: 3, to: 1, message: 'b', fix: 'x' }, { from: 0, to: 1e9, message: 'c', fix: 'x' }, { from: 0.5, to: 2, message: 'd', fix: 'x' }, { from: 6, to: 6, message: 'empty', fix: '!' }]
-    case 'million': return Array.from({ length: 1e6 }, (_, i) => ({ from: 0, to: 1, message: 'm'.repeat(3000) }))
+    case 'million': return Array.from({ length: 1e6 }, () => ({ from: 0, to: 1, message: long }))
     case 'string': return '<img src=x onerror="window.hacked=1">'
     case 'throw': throw new Error('no')
     case 'never': return new Promise(() => {})
@@ -517,6 +519,7 @@ const part = run => parts.push((async () => {
   else await new Promise(go => waiting.push(go))
   ran++
   try { await run() } catch (error) { failures.push(error.stack) }
+  ended++
   // The next in line takes over the place.
   if (waiting.length) waiting.shift()()
   else places++
