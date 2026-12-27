@@ -225,8 +225,8 @@ A [workflow](../.github/workflows/blood.yml) runs `scripts/update-blood` twice a
 
 ## [2026-12-27] build | A banner, a line after the article and a footer
 
-`[slots]` puts Markdown files of the project on every page of a preset (#154, [decision 25](decisions/0025-slots.md)). Making it safe showed that broken HTML of an article could already push the outline and the pager out of the layout: raw HTML now ends elements where a browser would, and `scripts/test-frames.mjs` checks it in Chromium. The first version of that took quadratic time on deep nesting, found in review: every walk through the open elements has a limit now.
+`[slots]` puts Markdown files of the project on every page of a preset (#154, [decision 25](decisions/0025-slots.md)). Making it safe showed that broken HTML of an article could already push the outline and the pager out of the layout: raw HTML now ends elements where a browser would, and `scripts/test-frames.mjs` checks it in Chromium. The first version of that took quadratic time on deep nesting, found in review: the walks that look for what a new tag ends have a limit now.
 
 ## [2026-12-27] measure | 0.12.0
 
-As fast as 0.11.0, with the same memory and sizes ([performance.md](performance.md#the-benchmark)), so the README, the chart and the comparison keep their numbers.
+Builds as fast as 0.11.0, with the same memory and sizes ([performance.md](performance.md#the-benchmark)), so the README, the chart and the comparison keep their numbers.

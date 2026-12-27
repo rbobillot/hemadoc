@@ -2,7 +2,7 @@
 
 The same Markdown pages built by hemadoc 0.11.0 and by seven other documentation tools: build time, peak memory, size of the site and weight of a page. The rule of the comparison: every tool gives a reader search and coloured code, where it can do so by itself. Zola, VitePress, MkDocs Material and Docusaurus need one or both turned on. Docusaurus has no search built in, which favours it. Under that rule, no other tool was faster than hemadoc at any size, also with the same sidebar. [Without it](#what-the-rule-costs), Zola was faster at 1,000 pages, and with the same sidebar at 5,000 too. Each with its own default sidebar, hemadoc also wrote the smallest site at every size. It did not always use the least memory, and it does not do all that the others do.
 
-Measured on 2026-12-26 on one machine, an AMD Ryzen 5 6600H with Linux and Docker 29.10.1. Each tool had four cores, 6 GB of memory and no network. hemadoc 0.12.0 was set against 0.11.0 the day after, taking turns: from 10 to 5,000 pages, the medians were within 6% and the ranges overlapped, with the same memory and sizes within 1% from 1,000 pages up. So the numbers of 0.11.0 stay.
+Measured on 2026-12-26 on one machine, an AMD Ryzen 5 6600H with Linux and Docker 29.10.1. Each tool had four cores, 6 GB of memory and no network. The day after, hemadoc 0.12.0 and 0.11.0 took turns on the same machine, outside Docker: from 10 to 5,000 pages, the median build times were within 6% and the ranges overlapped, with the same memory and sizes within 1% from 1,000 pages up. So the numbers of 0.11.0 stay.
 
 ## 1,000 pages
 
