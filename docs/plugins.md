@@ -94,7 +94,7 @@ Did you copy the [chart example](../examples/chart/README.md) before? With `char
 
 ## Diagrams
 
-A `mermaid` block, which GitHub draws too, becomes a picture while the site is built. The page holds an SVG: no script, nothing loaded from elsewhere, nothing to install.
+A `mermaid` block, which GitHub draws too, becomes a picture while the site is built. The page holds an SVG: no script, nothing loaded from elsewhere, nothing to install. It needs hemadoc 0.14.0 or newer.
 
 ```mermaid
 flowchart LR
@@ -149,7 +149,7 @@ A page asks for it with `<div data-timeline>` around ordinary Markdown. **Have y
 
 When it is on, it works like a built-in one: the name stays on a `div` of a page, without a value, and nowhere else. A page loads the files only when it uses the plugin, after the built-in ones and in the order of `hemadoc.toml`, and the site holds them only when some page does. What [a component must live with](themes.md#add-your-own-scripts) holds for it too.
 
-- A name has `a` to `z`, `0` to `9` and `-`, starts with a letter and has 32 characters at most. A name that makes a [reserved](content-json.md#reserved-names) `data-` name, such as `mode`, is refused. `tabs`, `chart` and `mermaid` are taken.
+- A name has `a` to `z`, `0` to `9` and `-`, starts with a letter and has 32 characters at most. A name that makes a [reserved](content-json.md#reserved-names) `data-` name, such as `mode`, is refused. `tabs`, `chart` and `mermaid` are taken. `mermaid` is new in 0.14.0: if you have a plugin of that name, rename its key and its `data-` attribute.
 - A project has 16 plugins of its own at most, each with a folder of its own.
 - Both files must be tracked, inside the repository, with no symbolic link on the way. A wrong name or folder, or a `plugin.js` that is not tracked, is an error, with the option or without. A tracked file that is missing on disk, or behind a link by now, stops the build only when it is copied, as a script does.
 - Nothing is downloaded and nothing runs during the build.
