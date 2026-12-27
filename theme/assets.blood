@@ -104,12 +104,16 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
   const headings = 'h1, h2, h3, h4, h5, h6'
   // Without case and accents.
   const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-  const first = node => [...node.childNodes].find(child => child.nodeType === Node.ELEMENT_NODE || child.nodeType === Node.TEXT_NODE && child.data.trim())
-  // The link an item starts with, in a paragraph or not, when it leads to the web.
-  const linkOf = item => {
-    let at = first(item)
-    if (at?.tagName === 'P') at = first(at)
-    return at?.tagName === 'A' && /^https?:/i.test(at.getAttribute('href')) ? at : null
+  // The first link to the web in an item, outside its nested lists, with no text before it: null when text
+  // comes first, and nothing when there is neither.
+  const linkOf = node => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE && child.data.trim()) return null
+      if (child.nodeType !== Node.ELEMENT_NODE || child.tagName === 'UL' || child.tagName === 'OL') continue
+      if (child.tagName === 'A' && /^https?:/i.test(child.getAttribute('href'))) return child
+      const found = linkOf(child)
+      if (found !== undefined) return found
+    }
   }
   const words = (node, out) => [...node.childNodes].filter(child => !out(child)).map(child => child.textContent).join('')
 
@@ -125,9 +129,12 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
     }
   }
   if (entries.length < 2) return
-  // A title over the whole list is no category.
-  const title = article.querySelector(headings)
-  if (title?.tagName === 'H1' && entries.every(entry => entry.heads.includes(title))) for (const entry of entries) entry.heads = entry.heads.filter(head => head !== title)
+  // The title of the page is no category. A theme draws it first in the article, but for a landing page,
+  // which has it above. Nor is another first heading over the whole list one.
+  const title = !article.classList.contains('overview') && article.firstElementChild
+  const over = head => head === title || head.tagName === 'H1' && entries.every(entry => entry.heads.includes(head))
+  const titles = new Set([...article.querySelectorAll('h1')].filter(over))
+  for (const entry of entries) entry.heads = entry.heads.filter(head => !titles.has(head))
 
   // The entries under each heading, and how deep it stands.
   const counts = new Map(), depths = new Map()
@@ -144,8 +151,9 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
   // The list area: from the first category, or the first list, to the end of the last list.
   const firstList = listOf(entries[0].item), last = listOf(entries.at(-1).item)
   const after = (a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
-  const start = categories.length && after(categories[0], firstList) ? categories[0] : firstList
-  const within = node => node === start || after(start, node) && (!after(last, node) || last.contains(node))
+  let start = categories.length && after(categories[0], firstList) ? categories[0] : firstList
+  // The bar is not put inside a fold, a list, a quote or a table, where it would be out of sight or out of place.
+  for (let at = start; at !== article; at = at.parentElement) if (at.matches('details, ul, ol, blockquote, table')) start = at
 
   // What a filter may hide: in the area, all that is beside the way to an entry or to a heading.
   const holders = new Set()
@@ -153,11 +161,17 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
     for (let at = node.parentElement; at !== article && !holders.has(at); at = at.parentElement) holders.add(at)
   }
   const hideable = []
+  // In the order of the page, so that each element is seen once and none is compared with another.
+  let within = false
   const walk = node => {
     for (const child of node.children) {
+      // A summary is shown exactly when its fold is.
+      if (child.tagName === 'SUMMARY') continue
+      if (child === start) within = true
       // In an item, what is no list of entries is its own text.
-      if (within(child) && (node.tagName !== 'LI' || holders.has(child))) hideable.push(child)
+      if (within && (node.tagName !== 'LI' || holders.has(child))) hideable.push(child)
       if (holders.has(child)) walk(child)
+      if (child === last) within = false
     }
   }
   walk(article)
@@ -177,8 +191,10 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
   label.append(input)
   select.setAttribute('aria-label', 'Category')
   select.append(new Option('All categories', ''))
+  // As the outline has it: a heading written as HTML leads there with an empty element inside.
+  const idOf = head => head.id || head.querySelector(':scope > span[id]:empty')?.id
   // A heading without an id has no place in an address.
-  const byId = new Map(categories.filter(head => head.id).map(head => [head.id, head]))
+  const byId = new Map(categories.filter(idOf).map(head => [idOf(head), head]))
   for (const [id, head] of byId) {
     select.append(new Option(`${'\u00a0\u00a0\u00a0'.repeat(depths.get(head))}${words(head, child => child.classList?.contains('hd-anchor')).trim()} (${number(counts.get(head))})`, id))
   }
@@ -197,7 +213,8 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
     ...entry.heads.map(head => headText.get(head) ?? headText.set(head, words(head, child => child.classList?.contains('hd-anchor'))).get(head)),
   ].join('\n'))
 
-  const opened = new Set()
+  // The folds that a filter opened, and those the reader has opened or closed since, which are left alone.
+  const opened = new Set(), held = new Set()
   let filtered = false, waiting
   const apply = () => {
     clearTimeout(waiting)
@@ -210,8 +227,16 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
     }
     // A fold that hides a match opens, and closes again with the filter.
     for (const fold of opened) if (!shown.has(fold)) { fold.open = false; opened.delete(fold) }
-    for (const node of shown) if (node.tagName === 'DETAILS' && !node.open) { node.open = true; opened.add(node) }
-    for (const node of hideable) node.classList.toggle('hd-awesome-off', filtered && !shown.has(node))
+    if (!filtered) held.clear()
+    for (const node of shown) if (node.tagName === 'DETAILS' && !node.open && !held.has(node)) { node.open = true; opened.add(node) }
+    for (const node of hideable) {
+      if (filtered && !shown.has(node)) node.classList.add('hd-awesome-off')
+      else if (node.classList.contains('hd-awesome-off')) {
+        node.classList.remove('hd-awesome-off')
+        // As the page was, to the letter.
+        if (!node.className) node.removeAttribute('class')
+      }
+    }
     const total = `${number(entries.length)} entries`
     status.textContent = filtered ? `${number(found.length)} of ${total}` : total
     none.hidden = found.length > 0
@@ -235,11 +260,23 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
   select.addEventListener('change', change)
   clear.addEventListener('click', () => { reset(); input.focus() })
 
-  const asked = new URLSearchParams(location.search)
-  input.value = asked.get('q') ?? ''
-  if (byId.has(asked.get('in'))) select.value = asked.get('in')
+  article.addEventListener('click', event => {
+    const summary = event.target.closest?.('summary')
+    if (!filtered || !summary) return
+    held.add(summary.parentElement)
+    opened.delete(summary.parentElement)
+  })
+
+  const read = () => {
+    const asked = new URLSearchParams(location.search)
+    input.value = asked.get('q') ?? ''
+    select.value = byId.has(asked.get('in')) ? asked.get('in') : ''
+    apply()
+  }
   start.before(bar)
-  apply()
+  read()
+  // Back and forward change the address alone.
+  addEventListener('popstate', read)
 
   // Show all before going to something that is hidden. The answer is whether something was.
   const reveal = target => {

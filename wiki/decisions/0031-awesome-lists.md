@@ -15,7 +15,7 @@ checked: 002a51a
 - The Markdown does not change and needs no `div`: a list that others maintain is published without a commit to it.
 - The core only adds `awesome` to the `Page.plugins` of that page. The name is taken, as `playground` is.
 - The script reads the HTML of the article and hides what does not match. There is no data file, no request, and no HTML built from text.
-- An entry is an item that starts with a link to the web. A category is a heading above entries.
+- An entry is an item whose first link to the web, outside its nested lists, has no text before it. A category is a heading above entries, other than the title of the page.
 
 **Not chosen.**
 

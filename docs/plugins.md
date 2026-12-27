@@ -143,11 +143,11 @@ The page stays the list as you wrote it, with a bar above it:
 - the categories, which are the headings that have entries, each with its number of entries,
 - the number of entries, or how many of them are shown.
 
-**An entry** is an item of a list that starts with a link to `http` or `https`, whatever follows it: `- [Name](https://example.com) - what it does`. An item that holds a list of entries can be one too. All else stays as written, such as a table of contents of links to headings.
+**An entry** is an item of a list with a link to `http` or `https` that no text comes before, whatever follows it: `- [Name](https://example.com) - what it does`. Bold, a logo or an anchor before the name is fine. An item that holds a list of entries can be one too. All else stays as written, such as a table of contents of links to headings.
 
-**A match** has every word you typed, in its text, in the address of its link or in the headings above it. Case and accents don't matter. A title over the whole list is no category.
+**A match** has every word you typed, in its text, in the address of its link or in the headings above it. Case and accents don't matter. The title of the page is no category, and neither is another first-level heading over the whole list. Headings written as HTML count too.
 
-While a filter is on, the list shows the matches, the items that hold them and their headings. What stands before and after the list stays. A link to something hidden, such as a heading in the outline, clears the filter first. The address of the page keeps the filter, `?q=json&in=database`, so it can be shared.
+While a filter is on, the list shows the matches, the items that hold them and their headings. What stands before and after the list stays. A fold with a match opens, unless you have closed it. The bar stands above the list, and above the fold, quote or table that the list begins in. A link to something hidden, such as a heading in the outline, clears the filter first. The address of the page keeps the filter, `?q=json&in=database`, so it can be shared, and Back and Forward follow it.
 
 A page with fewer than 2 entries gets no bar. Without JavaScript, on GitHub and with `preset = "none"`, the reader has the plain list. Nothing is asked of a server, and there is no index to download.
 

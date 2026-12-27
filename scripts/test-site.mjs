@@ -408,6 +408,42 @@ const listActed = [...names(listStyle, /\.([a-z][\w-]*)/g), ...names(listScript,
 check('awesome: it acts on no class of an author and reads no data name', listScript.includes('hd-awesome') && !listActed.filter(name => name !== 'article').length && !/data-[\w-]+|dataset/.test(listStyle + listScript), listActed.join(' '))
 check('awesome: only the page of the list loads it', loads('grove-green-list', 'docs/list.html') === 'plugin-awesome.css plugin-awesome.js' && loads('grove-green-list', 'index.html') === '' && loads('grove-green-list', 'docs/few.html') === '')
 
+// Lists in folds, quotes and divs, a second title, other forms of entry, and a page with every other plugin.
+const shapes = join(work, 'shapes')
+const fold = (summary, ...names) => `<details><summary>${summary}</summary>\n\n${names.map(name => `- [${name}](https://${name.toLowerCase()}.example)`).join('\n')}\n\n</details>`
+const bullets = (...names) => names.map(name => `- [${name}](https://${name.toLowerCase()}.example)`).join('\n')
+const shapePages = {
+  folds: ['# Awesome', 'Intro.', fold('Databases', 'Pg', 'My'), fold('Queues', 'Kafka', 'Nats')],
+  heads: ['# Awesome', 'Intro.', fold('<h2>Databases</h2>', 'Pg', 'My'), fold('<h2>Queues</h2>', 'Kafka', 'Nats'), '<h2>Tools</h2>', bullets('Make', 'Just')],
+  titled: ['# My List', 'Intro.', bullets('Aa', 'Bb'), '# More', bullets('Cc', 'Dd')],
+  quoted: ['# Q', 'Intro.', `> Said.\n>\n${bullets('Aa', 'Bb').replace(/^/gm, '> ')}`, 'End.'],
+  nested: ['# N', 'Intro.', `<ul><li>\n\n> ${bullets('Aa')}\n\n</li></ul>`, bullets('Bb')],
+  boxed: ['# B', 'Intro.', '<div>', 'In the box.', bullets('Aa', 'Bb'), '</div>'],
+  forms: ['# F', '## Forms', [
+    '- **[Bold](https://bold.example)** - x', '- <a name="x"></a>[Anchored](https://anchored.example)', '- ![logo](logo.svg) [Logo](https://logo.example)',
+    '- [x] [Task](https://task.example)', '- *see* [Later](https://later.example)', '- [Local](#forms) then [web](https://web.example)', '- `\u26A0` [Warned](https://warned.example)',
+    '- Holder\n  - [Inner](https://inner.example)', '- [![badge](logo.svg)](https://badge.example)',
+  ].join('\n')],
+  mixed: ['# Mixed', '## Tools', '- [Aa](https://aa.example) json\n- [Bb](https://bb.example)',
+    '<div data-tabs>\n\n### One\n\nFirst.\n\n### Two\n\nSecond.\n\n</div>', '<div data-chart>\n\n| Month | Litres |\n|---|---|\n| May | 20 |\n\n</div>',
+    '```mermaid\nflowchart LR\n A --> B\n```', '<div data-playground>\n\n```sh\npond status\n```\n\n</div>', '<div data-timeline>\n\n- **2019** Pump.\n- **2021** Solar.\n\n</div>',
+    fold('Folded', 'Cc'), '<details><summary>Notes</summary>\n\nJust words.\n\n</details>', '## Other', bullets('Dd', 'Ee')],
+}
+mkdirSync(join(shapes, 'docs/plugins/timeline'), { recursive: true })
+mkdirSync(join(shapes, 'engine'))
+for (const file of ['plugin.js', 'plugin.css']) writeFileSync(join(shapes, 'docs/plugins/timeline', file), readFileSync(new URL(`../examples/plugin/${file}`, import.meta.url)))
+writeFileSync(join(shapes, 'engine/engine.js'), readFileSync(new URL('../examples/playground/engine.js', import.meta.url)))
+writeFileSync(join(shapes, 'README.md'), '# Water\n\nHi.\n')
+writeFileSync(join(shapes, 'docs/logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8"/></svg>')
+for (const [name, blocks] of Object.entries(shapePages)) writeFileSync(join(shapes, `docs/${name}.md`), blocks.join('\n\n') + '\n')
+execFileSync('git', ['init', '-q', shapes])
+execFileSync('git', ['-C', shapes, 'add', '-A'])
+for (const preset of ['grove', 'paper']) for (const name of Object.keys(shapePages)) {
+  const others = name === 'mixed' ? 'tabs = true\nchart = true\nmermaid = true\nplayground = "engine"\ntimeline = "docs/plugins/timeline"\n' : ''
+  writeFileSync(join(shapes, 'hemadoc.toml'), `[theme]\npreset = "${preset}"\n[plugins]\nawesome = "docs/${name}.md"\n${others}`)
+  execFileSync(binary, ['build', '--root', shapes, '--out', join(work, 'www', `${preset}-${name}`), '--allow-scripts'], { stdio: 'pipe' })
+}
+
 // ---- Served below a sub-path, like a GitHub project page
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.md': 'text/markdown; charset=utf-8' }
 const server = createServer((request, response) => {
@@ -1651,6 +1687,106 @@ else part(async () => {
   await tab.open(`${host}grove-green-list/docs/list.html?q=json`)
   await tab.send('Emulation.setEmulatedMedia', { media: 'print' })
   check('awesome, on paper: what was shown, without the bar', await tab.evaluate(`return ${seen} === 'Alpha,Zeta' && !document.querySelector('.hd-awesome').checkVisibility() && ![...document.querySelectorAll('.article h3')].some(h => h.checkVisibility({ visibilityProperty: true }))`))
+  await tab.close()
+})
+
+for (const preset of ['grove', 'paper']) part(async () => {
+  const tab = await browser.tab({ width: 1280, height: 800 })
+  const get = code => tab.evaluate(`return ${code}`)
+  const at = name => tab.open(`${host}${preset}-${name}/docs/${name}.html`)
+  const filter = async (text, count) => {
+    await tab.evaluate(search(text))
+    return wait(tab, `${counted} === '${count}'`)
+  }
+  const links = `[...document.querySelectorAll('.article li a[href^=https]')].filter(a => a.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true })).map(a => a.textContent).join()`
+  const summaries = `[...document.querySelectorAll('.article details:not(.outline-inline) > summary')].filter(s => s.checkVisibility({ visibilityProperty: true })).map(s => s.textContent).join()`
+  const options = `[...document.querySelectorAll('.hd-awesome option')].map(o => o.textContent.replaceAll('\\u00a0', '.') + '=' + o.value).join('|')`
+  const bar = `document.querySelector('.hd-awesome')`
+  for (const name of ['folds', 'heads']) {
+    await at(name)
+    check(`awesome ${preset} ${name}: the bar stands before the first fold, in sight`, await get(`${bar}.parentElement.matches('.article') && ${bar}.nextElementSibling.tagName === 'DETAILS' && !${bar}.nextElementSibling.classList.contains('outline-inline') && ${bar}.checkVisibility()`), await get(`${bar}.parentElement.outerHTML.slice(0, 200)`))
+    await filter('kafka', `1 of ${name === 'heads' ? 6 : 4} entries`)
+    check(`awesome ${preset} ${name}: a match stands under the summary of its own fold, and no other shows`, await get(summaries) === 'Queues' && await get(links) === 'Kafka', `${await get(summaries)} / ${await get(links)}`)
+  }
+  check(`awesome ${preset}: headings written as HTML are categories`, await get(options) === 'All categories=|Databases (2)=databases|Queues (2)=queues|Tools (2)=tools', await get(options))
+  await filter('', '6 entries')
+  await tab.evaluate(pick('tools'))
+  check(`awesome ${preset}: and filter like the others`, await get(links) === 'Make,Just' && await get(summaries) === '', await get(links))
+
+  await at('titled')
+  check(`awesome ${preset}: the title of the page is no category, and the bar stands below it`, await get(options) === 'All categories=|More (2)=more' && await get(`!!(document.querySelector('.article > h1').compareDocumentPosition(${bar}) & 4)`), await get(options))
+  await filter('cc', '1 of 4 entries')
+  check(`awesome ${preset}: a filter leaves the title and the introduction`, await get(`[...document.querySelectorAll('.article > h1:first-child, .article > p')].every(e => e.checkVisibility({ visibilityProperty: true }))`))
+  await filter('list', '0 of 4 entries')
+
+  await at('quoted')
+  check(`awesome ${preset}: the bar stands before a quote that holds the list`, await get(`${bar}.parentElement.matches('.article') && ${bar}.nextElementSibling.tagName === 'BLOCKQUOTE'`))
+  await at('nested')
+  check(`awesome ${preset}: before the outermost list`, await get(`${bar}.parentElement.matches('.article') && ${bar}.nextElementSibling.tagName === 'UL'`))
+  await at('boxed')
+  check(`awesome ${preset}: and not out of a plain div`, await get(`${bar}.parentElement.tagName === 'DIV' && ${bar}.parentElement.parentElement.matches('.article')`))
+
+  await at('forms')
+  // Text before the link, such as the word of another link, makes an item no entry.
+  check(`awesome ${preset}: the forms are counted`, await filter('example', '6 of 6 entries'), await get(counted))
+  check(`awesome ${preset}: an entry starts with a link to the web, whatever wraps it`, await get(links) === 'Bold,Anchored,Logo,Task,Inner,', await get(links))
+
+  await at('mixed')
+  check(`awesome ${preset}: it works beside the other plugins`, await wait(tab, `document.querySelector('.hd-play-editor') && document.querySelector('.article [role=tab]') && document.querySelector('.hd-chart') && ${counted} === '5 entries'`), await get(counted))
+  const html = `(() => { const copy = document.querySelector('.article').cloneNode(true); copy.querySelector('.hd-awesome').remove(); return copy.innerHTML })()`
+  const before = await get(html)
+  const folded = `[...document.querySelectorAll('.article details')].find(d => d.textContent.startsWith('Folded'))`
+  const summary = async () => {
+    await tab.evaluate(`${folded}.querySelector('summary').scrollIntoView({ block: 'center', behavior: 'instant' })`)
+    await tab.evaluate(`${folded}.querySelector('summary').click()`)
+  }
+  await filter('aa.example', '1 of 5 entries')
+  check(`awesome ${preset}: what the other plugins drew is hidden with the rest`, await get(`[...document.querySelectorAll('.article :is(.hd-tab-row, .hd-chart, .hd-play, [data-timeline])')].every(e => !e.checkVisibility({ visibilityProperty: true }))`))
+  await filter('cc.example', '1 of 5 entries')
+  await filter('', '5 entries')
+  check(`awesome ${preset}: without a filter the article is as before, to the letter`, await get(html) === before, await tab.evaluate(`const now = ${html}, was = ${JSON.stringify(before)}; let i = 0; while (now[i] === was[i] && i < now.length) i++; return now.slice(i - 80, i + 80)`))
+  await filter('cc.example', '1 of 5 entries')
+  await summary()
+  await filter('cc.exampl', '1 of 5 entries')
+  await filter('cc.examp', '1 of 5 entries')
+  await tab.evaluate(pick('tools'))
+  check(`awesome ${preset}: a fold the reader closed stays closed`, !await get(`${folded}.open`))
+  await filter('', '3 of 5 entries')
+  await tab.evaluate(pick(''))
+  check(`awesome ${preset}: also without the filter`, !await get(`${folded}.open`) && await get(html) === before)
+  await filter('cc.example', '1 of 5 entries')
+  await summary()
+  await summary()
+  await filter('', '5 entries')
+  check(`awesome ${preset}: and one the reader opened stays open`, await get(`${folded}.open`))
+  clean(`awesome ${preset}: no browser errors beside the other plugins`, tab)
+
+  const page = `${host}${preset}-green-list/docs/list.html`
+  const agrees = `(q => document.querySelector('.hd-awesome input').value === q)(new URLSearchParams(location.search).get('q') ?? '')`
+  await tab.open(page + '?q=json')
+  await tab.evaluate(`location.hash = 'audio'`)
+  await filter('delta', '1 of 12 entries')
+  await tab.evaluate(`history.back()`)
+  check(`awesome ${preset}: back reads the address again`, await wait(tab, `location.search === '?q=json' && !location.hash && ${agrees} && ${counted} === '2 of 12 entries'`), `${await get('location.href')} ${await get(counted)}`)
+  await tab.evaluate(`history.forward()`)
+  check(`awesome ${preset}: and so does forward`, await wait(tab, `location.hash === '#audio' && ${agrees}`), `${await get('location.href')} ${await get(counted)}`)
+
+  await tab.open(page + '?q=delta')
+  // The mark is gone with the page, so that what follows is of the new one.
+  await tab.evaluate(`window.stale = 1; location.reload()`).catch(() => {})
+  check(`awesome ${preset}: a reload keeps the filter`, await wait(tab, `!window.stale && document.readyState === 'complete' && ${counted} === '1 of 12 entries' && document.querySelector('.hd-awesome input').value === 'delta'`))
+  await tab.evaluate(`document.getElementById('hd:find').click(); const input = document.getElementById('hd:search').querySelector('input'); input.value = 'synths'; input.dispatchEvent(new Event('input'))`)
+  await wait(tab, `document.querySelector('[id="hd:search"] li a[href$="#synths"]')`)
+  await tab.evaluate(`document.querySelector('[id="hd:search"] li a[href$="#synths"]').click()`).catch(() => {})
+  check(`awesome ${preset}: the search of the site leads to a hidden heading`, await wait(tab, `location.hash === '#synths' && ${counted} === '12 entries' && (top => top >= 0 && top < innerHeight)(document.getElementById('synths').getBoundingClientRect().top)`), await get('location.href'))
+  await tab.close()
+})
+if (browser.lacks?.scripts || process.env.HEMADOC_BROWSER === 'firefox') skipped++
+else part(async () => {
+  const tab = await browser.tab({ width: 700, height: 800 })
+  await tab.open(`${host}grove-green-list/docs/list.html?q=json`)
+  await tab.send('Emulation.setEmulatedMedia', { media: '', features: [{ name: 'forced-colors', value: 'active' }] })
+  check('awesome, forced colours: the filter holds, and the controls keep their edges', await tab.evaluate(`return ${seen} === 'Alpha,Zeta' && [...document.querySelectorAll('.hd-awesome :is(input, select)')].every(e => getComputedStyle(e).borderTopStyle === 'solid' && getComputedStyle(e).borderTopColor !== getComputedStyle(document.body).backgroundColor)`))
   await tab.close()
 })
 

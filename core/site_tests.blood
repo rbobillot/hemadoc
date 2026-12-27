@@ -919,6 +919,13 @@ test "awesome marks the page that holds the list, and no other" {
     assert !site.pages[1].html.contains("data-awesome")
 }
 
+test "no article can pose as the bar of a list, or hide with its filter" {
+    let text = "# L\n\n<div class=\"hd-awesome hd-awesome-off mine\"><input class=\"hd-awesome\"><select></select><button>x</button></div>\n"
+    let site = site_of([("README.md", text)], "[html]\nkeep = [\"class\", \"data-*\"]\n[plugins]\nawesome = \"README.md\"\n", [])?
+    // Before it, the anchor of the title.
+    assert site.pages[0].html.trim() == "<span id=\"l\"></span><div class=\"mine\">x</div>"
+}
+
 test "awesome must name a page of the site" {
     for path in ["../x.md", "/etc/passwd", "/README.md", "./README.md", "docs/none.md", "notes.txt", "docs", "docs/skipped.md", "readme.md"] {
         let config = "exclude = [\"docs/skipped.md\"]\n[plugins]\nawesome = \"$path\""

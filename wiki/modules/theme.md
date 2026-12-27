@@ -56,6 +56,9 @@ There are **no unit tests** here. `scripts/test-site.mjs` uses the result in Chr
 [Decision 31](../decisions/0031-awesome-lists.md). The list stays the HTML of the page; a filter only sets `hd-awesome-off`.
 
 - `hideable` is computed once, before the bar is added: in the list area, what is beside the way to an entry or a heading. In an item, only what leads to nested entries or headings, so an entry keeps its own text.
+- The bar stands before the outermost `details`, list, quote or table that holds the start of the area. A `summary` is never hidden itself: it goes with its fold.
+- The id of a heading written as HTML is that of the empty `span` in it.
+- `walk` goes through the page once, with a flag for the area. Comparing the position of each element made a list with a heading for each entry quadratic.
 - A hidden heading is moved below the screen, not taken out, for the same reason as a closed tab.
 - A filter runs 200 ms after the last key. The words of an entry are read at the first filter.
 
