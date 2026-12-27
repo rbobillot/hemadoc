@@ -42,6 +42,7 @@ priv fn is_phrasing(tag: view str) -> bool {
 
 /// How far down `w.open` a walk may go.
 priv fn walk_floor(w: Writer) -> u64 { if w.open.len() > MAX_WALK { w.open.len() - MAX_WALK } else { 0 } }
+
 /// Elements whose content is dropped too, up to their end tag.
 const DROPPED_TAGS: str = " script style iframe object embed template noscript svg math textarea select title xmp noembed noframes plaintext "
 

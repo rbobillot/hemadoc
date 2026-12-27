@@ -245,7 +245,8 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 .article td code { white-space: nowrap }
 .article > :is(p, ul, ol, blockquote):not([align]) { max-width: 64ch }
 .article blockquote { margin: 1.5em 0; padding: 2px 20px; border-left: 4px solid var(--border); color: var(--soft) }
-.article blockquote.alert { --tone: var(--accent); padding: 12px 20px; border-color: var(--tone); border-radius: 4px 14px 14px 4px; background: var(--tint); color: var(--ink) }
+/* `:where` leaves this rule weaker than the ones that give a kind its own colour. */
+.article :where(blockquote).alert { --tone: var(--accent); padding: 12px 20px; border-color: var(--tone); border-radius: 4px 14px 14px 4px; background: var(--tint); color: var(--ink) }
 .article > blockquote.alert:not([align]) { max-width: none }
 .article .alert > p { max-width: 64ch }
 .article .alert > :is(:first-child, :last-child) { margin-block: 4px }

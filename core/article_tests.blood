@@ -226,6 +226,20 @@ priv fn is_inert(markup: str) -> bool {
     true
 }
 
+test "a web address without // is not linked, however it is written" {
+    for markdown in [
+        "[t](https:../docs/x)", "[t](https&colon;x)", "[t](<https:\\\\x.io>)", "[t][r]\n\n[r]: https:/x", "<https:x>", "<HTTP:x>"
+        "<a href=\"https:../docs/x\">t</a>", "<a href=\"https&colon;&sol;x\">t</a>", "<a href='ht&Tab;tps:x'>t</a>", "<a href=https:&NewLine;//x.io>t</a>"
+        "![t](https:../img/x.png)", "<img alt=t src=\"https:x\">", "<picture><source srcset=\"https:x 1x\"><img alt=t src=\"https:/y\"></picture>"
+        "<picture><source srcset=\"https://x.io/a.png 1x, https:x 2x\"><img alt=t src=\"https:y\"></picture>"
+    ] {
+        let a = article(markdown)
+        assert !a.html.contains("href=") && !a.html.contains("src=") && !a.html.contains("srcset=")
+        assert !a.problems.is_empty()
+        for problem in a.problems { assert problem.code == "link-unsafe" }
+    }
+}
+
 test "script injection fails in every form" {
     let hostile: Vec<str> = [
         "<script>alert(1)</script>", "<SCRIPT\n>alert(1)</SCRIPT >", "a <script>alert(1)</script> b"

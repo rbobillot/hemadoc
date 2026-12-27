@@ -171,6 +171,8 @@ pub fn Links.resolve(links: Links, source: str, page: str, raw: str, how: Use) -
     }
     if scheme_of(url) is .Some(scheme) {
         let web = scheme == "https" || scheme == "http"
+        // Without `//`, a browser reads `https:x` as relative on a page of the same scheme.
+        if web && !url[scheme.len()..url.len()].starts_with("://") { return .Refused { code: "link-unsafe", reason: "`$scheme:` needs `//` after it" } }
         if web && how is .Link { if links.own_page(page, url) is .Some(target) { return target } }
         if web || (scheme == "mailto" && how is .Link) { return .Href(url) }
         return .Refused { code: "link-unsafe", reason: "`$scheme:` URLs are not allowed" }
