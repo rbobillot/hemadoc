@@ -42,6 +42,10 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     if chosen.is_empty() { fail ConfigError { message: "no Markdown page found; add a README.md or set `include`" } }
     if chosen.len() > MAX_PAGES { fail ConfigError { message: "more than $MAX_PAGES pages; narrow `include`" } }
 
+    if !config.awesome.is_empty() && !chosen.view_of().any({ page => page.source == config.awesome }) {
+        fail ConfigError { message: "`plugins.awesome`: `${config.awesome}` is not a page of the site" }
+    }
+
     let links = Links.new(key, files, Source.missing()?, repository.clone())
     for page in chosen { links.pages.insert(page.source.clone(), page.output.clone()) }
     block_unsafe_images(mut links, files)
@@ -92,7 +96,8 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
         for drawing in drawings[i] {
             if !drawing.reason.is_empty() { checks.push(hemadoc.content.Check { severity: .Info, code: "diagram-undrawn", page: id.clone(), message: "${read_from[i]}:${drawing.line}: ${drawing.reason}" }) }
         }
-        let plugins = std.mem.take(mut articles[i].plugins)
+        let asked = std.mem.take(mut articles[i].plugins)
+        let plugins = if source == config.awesome { with_built_in(move asked, AWESOME) } else { asked }
         if config.require_source && articles[i].plain_fence > 0 {
             checks.push(hemadoc.content.Check { severity: .Warning, code: "snippet-unsourced", page: id.clone(), message: "${read_from[i]}:${articles[i].plain_fence}: more than $MAX_MARKED code blocks, so from here on none was looked for in the code" })
         }
@@ -101,7 +106,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
             source_url: if links.committed.contains_str(source) { pinned_url(repository, "blob", source) ?? "" } else { "" }, source
             html: std.mem.take(mut articles[i].html), headings: std.mem.take(mut articles[i].headings)
             snippets: std.mem.take(mut snippets[i]), text: std.mem.take(mut articles[i].text), parts: std.mem.take(mut articles[i].parts)
-            plugins: if findings[i].view_of().any({ one => one.drawn }) { with_mermaid(plugins) } else { plugins }
+            plugins: if findings[i].view_of().any({ one => one.drawn }) { with_built_in(plugins, "mermaid") } else { plugins }
         })
     }
 
@@ -979,12 +984,12 @@ priv fn start_link(pages: Vec<hemadoc.content.Page>, unlisted: Vec<bool>, naviga
     .None
 }
 
-priv fn is_built_in(name: str) -> bool { PLUGINS.contains(name) || name == PLAYGROUND }
+priv fn is_built_in(name: str) -> bool { PLUGINS.contains(name) || name == PLAYGROUND || name == AWESOME }
 
-/// `plugins` of a page with a drawn diagram: `mermaid` stands after the other built-in ones.
-priv fn with_mermaid(move plugins: Vec<str>) -> Vec<str> {
+/// `plugins` with one that no `div` asks for, such as `mermaid`: it stands after the other built-in ones.
+priv fn with_built_in(move plugins: Vec<str>, added: str) -> Vec<str> {
     let out: Vec<str> = [name.clone() for name in plugins if is_built_in(name)]
-    out.push("mermaid")
+    out.push(added.clone())
     for name in plugins { if !is_built_in(name) { out.push(name.clone()) } }
     out
 }

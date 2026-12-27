@@ -191,6 +191,18 @@ has "$work/pages/docs/dots.html" '<img src="../dot-github/logo.svg" alt="l"'
 has "$work/pages/docs/dots.html" '<link rel="stylesheet" href="../dot-github/my.css">'
 cmp -s "$repo/.github/logo.svg" "$work/pages/dot-github/logo.svg" && cmp -s "$repo/.github/my.css" "$work/pages/dot-github/my.css" || die "a file of .github is missing on Pages"; ok
 git -C "$repo" rm -q -r .github docs/dots.md && commit no-dots
+# The page of `plugins.awesome` is a page of the site, never a path that leads out of it: `docs/leak.md`
+# and `outside` are tracked links.
+for page in ../secret.md "$work/secret.md" docs/leak.md outside/secret.md docs/none.md docs; do
+  printf '[plugins]\nawesome = "%s"\n' "$page" >"$repo/hemadoc.toml"
+  fails "\`plugins.awesome\`: \`$page\` is not a page of the site" build --root "$repo" --out "$work/no"
+done
+printf '[plugins]\nawesome = "docs/guide.md"\n' >"$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --out "$work/listed" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/listed/docs/guide.html" '<script defer src="../hemadoc-assets/plugin-awesome.js"></script>'
+lacks "$work/listed/index.html" awesome
+lacks "$work/listed/docs/guide.html" TOP-SECRET
+[ -f "$work/listed/hemadoc-assets/plugin-awesome.css" ] || die "the files of the plugin were not written"; ok
 # Sidebar entries are configuration: an icon is a tracked, inert image, and text stays text.
 svg='<svg xmlns="http://www.w3.org/2000/svg"/>'
 printf '%s' "$svg" >"$repo/art/i.svg" && printf '<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>' >"$repo/art/run.svg"

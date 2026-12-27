@@ -76,7 +76,7 @@ pub fn Theme.files(theme: Theme, site: hemadoc.content.Site) -> Vec<File> {
             if line.starts_with(".article") && line.contains(".alert") { files[0].text.push("${std.text.replace(line.to_owned(), ".article", ".hd-slot")}\n") }
         }
     }
-    let plugins: Vec<(str, str, str)> = [("tabs", PLUGIN_TABS_JS.clone(), PLUGIN_TABS_CSS.clone()), ("chart", PLUGIN_CHART_JS.clone(), PLUGIN_CHART_CSS.clone()), ("mermaid", "", PLUGIN_MERMAID_CSS.clone()), ("playground", PLUGIN_PLAYGROUND_JS.clone(), PLUGIN_PLAYGROUND_CSS.clone())]
+    let plugins: Vec<(str, str, str)> = [("tabs", PLUGIN_TABS_JS.clone(), PLUGIN_TABS_CSS.clone()), ("chart", PLUGIN_CHART_JS.clone(), PLUGIN_CHART_CSS.clone()), ("mermaid", "", PLUGIN_MERMAID_CSS.clone()), ("awesome", PLUGIN_AWESOME_JS.clone(), PLUGIN_AWESOME_CSS.clone()), ("playground", PLUGIN_PLAYGROUND_JS.clone(), PLUGIN_PLAYGROUND_CSS.clone())]
     for (name, script, styles) in plugins {
         if site.pages.view_of().any({ page => page.plugins.contains(name) }) {
             // A drawn diagram needs no script.

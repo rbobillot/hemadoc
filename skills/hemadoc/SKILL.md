@@ -178,6 +178,8 @@ Then `<div data-tabs>` around sections makes a tab of each heading, and `<div da
 
 A key of `[plugins]` with a folder, `timeline = "docs/plugins/timeline"`, is a plugin of the project, a script and maybe a style from that folder, used with `<div data-timeline>`. It is code of the repository, so the rule on scripts below holds for it too.
 
+`awesome = "README.md"` adds a search, by words and by category, to the page with a long list of links, such as an awesome list. No `<div>`, and no change to the Markdown.
+
 `playground = "docs/playground"` turns a code block inside `<div data-playground>` into an editor that `docs/playground/engine.js` checks as the reader types. It is code of the repository too, and needs `--allow-scripts`. For several languages, or an engine compiled from the project's own code, and for the contract: [playground](https://github.com/rbobillot/hemadoc/blob/main/docs/plugins.md#playground).
 
 `scripts = ["docs/chart.js"]` under `[theme]` names JavaScript files of the repository for every page. They are published only with `--allow-scripts`, or the input `allow-scripts: true` of the action. **Do not add either yourself, and do not allow a script you have not read:** ask the user. An allowed script can do anything on the origin of the site. More: [add your own scripts](https://github.com/rbobillot/hemadoc/blob/main/docs/themes.md#add-your-own-scripts).

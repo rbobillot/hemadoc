@@ -217,7 +217,7 @@ test "plugins are turned on by name" {
     assert parse_config("")?.plugins.is_empty() && parse_config("[plugins]")?.plugins.is_empty()
     assert parse_config("[plugins]\nchart = true\ntabs = true")?.plugins == ["tabs", "chart"]
     assert parse_config("[plugins]\nchart = true\ntabs = false")?.plugins == ["chart"]
-    assert config_error("[plugins]\ntab = true") == "`plugins.tab` must be text, the folder of a plugin of your own; the built-in ones are tabs, chart and mermaid"
+    assert config_error("[plugins]\ntab = true") == "`plugins.tab` must be text, the folder of a plugin of your own; the built-in ones are tabs, chart, mermaid and awesome"
     for wrong in ["\"true\"", "1", "[]", "{}"] { assert config_error("[plugins]\ntabs = $wrong") == "`plugins.tabs` must be true or false" }
     assert config_error("plugins = [\"tabs\"]") == "`plugins` must be a table"
 }
@@ -247,7 +247,7 @@ test "a wrong name or folder of a plugin is an error with its key" {
         assert config_error("[plugins]\nx = \"$folder\"").starts_with("`plugins.x`: `")
     }
     for wrong in ["true", "1", "[]", "{}"] {
-        assert config_error("[plugins]\nx = $wrong") == "`plugins.x` must be text, the folder of a plugin of your own; the built-in ones are tabs, chart and mermaid"
+        assert config_error("[plugins]\nx = $wrong") == "`plugins.x` must be text, the folder of a plugin of your own; the built-in ones are tabs, chart, mermaid and awesome"
     }
     assert config_error("[plugins]\na = \"p\"\nb = \"q\"\nc = \"p\"") == "`plugins.c`: `p` is the folder of `plugins.a` too"
     for name in ["tabs", "chart"] { assert config_error("[plugins]\n$name = \"docs/p\"") == "`plugins.$name` must be true or false" }
@@ -264,5 +264,14 @@ test "the playground is a folder of the project, and no plugin of its own" {
     }
     for folder in ["", "../x", "docs/../x", "/etc", "a/", ".git/x", "docs/.GIT", "https://example.com/p", "a\\\\b"] {
         assert config_error("[plugins]\nplayground = \"$folder\"").starts_with("`plugins.playground`: `")
+    }
+}
+
+test "awesome names the page that holds a list, as text" {
+    assert parse_config("")?.awesome.is_empty()
+    let c = parse_config("[plugins]\nawesome = \"docs/list.md\"\ntabs = true\n")?
+    assert c.awesome == "docs/list.md" && c.plugins == ["tabs"] && c.own_plugins.is_empty()
+    for wrong in ["true", "1", "[]", "{}", "\"\""] {
+        assert config_error("[plugins]\nawesome = $wrong") == "`plugins.awesome` must be text, the page that holds the list"
     }
 }

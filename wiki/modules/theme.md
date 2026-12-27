@@ -51,6 +51,17 @@ There are **no unit tests** here. `scripts/test-site.mjs` uses the result in Chr
 - After a tab opens, the script sends a `scroll` event, so that `site.js` marks the outline again.
 - At the very end of a page `site.js` marks the last entry of the outline, also when that heading is in a closed tab.
 
+## The list search: `plugin-awesome.js`
+
+[Decision 31](../decisions/0031-awesome-lists.md). The list stays the HTML of the page; a filter only sets `hd-awesome-off`.
+
+- `hideable` is computed once, before the bar is added: in the list area, what is beside the way to an entry or a heading. In an item, only what leads to nested entries or headings, so an entry keeps its own text.
+- The bar stands before the outermost `details`, list, quote or table that holds the start of the area. A `summary` is never hidden itself: it goes with its fold.
+- The id of a heading written as HTML is that of the empty `span` in it.
+- `walk` goes through the page once, with a flag for the area. Comparing the position of each element made a list with a heading for each entry quadratic.
+- A hidden heading, or a hidden element that holds one (a `div`, a tab), is moved below the screen, not taken out, for the same reason as a closed tab.
+- A filter runs 200 ms after the last key, or at the click on a link if that comes first: `popstate` reads the address, which has to hold the words by then. Not at the field's `change`, which comes as the button goes down and would move the link away. The words of an entry are read at the first filter.
+
 ## The playground: `plugin-playground.js`, `playground-worker.js`
 
 [Decision 29](../decisions/0029-playground.md). The worker runs the engine; the frame is in the page.
