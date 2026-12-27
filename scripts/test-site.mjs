@@ -310,6 +310,66 @@ for (const look of looks) {
   execFileSync(binary, ['build', '--root', drawn, '--out', join(work, 'www', `${look}-drawn`)], { stdio: 'pipe' })
 }
 
+// ---- The playground of `[plugins]`, with the engine of examples/playground and with engines that fail
+const play = join(work, 'play')
+const fenced = (...lines) => `\`\`\`sh\n${lines.join('\n')}\n\`\`\`\n`
+const hostileEngine = `let answers = 0
+export const about = '<img src=x onerror="window.hacked=1">'
+export async function check(code, info) {
+  switch (code.split('\\n')[0]) {
+    case 'html': return [{ from: 0, to: 4, message: '<img src=x onerror="window.hacked=1">', fix: '<b onclick="window.hacked=1">' }]
+    case 'types': return [null, 1, 'x', {}, { message: 7 }, { message: 'text for a number', from: '0', to: 4, fix: 'no' }, { message: 'no such line', line: 99 }, { message: 'odd severity', severity: '<x>', line: 1, fix: 'no' }]
+    case 'ranges': return [{ from: -1, to: 2, message: 'a', fix: 'x' }, { from: 3, to: 1, message: 'b', fix: 'x' }, { from: 0, to: 1e9, message: 'c', fix: 'x' }, { from: 0.5, to: 2, message: 'd', fix: 'x' }, { from: 6, to: 6, message: 'empty', fix: '!' }]
+    case 'million': return Array.from({ length: 1e6 }, (_, i) => ({ from: 0, to: 1, message: 'm'.repeat(3000) }))
+    case 'string': return '<img src=x onerror="window.hacked=1">'
+    case 'throw': throw new Error('no')
+    case 'never': return new Promise(() => {})
+    case 'loop': for (;;);
+    case 'count': return [{ message: 'answer ' + ++answers }]
+    case 'stray': setTimeout(() => { throw new Error('stray') }); return new Promise(done => setTimeout(done, 100, []))
+    case 'chatty': postMessage('progress'); postMessage({ value: [] }); return new Promise(done => setTimeout(done, 300, [{ message: 'the answer' }]))
+    case 'close': self.close(); return new Promise(() => {})
+    case 'info': return [{ message: JSON.stringify(info) }]
+    default: return []
+  }
+}
+export function run(code) {
+  if (code.startsWith('loop')) for (;;);
+  if (code.startsWith('after ')) return new Promise(done => setTimeout(done, code.split(' ')[1], { output: code }))
+  if (code.startsWith('throw')) throw new Error('no')
+  if (code.startsWith('wrong')) return '<b>x</b>'
+  return { output: '<img src=x onerror="window.hacked=1">' + 'o'.repeat(200000) }
+}
+`
+const longLine = 'pond ' + 'a_very_long_word_'.repeat(12)
+const engines = {
+  example: readFileSync(new URL('../examples/playground/engine.js', import.meta.url)),
+  hostile: hostileEngine,
+  unloaded: 'await new Promise(() => {})\nexport function check() { return [] }\n',
+  syntax: 'export function check( {\n',
+  unchecked: 'export const about = "x"\n',
+  throwing: 'throw new Error("no")\n',
+}
+const playFiles = {
+  'README.md': '# Water\n\nHi.\n',
+  'docs/one.md': `# One\n\n<div data-playground>\n\n${fenced('# The pond.', 'pond fil --litres 400', 'pond status')}\n</div>\n`,
+  'docs/two.md': `# Two\n\n<div data-playground>\n\nBefore the examples.\n\n## Fill\n\nSome words.\n\n${fenced('pond fil --litres 1')}\n## Words only\n\nNo block.\n\n## Drain <a name="low"></a>\n\n### Deeper\n\n${fenced(longLine, 'pond drain --litres 2000')}\n</div>\n\n[to the second](#deeper)\n\n<div data-playground>\n\nNo block at all.\n\n</div>\n`,
+  'docs/none.md': '# None\n\nHi.\n',
+  'docs/three.md': `# Three\n\n<div data-playground>\n\n${fenced('throw')}\n</div>\n\n<div data-playground>\n\n${fenced('fine')}\n</div>\n`,
+}
+for (const [name, source] of Object.entries(engines)) playFiles[`engines/${name}/engine.js`] = source
+for (const [path, text] of Object.entries(playFiles)) { mkdirSync(join(play, path, '..'), { recursive: true }); writeFileSync(join(play, path), text) }
+execFileSync('git', ['init', '-q', play])
+execFileSync('git', ['-C', play, 'add', '-A'])
+const playBuild = (name, look, engine, ...more) => {
+  const [preset, palette] = look.split('-')
+  writeFileSync(join(play, 'hemadoc.toml'), `[theme]\npreset = "${preset}"\npalette = "${palette}"\n[plugins]\nplayground = "engines/${engine}"\n`)
+  execFileSync(binary, ['build', '--root', play, '--out', join(work, 'www', name), ...more], { stdio: 'pipe' })
+}
+for (const look of looks) playBuild(`${look}-play`, look, 'example', '--allow-scripts')
+for (const name of Object.keys(engines)) playBuild(`play-${name}`, 'grove-green', name, '--allow-scripts')
+playBuild('play-off', 'grove-green', 'example')
+
 // ---- Served below a sub-path, like a GitHub project page
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.md': 'text/markdown; charset=utf-8' }
 const server = createServer((request, response) => {
@@ -1229,6 +1289,207 @@ if (!browser.lacks?.scripts) part(async () => {
   await tab.open(`${host}grove-green-drawn/docs/kinds.html`, { settle: false })
   await tab.send('Emulation.setScriptExecutionDisabled', { value: false })
   check('diagrams, no JavaScript: the pictures are there', await tab.evaluate(`const all = [...document.querySelectorAll('.hd-diagram-picture > svg')]; return all.length === 6 && all.every(svg => svg.checkVisibility() && svg.getBoundingClientRect().height > 20)`))
+  await tab.close()
+})
+
+// ---- The playground
+const card = `document.querySelector('.article [data-playground] figure.code:not(.hd-play)')`
+const field = `document.querySelector('.hd-play textarea')`
+const report = `document.querySelector('.hd-play-report')`
+const said = `[...document.querySelectorAll('.hd-play-report li')].map(item => item.firstChild.textContent)`
+const put = text => `{ const area = ${field}; area.value = ${JSON.stringify(text)}; area.dispatchEvent(new Event('input', { bubbles: true })) }`
+const plain = `!document.querySelector('.hd-play') && ${card}.checkVisibility() && !${card}.hidden`
+for (const look of ['grove-green', 'paper-green']) part(async () => {
+  const tab = await browser.tab({ width: 1280 })
+  const what = `playground ${look}`
+  await tab.open(`${host}${look}-play/docs/one.html`)
+  check(`${what}: the editor takes the place of the card, and finds the typo`, await wait(tab, `${said}.join() === 'Error, line 2: Unknown command "fil". Did you mean "fill"?' && ${card}.hidden`))
+  check(`${what}: the field holds the block, and the colours under it say the same`, await tab.evaluate(`const area = ${field}; return area.value === '# The pond.\\npond fil --litres 400\\npond status' && document.querySelector('.hd-play-editor code').textContent === area.value`))
+  check(`${what}: the typo is underlined, and comments and numbers have colours`, await tab.evaluate(`const of = name => [...document.querySelectorAll('.hd-play-editor .' + name)].map(span => span.textContent).join(); return of('hd-play-error') === 'fil' && of('tok-comment') === '# The pond.' && of('tok-number') === '400'`))
+  check(`${what}: a label, one polite live region that describes the field, and what the engine checks`, await tab.evaluate(`const area = ${field}; return area.getAttribute('aria-label') === 'Code to try: sh' && document.querySelectorAll('.article [aria-live]').length === 1 && ${report}.getAttribute('aria-live') === 'polite' && area.getAttribute('aria-describedby') === ${report}.id && document.querySelector('.hd-play-about').textContent.startsWith('Checks the names')`))
+  check(`${what}: the field lies on its copy, line for line`, await tab.evaluate(`const a = ${field}.getBoundingClientRect(), b = document.querySelector('.hd-play-editor pre').getBoundingClientRect(); return Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1 && ${field}.scrollHeight <= ${field}.clientHeight + 1`))
+  const tall = `const area = ${field}, s = getComputedStyle(area); return Math.round((area.getBoundingClientRect().height - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)) / parseFloat(s.lineHeight))`
+  check(`${what}: as high as its lines`, await tab.evaluate(tall) === 3, String(await tab.evaluate(tall)))
+  await tab.evaluate(put('pond status\n'))
+  check(`${what}: an empty last line has its place`, await tab.evaluate(tall) === 2, String(await tab.evaluate(tall)))
+  await tab.evaluate(put('# The pond.\npond fil --litres 400\npond status'))
+  await wait(tab, `${said}.length === 1`)
+  check(`${what}: the caption says that the code can be edited`, await tab.evaluate(`const hint = document.querySelector('.hd-play figcaption .hd-play-hint'); return !!hint && hint.checkVisibility() && hint.textContent === '· edit me' && hint.previousElementSibling.textContent === 'sh'`))
+  await tab.evaluate(`document.querySelector('.hd-play figcaption button').focus()`)
+  await tab.key('Tab', 'Tab', 9)
+  const ring = `${field}.focus({ focusVisible: true }); const s = getComputedStyle(${field}), rgb = color => color.match(/\\d+(\\.\\d+)?/g).slice(0, 3).map(Number), light = c => { const [r, g, b] = rgb(c).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b }; const a = light(s.outlineColor), b = light(getComputedStyle(${field}.closest('.code')).backgroundColor); return s.outlineStyle === 'solid' && parseFloat(s.outlineWidth) >= 2 && parseFloat(s.outlineOffset) < 0 && (Math.max(a, b) + .05) / (Math.min(a, b) + .05) >= 3`
+  check(`${what}: the field with the focus has a clear ring`, await tab.front(ring))
+  await tab.click('.hd-play-at')
+  check(`${what}: a click on the problem selects its place`, await tab.evaluate(`const area = ${field}; return document.activeElement === area && area.value.slice(area.selectionStart, area.selectionEnd) === 'fil'`))
+  await tab.click('.hd-play-fix')
+  check(`${what}: Fix corrects it`, await wait(tab, `${field}.value.includes('pond fill --litres') && ${report}.textContent === 'No problem found.'`))
+  await tab.evaluate(`${field}.focus(); document.execCommand('undo')`)
+  check(`${what}: and Undo takes the fix back`, await wait(tab, `${field}.value.includes('pond fil --litres') && ${said}.length === 1`))
+  await tab.evaluate(`window.spoken = 0; new MutationObserver(() => window.spoken++).observe(${report}, { childList: true, subtree: true, characterData: true })`)
+  await tab.evaluate(`${field}.focus(); ${field}.setSelectionRange(9999, 9999)`)
+  await tab.type(' ')
+  await tab.type(' ')
+  await tab.evaluate('await new Promise(done => setTimeout(done, 700))')
+  check(`${what}: the same answer is not said again`, await tab.evaluate('return window.spoken') === 0, String(await tab.evaluate('return window.spoken')))
+  // Without the end of the composition there is no check, however long it takes.
+  await tab.evaluate(`const area = ${field}; area.dispatchEvent(new CompositionEvent('compositionstart')); ${put('pond nope')}`)
+  await tab.evaluate('await new Promise(done => setTimeout(done, 700))')
+  check(`${what}: nothing is checked in the middle of a composition`, await tab.evaluate(`return ${said}[0].includes('"fil"')`))
+  await tab.evaluate(`${field}.dispatchEvent(new CompositionEvent('compositionend'))`)
+  check(`${what}: and it is at its end`, await wait(tab, `${said}[0]?.includes('"nope"')`))
+  await tab.click('.hd-play figcaption button:nth-of-type(2)')
+  check(`${what}: Reset brings the block back`, await wait(tab, `${field}.value === '# The pond.\\npond fil --litres 400\\npond status' && ${said}[0].includes('"fil"')`))
+  await tab.click('.hd-play figcaption button:nth-of-type(1)')
+  check(`${what}: Run shows the output`, await wait(tab, `document.querySelector('.hd-play-output').textContent === 'Not run: fix the errors first.'`))
+  await tab.click('.hd-play-fix')
+  await wait(tab, `${said}.length === 0`)
+  await tab.click('.hd-play figcaption button:nth-of-type(1)')
+  check(`${what}: of the corrected commands`, await wait(tab, `document.querySelector('.hd-play-output').textContent === 'fill: 400 litres\\n400 litres in the pond'`))
+  check(`${what}: Copy takes the text of the moment`, await tab.evaluate(`const button = document.querySelector('.hd-play [data-do=copy]'); return !!button && button.closest('.code').querySelector('code').textContent === ${field}.value`))
+  await tab.evaluate(`${field}.focus()`)
+  const before = await tab.evaluate(`return ${field}.value`)
+  await tab.key('Tab', 'Tab', 9)
+  check(`${what}: Tab leaves the field`, await tab.evaluate(`return document.activeElement !== ${field} && ${field}.value === ${JSON.stringify(before)}`))
+  await tab.evaluate(`document.querySelector('.hd-play figcaption button').focus()`)
+  await tab.key('Enter', 'Enter', 13, '\r')
+  check(`${what}: a button works from the keyboard`, await wait(tab, `document.querySelector('.hd-play-output').textContent.startsWith('fill: 400')`))
+
+  await tab.open(`${host}${look}-play/docs/two.html`)
+  const shown = `[...document.querySelectorAll('.hd-play-example:has(.hd-play)')].map(one => one.hidden ? 0 : 1).join('') + ':' + document.querySelector('.hd-play-choose select').value`
+  check(`${what}: each heading with a block is an example, the first one shown`, await wait(tab, `document.querySelectorAll('.hd-play').length === 2 && ${shown} === '10:Fill' && [...document.querySelectorAll('.hd-play-choose option')].map(o => o.textContent).join() === 'Fill,Drain'`))
+  check(`${what}: the words around them stay, and a box without a block is left alone`, await tab.evaluate(`const seen = document.querySelector('.article').innerText; return ['Before the examples.', 'Some words.', 'No block.', 'No block at all.'].every(words => seen.includes(words))`))
+  await tab.evaluate(`const choice = document.querySelector('.hd-play-choose select'); choice.selectedIndex = 1; choice.dispatchEvent(new Event('change'))`)
+  check(`${what}: the choice opens the other one`, await tab.evaluate(`return ${shown}`) === '01:Drain' && await wait(tab, `document.querySelectorAll('.hd-play')[1].closest('.hd-play-example').querySelector('.hd-play-report li.hd-play-warning') !== null`))
+  await tab.evaluate(`const choice = document.querySelector('.hd-play-choose select'); choice.selectedIndex = 0; choice.dispatchEvent(new Event('change'))`)
+  await tab.evaluate(`document.querySelector('.article p a[href="#deeper"]').scrollIntoView({ block: 'center' })`)
+  await tab.click('.article p a[href="#deeper"]:not(.hd-anchor)')
+  check(`${what}: a link into another example opens it`, await wait(tab, `${shown} === '01:Drain'`))
+  await tab.open(`${host}${look}-play/docs/none.html`)
+  check(`${what}: a page without one loads nothing of it, and may start no worker`, await tab.evaluate(`return !document.documentElement.outerHTML.includes('playground') && document.querySelector('meta[http-equiv]').content.includes("worker-src 'none'")`))
+  clean(`${what}: no browser errors`, tab)
+  await tab.close()
+})
+
+// Engines that fail or lie. Its own tabs: the browser reports some of it as errors.
+part(async () => {
+  const tab = await browser.tab({ width: 1280 })
+  const page = name => `${host}play-${name}/docs/one.html`
+  await tab.open(page('hostile'))
+  await wait(tab, `${field}`)
+  const images = `document.querySelectorAll('.article img, .article b').length === 0 && typeof window.hacked === 'undefined'`
+  await tab.evaluate(put('html'))
+  check('playground, hostile: HTML stays text', await wait(tab, `${said}[0] === 'Error, line 1: <img src=x onerror="window.hacked=1">' && document.querySelector('.hd-play-about').textContent.startsWith('<img') && ${images}`))
+  await tab.click('.hd-play-fix')
+  check('playground, hostile: a fix is text too', await wait(tab, `${field}.value === '<b onclick="window.hacked=1">' && ${images}`))
+  await tab.evaluate(put('types'))
+  check('playground, hostile: wrong types are dropped, with their place and their fix', await wait(tab, `${said}.join('|') === 'Error: text for a number|Error: no such line|Error, line 1: odd severity' && !document.querySelector('.hd-play-fix')`), await tab.evaluate(`return ${said}.join('|')`))
+  await tab.evaluate(put('ranges\n😀'))
+  check('playground, hostile: a range outside the text is no place', await wait(tab, `${said}.join('|') === 'Error: a|Error: b|Error: c|Error: d|Error, line 1: empty' && document.querySelectorAll('.hd-play-fix').length === 1`), await tab.evaluate(`return ${said}.join('|')`))
+  check('playground, hostile: an empty place is shown on a character', await tab.evaluate(`return [...document.querySelectorAll('.hd-play-editor .hd-play-error')].length === 1`))
+  await tab.evaluate(put('million'))
+  check('playground, hostile: a million problems are cut to 100 of 2,000 characters', await wait(tab, `${said}.length === 100 && ${said}[0].length === 'Error, line 1: '.length + 2000`))
+  await tab.evaluate(put('info'))
+  check('playground: the engine learns the language and the title', await wait(tab, `${said}[0] === 'Error: {"language":"sh","title":""}'`))
+  for (const word of ['never', 'loop']) {
+    await tab.evaluate(put(word))
+    check(`playground, hostile: an answer that does not come (${word}) is given up, and the page lives`, await wait(tab, `${report}.textContent === 'The check took too long and was stopped.' && ${field}`))
+    await tab.evaluate(put('fine'))
+    check(`playground, hostile: and the next edit is checked (after ${word})`, await wait(tab, `${report}.textContent === 'No problem found.'`))
+  }
+  const output = `document.querySelector('.hd-play-output')`
+  await tab.click('.hd-play figcaption button')
+  check('playground, hostile: an output is text, cut at 100,000 characters', await wait(tab, `${output}.textContent.startsWith('<img') && ${output}.textContent.length === 100000 && ${images}`))
+  for (const [word, want] of [['throw', 'Run failed.'], ['wrong', 'Run failed: the engine gave no output.'], ['loop', 'The run took too long and was stopped.']]) {
+    await tab.evaluate(put(word))
+    await tab.click('.hd-play figcaption button')
+    check(`playground, hostile: a run that fails (${word}) says so`, await wait(tab, `${output}.textContent === '${want}' && ${field}`), await tab.evaluate(`return ${output}.textContent`))
+  }
+  await tab.open(page('hostile'))
+  await wait(tab, `${report}?.textContent`)
+  await tab.evaluate(put('count'))
+  await wait(tab, `${said}[0] === 'Error: answer 1'`)
+  for (const word of ['throw', 'string']) {
+    await tab.evaluate(put(word))
+    check(`playground: a check that fails on a text (${word}) says so, and the editor keeps the text`, await wait(tab, `${report}.textContent === 'The check failed on this text.' && ${field}.value === '${word}' && !document.querySelector('.hd-play-off') && !document.querySelector('.hd-play-editor .hd-play-error') && ${images}`), await tab.evaluate(`return ${report}?.textContent`))
+    await tab.evaluate(put('count\n' + word))
+    check(`playground: and the next edit is checked, by the same worker (${word})`, await wait(tab, `${said}[0] === 'Error: answer ${word === 'throw' ? 2 : 3}'`), await tab.evaluate(`return ${said}[0]`))
+  }
+  await tab.evaluate(put('stray'))
+  check('playground: an error that the engine lets fall beside an answer changes nothing', await wait(tab, `${report}.textContent === 'No problem found.'`), await tab.evaluate(`return ${report}?.textContent`))
+  await tab.evaluate(put('close'))
+  check('playground, hostile: a worker that dies is given up', await wait(tab, `${report}.textContent === 'The check took too long and was stopped.'`))
+  await tab.evaluate(put('count'))
+  check('playground, hostile: and another one starts', await wait(tab, `${said}[0] === 'Error: answer 1'`))
+  await tab.evaluate(put('chatty'))
+  check('playground: a message that the engine sends on its own is no answer', await wait(tab, `${said}[0] === 'Error: the answer'`), await tab.evaluate(`return ${report}?.textContent`))
+  // The first run ends while the second one, of another text, still works.
+  await tab.evaluate(`window.outputs = []; new MutationObserver(() => window.outputs.push(${output}.textContent)).observe(${output}, { childList: true })`)
+  await tab.evaluate(put('after 500'))
+  await tab.click('.hd-play figcaption button')
+  await tab.evaluate(put('after 501'))
+  await tab.click('.hd-play figcaption button')
+  await wait(tab, `${output}.textContent === 'after 501'`)
+  check('playground: a run never shows the output of the one before it', await tab.evaluate(`return [...new Set(window.outputs)].join()`) === 'Running…,after 501', await tab.evaluate('return window.outputs.join()'))
+  check('playground: the output can be scrolled from the keyboard and has a name', await tab.evaluate(`return ${output}.tabIndex === 0 && ${output}.getAttribute('role') === 'group' && ${output}.getAttribute('aria-label') === 'Output'`))
+  // Two editors on a page, and the first check of one fails.
+  await tab.open(page('hostile').replace('one.html', 'three.html'))
+  check('playground: an editor whose first check fails gives the card back, and the other stays', await wait(tab, `document.querySelectorAll('.hd-play').length === 1 && document.querySelectorAll('.hd-play-off').length === 1 && ${report}.textContent === 'No problem found.' && ${field}.value === 'fine' && ${card}.checkVisibility()`))
+  await tab.evaluate(put('loop'))
+  check('playground: one editor that loops leaves the card of the other alone', await wait(tab, `${report}.textContent === 'The check took too long and was stopped.' && document.querySelectorAll('.hd-play').length === 1`))
+  for (const name of ['syntax', 'unchecked', 'throwing', 'unloaded']) {
+    await tab.open(page(name))
+    check(`playground: an engine that does not load (${name}) leaves the card, with a line`, await wait(tab, `${plain} && document.querySelector('.hd-play-off')?.textContent === 'The check is not available.'`))
+  }
+  await tab.open(page('off'))
+  check('playground, built without the switch: the plain card', await tab.evaluate(`return !document.querySelector('.hd-play, .hd-play-off, [data-playground]') && document.querySelector('.article figure.code').checkVisibility()`))
+  await tab.open('file://' + join(work, 'www/play-example/docs/one.html'))
+  await tab.evaluate('await new Promise(done => setTimeout(done, 500))')
+  check('playground, from the disk: the plain card', await tab.evaluate(`return ${plain} && !document.querySelector('.hd-play-off')`))
+  await tab.close()
+})
+if (!browser.lacks?.scripts) part(async () => {
+  const tab = await browser.tab({ width: 1280, scripts: false })
+  await tab.send('Emulation.setScriptExecutionDisabled', { value: true })
+  await tab.open(`${host}play-example/docs/two.html`, { settle: false })
+  await tab.send('Emulation.setScriptExecutionDisabled', { value: false })
+  check('playground, no JavaScript: every example is there', await tab.evaluate(`return !document.querySelector('.hd-play') && [...document.querySelectorAll('.article figure.code')].length === 2 && [...document.querySelectorAll('.article figure.code')].every(one => one.checkVisibility())`))
+  await tab.close()
+})
+for (const look of ['grove-green', 'paper-green']) for (const width of [320, 390]) if (!narrow(width)) part(async () => {
+  const tab = await browser.tab({ width, height: 800, phone: true })
+  for (const page of ['one', 'two']) {
+    await tab.open(`${host}${look}-play/docs/${page}.html`)
+    await wait(tab, `document.querySelector('.hd-play-report li')`)
+    if (page === 'two') await tab.evaluate(`const choice = document.querySelector('.hd-play-choose select'); choice.selectedIndex = 1; choice.dispatchEvent(new Event('change'))`)
+    await tab.click(page === 'one' ? '.hd-play figcaption button' : '.hd-play-example:not([hidden]) .hd-play figcaption button')
+    await wait(tab, `[...document.querySelectorAll('.hd-play-output')].some(one => one.textContent.length > 1)`)
+    check(`playground ${look} ${page} at ${width}px: no sideways scrolling`, await tab.evaluate('return document.scrollingElement.scrollWidth') <= width)
+    check(`playground ${look} ${page} at ${width}px: the caption is one line`, await tab.evaluate(`return [...document.querySelectorAll('.hd-play figcaption')].filter(one => one.checkVisibility({ visibilityProperty: true })).every(one => { const middles = [...one.children].filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect()).map(box => box.y + box.height / 2); return Math.max(...middles) - Math.min(...middles) < 4 })`))
+    check(`playground ${look} ${page} at ${width}px: 16 px in the field, and buttons to touch`, await tab.evaluate(`return getComputedStyle(document.querySelector('textarea')).fontSize === '16px' && [...document.querySelectorAll('.hd-play button, .hd-play-report button, .hd-play-choose select')].filter(e => e.checkVisibility({ visibilityProperty: true })).every(e => e.getBoundingClientRect().height >= 43.5)`))
+  }
+  await tab.close()
+})
+for (const look of looks) for (const mode of ['light', 'dark']) part(async () => {
+  const tab = await browser.tab({ width: 1440, mode })
+  await tab.open(`${host}${look}-play/docs/one.html`)
+  await wait(tab, `document.querySelector('.hd-play-report li')`)
+  await tab.click('.hd-play figcaption button')
+  await wait(tab, `document.querySelector('.hd-play-output').textContent.length > 1`)
+  // The copy is the text a reader sees.
+  await tab.evaluate(`document.querySelector('.hd-play-editor pre').removeAttribute('aria-hidden')`)
+  const low = await tab.evaluate(contrast)
+  check(`contrast: playground ${look} ${mode}`, !low, low)
+  await tab.close()
+})
+if (browser.lacks?.scripts || process.env.HEMADOC_BROWSER === 'firefox') skipped++
+else part(async () => {
+  const tab = await browser.tab({ width: 700, height: 800 })
+  await tab.open(`${host}play-example/docs/two.html`)
+  await wait(tab, `document.querySelector('.hd-play-report li')`)
+  await tab.send('Emulation.setEmulatedMedia', { media: 'print' })
+  check('playground, on paper: the text of the moment and every example, without buttons', await tab.evaluate(`return [...document.querySelectorAll('.hd-play-editor pre')].every(one => one.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })) && [...document.querySelectorAll('.hd-play button, .hd-play textarea, .hd-play-choose, .hd-play-fix')].every(one => !one.checkVisibility())`))
+  await tab.send('Emulation.setEmulatedMedia', { media: '', features: [{ name: 'forced-colors', value: 'active' }] })
+  check('playground, forced colours: the field shows its own text', await tab.evaluate(`return getComputedStyle(document.querySelector('.hd-play-editor pre')).visibility === 'hidden' && getComputedStyle(document.querySelector('textarea')).color !== 'rgba(0, 0, 0, 0)'`))
   await tab.close()
 })
 

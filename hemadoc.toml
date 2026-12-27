@@ -37,6 +37,7 @@ pages = [
   "examples/blood-theme/README.md",
   "examples/chart/README.md",
   "examples/plugin/README.md",
+  "examples/playground/README.md",
 ]
 
 [[navigation]]

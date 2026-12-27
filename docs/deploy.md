@@ -56,7 +56,7 @@ The upload action leaves out every file and folder whose name starts with a dot.
 | `config` | `hemadoc.toml` | Configuration file |
 | `revision` | the tag or commit being built | What source links are pinned to |
 | `strict` | `false` | Fail when the report has a warning |
-| `allow-scripts` | `false` | Publish the [scripts of the repository](themes.md#add-your-own-scripts) and turn on [your own plugins](plugins.md#your-own-plugin) |
+| `allow-scripts` | `false` | Publish the [scripts of the repository](themes.md#add-your-own-scripts) and turn on [your own plugins](plugins.md#your-own-plugin) and the [playground](plugins.md#playground) |
 
 ### Scripts of your own
 

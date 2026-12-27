@@ -14,7 +14,7 @@ hemadoc preview public       # a site that is already built, by any tool, on a p
 
 Without a folder, it builds the site, serves it to this machine, and watches the repository. Save a page, a quoted code file, the logo, the CSS, `hemadoc.toml` or a [generated page](configuration.md#generated-markdown), and the open page reloads. `--root`, `--config`, `--repository` and `--revision` work as in a build. Ctrl+C stops it.
 
-- [Scripts of the repository](themes.md#add-your-own-scripts) are served, and [your own plugins](plugins.md#your-own-plugin) are on, only with `--allow-scripts`. Read them first, above all in a repository that is not yours.
+- [Scripts of the repository](themes.md#add-your-own-scripts) are served, and [your own plugins](plugins.md#your-own-plugin) and the [playground](plugins.md#playground) are on, only with `--allow-scripts`. Read them first, above all in a repository that is not yours.
 - The build report is printed on each rebuild. When a build fails, the last good site stays and the error is printed.
 - Only files that git tracks are on the site. Run `git add` on a new page to see it.
 - A snippet has no source link while its file differs from the revision that links open, because the link would show other lines. After an edit, the commit brings the link back, unless `--revision` names another one.

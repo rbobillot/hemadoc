@@ -62,6 +62,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | [0026](decisions/0026-built-in-plugins.md) | Tabs and charts are built in, and asked for by name |
 | [0027](decisions/0027-own-plugins.md) | A plugin of the project is a folder, and needs the switch for scripts |
 | [0028](decisions/0028-diagrams.md) | Mermaid blocks are drawn during the build, by the core |
+| [0029](decisions/0029-playground.md) | The playground is a frame of ours and an engine of the project, in a worker |
 
 ## What we learned
 

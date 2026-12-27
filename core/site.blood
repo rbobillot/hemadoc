@@ -8,6 +8,8 @@ pub const MAX_MARKDOWN: u64 = 4_000_000
 const MAX_CODE: u64 = 1_000_000
 pub const MAX_IMAGE: u64 = 20_000_000
 const MAX_CARDS: u64 = 6
+/// The files of the engine of a playground, `engine.js` among them.
+const MAX_ENGINE_FILES: u64 = 16
 /// Every page holds its slots, so they are as small as a paragraph or two.
 const MAX_SLOT: u64 = 10_000
 /// A slot stands in every page, and a reference used many times repeats its title at each use.
@@ -48,6 +50,8 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     // The project's plugins that are on, and those of them whose folder has a style.
     let own = own_plugins(config, links, mut checks)?
     let enabled: Vec<str> = config.plugins.clone()
+    let engine = playground_files(config, files, mut checks)?
+    if !engine.is_empty() { enabled.push(PLAYGROUND.clone()) }
     for plugin in own { enabled.push(plugin.name.clone()) }
     let articles: Vec<Article> = []
     let copies: Vec<str> = []
@@ -127,6 +131,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     add_icons(config.navigation, links, mut images)?
     let scripts = add_scripts(config, links, mut images, mut checks)?
     let plugins = add_plugins(own, pages, mut images)
+    let playground = add_playground(config, engine, pages, mut images)
     let assets: Vec<hemadoc.content.Asset> = [hemadoc.content.Asset { source: path.clone(), path: asset_path(path) } for path in images.keys_view()]
     let title: str = if !config.title.is_empty() { config.title.clone() } else { page_text(pages, home.page).0 }
     let description: str = if !config.description.is_empty() { config.description.clone() } else { page_text(pages, home.page).1 }
@@ -147,7 +152,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     }
     let site = hemadoc.content.Site {
         schema: hemadoc.content.SCHEMA, generator: generator.clone(), title, description
-        repository: move repository, home, navigation, pages, assets, checks, theme: placed(config.theme), scripts, slots, plugins
+        repository: move repository, home, navigation, pages, assets, checks, theme: placed(config.theme), scripts, slots, plugins, playground
     }
     let files = agent_files(config, site, articles, move copies, links, key)
     (site, files)
@@ -447,6 +452,37 @@ priv fn add_plugins(own: Vec<hemadoc.content.Plugin>, pages: Vec<hemadoc.content
         out.push(hemadoc.content.Plugin { name: plugin.name.clone(), script: asset_path(plugin.script), style })
     }
     out
+}
+
+/// Check the folder of the playground, and return the files to publish from it: none without
+/// `--allow-scripts`, which the code of the engine needs like `theme.scripts`. Tracked files only, so
+/// no link.
+priv fn playground_files(config: Config, files: Vec<str>, mut checks: Vec<hemadoc.content.Check>) -> Vec<str> fails { ConfigError } {
+    let folder: str = config.playground.clone()
+    if folder.is_empty() { return [] }
+    let key = "`plugins.playground`"
+    let engine = "$folder/engine.js"
+    if !files.contains(engine) { fail ConfigError { message: "$key: `$engine` is not a tracked file" } }
+    let out: Vec<str> = []
+    for path in files {
+        let kind = extension_of(path)
+        if dir_of(path) != folder || (kind != "js" && kind != "wasm" && kind != "json") { continue }
+        if !is_safe_path(path) { fail ConfigError { message: "$key: `$path` has a name that a site can't hold" } }
+        out.push(path.clone())
+    }
+    if out.len() > MAX_ENGINE_FILES { fail ConfigError { message: "$key: `$folder` holds more than $MAX_ENGINE_FILES files to publish" } }
+    if !config.allow_scripts {
+        checks.push(hemadoc.content.Check { severity: .Info, code: "script-not-allowed", page: "", message: "$key is off: the build was not run with `--allow-scripts`" })
+        return []
+    }
+    out
+}
+
+/// Publish the files of the engine when a page uses the playground, and return where `engine.js` is.
+priv fn add_playground(config: Config, engine: Vec<str>, pages: Vec<hemadoc.content.Page>, mut published: std.SecureMap<str, ()>) -> str {
+    if !pages.view_of().any({ page => page.plugins.contains(PLAYGROUND) }) { return "" }
+    for path in engine { published.insert(path.clone(), ()) }
+    asset_path("${config.playground}/engine.js")
 }
 
 /// The theme settings, with `logo` and `css` as paths in the site.
@@ -943,10 +979,12 @@ priv fn start_link(pages: Vec<hemadoc.content.Page>, unlisted: Vec<bool>, naviga
     .None
 }
 
+priv fn is_built_in(name: str) -> bool { PLUGINS.contains(name) || name == PLAYGROUND }
+
 /// `plugins` of a page with a drawn diagram: `mermaid` stands after the other built-in ones.
 priv fn with_mermaid(move plugins: Vec<str>) -> Vec<str> {
-    let out: Vec<str> = [name.clone() for name in plugins if PLUGINS.contains(name)]
+    let out: Vec<str> = [name.clone() for name in plugins if is_built_in(name)]
     out.push("mermaid")
-    for name in plugins { if !PLUGINS.contains(name) { out.push(name.clone()) } }
+    for name in plugins { if !is_built_in(name) { out.push(name.clone()) } }
     out
 }

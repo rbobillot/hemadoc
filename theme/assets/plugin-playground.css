@@ -1,0 +1,39 @@
+/* The plugin `playground`. Only a page that uses it loads these rules. */
+.hd-play figcaption { flex-wrap: wrap }
+.hd-play figcaption .language { margin-right: 0 }
+.hd-play-hint { margin-right: auto; color: var(--code-soft); white-space: nowrap }
+/* The field lies on its coloured copy, which gives it its height: same font, same lines, nothing to scroll. */
+.hd-play-editor { display: grid; grid-template-columns: minmax(0, 1fr) }
+.code .hd-play-editor > * { grid-area: 1 / 1; min-width: 0; margin: 0; padding: 18px; font: 16px/1.6 var(--mono); font-variant-ligatures: none; letter-spacing: 0; tab-size: 4; white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden }
+.code .hd-play-editor > textarea { width: 100%; height: 100%; border: 0; border-radius: 0 0 var(--radius) var(--radius); background: transparent; color: transparent; caret-color: var(--code-ink); resize: none }
+.hd-play textarea::selection { background: #6ea8fe59; color: transparent }
+.hd-play-editor span.hd-play-error { text-decoration: underline wavy #e5484d 2px; text-underline-offset: 3px }
+.hd-play-editor span.hd-play-warning { text-decoration: underline wavy #c77d0a 2px; text-underline-offset: 3px }
+
+.article .hd-play-about { color: var(--soft); font-size: 14px }
+.article .hd-play-report ul { margin: 12px 0; padding: 0; list-style: none }
+.article .hd-play-report li { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding-left: 10px; border-left: 4px solid #e5484d }
+.article .hd-play-report li.hd-play-warning { border-left-color: #c77d0a }
+.hd-play-at { flex: 1; min-width: 0; min-height: 44px; padding: 4px 0; text-align: left; overflow-wrap: anywhere }
+.hd-play-fix, .hd-play-choose select { min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface) }
+.hd-play-fix { color: var(--accent); font-weight: 650 }
+.hd-play-choose { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 24px 0; font-weight: 650 }
+.hd-play-choose select { max-width: 100%; color: var(--ink); font: 16px var(--sans) }
+.article .hd-play-output { max-height: 24em; margin: 12px 0 24px; padding: 14px 18px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--tint); white-space: pre-wrap; overflow-wrap: anywhere }
+/* As for the text of the article, which `site.css` finds right inside it only. */
+.article :is([data-playground], .hd-play-example) > :is(p, ul, ol, blockquote):not([align], .alert) { max-width: 64ch }
+/* Closed, but with a place below the screen: the outline takes a heading without one for one that was read. */
+@media screen {
+  .hd-play-example[hidden] { display: block !important; position: fixed; top: 200vh; width: 100% }
+  .hd-play-example[hidden=""] { visibility: hidden }
+}
+/* Forced colours paint the field's own text, so the copy under it goes. */
+@media (forced-colors: active) {
+  .code .hd-play-editor > pre { visibility: hidden }
+  .code .hd-play-editor > textarea { color: CanvasText; caret-color: CanvasText }
+}
+@media print {
+  .hd-play textarea, .hd-play-fix, .hd-play-choose { display: none }
+  .hd-play-example[hidden] { display: block !important; content-visibility: visible }
+  .article .hd-play-output { max-height: none }
+}

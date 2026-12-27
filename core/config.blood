@@ -41,6 +41,8 @@ pub struct Config {
     pub scripts: Vec<str> = []
     /// Whether to publish them. The command line says so, never the file.
     pub allow_scripts: bool = false
+    /// The folder of the engine of the playground, or empty: `[plugins] playground`.
+    pub playground: str = ""
     /// Markdown files that fill named places of a preset: `[slots]`, in the order of `SLOTS`.
     pub slots: Vec<SlotFile> = []
     /// The built-in plugins that are on: `[plugins]`, in the order of `PLUGINS`.
@@ -69,6 +71,8 @@ const SLOTS: Vec<str> = ["banner", "after", "footer"]
 
 /// The plugins that hemadoc brings. A page uses one with `<div data-NAME>`. Its files are in `theme/assets/`.
 const PLUGINS: Vec<str> = ["tabs", "chart"]
+/// Asked for like one of them, but its value is the folder of an engine of the project.
+pub const PLAYGROUND: str = "playground"
 
 /// Markdown under the folder `tracked` is read from the same place under `generated`, where a tool
 /// of the project writes it.
@@ -215,8 +219,12 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
         let toml.Value.Table { entries } = plugins else { fail ConfigError { message: "`plugins` must be a table" } }
         for name in PLUGINS { if flag_at(plugins, "plugins.", name)? { config.plugins.push(name.clone()) } }
         config.mermaid = flag_at(plugins, "plugins.", "mermaid")?
+        if plugins.get(PLAYGROUND) is .Some(value) {
+            let toml.Value.Str { v } = value else { fail ConfigError { message: "`plugins.playground` must be text, the folder of the engine" } }
+            config.playground = inner_folder("`plugins.playground`", v)?
+        }
         for entry in entries {
-            if PLUGINS.contains(entry.key) || entry.key == "mermaid" { continue }
+            if PLUGINS.contains(entry.key) || entry.key == "mermaid" || entry.key == PLAYGROUND { continue }
             let plugin = own_plugin(entry.key, entry.value)?
             for other in config.own_plugins {
                 if other.folder == plugin.folder { fail ConfigError { message: "`plugins.${plugin.name}`: `${plugin.folder}` is the folder of `plugins.${other.name}` too" } }
@@ -263,8 +271,12 @@ priv fn own_plugin(name: str, value: toml.Value) -> OwnPlugin fails { ConfigErro
         fail ConfigError { message: "$key: a plugin is named with a to z, 0 to 9 and -, starting with a letter, $MAX_PLUGIN_NAME characters at most" }
     }
     if is_reserved_data("data-$name") { fail ConfigError { message: "$key: `data-$name` is reserved by hemadoc" } }
-    if !is_inner_folder(v) { fail ConfigError { message: "$key: `$v` must name a folder inside the repository, without `..`, `.git` or a `/` at either end" } }
-    OwnPlugin { name: name.clone(), folder: v.clone() }
+    OwnPlugin { name: name.clone(), folder: inner_folder(key, v)? }
+}
+
+priv fn inner_folder(key: str, folder: str) -> str fails { ConfigError } {
+    if !is_inner_folder(folder) { fail ConfigError { message: "$key: `$folder` must name a folder inside the repository, without `..`, `.git` or a `/` at either end" } }
+    folder.clone()
 }
 
 priv fn is_plugin_name(name: str) -> bool {
