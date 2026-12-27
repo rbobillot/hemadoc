@@ -1,5 +1,5 @@
-#!/usr/bin/env node
-// A complete theme in one file: content.json in, HTML out. Usage: node build.mjs SITE_DIR
+#!/usr/bin/env bun
+// A complete theme in one file: content.json in, HTML out. Usage: bun build.mjs SITE_DIR
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix } from 'node:path'
 

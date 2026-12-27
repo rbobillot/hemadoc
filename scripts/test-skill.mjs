@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // The skill in skills/hemadoc/ sends an agent to someone else's repository, where a command or an
 // option that does not exist costs them. Whatever it names must exist here. The binary judges
 // what it can: commands, flags, and every TOML block, which must build.

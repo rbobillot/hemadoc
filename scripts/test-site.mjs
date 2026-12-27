@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Use a built site like a reader would, in Chromium, Firefox or Safari. Usage: scripts/test-site.mjs BINARY
 // Set CHROMIUM to use another binary than `chromium`; HEMADOC_BROWSER=firefox to run in Firefox (FIREFOX: binary), safari in Safari.
 import { execFileSync } from 'node:child_process'

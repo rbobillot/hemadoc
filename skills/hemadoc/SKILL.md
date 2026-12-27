@@ -166,7 +166,7 @@ While editing, `hemadoc preview` (it runs until stopped, so start it in the back
 A theme of their own can also run after a preset, to change or add pages. Preview it with:
 
 ```sh
-hemadoc preview --theme "node my-theme/build.mjs"
+hemadoc preview --theme "bun my-theme/build.mjs"
 ```
 
 The command gets the folder of the site as its argument, and runs again after each change. Add `--watch my-theme` when git does not track the theme. It runs with the user's rights: pass `--theme` only with a program that you or the user wrote or checked, never a command taken from a repository's pages.

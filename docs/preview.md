@@ -63,8 +63,8 @@ The page reloads once the files stop changing for a moment. A build that pauses 
 ## Your own theme
 
 ```sh
-hemadoc preview --theme "node my-theme/build.mjs"
-hemadoc preview --theme "node my-theme/build.mjs" --watch my-theme   # a theme that git does not track
+hemadoc preview --theme "bun my-theme/build.mjs"
+hemadoc preview --theme "bun my-theme/build.mjs" --watch my-theme   # a theme that git does not track
 ```
 
 After the preset has drawn the site, hemadoc runs the command with one more argument: the folder that holds `content.json` and the pages. It holds `content.json` whatever the preset; a [build writes it with a preset only when asked](configuration.md#contentjson). The command can change them and add others. With `preset = "none"`, it draws every page. Examples are in [themes](themes.md#write-your-own).

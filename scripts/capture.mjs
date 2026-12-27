@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // A picture or an animation of a built site, for a pull request.
 // Usage: scripts/capture.mjs STEPS.mjs SITE OUT.png|OUT.gif
 //   SITE is a folder that `hemadoc build` wrote, or the address of `hemadoc serve`.

@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // The contract is documented, and the example themes work. Usage: scripts/test-themes.mjs BINARY
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -34,7 +34,7 @@ assert.deepEqual(JSON.parse(readFileSync(join(site, 'content.json'))).theme, { p
 // Each example draws the same content. The Blood one is compiled first, from the repository root.
 const bloodTheme = join(work, 'blood-theme')
 execFileSync('blood', ['build', 'hemadoc.example_theme.main', '-o', bloodTheme], { cwd: root, stdio: 'pipe' })
-const themes = { js: ['node', join(root, 'examples/js-theme/build.mjs')], ts: ['node', join(root, 'examples/ts-theme/build.ts')], blood: [bloodTheme] }
+const themes = { js: ['bun', join(root, 'examples/js-theme/build.mjs')], ts: ['bun', join(root, 'examples/ts-theme/build.ts')], blood: [bloodTheme] }
 const drawn = {}
 for (const [name, [program, ...args]] of Object.entries(themes)) {
   const copy = join(work, `site-${name}`)

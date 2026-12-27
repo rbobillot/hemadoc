@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Measure how fast and how heavy `hemadoc build` and `serve` are, on the repositories of
 // bench-repos.mjs. With two binaries, they take turns and the change from the first is shown.
 //
@@ -70,7 +70,7 @@ async function peak(binary, args, output = 'ignore') {
   }
   const child = spawn(binary, args, { env, stdio })
   const ended = new Promise(done => child.once('exit', done))
-  // The loop blocks Node, so the ended process is not reaped under our feet: its file stays,
+  // The loop blocks this program, so the ended process is not reaped under our feet: its file stays,
   // without the memory lines.
   let kib = 0
   for (;;) {

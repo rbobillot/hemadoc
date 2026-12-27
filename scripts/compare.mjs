@@ -1,6 +1,6 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Build the same pages with hemadoc and with other documentation tools, each in its own container,
-// and compare time, memory and sizes. Needs Docker on Linux with cgroup v2, Node, git and Chromium.
+// and compare time, memory and sizes. Needs Docker on Linux with cgroup v2, Bun, git and Chromium.
 // How each tool is set up, and what was adapted for it: compare/.
 //
 // Usage: scripts/compare.mjs [--only TOOL,...] [--sizes NAME,...] [--results FILE] [--keep DIR]

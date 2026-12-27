@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Random mixtures of the Markdown and HTML that interact badly. Every page must build, close each
 // tag it opens, hold no script, and put no code block inside a link. Its parts join back into it, are cut
 // between tags, list its headings and code blocks, balance its folds, and stay balanced when a theme
