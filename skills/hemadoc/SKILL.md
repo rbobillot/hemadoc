@@ -19,7 +19,7 @@ Use the first that works:
    <!-- x-release-please-start-version -->
 
    ```sh
-   docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.13.0 build
+   docker run --rm -v "$PWD:/repo" -u "$(id -u):$(id -g)" ghcr.io/rbobillot/hemadoc:0.14.0 build
    ```
 
    <!-- x-release-please-end -->
@@ -212,7 +212,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: rbobillot/hemadoc@v0.13.0
+      - uses: rbobillot/hemadoc@v0.14.0
         with:
           strict: true
 ```
@@ -238,7 +238,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - uses: rbobillot/hemadoc@v0.13.0
+      - uses: rbobillot/hemadoc@v0.14.0
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

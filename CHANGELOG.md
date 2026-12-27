@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/rbobillot/hemadoc/compare/v0.13.0...v0.14.0) (2026-12-27)
+
+
+### Features
+
+* draw Mermaid blocks during the build ([#166](https://github.com/rbobillot/hemadoc/issues/166)) ([272336d](https://github.com/rbobillot/hemadoc/commit/272336d31076d48366aeb1fb6a83c29e0faaa78c))
+
 ## [0.13.0](https://github.com/rbobillot/hemadoc/compare/v0.12.0...v0.13.0) (2026-12-27)
 
 
