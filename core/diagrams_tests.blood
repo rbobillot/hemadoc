@@ -19,6 +19,7 @@ test "a mermaid block is drawn, and another language is not looked at" {
 test "the label of the picture is its accTitle, else its title, escaped" {
     assert one("flowchart LR\n accTitle: How \"water\" <flows>\n A --> B").svg.starts_with("<svg role=\"img\" aria-label=\"How &quot;water&quot; &lt;flows&gt;\" ")
     assert one("---\ntitle: The pump\n---\nflowchart LR\n A --> B").svg.starts_with("<svg role=\"img\" aria-label=\"The pump\" ")
+    assert one("flowchart LR\n accTitle : Spaced\n A").svg.starts_with("<svg role=\"img\" aria-label=\"Spaced\" ")
     assert one("flowchart LR\n accTitle: a\u{202E}b\n A").svg.starts_with("<svg role=\"img\" aria-label=\"a b\" ")
 }
 
@@ -30,6 +31,18 @@ test "what can't be drawn says why, with its line" {
     assert one("").reason == "the diagram is empty" && one("").line == 7
     let many = one("flowchart LR\n${std.text.join([" n$i" for i in 0..500], "\n")}")
     assert many.svg.is_empty() && many.reason == "more nodes than the 400 that are drawn"
+}
+
+test "a limit is named for what it is" {
+    let breaks = one("flowchart LR\n A[\"${"x<br>".repeat(70)}\"]")
+    assert breaks.reason == "a label has more than 64 lines"
+    assert one("flowchart LR\n A[\"${"x".repeat(5000)}\"]").reason == "a label is longer than 4096 bytes"
+    assert one("flowchart LR\n A:::${"x".repeat(300)}").reason == "a class name is longer than 256 bytes, or more than 256 classes are defined"
+    // The package gives line 1 for what it finds while it places the shapes: the block is named.
+    let names = std.text.join(["participant p$i" for i in 0..400], "\n")
+    let cut = one("sequenceDiagram\n$names\n${"Note over p0,p399: n\n".repeat(1500)}")
+    assert cut.reason == "the lifelines of the sequence diagram are cut more than 65536 times"
+    assert cut.line == 7
 }
 
 test "a picture and the pictures of a page have a size limit" {

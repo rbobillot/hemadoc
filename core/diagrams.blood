@@ -77,22 +77,42 @@ priv fn draw(code: str, line: u64) -> Drawing {
         mermaid.Error.Empty => Drawing { reason: "the diagram is empty", line }
         mermaid.Error.UnsupportedDiagram { header, line: at, .. } => Drawing { reason: "`$header` is not a kind of diagram that is drawn", line: line + at.to_u64() }
         mermaid.Error.Syntax { line: at, message, .. } => Drawing { reason: message.clone(), line: line + at.to_u64() }
-        mermaid.Error.LimitExceeded { kind, limit, line: at, .. } => Drawing { reason: "more ${limit_name(kind)} than the $limit that are drawn", line: line + at.to_u64() }
+        mermaid.Error.LimitExceeded { kind, limit, line: at, col } => Drawing {
+            reason: limit_reason(kind, limit)
+            // What the package finds while it places the shapes it puts at the very start: no line is known.
+            line: if at == 1 && col == 1 { line } else { line + at.to_u64() }
+        }
     }
 }
 
-priv fn limit_name(kind: mermaid.LimitKind) -> str {
-    match kind {
+/// One kind stands for several limits of the package, which `limit` tells apart. The two limits
+/// of 256 on classes share a sentence.
+priv fn limit_reason(kind: mermaid.LimitKind, limit: u64) -> str {
+    let many: str = match kind {
         .InputBytes => "bytes of source"
         .Nodes => "nodes"
         .Edges => "edges"
         .Subgraphs => "subgraphs"
         .Depth => "levels of nesting"
         .Dummies => "bends in long edges"
-        .Labels => "labels"
-        .Classes => "classes"
-        .Canvas => "points of width or height"
+        .Labels => match limit {
+            64 => return "a label has more than 64 lines"
+            4096 => return "a label is longer than 4096 bytes"
+            8000 => return "the labels have more than 8000 lines"
+            262_144 => return "the labels take more than 262144 bytes"
+            _ => return "the labels are past a limit of $limit"
+        }
+        .Classes => match limit {
+            32 => "classes on one node"
+            256 => return "a class name is longer than 256 bytes, or more than 256 classes are defined"
+            _ => return "the class names are past a limit of $limit"
+        }
+        .Canvas => match limit {
+            65_536 => return "the lifelines of the sequence diagram are cut more than 65536 times"
+            _ => "points of width or height"
+        }
     }
+    "more $many than the $limit that are drawn"
 }
 
 /// The `accTitle` of the diagram, else its `title`, else the word "Diagram".
@@ -100,7 +120,10 @@ priv fn label_of(code: str, title: str) -> str {
     let found: str = title.clone()
     for line in code.split("\n") {
         let words: str = line.trim().clone()
-        if words.starts_with("accTitle:") { found = words["accTitle:".len()..words.len()].trim().clone() }
+        if words.starts_with("accTitle") {
+            let rest: str = words["accTitle".len()..words.len()].trim().clone()
+            if rest.starts_with(":") { found = rest[1..rest.len()].trim().clone() }
+        }
     }
     let out: str = ""
     for c in found.chars() { if is_hidden(c) { out.push(" ") } else { std.text.push_char(mut out, c) } }

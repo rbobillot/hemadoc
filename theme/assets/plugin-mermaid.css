@@ -23,4 +23,7 @@
 .hd-diagram svg:not(.hd-plate) [fill="#f6f8fc"] { fill: var(--tint) }
 .hd-diagram svg:not(.hd-plate) [stroke="#afb8c2"] { stroke: var(--soft) }
 .hd-diagram svg:not(.hd-plate) [fill="#fffffd"] { fill: var(--paper) }
+/* Paper is white in either mode, and forced colours may be dark under light text: the picture
+   takes the light colours, on a ground of its own. */
+@media print, (forced-colors: active) { .hd-diagram-picture svg { color-scheme: light; forced-color-adjust: none; print-color-adjust: exact; border-radius: 8px; background: #fefeff } }
 @media print { .hd-diagram-picture { overflow: visible } .hd-diagram-picture svg { max-width: 100% } .hd-diagram details { display: none } }

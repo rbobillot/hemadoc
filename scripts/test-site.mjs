@@ -1120,8 +1120,9 @@ check('diagrams: the site has plugin-mermaid.css as it is in theme/assets/, and 
 const drawnStyle = asset('grove-green-drawn', 'plugin-mermaid.css').replace(/\/\*[\s\S]*?\*\/|"[^"\n]*"/g, '')
 const styled = names(drawnStyle, /\.([a-z][\w-]*)/g).filter(name => !reserved.has(name) && !prefixed(name))
 check('diagrams: the style acts on no class of an author', drawnStyle.includes('.hd-diagram') && styled.length === 0, styled.join(' '))
-// Text of a picture against the shape it is painted on, or else the page.
-const inked = `
+// Text of a picture against the shape it is painted on, or else the page. A browser prints no
+// background of the page, so on paper only what the picture itself paints lies under the text.
+const inked = (onPaper = false) => `
   const canvas = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })
   const rgba = color => { canvas.clearRect(0, 0, 1, 1); canvas.fillStyle = color; canvas.fillRect(0, 0, 1, 1); const d = canvas.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255] }
   const over = (top, under) => top.slice(0, 3).map((c, i) => c * top[3] + under[i] * (1 - top[3]))
@@ -1132,7 +1133,7 @@ const inked = `
     const box = text.getBoundingClientRect(), svg = text.closest('svg')
     const shapes = document.elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2).filter(e => svg.contains(e) && e.matches('rect, path, circle') && getComputedStyle(e).fill !== 'none')
     const layers = []
-    for (let p = svg; p; p = p.parentElement) layers.push(rgba(getComputedStyle(p).backgroundColor))
+    for (let p = svg; p; p = ${onPaper} ? null : p.parentElement) layers.push(rgba(getComputedStyle(p).backgroundColor))
     for (const shape of shapes.reverse()) { const paint = rgba(getComputedStyle(shape).fill); paint[3] *= Number(getComputedStyle(shape).fillOpacity); layers.unshift(paint) }
     const back = layers.reverse().reduce((under, top) => over(top, under), [255, 255, 255])
     const a = light(over(rgba(getComputedStyle(text).fill), back)), b = light(back)
@@ -1144,7 +1145,7 @@ const inked = `
 for (const look of looks) for (const mode of ['light', 'dark']) part(async () => {
   const tab = await browser.tab({ width: 1440, mode })
   await tab.open(`${host}${look}-drawn/docs/kinds.html`)
-  const { count, bad } = await tab.evaluate(inked)
+  const { count, bad } = await tab.evaluate(inked())
   check(`diagrams ${look} ${mode}: contrast of the text of the pictures`, count > 30 && !bad, `${count} ${bad}`)
   const low = await tab.evaluate(contrast)
   check(`diagrams ${look} ${mode}: contrast`, !low, low)
@@ -1198,6 +1199,30 @@ else part(async () => {
   check('diagrams, on paper: the picture fits the width, and no source', await tab.evaluate(`const box = document.querySelector('.hd-diagram-picture'), svg = box.querySelector('svg'); return svg.getBoundingClientRect().width <= box.clientWidth + 1 && Number(svg.getAttribute('width')) > box.clientWidth && !document.querySelector('.hd-diagram details').checkVisibility()`))
   await tab.close()
 })
+// A dark page printed, or read with the colours of the system forced, in either mode of the site.
+// The picture brings its own ground then. The emulated browser takes the forced scheme from the
+// system, so it can't show a system and a site that disagree.
+if (browser.lacks?.scripts || process.env.HEMADOC_BROWSER === 'firefox') skipped += 2
+else for (const look of ['grove-green-drawn', 'paper-green-drawn']) {
+  part(async () => {
+    const tab = await browser.tab({ width: 1280, mode: 'dark' })
+    await tab.open(`${host}${look}/docs/kinds.html`)
+    await tab.send('Emulation.setEmulatedMedia', { media: 'print', features: [{ name: 'prefers-color-scheme', value: 'dark' }] })
+    const { count, bad } = await tab.evaluate(inked(true))
+    check(`diagrams ${look}, a dark page on paper: the text of the pictures is dark on white`, count > 30 && !bad, `${count} ${bad}`)
+    await tab.close()
+  })
+  for (const mode of ['light', 'dark']) part(async () => {
+    const tab = await browser.tab({ width: 1280, mode: 'dark' })
+    await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'forced-colors', value: 'active' }] })
+    await tab.open(`${host}${look}/docs/kinds.html`)
+    await tab.evaluate(`document.documentElement.dataset.mode = '${mode}'`)
+    const { count, bad } = await tab.evaluate(inked(true))
+    const forced = await tab.evaluate(`return matchMedia('(forced-colors: active)').matches`)
+    check(`diagrams ${look} ${mode}, forced colours: the text of the pictures is readable`, forced && count > 30 && !bad, `${forced} ${count} ${bad}`)
+    await tab.close()
+  })
+}
 if (!browser.lacks?.scripts) part(async () => {
   const tab = await browser.tab({ width: 1280, scripts: false })
   await tab.send('Emulation.setScriptExecutionDisabled', { value: true })

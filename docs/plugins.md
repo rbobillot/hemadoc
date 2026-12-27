@@ -118,11 +118,13 @@ flowchart LR
 - **Not drawn:** other kinds, such as `erDiagram`, `gantt` or `mindmap`, and what hemadoc can't read. The block stays a code block, and the [report](check.md) says why with `diagram-undrawn`.
 - Under each picture, "Diagram source" holds the code with its copy button. It is closed, and left out on paper.
 - A screen reader is told one image, named by its `accTitle`, else its `title`, else "Diagram". Give a diagram that matters an `accTitle`: the source under it says the rest.
-- The colours are those of the theme, in light and in dark. A diagram with colours of its own (`style`, `classDef`, `rect`) keeps them all, on a light background in both modes.
+- The colours are those of the theme, in light and in dark. Colours of your own are kept on the shapes of a flowchart or a state diagram (`style`, `classDef`) and on the blocks of a sequence diagram (`rect`), and such a picture has a light background in both modes. Write them as `#f80`, `rgb(255,136,0)` or a common name such as `orange`. Other ways to write a colour, such as `hsl()` or `rebeccapurple`, are dropped with no word about it, and so are the colours of a `classDiagram` and of `linkStyle`.
+- On paper and with forced colours, a picture takes the light colours, on a background of its own.
 - On a phone, a picture under 480 pixels wide shrinks to fit. A wider one keeps its size and scrolls sideways in its own box. On paper, all shrink to fit.
+- The size of a box is estimated from its text, without the font. **Chinese, Japanese and very wide text, such as a row of capitals, spills out of its box.** Break such a label with `<br>`.
 - `click` and links do nothing.
 - A picture takes 200,000 bytes at most, and those of one page 2,000,000. A diagram is limited too, such as to 400 nodes.
-- A drawn diagram needs no [source link](configuration.md#required-sources), and the report does not ask for one.
+- A drawn diagram needs no [source link](configuration.md#required-sources), and the report does not ask for one. You can still [name its file](configuration.md#source-links) with `[[example]]`: the report then says why if there is no link.
 
 ## Your own plugin
 
