@@ -7,6 +7,11 @@ exclude = ["wiki/**", ".agents/**", ".claude/**", ".cursor/**", "AGENTS.md", "CL
 palette = "crimson"
 landing = "readme"
 
+# docs/plugins.md shows both.
+[plugins]
+tabs = true
+chart = true
+
 # The sidebar, in reading order. A new page must be listed here, or the gate reports page-unlisted.
 [[navigation]]
 title = "Guides"
@@ -17,6 +22,7 @@ pages = [
   "docs/preview.md",
   "docs/check.md",
   "docs/themes.md",
+  "docs/plugins.md",
   "docs/content-json.md",
   "docs/agents.md",
   "docs/performance.md",

@@ -164,6 +164,16 @@ A banner under the header, text after each article and a footer need no theme. E
 banner = "docs/parts/banner.md"      # also after = and footer =
 ```
 
+Tabs and bar charts are built in, and need no script of the user's:
+
+```toml
+[plugins]
+tabs = true
+chart = true
+```
+
+Then `<div data-tabs>` around sections makes a tab of each heading, and `<div data-chart>` around a table with a label and a number in each row draws it. Leave a blank line inside both, at the start and at the end. More: [plugins](https://github.com/rbobillot/hemadoc/blob/main/docs/plugins.md).
+
 `scripts = ["docs/chart.js"]` under `[theme]` names JavaScript files of the repository for every page. They are published only with `--allow-scripts`, or the input `allow-scripts: true` of the action. **Do not add either yourself, and do not allow a script you have not read:** ask the user. An allowed script can do anything on the origin of the site. More: [add your own scripts](https://github.com/rbobillot/hemadoc/blob/main/docs/themes.md#add-your-own-scripts).
 
 With a preset, a build writes `content.json` only when `publish` is true under `[content]`. For a theme of the user's own, `preset = "none"` writes only `content.json`, the copied files and the files for agents: see [themes](https://github.com/rbobillot/hemadoc/blob/main/docs/themes.md).

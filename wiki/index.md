@@ -59,6 +59,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | [0023](decisions/0023-no-chat-box.md) | The reader's own agent answers, not one built into hemadoc |
 | [0024](decisions/0024-required-sources.md) | A project can require a source for its snippets, as a warning |
 | [0025](decisions/0025-slots.md) | A project fills three places of a preset with Markdown of its own |
+| [0026](decisions/0026-built-in-plugins.md) | Tabs and charts are built in, and asked for by name |
 
 ## What we learned
 

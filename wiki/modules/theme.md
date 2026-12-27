@@ -29,6 +29,7 @@ There are **no unit tests** here. `scripts/test-site.mjs` uses the result in Chr
 - `push_lines` opens a list for each run of items with the same `group`. In a shortened section, a "more" line belongs to the group of the entries it hides, and to none when they differ (`shared_group`).
 - `agent_button` gives `site.js` the address of the page's Markdown in `data-md` ([decision 12](../decisions/0012-copy-for-an-agent.md)).
 - `head` loads `site.scripts` after the preset's own. The list is empty unless the build allows them, so the theme decides nothing ([decision 19](../decisions/0019-own-scripts.md)).
+- `head` loads the files of a plugin on the pages that name it in `Page.plugins`, after the preset's own files and before those of the project (`scripts/test-cli` holds the order). `Theme.files` writes them only when a page uses them ([decision 26](../decisions/0026-built-in-plugins.md)).
 - `POLICY` forbids inline script and style and workers started by a page, and lets scripts fetch from the site alone. Keep it: it is the second wall behind the sanitiser ([its test](../security.md#walls)). It also allows images from `https:` only, while the core accepts `http:` ones, so such an image should not show (inferred, not tried).
 
 ## Assets: `theme/assets/`
@@ -39,6 +40,14 @@ There are **no unit tests** here. `scripts/test-site.mjs` uses the result in Chr
 - Every page reads and navigates without JavaScript. The phone menu is an HTML popover. A control that needs JavaScript has the class `needs-js`, which hides it otherwise.
 - `mode.js` runs before the first paint, so a saved dark mode does not flash. Keep it small and not deferred.
 - The search index is a script, not JSON, because a page opened from the disk cannot fetch. It loads on the first search.
+
+## Plugins: `plugin-tabs.js`, `plugin-chart.js`
+
+- A closed tab is moved below the screen, not taken out (`plugin-tabs.css`). `site.js` marks the last heading above the top of the screen, and a heading without a box would count as read.
+- `reveal` opens every tab and fold around its target. The browser tells only the innermost closed one what it found (`beforematch`), and Chromium then leaves a closed fold around it shut and does not scroll. So a click opens all before the browser follows the link, and the browser does the scrolling.
+- A heading out of sight is placed where its row of tabs starts, so a link to it shows the tabs. One in sight gets that distance as its `scroll-margin-top`.
+- After a tab opens, the script sends a `scroll` event, so that `site.js` marks the outline again.
+- At the very end of a page `site.js` marks the last entry of the outline, also when that heading is in a closed tab.
 
 ## Traps
 

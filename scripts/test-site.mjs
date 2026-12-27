@@ -180,6 +180,55 @@ execFileSync('git', ['init', '-q', widget])
 execFileSync('git', ['-C', widget, 'add', '-A'])
 execFileSync(binary, ['build', '--root', widget, '--out', join(work, 'www/widget'), '--allow-scripts'], { stdio: 'pipe' })
 
+// ---- With `[plugins]`: tabs and a chart that hemadoc brings
+const plugged = join(work, 'plugged')
+const pluginFiles = {
+  'README.md': `# Pump\n\nMoves water.\n\n<div data-tabs>\n\n## macOS\n\nOne.\n\n## Linux\n\nTwo.\n\n</div>\n`,
+  'src/pump.rs': `// Pump\n${code}`,
+  'parts/after.md': '<div data-chart>\n\n| Month | Litres |\n|---|---|\n| May | 20 |\n\n</div>\n',
+  'docs/tabs.md': `# Tabs\n\n[To the second](#two-deep) and [to the first](#first).\n\n<div data-tabs>\n\n## First\n\nWords of the first.\n\n\`\`\`rust\n${code}\`\`\`\n\n### Under the first\n\nMore.\n\n## Second\n\nWords of the second. ${long}\n\n<div data-tabs>\n\n### One deep\n\nInner one.\n\n### Two deep\n\nThe zanzibar limit.\n\n</div>\n\n## <img src=x onerror="window.hacked = 1"> \\<b>Third\\</b> & \`code\` ${long}\n\nWords of the third.\n\n## [Fourth](chart.md)\n\nA heading with a link.\n\n</div>\n\n## After\n\n${'Text.\n\n'.repeat(40)}`,
+  'docs/plain.md': `# Plain\n\n${['Words first.\n\n## A\n\n## B', '## Alone\n\n### Under', 'No heading.', '', '## C\n\n##\n\n## D', '<h1>E</h1>\n\n<h1>F</h1>'].map(inside => `<div data-tabs>\n\n${inside}\n\n</div>\n\n`).join('')}> <div data-tabs>\n>\n> ## G\n>\n> ## H\n\nOutside.\n`,
+  'docs/chart.md': '# Chart\n\n<div data-chart>\n\n| Month | Litres |\n|---|---|\n| May | 20 |\n| <img src=x onerror=window.hacked=1> \\<b>June\\</b> | 40 |\n\n</div>\n\n<div data-chart>\n\n| Month | Litres |\n|---|---|\n| May | not yet |\n\n</div>\n\n' + ['<tr><td>May</td><td>20</td><td>keep me</td></tr>', '<tr></tr><tr><td>May</td><td>20</td></tr>', '<tr><td>May</td><td>-1</td></tr>', '', ...['0x10', '1e3', '+5', '.5', '5.', '1,000', '10%', '999999999<wbr>'.repeat(40), '1<br>0'].map(number => `<tr><td>May</td><td>${number}</td></tr>`), `<tr><td>May</td><td>${'9'.repeat(308)}</td></tr><tr><td>June</td><td>${'9'.repeat(308)}</td></tr>`].map(rows => `<div data-chart><table><thead></thead><tbody>${rows}</tbody></table></div>\n\n`).join('') + '<div data-chart><div data-chart><table><tbody><tr><td>May</td><td>20</td></tr></tbody></table></div></div>\n\n<div data-chart>\n\n| | |\n|---|---|\n| Line<br>break | 48.5 |\n\nBetween.\n\n| Second | table |\n|---|---|\n| May | 20 |\n\n</div>\n',
+  'docs/both.md': '# Both\n\n<div data-tabs>\n\n#### Table\n\nNothing drawn.\n\n#### Drawn\n\n<div data-chart>\n\n| Month | Litres |\n|---|---|\n| May | 20 |\n\n</div>\n\n</div>\n',
+  'docs/many.md': `# Many\n\n<div data-tabs>\n\n${'#### Tab\n\nText.\n\n'.repeat(1000)}</div>\n\n${'<div data-tabs>\n\n#### Tab\n\nText.\n\n#### Tab\n\nText.\n\n</div>\n\n'.repeat(500)}`,
+  'docs/links.md': `# Links\n\n[To b](#fb).\n\n${'Text.\n\n'.repeat(30)}<details><summary>Fold</summary>\n\n<div data-tabs>\n\n### Fa\n\nWords.\n\n### Fb\n\nWords.\n\n</div>\n\n</details>\n\n${'Text.\n\n'.repeat(40)}`,
+  'docs/wide.md': `# Wide\n\n[To Fedora](#fedora-and-rhel).\n\n${'Text.\n\n'.repeat(30)}<div data-tabs>\n\n### macOS (Homebrew)\n\nOne.\n\n### Debian and Ubuntu\n\nTwo.\n\n### Fedora and RHEL\n\nThree.\n\n### Windows<br>or [another](none.md)\n\nFour.\n\n</div>\n\n${'Text.\n\n'.repeat(60)}## Last\n\nEnd.\n`,
+  'docs/other.md': `# Other\n\n${['center', 'div', 'h1'].map(tag => `<${tag} data-tabs>\n\n## In ${tag}\n\n## More\n\n</${tag}>\n\n`).join('')}`,
+  'docs/none.md': '# None\n\nNo plugin here, only `<div data-tabs>`.\n',
+}
+for (const [path, text] of Object.entries(pluginFiles)) { mkdirSync(join(plugged, path, '..'), { recursive: true }); writeFileSync(join(plugged, path), text) }
+execFileSync('git', ['-C', plugged, 'init', '-q'])
+execFileSync('git', ['-C', plugged, 'add', '-A'])
+execFileSync('git', ['-C', plugged, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'x'])
+const withPlugins = (name, look, config) => {
+  const [preset, palette] = look.split('-')
+  writeFileSync(join(plugged, 'hemadoc.toml'), `[theme]\npreset = "${preset}"\npalette = "${palette}"\n${config}`)
+  execFileSync(binary, ['build', '--root', plugged, '--out', join(work, 'www', name), '--repository', 'owner/pump'], { stdio: 'pipe' })
+}
+for (const look of looks) withPlugins(`${look}-plugins`, look, '[plugins]\ntabs = true\nchart = true\n[slots]\nafter = "parts/after.md"\n[html]\nkeep = ["data-*"]\n')
+withPlugins('off', 'grove-green', '[html]\nkeep = ["class", "data-*"]\n')
+withPlugins('chart-only', 'grove-green', '[plugins]\nchart = true\n')
+// A page loads the files of the plugins it uses, and the site holds only those that a page uses.
+const loads = (name, page) => [...readFileSync(join(work, 'www', name, page), 'utf8').matchAll(/hemadoc-assets\/(plugin-[\w.-]+)"/g)].map(m => m[1]).join(' ')
+for (const [page, want] of [['index.html', 'tabs'], ['docs/tabs.html', 'tabs'], ['docs/chart.html', 'chart'], ['docs/both.html', 'tabs chart'], ['docs/none.html', '']]) {
+  const files = want.split(' ').filter(Boolean).flatMap(name => [`plugin-${name}.css`, `plugin-${name}.js`])
+  for (const look of ['grove-green', 'paper-green']) check(`plugins ${look} ${page}: loads what it uses`, loads(`${look}-plugins`, page).split(' ').filter(Boolean).sort().join() === files.sort().join(), loads(`${look}-plugins`, page))
+  check(`plugins off ${page}: loads none`, loads('off', page) === '')
+}
+const held = name => readdirSync(join(work, 'www', name, 'hemadoc-assets')).filter(file => file.startsWith('plugin-')).sort().join(' ')
+check('plugins: the site holds the files that pages use', held('grove-green-plugins') === 'plugin-chart.css plugin-chart.js plugin-tabs.css plugin-tabs.js' && held('chart-only') === 'plugin-chart.css plugin-chart.js' && held('off') === '', `${held('grove-green-plugins')} / ${held('chart-only')} / ${held('off')}`)
+// Each plugin that the core knows ships its own files. One without a page above fails here too.
+for (const [, name] of readFileSync(new URL('../core/config.blood', import.meta.url), 'utf8').match(/const PLUGINS: .*/)[0].matchAll(/"([a-z]+)"/g)) for (const kind of ['js', 'css']) {
+  const file = `plugin-${name}.${kind}`, own = new URL(`../theme/assets/${file}`, import.meta.url)
+  check(`plugins: the site has ${file} as it is in theme/assets/`, held('grove-green-plugins').includes(file) && existsSync(own) && asset('grove-green-plugins', file) === readFileSync(own, 'utf8'))
+}
+// What the plugins act on in an article is their own `data-` name, or a name that no author can write.
+const pluginStyles = ['tabs', 'chart'].map(name => asset('grove-green-plugins', `plugin-${name}.css`)).join('\n').replace(/\/\*[\s\S]*?\*\//g, '')
+const pluginScripts = ['tabs', 'chart'].map(name => asset('grove-green-plugins', `plugin-${name}.js`)).join('\n').replace(/(^|\s)\/\/ .*$/gm, '')
+const acted = [...new Set([...names(pluginStyles, /\.([a-z][\w-]*)/g), ...names(pluginScripts, /'\.([a-z][\w-]*)/g), ...names(pluginScripts, /(hd-[\w-]+)/g)])].filter(name => !reserved.has(name) && !prefixed(name))
+check('plugins: they act on no class of an author', pluginScripts.includes('hd-tab') && acted.length === 0, acted.join(' '))
+check('plugins: they read no data name but their own', [...new Set((pluginStyles + pluginScripts).match(/data-[\w-]+|dataset/g))].sort().join(' ') === 'data-chart data-tabs')
+
 // ---- With `[slots]`: the project's own banner, line after the article and footer, from any depth
 const slotted = join(work, 'slotted')
 // A browser ends an open item of a list when another starts, straight through a `<div>`: the end
@@ -725,6 +774,227 @@ for (const look of ['grove-green-slots', 'paper-green-slots']) for (const width 
     check(`slots ${look}: a link in the banner works from a nested page`, await wait(tab, `location.href.endsWith('/docs/guide.html#the-valve') && document.getElementById('the-valve')`), await tab.evaluate('return location.href'))
   }
   clean(`slots ${look}: no browser errors at ${width}px`, tab)
+  await tab.close()
+})
+
+// ---- Tabs and charts of `[plugins]`
+const tabbed = `[...document.querySelectorAll('.article [role=tablist]')].map(row => ({
+  names: [...row.children].map(tab => tab.textContent), open: [...row.children].findIndex(tab => tab.getAttribute('aria-selected') === 'true'),
+  shown: [...row.children].map(tab => document.getElementById(tab.getAttribute('aria-controls'))).findIndex(panel => !panel.hidden) }))`
+const opened = `${tabbed}.map(row => row.open === row.shown ? row.open : 'x').join()`
+for (const look of ['grove-green-plugins', 'paper-green-plugins']) part(async () => {
+  const tab = await browser.tab({ width: 1280, height: 800 })
+  const page = `${host}${look}/docs/tabs.html`
+  const say = async () => await tab.evaluate(`return ${opened}`)
+  await tab.open(page)
+  const [outer, inner] = await tab.evaluate(`return ${tabbed}`)
+  check(`tabs ${look}: the headings of the first level are the tabs`, outer.names.length === 4 && outer.names[0] === 'First' && outer.names[2].startsWith('<b>Third</b> & code') && inner.names.join() === 'One deep,Two deep', JSON.stringify([outer, inner]))
+  check(`tabs ${look}: the first tab is open`, await say() === '0,0')
+  const parts = await tab.evaluate(`return [...document.querySelectorAll('.article [role=tab]')].map(tab => { const panel = document.getElementById(tab.getAttribute('aria-controls')); return tab.type === 'button' && panel.getAttribute('role') === 'tabpanel' && panel.getAttribute('aria-labelledby') === tab.id && tab.tabIndex === (tab.getAttribute('aria-selected') === 'true' ? 0 : -1) && tab.parentElement.querySelectorAll('[tabindex="0"]').length === 1 }).every(Boolean)`)
+  check(`tabs ${look}: each tab and its panel name each other, and one takes the focus`, parts)
+  check(`tabs ${look}: only an open panel takes the focus`, await tab.evaluate(`return [...document.querySelectorAll('.article [role=tabpanel]')].every(panel => panel.tabIndex === (panel.hidden ? -1 : 0))`))
+  // Safari goes to links and buttons only when its settings say so.
+  if (!browser.lacks?.scripts) {
+    await tab.evaluate(`document.querySelector('.article [role=tab]').focus()`)
+    const walk = []
+    for (let i = 0; i < 7; i++) {
+      await tab.key('Tab', 'Tab', 9)
+      walk.push(await tab.evaluate(`const e = document.activeElement, box = e.getBoundingClientRect(); return (e.getAttribute('role') ?? e.tagName) + (box.top < innerHeight && box.bottom > 0 && e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }) ? '' : ' out of sight')`))
+    }
+    check(`tabs ${look}: the Tab key goes to the open panel, and to nothing that is closed`, walk[0] === 'tabpanel' && walk.filter(at => at.startsWith('tabpanel')).length === 1 && !walk.join().includes('out of sight'), walk.join())
+  }
+  if (!process.env.HEMADOC_BROWSER) {
+    const { nodes } = await tab.send('Accessibility.getFullAXTree')
+    const told = nodes.filter(node => !node.ignored && node.role?.value === 'tabpanel').map(node => node.name?.value)
+    check(`tabs ${look}: a screen reader is told of the open panel only`, told.join() === 'First', told.join())
+  }
+  check(`tabs ${look}: ids are unique`, await tab.evaluate(`const ids = [...document.querySelectorAll('[id]')].map(e => e.id); return new Set(ids).size === ids.length`))
+  check(`tabs ${look}: only the open panel shows`, await tab.evaluate(`const seen = document.querySelector('.article').innerText; const at = text => [...document.querySelectorAll('.article p')].find(p => p.textContent.startsWith(text)).checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }); return at('Words of the first') && !at('Words of the second') && !at('Inner one') && !at('Words of the third')`))
+  check(`tabs ${look}: lines are as long as those of the article`, await tab.evaluate(`const width = selector => getComputedStyle(document.querySelector(selector)).maxWidth; return width('.article > p') !== 'none' && width('.article [role=tabpanel] > p') === width('.article > p')`))
+  check(`tabs ${look}: a heading is not said twice, unless it holds a link`, await tab.evaluate(`const size = text => [...document.querySelectorAll('.article h2')].find(h => h.textContent.startsWith(text)).getBoundingClientRect(); return size('First').width <= 1`) && await tab.evaluate(`document.querySelectorAll('.article [role=tab]')[3].click(); const h = document.querySelector('[id="fourth"]'); return h.getBoundingClientRect().height > 15 && h.querySelector('a').checkVisibility()`))
+
+  // The keyboard, on the outer row.
+  await tab.open(page)
+  await tab.evaluate(`document.querySelector('.article [role=tab]').focus()`)
+  const focused = `[...document.activeElement.parentElement.children].indexOf(document.activeElement)`
+  for (const [key, code, want] of [['ArrowRight', 39, 1], ['ArrowRight', 39, 2], ['ArrowLeft', 37, 1], ['Home', 36, 0], ['ArrowLeft', 37, 3], ['ArrowRight', 39, 0], ['End', 35, 3]]) {
+    await tab.key(key, key, code)
+    const [now, at] = [await say(), await tab.evaluate(`return ${focused}`)]
+    check(`tabs ${look}: ${key} opens tab ${want} and moves to it`, now === `${want},0` && at === want, `${now} ${at}`)
+  }
+  check(`tabs ${look}: a key with Alt is the browser's`, await tab.evaluate(`return document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }))`) && await say() === '3,0')
+  await tab.click('.article [role=tab]')
+  check(`tabs ${look}: a click opens a tab`, await say() === '0,0')
+
+  // Links to what a closed tab hides, in a nested box too.
+  const seen = id => `(box => box.top >= 0 && box.bottom <= innerHeight)(document.getElementById('${id}').getBoundingClientRect()) && document.getElementById('${id}').checkVisibility({ contentVisibilityAuto: true })`
+  await tab.evaluate('scrollTo(0, 0)')
+  await tab.click('.article > p a[href="#two-deep"]')
+  check(`tabs ${look}: a link opens the tab around its heading, and the one around that`, await wait(tab, `${opened} === '1,1' && ${seen('two-deep')}`), await say())
+  await tab.evaluate(`document.querySelector('.article [role=tab]').click(); scrollTo(0, 0)`)
+  await tab.click('.article > p a[href="#two-deep"]')
+  check(`tabs ${look}: the same link opens it again`, await wait(tab, `${opened} === '1,1' && ${seen('two-deep')}`), await say())
+  await tab.evaluate('history.back()')
+  await wait(tab, '!location.hash')
+  await tab.evaluate(`document.querySelector('.outline a[href="#under-the-first"]').click()`)
+  check(`tabs ${look}: an entry of the outline opens the tab`, await wait(tab, `${opened} === '0,1' && ${seen('under-the-first')}`), await say())
+  await tab.open('about:blank')
+  await tab.open(`${page}#two-deep`)
+  check(`tabs ${look}: a page opened at a heading shows it, below the header`, await wait(tab, `${opened} === '1,1' && ${seen('two-deep')} && document.getElementById('two-deep').getBoundingClientRect().top > document.querySelector('.bar').getBoundingClientRect().bottom`), await say())
+  check(`tabs ${look}: the row of tabs is in view with it`, await tab.evaluate(`return document.querySelectorAll('.article [role=tablist]')[1].getBoundingClientRect().top >= document.querySelector('.bar').getBoundingClientRect().bottom`))
+  check(`tabs ${look}: the outline marks no section of a closed tab`, await wait(tab, `document.querySelector('.outline [aria-current]')?.textContent === 'Two deep'`), await tab.evaluate(`return document.querySelector('.outline [aria-current]')?.textContent`))
+  await tab.evaluate(`document.querySelectorAll('.article [role=tab]')[0].click()`)
+  check(`tabs ${look}: and follows the open one`, await wait(tab, `!['Second', 'One deep', 'Two deep'].includes(document.querySelector('.outline [aria-current]')?.textContent)`), await tab.evaluate(`return document.querySelector('.outline [aria-current]')?.textContent`))
+  await tab.open('about:blank')
+  await tab.open(`${page}#%`)
+  check(`tabs ${look}: an address that is no id breaks nothing`, await say() === '0,0')
+
+  // The browser's own search asks for a hidden panel with this event. Chromium does not go on to the
+  // panel around it once the first one is open.
+  if (await tab.evaluate(`return 'onbeforematch' in document.body`)) {
+    check(`tabs ${look}: the browser can search a closed panel`, await tab.evaluate(`return document.querySelectorAll('.article [role=tabpanel][hidden="until-found"]').length`) === 4)
+    await tab.evaluate(`[...document.querySelectorAll('.article [role=tabpanel]')].find(p => p.textContent.startsWith('Two deep')).dispatchEvent(new Event('beforematch', { bubbles: true }))`)
+    check(`tabs ${look}: and what it finds opens`, await say() === '1,1', await say())
+    if (!process.env.HEMADOC_BROWSER) {
+      await tab.open(page)
+      await tab.evaluate(`const a = document.createElement('a'); a.id = 'go'; a.href = '?again#:~:text=zanzibar'; a.textContent = 'go'; a.style.cssText = 'position: fixed; top: 200px; left: 200px; z-index: 9'; document.body.append(a)`)
+      await tab.click('#go')
+      check(`tabs ${look}: a link to words opens the tabs around them`, await wait(tab, `location.search && ${opened} === '1,1'`), await say())
+    }
+  }
+
+  // The code card works in a panel.
+  await tab.open(page)
+  await tab.evaluate(`window.copied = null; navigator.clipboard.writeText = async text => { window.copied = text }; document.querySelector('.article [data-do=copy]').click()`)
+  check(`tabs ${look}: copy works in a panel`, (await tab.evaluate('return window.copied'))?.trimEnd() === code.trimEnd())
+  check(`tabs ${look}: so does the source link`, await tab.evaluate(`return document.querySelector('.article [role=tabpanel] .code a').href.endsWith('/src/pump.rs#L2-L6')`))
+  check(`tabs ${look}: markup in a heading stays text`, await tab.evaluate(`return typeof window.hacked + document.querySelectorAll('[role=tab] *').length`) === 'undefined0')
+  clean(`tabs ${look}: no browser errors`, tab)
+
+  await tab.open(`${host}${look}/docs/plain.html`)
+  check(`tabs ${look}: a box that can't be split stays as it is`, await tab.evaluate(`return document.querySelectorAll('.article [role=tablist]').length === 1 && [...document.querySelectorAll('.article h2')].filter(h => !h.closest('blockquote')).every(h => h.checkVisibility() && h.getBoundingClientRect().width > 9 || !h.textContent)`))
+  check(`tabs ${look}: a box that is never closed ends with what holds it`, await tab.evaluate(`return [...document.querySelectorAll('.article > p')].some(p => p.textContent === 'Outside.' && p.checkVisibility())`))
+  await tab.open(`${host}${look}/docs/other.html`)
+  check(`tabs ${look}: only a div makes tabs, also beside one`, await tab.evaluate(`return [...document.querySelectorAll('.article [role=tab]')].map(tab => tab.textContent).join()`) === 'In div,More')
+  await tab.open(`${host}${look}/docs/many.html`)
+  check(`tabs ${look}: a thousand tabs and 500 boxes`, await tab.evaluate(`const rows = document.querySelectorAll('[role=tablist]'); return rows.length === 501 && rows[0].children.length === 1000`))
+  await tab.open(`${host}${look}/index.html`)
+  check(`tabs ${look}: on the landing page too`, await say() === '0')
+
+  // A closed fold around the box: one click opens both and goes there.
+  const near = id => `(top => top >= document.querySelector('.bar').getBoundingClientRect().bottom && top < innerHeight / 2)(document.getElementById('${id}').getBoundingClientRect().top)`
+  const folded = `document.querySelector('details').open && ${opened} === '1' && ${near('fb')}`
+  const state = `return ['fold open: ' + document.querySelector('details').open, 'tab ' + ${opened}, 'at ' + Math.round(scrollY)].join()`
+  await tab.open(`${host}${look}/docs/links.html`)
+  await tab.click('.article > p a[href="#fb"]')
+  check(`tabs ${look}: one click opens the fold around the tabs too, and goes there`, await wait(tab, folded), await tab.evaluate(state))
+  await tab.open('about:blank')
+  await tab.open(`${host}${look}/docs/links.html`)
+  await tab.evaluate(`location.hash = '#fb'`)
+  check(`tabs ${look}: so does an address typed in the open page`, await wait(tab, folded), await tab.evaluate(state))
+
+  // A reload keeps the place of the reader.
+  await tab.open('about:blank')
+  await tab.open(`${host}${look}/docs/wide.html#fedora-and-rhel`)
+  await wait(tab, near('fedora-and-rhel'))
+  const place = await tab.evaluate(`scrollBy({ top: 900, behavior: 'instant' }); window.before = true; await new Promise(done => setTimeout(done, 300)); return scrollY`)
+  await tab.evaluate('setTimeout(() => location.reload(), 50)')
+  await wait(tab, `!window.before && document.readyState === 'complete'`)
+  await tab.evaluate('await new Promise(done => setTimeout(done, 300))')
+  const [after, still] = await tab.evaluate(`return [scrollY, ${opened}]`)
+  check(`tabs ${look}: a reload keeps the place, with the tab of the address open`, place > 900 && Math.abs(after - place) < 3 && still === '2', `${place} -> ${after}, tab ${still}`)
+  check(`tabs ${look}: a line break in a heading is a space`, await tab.evaluate(`return document.querySelectorAll('.article [role=tab]')[3].textContent`) === 'Windows or another', await tab.evaluate(`return document.querySelectorAll('.article [role=tab]')[3].textContent`))
+
+  // From the search, on the page itself.
+  await tab.open(page)
+  await tab.evaluate(`document.getElementById('hd:find').click()`)
+  await wait(tab, 'window.hemadocSearch')
+  await tab.type('two deep')
+  await wait(tab, `document.querySelector('.search li a[data-active]')`)
+  await tab.key('Enter', 'Enter', 13, '\r')
+  check(`tabs ${look}: a search result opens the tab`, await wait(tab, `${opened} === '1,1' && ${seen('two-deep')}`), await say())
+  clean(`tabs ${look}: no browser errors on the other pages`, tab)
+  await tab.close()
+})
+const bars = `[...document.querySelectorAll('.article [data-chart]')].map(box => ({ bars: [...box.querySelectorAll('.hd-chart-bar')].map(bar => Math.round(bar.getBoundingClientRect().width)), table: box.querySelector('table').checkVisibility(), text: box.innerText.split('\\n').filter(Boolean).join(' | ') }))`
+for (const look of ['grove-green-plugins', 'paper-green-plugins']) part(async () => {
+  const tab = await browser.tab({ width: 1280, height: 800 })
+  await tab.open(`${host}${look}/docs/chart.html`)
+  const [drawn, ...odd] = await tab.evaluate(`return ${bars}`)
+  check(`chart ${look}: is drawn from the table`, drawn.bars.length === 2 && drawn.bars[0] > 20 && Math.abs(drawn.bars[1] - 2 * drawn.bars[0]) <= 2 && !drawn.table, JSON.stringify(drawn))
+  check(`chart ${look}: says what the table said, as text`, drawn.text === 'Month: Litres | May: 20 | <img src=x onerror=window.hacked=1> <b>June</b>: 40', drawn.text)
+  const bare = odd.pop(), [outer] = odd.splice(-2), last = odd.pop()
+  check(`chart ${look}: an empty header is no title, and a line break is a space`, bare.bars.length === 1 && bare.text.startsWith('Line break: 48.5 | '), JSON.stringify(bare))
+  check(`chart ${look}: a second table of the box stays`, bare.text.includes('Second'), bare.text)
+  check(`chart ${look}: a box inside a box is drawn once`, outer.bars.length === 1, JSON.stringify(outer))
+  check(`chart ${look}: a table the chart would lose a part of stays`, odd.length === 14 && odd.every(box => box.bars.length === 0 && box.table), JSON.stringify(odd))
+  check(`chart ${look}: huge numbers are drawn`, last.bars.length === 2 && last.bars[0] > 20 && last.bars[0] === last.bars[1], JSON.stringify(last))
+  check(`chart ${look}: a slot is left alone`, await tab.evaluate(`return document.querySelector('.hd-slot [data-chart] table').checkVisibility() && !document.querySelector('.hd-slot .hd-chart')`))
+  check(`chart ${look}: markup in a cell stays text`, await tab.evaluate('return typeof window.hacked') === 'undefined')
+  await tab.open(`${host}${look}/docs/both.html`)
+  await tab.evaluate(`document.querySelectorAll('[role=tab]')[1].click()`)
+  check(`chart ${look}: is drawn in a tab`, (await tab.evaluate(`return ${bars}`))[0].bars[0] > 100)
+  clean(`chart ${look}: no browser errors`, tab)
+  await tab.close()
+})
+// On paper every section is there, with its heading.
+if (browser.lacks?.scripts || process.env.HEMADOC_BROWSER === 'firefox') skipped++
+else part(async () => {
+  const tab = await browser.tab({ width: 1280, height: 800 })
+  await tab.open(`${base.replace('green/', 'green-plugins/')}docs/tabs.html`)
+  await tab.send('Emulation.setEmulatedMedia', { media: 'print' })
+  check('tabs, on paper: every section and heading, and no tabs', await tab.evaluate(`return [...document.querySelectorAll('.article :is(h2, h3, p)')].every(e => e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }) && e.getBoundingClientRect().height > 5 && getComputedStyle(e.closest('[role=tabpanel]') ?? e).position === 'static') && ![...document.querySelectorAll('[role=tab]')].some(e => e.checkVisibility())`))
+  await tab.close()
+})
+if (!browser.lacks?.scripts) part(async () => {
+  const tab = await browser.tab({ width: 1280, scripts: false })
+  for (const [page, holds] of [['tabs', '.article :is(h2, h3, p)'], ['chart', '.article table']]) {
+    await tab.send('Emulation.setScriptExecutionDisabled', { value: true })
+    await tab.open(`${host}grove-green-plugins/docs/${page}.html`, { settle: false })
+    await tab.send('Emulation.setScriptExecutionDisabled', { value: false })
+    check(`${page}, no JavaScript: everything is there`, await tab.evaluate(`const all = [...document.querySelectorAll('${holds}')]; return all.length > 3 && all.every(e => e.checkVisibility() && (e.matches('table') || e.getBoundingClientRect().height > 5)) && !document.querySelector('[role=tab], .hd-chart')`))
+  }
+  await tab.close()
+})
+part(async () => {
+  const tab = await browser.tab()
+  await tab.open('file://' + join(work, 'www/grove-green-plugins/docs/tabs.html') + '#two-deep')
+  check('plugins, from the disk: a tab opens at its address', await wait(tab, `${opened} === '1,1'`))
+  await tab.open(`${host}off/docs/tabs.html`)
+  check('plugins off: a kept name makes no tabs', await tab.evaluate(`return document.querySelectorAll('.article [data-tabs]').length === 2 && !document.querySelector('[role=tab]')`))
+  await tab.close()
+})
+for (const look of ['grove-green-plugins', 'paper-green-plugins']) for (const width of [320, 390, 768, 1440]) if (!narrow(width)) part(async () => {
+  const tab = await browser.tab({ width, height: 800, phone: width < 700 })
+  for (const page of ['tabs', 'chart', 'plain', 'many']) {
+    await tab.open(`${host}${look}/docs/${page}.html`)
+    for (const n of page === 'tabs' ? [0, 1, 2, 3] : [0]) {
+      await tab.evaluate(`document.querySelectorAll('.article [role=tab]')[${n}]?.click()`)
+      check(`plugins ${look} ${page} at ${width}px, tab ${n}: no sideways scrolling`, await tab.evaluate('return document.scrollingElement.scrollWidth') <= width)
+    }
+    check(`plugins ${look} ${page} at ${width}px: tabs are 44 px high and in the page`, await tab.evaluate(`return [...document.querySelectorAll('[role=tab]')].filter(e => e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })).every(e => { const box = e.getBoundingClientRect(); return box.height >= 43.5 && box.left >= 0 && box.right <= ${width} })`))
+  }
+  // The row may take several lines. The last heading holds a link, so it stays in view below the row.
+  for (const [n, id] of ['macos-homebrew', 'debian-and-ubuntu', 'fedora-and-rhel', 'windowsor-another'].entries()) {
+    const inView = `${opened} === '${n}' && (tab => tab.top >= document.querySelector('.bar').getBoundingClientRect().bottom && tab.bottom < innerHeight)(document.querySelectorAll('.article [role=tab]')[${n}].getBoundingClientRect())`
+    const state = `return 'tab ' + ${opened} + ' at ' + Math.round(document.querySelector('.article [aria-selected=true]').getBoundingClientRect().top)`
+    await tab.open('about:blank')
+    await tab.open(`${host}${look}/docs/wide.html#${id}`)
+    check(`tabs ${look} at ${width}px: the open tab is in view at #${id}`, await wait(tab, inView), await tab.evaluate(state))
+    if (id !== 'fedora-and-rhel') continue
+    await tab.evaluate(`document.querySelector('.article [role=tab]').click(); scrollTo({ top: 0, behavior: 'instant' })`)
+    await tab.click('.article > p a[href="#fedora-and-rhel"]')
+    check(`tabs ${look} at ${width}px: and after a click on a link`, await wait(tab, `scrollY > 0 && ${inView}`), await tab.evaluate(state))
+  }
+  await tab.close()
+})
+for (const look of looks) for (const mode of ['light', 'dark']) part(async () => {
+  const tab = await browser.tab({ width: 1440, mode })
+  for (const page of ['tabs', 'chart']) {
+    await tab.open(`${host}${look}-plugins/docs/${page}.html`)
+    const low = await tab.evaluate(contrast)
+    check(`contrast: plugins ${look} ${mode} ${page}`, !low, low)
+  }
   await tab.close()
 })
 

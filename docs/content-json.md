@@ -43,6 +43,7 @@ A page matched by `unlisted` is in `pages` and in no section.
 | `snippets` | See below |
 | `text` | The article as plain text without code, for search |
 | `parts` | The same article, cut into pieces. See [parts](#parts) |
+| `plugins` | Names of the [plugins](plugins.md) that the page uses, such as `tabs`: `html` then holds a `div` with the attribute `data-tabs`. Load a script and styles of your own for them, or ignore the field, and the reader has plain sections and tables. The field is absent when there are none |
 
 A code block appears in `html` as `<hd-snippet data-id="s1"><pre><code>...</code></pre></hd-snippet>`. Replace it with your own markup, or leave it: it shows the code. After 10,000 on one page, a block is only `<pre><code>...</code></pre>` and no snippet.
 
@@ -139,7 +140,7 @@ A `content.json` written before `parts` has none. If your theme needs them, stop
 
 ## Reserved names
 
-With [`html.keep`](configuration.md#classes-and-data-attributes), the elements an author writes in `html` can carry classes and `data-` attributes. They never carry these, so a theme can rely on them to find its own elements:
+With [`html.keep`](configuration.md#classes-and-data-attributes), the elements an author writes in `html` can carry classes and `data-` attributes. The name of a [plugin](plugins.md) that is on, such as `data-tabs`, comes on a `div` only, and without a value. The elements never carry the names below, so a theme can rely on them to find its own elements:
 
 - classes that start with `hd-`, `tok-` or `alert-`, in any letter case, and `alert`;
 - `data-` names that start with `data-hd-`;

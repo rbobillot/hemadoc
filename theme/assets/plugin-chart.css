@@ -1,0 +1,6 @@
+/* The plugin `chart`. Only a page that uses it loads these rules. */
+.hd-chart { margin: 1.5em 0; font: 15px/1.5 var(--sans); overflow-wrap: anywhere }
+.hd-chart-head { font-weight: 750 }
+.hd-chart-label { margin-top: 10px }
+/* A border and not a background, which browsers leave out on paper. */
+.hd-chart-bar { margin-top: 3px; border-top: 14px solid var(--accent); border-radius: 3px }

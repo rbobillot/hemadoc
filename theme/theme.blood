@@ -76,6 +76,13 @@ pub fn Theme.files(theme: Theme, site: hemadoc.content.Site) -> Vec<File> {
             if line.starts_with(".article") && line.contains(".alert") { files[0].text.push("${std.text.replace(line.to_owned(), ".article", ".hd-slot")}\n") }
         }
     }
+    let plugins: Vec<(str, str, str)> = [("tabs", PLUGIN_TABS_JS.clone(), PLUGIN_TABS_CSS.clone()), ("chart", PLUGIN_CHART_JS.clone(), PLUGIN_CHART_CSS.clone())]
+    for (name, script, styles) in plugins {
+        if site.pages.view_of().any({ page => page.plugins.contains(name) }) {
+            files.push(File { path: "$ASSETS/plugin-$name.js", text: script.clone() })
+            files.push(File { path: "$ASSETS/plugin-$name.css", text: styles.clone() })
+        }
+    }
     if site.page("index").is_none() { files.push(File { path: "index.html", text: landing(theme, site, .None) }) }
     files
 }
@@ -89,7 +96,8 @@ priv fn esc(text: str) -> str { hemadoc.content.escape(text) }
 // ---- Pages ---------------------------------------------------------------------------------------
 
 priv fn landing(theme: Theme, site: hemadoc.content.Site, readme: Option<u64>) -> str {
-    let out = head(theme, site, "index.html", site.title, site.description)
+    let plugins: Vec<str> = if readme is .Some(i) { site.pages[i].plugins.clone() } else { [] }
+    let out = head(theme, site, "index.html", site.title, site.description, plugins)
     header(mut out, theme, site, "index.html", "")
     out.push_str("<main id=\"hd:main\">")
     // The first linked snippet shows what the site is about better than any drawing.
@@ -140,7 +148,7 @@ priv fn document(theme: Theme, site: hemadoc.content.Site, i: u64) -> str {
     let id: str = page[0].id.clone()
     let path: str = page[0].path.clone()
     let title: str = page[0].title.clone()
-    let out = head(theme, site, path, "$title · ${site.title}", if page[0].description.is_empty() { site.description } else { page[0].description })
+    let out = head(theme, site, path, "$title · ${site.title}", if page[0].description.is_empty() { site.description } else { page[0].description }, page[0].plugins)
     header(mut out, theme, site, path, id)
     let outline = outline_of(page[0])
     out.push_str("<div class=\"layout${if outline.is_empty() { " no-outline" } else { "" }}\">")
@@ -178,7 +186,7 @@ priv fn agent_button(path: str, source: str) -> str {
 /// a page, but an allowed script can still install one through a file that has no policy, such as an SVG.
 const POLICY: str = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https:; media-src 'self' https:; worker-src 'none'; base-uri 'none'; form-action 'none'"
 
-priv fn head(theme: Theme, site: hemadoc.content.Site, path: str, title: str, description: str) -> std.bytes.Bytes {
+priv fn head(theme: Theme, site: hemadoc.content.Site, path: str, title: str, description: str, plugins: Vec<str>) -> std.bytes.Bytes {
     let out = std.bytes.Bytes.with_capacity(32_768)
     let root = root_of(path)
     out.push_str("<!doctype html>\n<html lang=\"en\" data-palette=\"${theme.palette}\" data-root=\"$root\"><head><meta charset=\"utf-8\">")
@@ -188,7 +196,10 @@ priv fn head(theme: Theme, site: hemadoc.content.Site, path: str, title: str, de
         else { "<link rel=\"icon\" href=\"${esc(hemadoc.content.relative_url(path, theme.logo))}\">" }
     // Last, so it wins over the built-in rules.
     let own: str = if theme.css.is_empty() { "" } else { "<link rel=\"stylesheet\" href=\"${esc(hemadoc.content.relative_url(path, theme.css))}\">" }
-    out.push_str("$icon<link rel=\"stylesheet\" href=\"$root$ASSETS/site.css\">$own<script src=\"$root$ASSETS/mode.js\"></script><script defer src=\"$root$ASSETS/site.js\"></script>")
+    out.push_str("$icon<link rel=\"stylesheet\" href=\"$root$ASSETS/site.css\">")
+    for name in plugins { out.push_str("<link rel=\"stylesheet\" href=\"$root$ASSETS/plugin-$name.css\">") }
+    out.push_str("$own<script src=\"$root$ASSETS/mode.js\"></script><script defer src=\"$root$ASSETS/site.js\"></script>")
+    for name in plugins { out.push_str("<script defer src=\"$root$ASSETS/plugin-$name.js\"></script>") }
     // The repository's own, after ours, and classic: a module does not load from `file://`.
     for script in site.scripts { out.push_str("<script defer src=\"${esc(hemadoc.content.relative_url(path, script))}\"></script>") }
     out.push_str("</head>")

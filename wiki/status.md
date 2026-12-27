@@ -33,6 +33,7 @@ dist/hemadoc preview --root ../some-repository                # http://127.0.0.1
 - Generated Markdown in a real GitHub workflow with the action, on macOS where `.GIT` and `.git` are one folder, and with a bare repository inside the checkout.
 - The first pull request that the [workflow for new Blood releases](../.github/workflows/blood.yml) opens by itself: it has only run when there was nothing new. Look at its branch, its text and its CI.
 - A banner, a line after the article and a footer in Firefox, in Safari, on paper and with a screen reader.
+- The plugins in Safari, on a touch screen and with a screen reader, and words in a closed tab found with Ctrl+F by hand.
 - The comparison with other tools on another machine, and how good any tool's search is.
 
 **Decisions to check:**
@@ -49,7 +50,7 @@ dist/hemadoc preview --root ../some-repository                # http://127.0.0.1
 
 **Next:** make hemadoc adaptable enough to replace a site written by hand, with a preset where possible and a small theme where not.
 
-1. Plugins, with a few built in ([144](https://github.com/rbobillot/hemadoc/issues/144)). To decide first: how Markdown says that a part is, for example, a set of tabs.
+1. Plugins from a folder of the project ([144](https://github.com/rbobillot/hemadoc/issues/144)). The first two, `tabs` and `chart`, are built in ([decision 26](decisions/0026-built-in-plugins.md)).
 2. A playground that a project plugs its own language or library into ([145](https://github.com/rbobillot/hemadoc/issues/145)).
 3. Awesome lists as sites to search and filter ([146](https://github.com/rbobillot/hemadoc/issues/146)).
 4. An MCP server, if it does more than the skill ([147](https://github.com/rbobillot/hemadoc/issues/147)).

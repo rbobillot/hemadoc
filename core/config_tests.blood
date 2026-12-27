@@ -212,3 +212,12 @@ test "slots are read in the order of their names, and mistakes are named" {
         assert message == want
     }
 }
+
+test "plugins are turned on by name" {
+    assert parse_config("")?.plugins.is_empty() && parse_config("[plugins]")?.plugins.is_empty()
+    assert parse_config("[plugins]\nchart = true\ntabs = true")?.plugins == ["tabs", "chart"]
+    assert parse_config("[plugins]\nchart = true\ntabs = false")?.plugins == ["chart"]
+    assert config_error("[plugins]\ntab = true") == "unknown key `plugins.tab`; known keys: tabs chart"
+    for wrong in ["\"true\"", "1", "[]", "{}"] { assert config_error("[plugins]\ntabs = $wrong") == "`plugins.tabs` must be true or false" }
+    assert config_error("plugins = [\"tabs\"]") == "`plugins` must be a table"
+}

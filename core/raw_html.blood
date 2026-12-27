@@ -2,7 +2,7 @@
 /// `<details>` and `<kbd>`. Unknown tags vanish and their text stays. In a block of HTML,
 /// scripts, styles and embedded documents vanish with their content; inside a paragraph their text
 /// stays, escaped; no `style` or `on..` attribute passes, and `class` and `data-` ones only when the
-/// project asks for them.
+/// project asks for them, by name or with a plugin.
 namespace hemadoc.core
 
 const ALLOWED_TAGS: str = " a abbr b blockquote br center code dd del details div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p picture pre q s samp small source span strong sub summary sup table tbody td tfoot th thead tr u ul var wbr "
@@ -109,6 +109,12 @@ priv fn is_kept(keep: Vec<str>, name: str) -> bool {
         }
     }
     false
+}
+
+/// The plugin, of those that are on, that the attribute `name` asks for, or empty.
+priv fn plugin_of(plugins: Vec<str>, name: str) -> str {
+    for plugin in plugins { if name == "data-$plugin" { return plugin.clone() } }
+    ""
 }
 
 /// Remember a name that was left out. One more than a page reports says that there are others.
@@ -592,8 +598,16 @@ priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Att
             "width" | "height" | "colspan" | "rowspan" => if is_length(a.value) { push_attribute(mut w, a.name, a.value) }
             "media" => if name == "source" { push_attribute(mut w, "media", a.value) }
             "open" => if name == "details" { w.out.push_str(" open") }
-            _ => if is_data_name(a.name) && is_kept(w.keep, a.name) {
-                if is_reserved_data(a.name) { note_reserved(mut w.reserved, a.name) } else { push_attribute(mut w, a.name, a.value) }
+            _ => {
+                // While a plugin is on, its name passes on a `div` only and without a value, whatever `html.keep`
+                // says. The page then loads the plugin wherever the name stands.
+                let plugin = plugin_of(w.plugins, a.name)
+                if !plugin.is_empty() && name == "div" {
+                    push_attribute(mut w, a.name, "")
+                    if !w.used.contains(plugin) { w.used.push(plugin) }
+                } else if is_data_name(a.name) && is_kept(w.keep, a.name) {
+                    if is_reserved_data(a.name) || !plugin.is_empty() { note_reserved(mut w.reserved, a.name) } else { push_attribute(mut w, a.name, a.value) }
+                }
             }
         }
     }

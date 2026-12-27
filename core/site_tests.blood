@@ -746,3 +746,22 @@ test "what is wrong in a slot is reported with its file" {
     let told = ["${c.code} ${c.page}" for c in site.checks if c.code == "link-missing" || c.code == "anchor-missing"]
     assert told == ["anchor-missing p/b.md", "link-missing p/b.md"]
 }
+
+// ---- Plugins --------------------------------------------------------------------------------------
+
+test "a page names the plugins it uses, and a document without any has no field for them" {
+    let files: Vec<(str, str)> = [("README.md", "# R\n\n<div data-tabs>\n\n## A\n\n</div>\n"), ("docs/a.md", "# A\n\n<div data-chart>t</div>\n"), ("docs/b.md", "# B")]
+    let site = site_of(files, "[plugins]\ntabs = true\nchart = true\n", [])?
+    assert ["${p.id}:${std.text.join(p.plugins, ",")}" for p in site.pages] == ["index:tabs", "docs/a:chart", "docs/b:"]
+    let written = hemadoc.content.encode(site)
+    assert written.split("\"plugins\":[\"").len() == 3 && written.split("\"plugins\"").len() == 3
+    for config in ["", "[plugins]\ntabs = false\n", "[html]\nkeep = [\"data-*\"]\n"] {
+        assert !hemadoc.content.encode(site_of(files, config, [])?).contains("\"plugins\"")
+    }
+}
+
+test "a plugin is not active in a slot" {
+    let files: Vec<(str, str)> = [("README.md", "# R"), ("p/b.md", "<div data-chart data-tabs>t</div>")]
+    let site = site_of(files, "[plugins]\ntabs = true\nchart = true\n[slots]\nbanner = \"p/b.md\"\n", [])?
+    assert slot_of(site, "banner", "").trim() == "<div>t</div>" && site.pages[0].plugins.is_empty()
+}

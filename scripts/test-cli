@@ -663,6 +663,34 @@ done
 [ ! -e "$work/no" ] || die "a refused slot wrote a site"; ok
 repo=$made
 
+# `[plugins]`: built in, so no script has to be allowed. Only a page that uses one loads it, and only a
+# site with such a page holds its files.
+repo=$work/plugins && mkdir -p "$repo/docs" && git -C "$repo" init -q -b main
+printf '# P\n\nHi.\n' >"$repo/README.md" && printf '# Use\n\n<div data-tabs data-tour>\n\n## A\n\n## B\n\n</div>\n' >"$repo/docs/use.md" && save plugins
+"$hemadoc" build --root "$repo" --out "$work/plugins-off" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+printf '[plugins]\ntabs = true\nchart = true\n' >"$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --out "$work/plugins-on" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+lacks "$work/log" "script-not-allowed"
+has "$work/plugins-on/docs/use.html" '<script defer src="../hemadoc-assets/plugin-tabs.js"></script>'
+has "$work/plugins-on/docs/use.html" '<div data-tabs="">'
+diff -r "$work/plugins-off" "$work/plugins-on" >"$work/log" && die "the plugin changed nothing"
+[ "$(grep -c '^Only in\|^diff ' "$work/log")" = 3 ] || die "a plugin changed more than its page and its two files: $(cat "$work/log")"; ok
+# hemadoc's own files, then the plugin's, then the project's, so that each can change what came before it.
+printf '.x { color: red }\n' >"$repo/own.css" && printf 'own\n' >"$repo/own.js" && save own
+printf '[plugins]\ntabs = true\n[theme]\ncss = "own.css"\nscripts = ["own.js"]\n' >"$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --out "$work/plugins-own" --allow-scripts >"$work/log" 2>&1 || die "$(cat "$work/log")"
+order=$(grep -oE '(site|plugin-tabs|own)\.(css|js)"' "$work/plugins-own/docs/use.html" | tr -d '\n')
+[ "$order" = 'site.css"plugin-tabs.css"own.css"site.js"plugin-tabs.js"own.js"' ] || die "the files load in the wrong order: $order"; ok
+printf '[plugins]\ntabs = true\n[theme]\npreset = "none"\n' >"$repo/hemadoc.toml"
+"$hemadoc" build --root "$repo" --out "$work/plugins-none" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/plugins-none/content.json" '"plugins":["tabs"]'
+[ ! -e "$work/plugins-none/hemadoc-assets" ] || die "preset none got the files of a plugin"; ok
+printf '[plugins]\ntabz = true\n' >"$repo/hemadoc.toml"
+fails "unknown key \`plugins.tabz\`; known keys: tabs chart" build --root "$repo" --out "$work/no"
+printf '[plugins]\ntabs = "yes"\n' >"$repo/hemadoc.toml"
+fails "\`plugins.tabs\` must be true or false" build --root "$repo" --out "$work/no"
+repo=$made
+
 # A write that fails leaves no half file under its own name. A limit on the size of a file stands for a full
 # disk: `content.json` is written in pieces, the picture at once.
 repo=$work/large && mkdir "$repo" && git -C "$repo" init -q -b main

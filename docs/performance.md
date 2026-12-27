@@ -114,7 +114,7 @@ What the rule turned on, taken out again: all of it where a row says "its defaul
 ## Read the numbers with this
 
 - **The sidebar explains part of the gap, not the order.** With every page listed, hemadoc takes 0.93 s where it took 0.54, writes 126 MB instead of 48 and needs the same memory; Zola with Goyo, the next fastest with search and colours, takes 2.0 s. At 5,000 pages it takes 13 s where it took 3.0 and writes 2.4 GB instead of 268 MB, and Zola with Goyo takes 21 s. With the section only, MkDocs Material goes from 28 s to 13 and VitePress from 66 s to 29, and hemadoc is still 24 times as fast as MkDocs Material. A full list is a choice of theme: you may want it.
-- **Each tool does other work too.** hemadoc [links snippets to source](../README.md) and writes files for agents; these repositories hold no source, so linking cost next to nothing here. Others bundle JavaScript, render components, colour many more languages, and offer versions, translations and plugins that hemadoc does not have.
+- **Each tool does other work too.** hemadoc [links snippets to source](../README.md) and writes files for agents; these repositories hold no source, so linking cost next to nothing here. Others bundle JavaScript, render components, colour many more languages, and offer versions, translations and a way to add plugins, which hemadoc does not have: it has [two of its own](plugins.md).
 - **The pages are generated.** Headings, lists, tables, links between pages, short code blocks that hold shell commands only, footnotes, comments and folds, in made-up words: [`scripts/bench-repos.mjs`](../scripts/bench-repos.mjs). No images, no front matter of your own, no components.
 - **Little was set.** Each tool has the defaults of its own starter, apart from what the rule at the top and the last column below name. A tool that failed here may well build the site with more memory or other settings.
 
@@ -163,7 +163,7 @@ The feature rows of the [README's table](../README.md#next-to-the-others), read 
 - **Memory, site size, page weight, installed size:** measured, from the tables above, each tool with its default sidebar. The speed chart takes the shortest sidebar each tool offers.
 - **Site in several languages:** [mdbook-i18n-helpers](https://github.com/google/mdbook-i18n-helpers), [mkdocs-static-i18n](https://github.com/ultrabug/mkdocs-static-i18n).
 - **Versioned docs:** [mike](https://github.com/jimporter/mike) for MkDocs, [starlight-versions](https://github.com/HiDeoo/starlight-versions), [vitepress-versioning-plugin](https://github.com/imb11/vitepress-versioning-plugin).
-- **Plugins, or parts to reuse:** Zola and Hugo have no plugins, but shortcodes, which a page can call, and Hugo has modules.
+- **Plugins, or parts to reuse:** Zola and Hugo have no plugins, but shortcodes, which a page can call, and Hugo has modules. hemadoc has [two plugins built in](plugins.md), tabs and a bar chart, and no way yet to add one of your own, so it has "–".
 
 ## Run it yourself
 
