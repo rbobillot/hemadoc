@@ -9,13 +9,14 @@ checked: 49c5781
 
 `scripts/gate` runs every check. CI runs the same script. Setup is in [CONTRIBUTING.md](../CONTRIBUTING.md#set-up).
 
-It has three stages and stops after a red one: `check` alone, then five steps, then ten that use the binary built in stage two. In a stage, as many steps run at once as the machine has cores. `check` runs alone because of a [Blood problem](blood-issues.md) with a cold store.
+It has three stages and stops after a red one: `check` alone, then six steps, then ten that use the binary built in stage two. In a stage, as many steps run at once as the machine has cores. `check` runs alone because of a [Blood problem](blood-issues.md) with a cold store.
 
 | Step | Alone | Proves | Does not prove |
 |---|---|---|---|
 | check | `blood check` | All code compiles | Behaviour. That a package uses only what it declares: see `boundaries` |
 | boundaries | `scripts/test-boundaries.mjs` | [What it enforces](#package-boundaries) | A name hidden on purpose |
 | embed | `scripts/embed.mjs --check` | `theme/assets.blood` equals `theme/assets/` | |
+| update-blood | `scripts/test-update-blood` | `scripts/update-blood` refuses a bad version, sums that GitHub does not confirm and a patch that does more than move to a release, offline with a stand-in `gh` and toolchain | The workflow, and a real release |
 | lint | `blood lint` | Blood's own style rules | |
 | test | `blood test`, `blood test -k NAME` | The core, the contract and the output rules, in memory | Anything in `theme/`: it has no unit test. Real git and disk |
 | build | `blood build hemadoc.app.main -o dist/hemadoc` | The binary links | |
@@ -36,13 +37,13 @@ CI runs the gate on Linux x86-64, Linux arm64 and macOS on Apple silicon.
 
 ## Speed and memory
 
-Not a gate step: times on a busy machine would make it fail by chance. On a pull request, the `speed` job of CI builds the base and the change on one runner and runs `scripts/bench.mjs BASE CHANGE --check`, which fails on a clear loss. The limits and their evidence are in [performance.md](performance.md#the-limits-of-the-check). It does not catch a slow loss spread over several pull requests, nor hold the absolute budgets.
+Not a gate step: times on a busy machine would make it fail by chance. On a pull request, the `speed` job of CI (also when CI is started by hand on a branch) builds the base and the change on one runner and runs `scripts/bench.mjs BASE CHANGE --check`, which fails on a clear loss. The limits and their evidence are in [performance.md](performance.md#the-limits-of-the-check). It does not catch a slow loss spread over several pull requests, nor hold the absolute budgets.
 
 A cost that is meant goes through with a line `Performance-cost: REASON` in a commit message of the pull request. The job then passes with a warning.
 
 ## Package boundaries
 
-`content` uses no other package, `core` and `theme` use what their `package.blood` declares, and only `app` does I/O. **Blood 0.0.25 does not enforce this** ([how to see it](blood-issues.md)). `scripts/test-boundaries.mjs` does: it reads each manifest and looks in the code, subfolders included, for undeclared `hemadoc` packages, for five of Blood's own (`git`, `http`, `md`, `syntax`, `toml`) and, outside `app`, for the parts of `std` that do I/O.
+`content` uses no other package, `core` and `theme` use what their `package.blood` declares, and only `app` does I/O. **Blood does not enforce this** ([how to see it](blood-issues.md)). `scripts/test-boundaries.mjs` does: it reads each manifest and looks in the code, subfolders included, for undeclared `hemadoc` packages, for five of Blood's own (`git`, `http`, `md`, `syntax`, `toml`) and, outside `app`, for the parts of `std` that do I/O.
 
 It finds mistakes, not a name hidden on purpose. Known limits:
 

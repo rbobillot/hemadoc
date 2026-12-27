@@ -1,4 +1,5 @@
 // Patterns quoted by SKILL.md. Every definition here passes `blood check`, `blood lint` and `blood test`.
+// Last run with Blood 0.0.25.
 namespace bc
 
 const MAX_PAGE_BYTES: u64 = 1_048_576

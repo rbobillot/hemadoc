@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Each package uses only the packages it declares, and only `app` does I/O.
-// Blood 0.0.25 accepts both without a word, so the gate has to look. This finds mistakes, not
+// Blood accepts both without a word (wiki/blood-issues.md), so the gate has to look. This finds mistakes, not
 // someone hiding a name on purpose, for example by splitting it over two lines.
 import './stop-on-error.mjs'
 import { readFileSync, readdirSync } from 'node:fs'

@@ -1,0 +1,131 @@
+name: Blood
+# Twice a day, proposes the newest release of Blood in a pull request. A version that had a pull
+# request is not proposed again, so closing one skips it.
+#
+# Two jobs, so that a toolchain nobody has read never runs beside a token that can write: `update`
+# runs it, and its token can only read; `propose` can write and runs no Blood. The toolchain may
+# still get hold of the reading token. `propose` does not trust the patch: scripts/update-blood
+# checks the result against the release.
+on:
+  schedule:
+    - cron: "23 5,17 * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: blood
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.look.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: look
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current=$(sed -n 's/^version=//p' scripts/install-blood)
+          latest=$(gh api repos/anomalyco/blood/releases/latest --jq .tag_name)
+          latest=${latest#v}
+          [[ $latest =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::the latest release of Blood is not a version"; exit 1; }
+          if [ "$(printf '%s\n' "$current" "$latest" | sort -V | tail -n 1)" = "$current" ]; then
+            echo "Blood $current is the latest version."
+            exit 0
+          fi
+          # Open, merged or closed. With the owner in `head`, a fork's branch of this name is not listed.
+          seen=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=all&head=$GITHUB_REPOSITORY_OWNER:build/blood-$latest" --jq length)
+          if [ "$seen" != 0 ]; then
+            echo "Blood $latest already has a pull request."
+            exit 0
+          fi
+          echo "version=$latest" >>"$GITHUB_OUTPUT"
+      # A failure here fails the run, twice a day until someone looks.
+      - if: steps.look.outputs.version != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.look.outputs.version }}
+        run: |
+          scripts/update-blood "$VERSION"
+          git diff >"$RUNNER_TEMP/blood.patch"
+      - if: steps.look.outputs.version != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: blood-patch
+          path: ${{ runner.temp }}/blood.patch
+          if-no-files-found: error
+          # A rerun of the job finds the artifact of the first try.
+          overwrite: true
+  propose:
+    needs: update
+    if: needs.update.outputs.version != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.update.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: blood-patch
+          path: ${{ runner.temp }}/blood
+      - name: Open the pull request
+        shell: bash
+        run: |
+          current=$(sed -n 's/^version=//p' scripts/install-blood)
+          # First, as it also refuses a VERSION that is not one.
+          scripts/update-blood "$VERSION" "$RUNNER_TEMP/blood/blood.patch"
+          branch=build/blood-$VERSION
+          # Never pushed over: somebody may have put work there.
+          if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null; then
+            echo "::error::the branch $branch exists without a pull request. Open its pull request, or delete it."
+            exit 1
+          fi
+          bot="41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "$bot"
+          git switch --quiet --create "$branch"
+          git commit --quiet --all --message "build: move to Blood $VERSION"
+          git push --quiet origin "$branch"
+          new=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "build: move to Blood $VERSION" --body-file - <<END
+          **Problem:** hemadoc is built with Blood $current, and Blood $VERSION is out.
+          **Solution:** \`scripts/update-blood $VERSION\`: the toolchain, its checksums and \`package.lock\`.
+
+          [Release notes](https://github.com/anomalyco/blood/releases/tag/v$VERSION). **Breaking changes: read them**, and those of every release since $current.
+
+          CI is started on the branch, \`speed\` included. The pull request also has a run that waits for approval: **do not approve it**, or CI runs twice. A commit that you push here starts CI as usual.
+
+          - [ ] Release notes and \`UPGRADE.md\` read; what breaks is fixed on this branch
+          - [ ] \`package.lock\`: no new package, capability, FFI or callback that we don't want
+          - [ ] Known problems tried again, and [wiki/blood-issues.md]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$branch/wiki/blood-issues.md) updated; the script leaves the versions it names
+          - [ ] \`examples.blood\` of the \`blood-coding\` skill run again, and its \`Last run with\` line updated
+          - [ ] The \`speed\` job of the CI run read
+
+          To skip this version, close this pull request.
+          END
+          )
+          echo "$new"
+          gh pr list --repo "$GITHUB_REPOSITORY" --state open --author app/github-actions --limit 100 --json number,headRefName --jq '.[] | select(.headRefName | startswith("build/blood-")) | "\(.number) \(.headRefName)"' |
+            while read -r number head; do
+              [ "$head" != "$branch" ] || continue
+              # Close and delete only what nobody else has worked on. The others stay as they are.
+              committers=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number/commits" --jq 'map(.commit.committer.email) | join(" ")' </dev/null)
+              [ "$committers" = "$bot" ] || continue
+              gh pr close "$number" --repo "$GITHUB_REPOSITORY" --delete-branch --comment "Replaced by $new." </dev/null
+            done
+          # The run of a pull request opened with this token waits for approval, so start CI here. Last,
+          # so that a failure leaves the pull request, with the run to approve instead.
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
