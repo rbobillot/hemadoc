@@ -54,6 +54,28 @@ text = "Less than 20 dB at full speed."
 page = "docs/noise.md"
 ```
 
+## Banner, after the article, and footer
+
+To put your own words around the articles of a preset, without a theme of your own, write them in Markdown and name the files:
+
+```toml
+[slots]
+banner = "docs/parts/banner.md"   # under the header, on every page
+after  = "docs/parts/after.md"    # after the article of every page
+footer = "docs/parts/footer.md"   # in the footer, before hemadoc's own line, on every page
+```
+
+There are these three places, and each is optional. On the landing page, `after` comes after the README, so a site without one has no such place there.
+
+A slot file is a tracked `.md` file of the repository, of 10,000 bytes at most, and its HTML may be 100,000 bytes at most. The second limit is there because a link reference used many times repeats its title each time. hemadoc reads the tracked file: a [generated one](#generated-markdown) of the same name is ignored. A slot file is cleaned like a page: the same HTML passes, `html.keep` included, and links and images are read from the file's own folder. A dead link is in the report, with the file in place of the page. It differs from a page in this:
+
+- It is no page. It is not in the sidebar, the search, `llms.txt` or `graph.json`, also when `include` matches it, and a link to it opens GitHub.
+- It holds no heading and no code block, in Markdown or in HTML: they would stand beside the article's own on every page. The build stops and names the line, or an earlier one inside a table and after a tag, a comment, a code span or a title that runs over several lines.
+- `id` and `name` attributes are left out, so an id can't be on a page twice.
+- A link to `#something` means the page that the reader is on.
+
+An empty file, or one with only comments, changes nothing. A theme of your own finds the same text in [`content.json`](content-json.md#slots).
+
 ## Links between documents
 
 A link to a document that is on the site opens its page. So does its full GitHub address on `main`, `master`, `HEAD`, or the tag or commit being built. Full addresses with another version or a line open GitHub, and so do links to other files.

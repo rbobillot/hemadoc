@@ -19,6 +19,7 @@ Only `html` fields hold HTML, already sanitised. Escape every other text.
 | `checks` | The build report: `severity` (`info` or `warning`), `code`, `page`, `message` |
 | `theme` | `preset` and `options` from the configuration, as `key` and `value`. The options `logo` and `css` are paths in the site |
 | `scripts` | [Scripts of the repository](themes.md#add-your-own-scripts) for every page to load, in this order, each a `path` among the `assets`. A theme loads them as classic scripts, with `defer`. Empty unless the build ran with `--allow-scripts` |
+| `slots` | What the project wrote for [named places](#slots). The field is absent when there is nothing |
 
 Links in `home` start from the site root.
 
@@ -76,6 +77,18 @@ A snippet's `html` is escaped text, with some runs in `<span class="tok-X">...</
 The highlighter is small and reads one token at a time, so it can be wrong about what a name is.
 
 A local image in `html` has as `src` the relative address from the page to the `path` of an asset. Each part of it is percent-encoded: everything but ASCII letters, digits, `-`, `_`, `.` and `~`.
+
+## Slots
+
+`slots` holds what [`[slots]`](configuration.md#banner-after-the-article-and-footer) fills, in the order `banner`, `after`, `footer`: each with its `name` and its `html`. A place with nothing to show is not in the list. Ignore a name you do not know.
+
+A slot is the same on every page but for its addresses, so `html` is a list of strings, not one string. Join them with the path from the page to the root of the site: nothing for `index.html`, `../` for `docs/a.html`, `../../` for `docs/a/b.html`. The result is sanitised HTML.
+
+```js
+const slotHtml = (slot, page) => slot.html.join('../'.repeat(page.path.split('/').length - 1))
+```
+
+The presets draw each one in an element with the classes `hd-slot` and `hd-slot-NAME`.
 
 ## Parts
 

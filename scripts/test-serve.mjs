@@ -247,6 +247,16 @@ try {
   write('hemadoc.toml', before)
   git('rm', '-qf', 'site/own.js')
 
+  // ---- A file of `[slots]` is no page, and an edit of it builds again
+  write('parts/banner.md', 'First banner.\n')
+  git('add', 'parts/banner.md')
+  write('hemadoc.toml', `${before}[slots]\nbanner = "parts/banner.md"\n`)
+  await shows('First banner.')
+  write('parts/banner.md', 'Second banner.\n')
+  await shows('Second banner.')
+  write('hemadoc.toml', before)
+  git('rm', '-qf', 'parts/banner.md')
+
   // ---- A link followed during a slow build
   const slow = join(work, 'slow'), begun = join(work, 'begun')
   const third = spawn(binary, [...options, '--port', '0', '--theme', `f() { if [ -e "${slow}" ]; then touch "${begun}"; sleep 2; fi; }; f`], { stdio: ['ignore', 'pipe', 'ignore'], env })

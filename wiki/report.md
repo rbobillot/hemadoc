@@ -58,6 +58,7 @@ Matching ignores carriage returns, blank lines around the block, and an indentat
 
 They start with `hemadoc: ` and end with exit code 1. The old site stays, unless writing had begun (see [build.md](build.md)).
 
+- A `[slots]` file that is not a tracked `.md` file, is over 10,000 bytes or not UTF-8, renders to more than 100,000 bytes of HTML, or holds a heading or a code block: `ConfigError`, with the line for the last two. What is only wrong in its text, such as a dead link, is a line of the report whose page is the file.
 - An unknown key, a stale `[[example]]`, a navigation or feature page that is not on the site, a wrong `logo`, `css` or sidebar `icon`, a page both listed and unlisted: `ConfigError`, prefixed with the configuration file.
 - A page that is tracked but missing on disk, over 4 MB or not UTF-8: `SourceError`. A bad page fails. A bad code file is only reported, unless an `[[example]]` names it: then the build fails.
 - An overlay with over `MAX_OVERLAYS` entries, a tracked folder with no page, a generated folder that is missing or belongs to git or another repository: `ConfigError`. A generated file that is refused: `SourceError`.
@@ -75,6 +76,6 @@ A relative `--out` starts at the current directory, not at `--root`. The reasons
 | `exists and is not a directory` | A file, or a symbolic link, even one to a folder |
 | `holds a git repository` | `.git` is directly inside |
 | `holds the repository` | It is the repository, its git folder, or a folder above either |
-| `which this site is made from` | A page, an image, the configuration or a linked code file is inside |
+| `which this site is made from` | A page, a slot file, an image, the configuration or a linked code file is inside |
 
 Choose another folder. Only the first can also be solved by emptying the folder yourself.

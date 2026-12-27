@@ -50,7 +50,7 @@ Never allow `style`, or a name that starts with `on`. `class` and `data-` names 
 
 ## Allow an HTML tag
 
-Add it to `ALLOWED_TAGS`, and to `VOID_TAGS` if it has no end tag. Both are text with a space around **every** name; without the spaces the tag is silently unknown. Remove it from `DROPPED_TAGS` if it is there. A void tag also goes in `VOID` in `scripts/test-fuzz.mjs`. Then add a hostile and a normal case, as above.
+Add it to `ALLOWED_TAGS`, and to `VOID_TAGS` if it has no end tag. Both are text with a space around **every** name; without the spaces the tag is silently unknown. Remove it from `DROPPED_TAGS` if it is there. A void tag also goes in `VOID` in `scripts/test-fuzz.mjs`. Then add a hostile and a normal case, as above. A tag that a browser can end by itself also goes in `scripts/test-frames.mjs`.
 
 ## Change how a link resolves
 

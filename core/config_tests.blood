@@ -203,3 +203,12 @@ test "globs" {
     assert glob_matches("a/**/z", "a/z") && glob_matches("a/**/z", "a/b/c/z") && !glob_matches("a/**/z", "a/b")
     assert glob_matches("*a*b?", "xxaxxbc") && !glob_matches("*.md", "a.mdx")
 }
+
+test "slots are read in the order of their names, and mistakes are named" {
+    let config = parse_config("[slots]\nfooter = \"f.md\"\nafter = \"a.md\"\nbanner = \"b.md\"\n")?
+    assert ["${s.name}=${s.path}" for s in config.slots] == ["banner=b.md", "after=a.md", "footer=f.md"]
+    for (text, want) in [("[slots]\nheader = \"x.md\"", "unknown key `slots.header`; known keys: banner after footer"), ("[slots]\nbanner = 3", "`slots.banner` must be text"), ("[slots]\nbanner = \"\"", "`slots.banner` is required"), ("slots = 1", "`slots` must be a table")] {
+        let message: str = try { let _ = parse_config(text)?; "" } catch { ConfigError { message } => message }
+        assert message == want
+    }
+}

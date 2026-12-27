@@ -68,6 +68,14 @@ pub fn Theme.files(theme: Theme, site: hemadoc.content.Site) -> Vec<File> {
         // GitHub Pages would otherwise run Jekyll, which drops files starting with an underscore.
         File { path: ".nojekyll", text: "" }
     ]
+    // Only a site with slots gets their rules.
+    if !site.slots.is_empty() {
+        files[0].text.push("\n$SLOTS_CSS")
+        // And an article's rules for alerts, for the places too.
+        for line in std.text.lines_views(SITE_CSS) {
+            if line.starts_with(".article") && line.contains(".alert") { files[0].text.push("${std.text.replace(line.to_owned(), ".article", ".hd-slot")}\n") }
+        }
+    }
     if site.page("index").is_none() { files.push(File { path: "index.html", text: landing(theme, site, .None) }) }
     files
 }
@@ -110,10 +118,12 @@ priv fn landing(theme: Theme, site: hemadoc.content.Site, readme: Option<u64>) -
     if readme is .Some(i) {
         out.push_str("<div class=\"wrap overview for-agent\"><div class=\"crumbs\">${agent_button("index.html", site.pages[i].source)}</div></div>")
         out.push_str("<article class=\"wrap overview article\">${article(site.pages[i])}</article>")
+        // Placed like the article above it.
+        slot(mut out, site, "after", "index.html", " wrap overview")
     }
     out.push_str("</main>")
     sidebar(mut out, theme, site, "index.html", "index")
-    finish(mut out, "index.html")
+    finish(mut out, site, "index.html")
     out.to_str() ?? ""
 }
 
@@ -146,11 +156,12 @@ priv fn document(theme: Theme, site: hemadoc.content.Site, i: u64) -> str {
     // Where the column has no room, the same list folds under the title.
     if !outline.is_empty() { out.push_str("<details class=\"outline-inline\"><summary>On this page</summary>$outline</details>") }
     out.push_str("${article(page[0])}</article>")
+    slot(mut out, site, "after", path, "")
     pager(mut out, site, path, id)
     out.push_str("</main>")
     if !outline.is_empty() { out.push_str("<nav class=\"outline\" aria-label=\"On this page\"><strong>On this page</strong>$outline</nav>") }
     out.push_str("</div>")
-    finish(mut out, path)
+    finish(mut out, site, path)
     out.to_str() ?? ""
 }
 
@@ -212,6 +223,21 @@ priv fn header(mut out: std.bytes.Bytes, theme: Theme, site: hemadoc.content.Sit
         out.push_str("<a class=\"icon\" href=\"${esc(site.repository.url)}\" aria-label=\"GitHub repository\">${use_icon("github")}</a>")
     }
     out.push_str("</div></div></header>")
+    slot(mut out, site, "banner", path, "")
+}
+
+/// What the project wrote for the place `name`, if it did, for the page at `path`. It is HTML that
+/// is already clean, so nothing escapes it again. `hd-` classes are ones an article can't write.
+priv fn slot(mut out: std.bytes.Bytes, site: hemadoc.content.Site, name: str, path: str, classes: str) {
+    for one in site.slots {
+        if one.name != name { continue }
+        let naming: str = match name {
+            "banner" => " role=\"region\" aria-label=\"Announcement\""
+            "after" => " role=\"region\" aria-label=\"After the article\""
+            _ => ""
+        }
+        out.push_str("<div class=\"hd-slot hd-slot-$name$classes\"$naming>${std.text.join(one.html, root_of(path))}</div>")
+    }
 }
 
 /// One element for both layouts: a column on a wide screen, a popover on a phone, no script needed.
@@ -336,8 +362,10 @@ priv fn pager_link(path: str, item: hemadoc.content.Item, rel: str, label: str) 
 }
 
 /// `llms.txt` is where an agent starts: every build writes it at the root.
-priv fn finish(mut out: std.bytes.Bytes, path: str) {
-    out.push_str("<footer class=\"foot\">Built with <a href=\"https://github.com/rbobillot/hemadoc\">hemadoc</a> · For agents: <a href=\"${root_of(path)}llms.txt\">llms.txt</a></footer>")
+priv fn finish(mut out: std.bytes.Bytes, site: hemadoc.content.Site, path: str) {
+    out.push_str("<footer class=\"foot\">")
+    slot(mut out, site, "footer", path, "")
+    out.push_str("Built with <a href=\"https://github.com/rbobillot/hemadoc\">hemadoc</a> · For agents: <a href=\"${root_of(path)}llms.txt\">llms.txt</a></footer>")
     out.push_str("<dialog class=\"search\" id=\"hd:search\" aria-label=\"Search\"><form>${use_icon("search")}<input type=\"search\" placeholder=\"Search the docs\" aria-label=\"Search the docs\" autocomplete=\"off\" spellcheck=\"false\"><button type=\"button\" class=\"icon close\" aria-label=\"Close the search\">${use_icon("close")}</button></form><p role=\"status\"></p><ol></ol></dialog>")
     out.push_str("<div class=\"skip\" id=\"hd:live\" role=\"status\"></div></body></html>\n")
 }
