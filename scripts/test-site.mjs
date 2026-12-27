@@ -1315,9 +1315,8 @@ for (const look of ['grove-green', 'paper-green']) part(async () => {
   check(`${what}: the caption says that the code can be edited`, await tab.evaluate(`const hint = document.querySelector('.hd-play figcaption .hd-play-hint'); return !!hint && hint.checkVisibility() && hint.textContent === '· edit me' && hint.previousElementSibling.textContent === 'sh'`))
   await tab.evaluate(`document.querySelector('.hd-play figcaption button').focus()`)
   await tab.key('Tab', 'Tab', 9)
-  await tab.evaluate(`${field}.focus({ focusVisible: true })`)
-  const ring = `const s = getComputedStyle(${field}), rgb = color => color.match(/\\d+(\\.\\d+)?/g).slice(0, 3).map(Number), light = c => { const [r, g, b] = rgb(c).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b }; const a = light(s.outlineColor), b = light(getComputedStyle(${field}.closest('.code')).backgroundColor); return s.outlineStyle === 'solid' && parseFloat(s.outlineWidth) >= 2 && parseFloat(s.outlineOffset) < 0 && (Math.max(a, b) + .05) / (Math.min(a, b) + .05) >= 3`
-  check(`${what}: the field with the focus has a clear ring`, await tab.evaluate(ring))
+  const ring = `${field}.focus({ focusVisible: true }); const s = getComputedStyle(${field}), rgb = color => color.match(/\\d+(\\.\\d+)?/g).slice(0, 3).map(Number), light = c => { const [r, g, b] = rgb(c).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b }; const a = light(s.outlineColor), b = light(getComputedStyle(${field}.closest('.code')).backgroundColor); return s.outlineStyle === 'solid' && parseFloat(s.outlineWidth) >= 2 && parseFloat(s.outlineOffset) < 0 && (Math.max(a, b) + .05) / (Math.min(a, b) + .05) >= 3`
+  check(`${what}: the field with the focus has a clear ring`, await tab.front(ring))
   await tab.click('.hd-play-at')
   check(`${what}: a click on the problem selects its place`, await tab.evaluate(`const area = ${field}; return document.activeElement === area && area.value.slice(area.selectionStart, area.selectionEnd) === 'fil'`))
   await tab.click('.hd-play-fix')

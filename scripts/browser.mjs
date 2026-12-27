@@ -86,6 +86,8 @@ async function chromium() {
       }
       return {
         send, evaluate, problems,
+        // Ask while the window is in front, as `:focus` needs it. Here every tab believes that it is.
+        front: evaluate,
         // Every event of this tab, after its domain is enabled with `send`.
         on: listener => listeners.add(message => { if (message.sessionId === sessionId) listener(message) }),
         async open(url, { settle = true } = {}) {
@@ -125,7 +127,14 @@ async function chromium() {
 // preferences, so each combination gets its own Firefox.
 async function firefox() {
   const instances = {}
-  let typing = Promise.resolve()
+  // Only the window in front takes keys and shows a focus, and a new one opens in front. The parts of the
+  // test open several, so what needs the front waits for its turn.
+  let last = Promise.resolve()
+  const turn = act => {
+    const done = last.then(act)
+    last = done.catch(() => {})
+    return done
+  }
   const start = async (mode, scripts) => {
     const profile = mkdtempSync(join(tmpdir(), 'hemadoc-firefox-'))
     const prefs = { 'layout.css.prefers-color-scheme.content-override': mode === 'dark' ? 0 : 1, 'ui.prefersReducedMotion': 1, 'ui.useOverlayScrollbars': 1, 'javascript.enabled': scripts }
@@ -140,7 +149,7 @@ async function firefox() {
     async tab({ width = 1280, height = 800, mode = 'light', scripts = true } = {}) {
       const { call, listeners } = await (instances[`${mode} ${scripts}`] ??= start(mode, scripts))
       const { userContext } = await call('browser.createUserContext')
-      const { context } = await call('browsingContext.create', { type: 'window', userContext })
+      const { context } = await turn(() => call('browsingContext.create', { type: 'window', userContext }))
       const problems = []
       listeners.add(({ method, params }) => {
         if ((params.source ?? params).context !== context) return
@@ -158,18 +167,15 @@ async function firefox() {
         if (exceptionDetails) throw new Error(exceptionDetails.text)
         return result.value === undefined ? undefined : JSON.parse(result.value)
       }
-      // Keys do nothing in a window behind another, and the parts of the test open several: one at a time, in front.
-      const press = actions => {
-        const done = typing.then(async () => {
-          await call('browsingContext.activate', { context })
-          await call('input.performActions', { context, actions: [{ type: 'key', id: 'keyboard', actions }] })
-        })
-        typing = done.catch(() => {})
-        return done
-      }
+      const inFront = act => turn(async () => {
+        await call('browsingContext.activate', { context })
+        return act()
+      })
+      const press = actions => inFront(() => call('input.performActions', { context, actions: [{ type: 'key', id: 'keyboard', actions }] }))
       const strokes = values => values.flatMap(value => [{ type: 'keyDown', value }, { type: 'keyUp', value }])
       return {
         evaluate, problems,
+        front: code => inFront(() => evaluate(code)),
         // The few Chromium commands a test sends by name. Any other fails loudly.
         async send(method, params) {
           if (method === 'Emulation.setDeviceMetricsOverride') return resize(params.width, params.height)
@@ -248,6 +254,7 @@ async function safari() {
       }
       return {
         evaluate,
+        front: evaluate,
         problems: [],
         async send(method, params) {
           if (method === 'Emulation.setDeviceMetricsOverride') return resize(params.width, params.height)
