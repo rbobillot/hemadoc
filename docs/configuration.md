@@ -17,7 +17,7 @@ In patterns, `*` stays inside a folder and `**` spans folders.
 
 ## Sidebar
 
-By default the folders make the sidebar. On a site of more than 300 pages, each page lists only its own section, with one link for each of the others. It shows at most 50 pages and 50 sections on each side of the current one, and says how many more there are. The search still finds every page.
+By default the folders make the sidebar. On a site of more than 300 pages, also with a sidebar you write yourself, each page lists only its own section, with one link for each of the others. It shows the first page and the first section, up to 50 on each side of the current one, and how many more there are. The search still finds every page.
 
 To write the sidebar yourself:
 
