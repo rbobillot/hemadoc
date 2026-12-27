@@ -68,6 +68,16 @@ A key under `[theme]` needs no change in the core (`scripts` is the exception: a
 
 With `preset = "none"`, options reach the custom theme unchecked. Only `logo` and `css` are still judged by the core.
 
+## Add a built-in plugin
+
+[Decision 26](decisions/0026-built-in-plugins.md) says what one is.
+
+1. The name in `PLUGINS` and in the list given to `only_keys`, both in `core/config.blood`. An article then asks with `<div data-NAME>`.
+2. `plugin-NAME.js` and `plugin-NAME.css` in `theme/assets/`, and a line in the list `plugins` in `Theme.files`, `theme/theme.blood`. Then `scripts/embed.mjs`.
+3. The script looks under `.article` only, starts its classes with `hd-` and its ids with `hd:`, and leaves a box it does not understand as it is. No name of a plugin may start with `data-hd-` or be in `RESERVED_DATA`.
+4. In `scripts/test-site.mjs`, beside the others: a wrong shape, no JavaScript, print, a link into what it hides, a phone, and contrast in all looks. Measure one page with thousands of them, at one, two and four times the size.
+5. `docs/plugins.md`, live, and `skills/hemadoc/SKILL.md`.
+
 ## Add a palette or a preset
 
 - **Palette**: the name in `PALETTES` and its message, a colour in `icon`, both in `theme/theme.blood`; the colours in `theme/assets/site.css`; `scripts/embed.mjs`; the list `looks` in `scripts/test-site.mjs`, which measures contrast; `docs/themes.md`.

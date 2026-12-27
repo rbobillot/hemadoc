@@ -230,3 +230,7 @@ A [workflow](../.github/workflows/blood.yml) runs `scripts/update-blood` twice a
 ## [2026-12-27] measure | 0.12.0
 
 Builds as fast as 0.11.0, with the same memory and sizes ([performance.md](performance.md#the-benchmark)), so the README, the chart and the comparison keep their numbers.
+
+## [2026-12-27] build | Tabs and charts, built in
+
+`[plugins]` turns on `tabs` and `chart` ([144](https://github.com/rbobillot/hemadoc/issues/144), [decision 26](decisions/0026-built-in-plugins.md)). A link with a text fragment showed that the browser tells only the innermost closed tab, so a tab in a tab stayed shut: the script now opens all of them.

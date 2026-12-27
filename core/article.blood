@@ -56,6 +56,8 @@ pub struct Article {
     /// The `paths` list of the front matter, and its line.
     pub paths: Vec<str>
     pub paths_line: u64
+    /// The plugins it uses, of those that are on and in their order.
+    pub plugins: Vec<str>
 }
 
 /// A link to a page, checked once every page is read. An empty `anchor` is its top.
@@ -126,6 +128,9 @@ priv struct Writer {
     priv keep: Vec<str>
     /// The names it asked for that hemadoc keeps for itself.
     priv reserved: std.OrderedMap<str, ()>
+    /// The plugins that are on, and those the page uses.
+    priv plugins: Vec<str>
+    priv used: Vec<str>
     priv slugs: std.SecureMap<str, u64>
     priv title: str
     priv title_from: Option<u64>
@@ -180,7 +185,7 @@ priv struct Writer {
 }
 
 /// Render `markdown`, the text of the repository file `source`, for the output path `page`.
-pub fn render_article(markdown: str, source: str, page: str, links: Links, keep: Vec<str>, key: std.crypto.SipKey) -> Article {
+pub fn render_article(markdown: str, source: str, page: str, links: Links, keep: Vec<str>, plugins: Vec<str>, key: std.crypto.SipKey) -> Article {
     let front = front_matter(markdown)
     let open = without_comments(markdown[front.body..markdown.len()].clone())
     let (body, _) = keep_footnotes(std.mem.take(mut open.text))
@@ -188,7 +193,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
         cuts: [Cut { at: 0, text_at: 0, part: hemadoc.content.Part { kind: "html" } }]
         source: source.clone(), page: page.clone()
         out: std.bytes.Bytes.with_capacity(body.len() * 2), text: std.bytes.Bytes.new()
-        open: [], inline: 0, raw_depth: 0, unlinked: [], unlinked_line: 0, keep: keep.clone(), reserved: std.OrderedMap.new(), slugs: std.SecureMap.with_key(key)
+        open: [], inline: 0, raw_depth: 0, unlinked: [], unlinked_line: 0, keep: keep.clone(), reserved: std.OrderedMap.new(), plugins: plugins.clone(), used: [], slugs: std.SecureMap.with_key(key)
         title: front.title.clone(), title_from: .None, titled: false, sections: false, description: front.description.clone()
         headings: [], fences: [], images: [], problems: [], unmatched: std.OrderedMap.new(), run: std.bytes.Bytes.new(), escaped: false, literal: 0, ids: [], written: std.SecureMap.with_key(key), jumps: [], codes: []
         files: [], heading_lines: [], fence_sections: [], plain_heading: 0, plain_fence: 0, heading_line: 0, code_line: 0, slot: page == SLOT_PAGE, line: 0, down: 0, section: ""
@@ -225,6 +230,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
         heading_lines: w.heading_lines.clone(), fence_sections: w.fence_sections.clone(), plain_fence: w.plain_fence
         heading_line: w.heading_line, code_line: w.code_line
         paths: front.paths.clone(), paths_line: front.paths_line
+        plugins: [name.clone() for name in plugins if w.used.contains(name)]
     }
 }
 

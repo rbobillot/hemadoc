@@ -107,6 +107,10 @@ pub struct Page {
     pub text: str
     /// `html` cut into pieces, in order: their `html` joined is `html`.
     pub parts: Vec<Part> = []
+    /// The built-in plugins the page uses: `html` holds a `<div data-NAME>` for each. A page without
+    /// any leaves the field out.
+    @std.Json(omit_empty: true)
+    pub plugins: Vec<str> = []
 }
 
 /// A piece of an article. `kind` is `title`, `html`, `heading`, `snippet`, `fold` or

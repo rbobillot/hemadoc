@@ -1,7 +1,7 @@
 namespace hemadoc.core
 
 priv fn article(markdown: str) -> Article {
-    render_article(markdown, "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), [], test_key())
+    render_article(markdown, "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), [], [], test_key())
 }
 
 priv fn html(markdown: str) -> str { article(markdown).html.trim().clone() }
@@ -316,7 +316,7 @@ test "a heading keeps its links" {
 }
 
 test "a title after other headings is still the title" {
-    let article = render_article("## Intro\n\nHi.\n\n# Real title\n\n# Second\n", "x.md", "x.html", sample_links("https://github.com/o/r"), [], test_key())
+    let article = render_article("## Intro\n\nHi.\n\n# Real title\n\n# Second\n", "x.md", "x.html", sample_links("https://github.com/o/r"), [], [], test_key())
     assert article.title == "Real title"
     assert !article.html.contains(">Real title<") && article.html.contains("Second")
 }
@@ -563,7 +563,7 @@ test "many brackets take linear time" {
 }
 
 priv fn keeping(keep: Vec<str>, markdown: str) -> str {
-    render_article(markdown, "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), keep, test_key()).html.trim().clone()
+    render_article(markdown, "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), keep, [], test_key()).html.trim().clone()
 }
 
 priv fn kept(markdown: str) -> str { keeping(["class", "data-*"], markdown) }
@@ -627,19 +627,75 @@ test "an everyday word that the built-in themes use only inside their own frame 
 }
 
 test "a reserved name that was asked for is said, once on each page" {
-    let a = render_article("<div class=\"code mine Search code\" data-do=\"x\" data-hd-y>t</div>\n\n<p class=\"code\" data-do=\"z\">t</p>\n", "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), ["class", "data-*"], test_key())
+    let a = render_article("<div class=\"code mine Search code\" data-do=\"x\" data-hd-y>t</div>\n\n<p class=\"code\" data-do=\"z\">t</p>\n", "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), ["class", "data-*"], [], test_key())
     assert a.hints == [Problem { code: "attribute-reserved", message: "docs/a.md: left out `code`, `Search`, `data-do`, `data-hd-y`: hemadoc reserves these names" }]
     // What `keep` does not ask for is dropped as before, without a word.
     assert article("<div class=\"code\" data-do=\"x\">t</div>\n").hints.is_empty()
-    let only = render_article("<div class=\"mine\" data-do=\"x\">t</div>\n", "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), ["class", "data-tour"], test_key())
+    let only = render_article("<div class=\"mine\" data-do=\"x\">t</div>\n", "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), ["class", "data-tour"], [], test_key())
     assert only.hints.is_empty()
 }
 
 test "the report of reserved names stays short" {
     let names = std.text.join(["hd-$i" for i in 10..99], " ")
     let long = "hd-".repeat(1000)
-    let a = render_article("<div class=\"$long $names\">t</div>\n", "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), ["class"], test_key())
+    let a = render_article("<div class=\"$long $names\">t</div>\n", "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), ["class"], [], test_key())
     assert a.hints[0].message.len() < 700 && a.hints[0].message.contains("and more")
+}
+
+// ---- Plugins --------------------------------------------------------------------------------------
+
+priv fn plugged(plugins: Vec<str>, keep: Vec<str>, markdown: str) -> Article {
+    render_article(markdown, "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), keep, plugins, test_key())
+}
+
+test "an enabled plugin keeps its own bare name on a div, and the page says that it uses it" {
+    let a = plugged(["tabs", "chart"], [], "<div data-tabs class=\"x\" data-tabs-x=\"1\" data-x>\n\n## A\n\n</div>\n")
+    assert a.html.starts_with("<div data-tabs=\"\">\n<h2 id=\"a\">") && a.plugins == ["tabs"]
+    // In the order of the plugins, each once.
+    assert plugged(["tabs", "chart"], [], "<div data-chart></div><div DATA-CHART></div><div data-tabs></div>\n").plugins == ["tabs", "chart"]
+    // Its value could be anything, and no plugin reads it.
+    assert plugged(["tabs"], [], "<div data-tabs='&quot;&gt;&lt;script&gt;'>t</div>").html.trim() == "<div data-tabs=\"\">t</div>"
+    for other in ["span", "a", "summary", "h1", "center", "table"] {
+        let b = plugged(["tabs"], [], "<$other data-tabs>t</$other>\n")
+        assert !b.html.contains("data-tabs") && b.plugins.is_empty()
+    }
+}
+
+test "a page can't pose as one that uses a plugin that is off" {
+    let page = "<div data-tabs data-chart class=\"hd-tab-row hd-tabs\" role=\"tablist\">t</div>\n\n`<div data-chart>`\n\n```html\n<div data-chart>\n```\n"
+    let off = plugged([], [], page)
+    assert off.html.starts_with("<div>t</div>") && off.plugins.is_empty()
+    // `html.keep` keeps the name for a script of the project, as before there were plugins.
+    let kept = plugged([], ["class", "data-*"], page)
+    assert kept.html.starts_with("<div data-tabs=\"\" data-chart=\"\">t</div>") && kept.plugins.is_empty()
+    assert plugged(["tabs"], ["data-*"], "<div data-chart=\"a\" data-tabs=\"b\">t</div>").html.trim() == "<div data-chart=\"a\" data-tabs=\"\">t</div>"
+    // Code and comments are no use of one.
+    assert plugged(["tabs", "chart"], [], "`<div data-chart>`\n\n```html\n<div data-tabs>\n```\n\n<!-- <div data-tabs> -->\n").plugins.is_empty()
+}
+
+test "the name of a plugin that is on passes on a div alone, whatever is kept" {
+    // The same markup, alone on a page and beside a box that loads the script.
+    for other in ["<center data-tabs>t</center>", "<h1 data-tabs>t</h1>", "<table data-chart><tr><td data-tabs>t</td></tr></table>"] {
+        let alone = plugged(["tabs", "chart"], ["data-*"], "$other\n")
+        assert !alone.html.contains("data-") && alone.plugins.is_empty()
+        assert alone.hints.len() == 1 && alone.hints[0].code == "attribute-reserved"
+        let beside = plugged(["tabs", "chart"], ["data-*"], "$other\n\n<div data-tabs></div><div data-chart></div>\n")
+        assert beside.html.split("data-").len() == 3 && beside.plugins == ["tabs", "chart"]
+        // Off, the names are the project's.
+        let off = plugged([], ["data-*"], "$other\n")
+        assert off.html.contains("data-tabs=\"\"") && off.hints.is_empty()
+    }
+    // Nobody asked for it, so nothing is said.
+    assert plugged(["tabs"], [], "<center data-tabs>t</center>\n").hints.is_empty()
+}
+
+test "boxes of a plugin stay balanced however they are written" {
+    let open = plugged(["tabs"], [], "> <div data-tabs>\n>\n> ## A\n\nAfter\n")
+    assert open.html.trim().ends_with("</div></blockquote><p>After</p>")
+    let deep = plugged(["tabs"], [], "${"<div data-tabs>\n\n## A\n\n".repeat(300)}</div>\n")
+    assert deep.html.split("<div data-tabs").len() == MAX_RAW_DEPTH + 1 && deep.html.split("</div>").len() == MAX_RAW_DEPTH + 1
+    let many = plugged(["tabs", "chart"], [], "<div data-tabs>\n\n## A\n\n## B\n\n</div>\n\n<div data-chart></div>\n\n".repeat(20_000))
+    assert many.plugins == ["tabs", "chart"] && many.html.split("data-tabs").len() == 20_001
 }
 
 /// Whether a link is open where one of the code blocks stands.
@@ -851,7 +907,7 @@ test "folds nest, and an unclosed or stray end tag leaves them balanced" {
 }
 
 test "a fold has the id and the kept attributes of its element" {
-    let a = render_article("<details open id=\"a\" class=\"mine\" data-x=\"1\">\n<summary class=\"s\">t</summary>\n</details>\n", "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), ["class", "data-*"], test_key())
+    let a = render_article("<details open id=\"a\" class=\"mine\" data-x=\"1\">\n<summary class=\"s\">t</summary>\n</details>\n", "docs/a.md", "docs/a.html", sample_links("https://github.com/o/r"), ["class", "data-*"], [], test_key())
     assert a.parts[0].id == "a"
     assert a.parts[0].html == "<details class=\"mine\" open id=\"a\" data-x=\"1\">\n<summary class=\"s\">t</summary>"
 }

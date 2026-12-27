@@ -134,7 +134,7 @@ async function firefox() {
     await browser.call('session.subscribe', { events: ['log.entryAdded', 'network.responseCompleted', 'network.fetchError'] })
     return { ...browser, profile }
   }
-  const keys = { Enter: '\uE007', Escape: '\uE00C', ArrowUp: '\uE013', ArrowDown: '\uE015' }
+  const keys = { Enter: '\uE007', Tab: '\uE004', Escape: '\uE00C', ArrowUp: '\uE013', ArrowDown: '\uE015', ArrowLeft: '\uE012', ArrowRight: '\uE014', Home: '\uE011', End: '\uE010' }
   return {
     async tab({ width = 1280, height = 800, mode = 'light', scripts = true } = {}) {
       const { call, listeners } = await (instances[`${mode} ${scripts}`] ??= start(mode, scripts))
@@ -213,7 +213,7 @@ async function safari() {
   const { sessionId } = await call('POST', '/session', { capabilities: {} })
   const session = (method, path, body) => call(method, `/session/${sessionId}${path}`, body)
   const run = (script, args = []) => session('POST', '/execute/sync', { script, args })
-  const keys = { Enter: '\uE007', Escape: '\uE00C', ArrowUp: '\uE013', ArrowDown: '\uE015' }
+  const keys = { Enter: '\uE007', Tab: '\uE004', Escape: '\uE00C', ArrowUp: '\uE013', ArrowDown: '\uE015', ArrowLeft: '\uE012', ArrowRight: '\uE014', Home: '\uE011', End: '\uE010' }
   const press = values => session('POST', '/actions', { actions: [{ type: 'key', id: 'keyboard', actions: values.flatMap(value => [{ type: 'keyDown', value }, { type: 'keyUp', value }]) }] })
   // The size asked for is the page's, and the window has a toolbar around it.
   const resize = async (width, height) => {

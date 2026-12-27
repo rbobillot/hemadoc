@@ -179,6 +179,16 @@ keep = ["class", "data-*"]
 
 An article can't use the names that hemadoc [reserves for itself](content-json.md#reserved-names): they are left out, and the report says which.
 
+## Plugins
+
+```toml
+[plugins]
+tabs = true
+chart = true
+```
+
+Tabs and bar charts from ordinary Markdown: see [plugins](plugins.md). Any other name is an error. While a plugin is on, its `data-` name is its own: on a page it stays on a `div`, without `keep`, and on nothing else, whatever `keep` says. In a [slot](#banner-after-the-article-and-footer), `keep` works as without the plugin, and the plugin does nothing.
+
 ## Theme
 
 [Themes](themes.md) lists the presets and options, and says how to [add your own scripts](themes.md#add-your-own-scripts).

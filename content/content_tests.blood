@@ -35,6 +35,13 @@ test "wire names are the documented ones" {
     assert text.contains("\"scripts\":[\"a.js\"]")
 }
 
+test "the plugins of a page are written only when there are some" {
+    let site = sample()
+    assert !encode(site).contains("plugins")
+    site.pages[0].plugins = ["tabs"]
+    assert encode(site).contains("\"plugins\":[\"tabs\"]") && decode(encode(site))? == site
+}
+
 test "a newer schema is named, not misread" {
     let found: u64 = try { let _ = decode("{\"schema\":2,\"pages\":0}")?; 0 } catch {
         DecodeError.Schema { found } => found
