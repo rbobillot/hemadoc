@@ -74,7 +74,8 @@
   const hold = nodes => {
     for (const node of nodes) for (let at = node.parentElement; at !== article && !holders.has(at); at = at.parentElement) holders.add(at)
   }
-  hold(entries.map(entry => entry.item))
+  const items = new Set(entries.map(entry => entry.item))
+  hold(items)
   // Those that hold an entry, not only a heading.
   const listed = new Set(holders)
   hold(article.querySelectorAll(headings))
@@ -86,10 +87,11 @@
       // A summary is shown exactly when its fold is, and the head of a table when the table is.
       if (['SUMMARY', 'CAPTION', 'COLGROUP', 'THEAD', 'TFOOT'].includes(child.tagName)) continue
       if (child === start) within = true
-      // In an item or a cell, what holds no entry is its own text. A row keeps all its cells.
+      // In an item or a cell, what holds no entry is its own text; where that is no entry itself, a heading may be
+      // that of other entries, so what holds one is not. A row keeps all its cells.
       const cell = (node.tagName === 'TD' || node.tagName === 'TH') && headed(node.closest('table'))
       const row = node.tagName === 'TR' && headed(node.closest('table'))
-      const own = (node.tagName === 'LI' || cell) && !listed.has(child)
+      const own = (node.tagName === 'LI' || cell) && !(items.has(node.closest('li, tr')) ? listed : holders).has(child)
       if (within && !row && !own) hideable.push(child)
       if (holders.has(child) && !own) walk(child)
       if (child === last) within = false

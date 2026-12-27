@@ -428,6 +428,9 @@ const shapePages = {
   quoted: ['# Q', 'Intro.', `> Said.\n>\n${bullets('Aa', 'Bb').replace(/^/gm, '> ')}`, 'End.'],
   nested: ['# N', 'Intro.', `<ul><li>\n\n> ${bullets('Aa')}\n\n</li></ul>`, bullets('Bb')],
   boxed: ['# B', 'Intro.', '<div>', 'In the box.', bullets('Aa', 'Bb'), '</div>'],
+  // An item that only groups entries, with their headings in boxes; and one outside a list, before the list.
+  grouped: ['# G', 'Intro.', `<ul><li><div><h2>First</h2></div>\n\n${bullets('Aa')}\n\n<div><h2>Second</h2></div>\n\n${bullets('Bb')}\n\n</li></ul>`],
+  stray: ['# S', 'Intro.', '<li><div><h2>Stray</h2></div></li>', bullets('Aa', 'Bb')],
   forms: ['# F', '## Forms', [
     '- **[Bold](https://bold.example)** - x', '- <a name="x"></a>[Anchored](https://anchored.example)', '- ![logo](logo.svg) [Logo](https://logo.example)',
     '- [x] [Task](https://task.example)', '- *see* [Later](https://later.example)', '- [Local](#forms) then [web](https://web.example)', '- `\u26A0` [Warned](https://warned.example)',
@@ -1952,6 +1955,12 @@ for (const preset of ['grove', 'paper']) part(async () => {
   check(`awesome ${preset}: before the outermost list`, await get(`${bar}.parentElement.matches('.article') && ${bar}.nextElementSibling.tagName === 'UL'`))
   await at('boxed')
   check(`awesome ${preset}: and not out of a plain div`, await get(`${bar}.parentElement.tagName === 'DIV' && ${bar}.parentElement.parentElement.matches('.article')`))
+
+  await at('grouped')
+  const boxedHeads = `[...document.querySelectorAll('.article li h2')].filter(h => h.checkVisibility({ visibilityProperty: true })).map(h => h.textContent.replace(/\\W/g, '').toLowerCase()).join()`
+  check(`awesome ${preset}: an item that groups entries shows the headings of the matches only`, await get(boxedHeads) === 'first,second' && await filter('aa.example', '1 of 2 entries') && await get(boxedHeads) === 'first' && await filter('', '2 entries') && await filter('bb.example', '1 of 2 entries') && await get(boxedHeads) === 'second', await get(boxedHeads))
+  await at('stray')
+  check(`awesome ${preset}: a heading in an item outside a list keeps the filter working`, await filter('aa.example', '1 of 2 entries') && await get(links) === 'Aa', await get(links))
 
   await at('forms')
   // Text before the link, such as the word of another link, makes an item no entry.
