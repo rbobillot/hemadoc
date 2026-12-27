@@ -178,12 +178,18 @@ execFileSync(binary, ['build', '--root', widget, '--out', join(work, 'www/widget
 
 // ---- With `[slots]`: the project's own banner, line after the article and footer, from any depth
 const slotted = join(work, 'slotted')
+// A browser ends an open item of a list when another starts, straight through a `<div>`: the end
+// tags after it then close the frame, and what follows leaves it.
+const items = (end) => `<ul><li><div><li>Item</li></div></li></ul>\n\n<li><div><li>x\n\n<li><center><li>x\n\n<dl><dt><div><dd>y</dd></div></dt></dl>\n\n- <div><li>x</li></div>\n\n<ul><li>a<li>b</ul>\n\n${end}\n`
+// A list and an alert, which a slot draws as an article does.
+const listed = '\n\n- one\n- two, which is longer\n\n> [!WARNING]\n> Mind the valve.\n'
 const slotFiles = {
   ...files,
+  'docs/items.md': `# Items\n\n${items('End of the article.')}`,
   'hemadoc.toml': '',
-  'parts/banner.md': `**Pump 2** is out: [what changed](../docs/guide.md#the-valve), \`pump --version\`. ${long}\n`,
-  'parts/after.md': 'Was this useful? [Start over](../README.md).\n\n</div></main><script>window.hacked = 1</script><img src=x onerror="window.hacked = 1">\n\n<div id="hd:search" class="bar">still here\n',
-  'parts/footer.md': `By the pump team · [Guide](../docs/guide.md) · ![mark](../docs/mark.svg)\n\n| Call | ${'Column | '.repeat(9)}\n|${'---|'.repeat(10)}\n`,
+  'parts/banner.md': `**Pump 2** is out: [what changed](../docs/guide.md#the-valve), \`pump --version\`. ${long}${listed}`,
+  'parts/after.md': `Was this useful? [Start over](../README.md).${listed}\n${items('End of the lists.')}\n` + '</div></main><script>window.hacked = 1</script><img src=x onerror="window.hacked = 1">\n\n<div id="hd:search" class="bar">still here\n',
+  'parts/footer.md': `By the pump team · [Guide](../docs/guide.md) · ![mark](../docs/mark.svg)${listed}\n| Call | ${'Column | '.repeat(9)}\n|${'---|'.repeat(10)}\n`,
   'docs/mark.svg': '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><rect width="12" height="12" fill="#888"/></svg>',
 }
 for (const [path, text] of Object.entries(slotFiles)) { mkdirSync(join(slotted, path, '..'), { recursive: true }); writeFileSync(join(slotted, path), text) }
@@ -671,16 +677,26 @@ for (const look of ['grove-green-slots', 'paper-green-slots']) for (const width 
     const seen = await tab.evaluate(`const one = s => document.querySelectorAll(s).length === 1 && document.querySelector(s)
       const banner = one('.hd-slot-banner'), after = one('.hd-slot-after'), footer = one('.hd-slot-footer'), article = document.querySelector('main .article')
       const box = e => e.getBoundingClientRect()
-      return {
+      const look = e => getComputedStyle(e)
+      const alerts = [banner, after, footer].every(slot => { const a = slot?.querySelector('blockquote.alert'); return !!a && parseFloat(look(a).paddingTop) > 8 && look(a).borderLeftColor === look(a.querySelector('.alert-title')).color && look(a).textAlign !== 'center' })
+      // A list keeps its bullets beside its words, and stands in the middle of a centred place.
+      const lists = [banner, footer].every(slot => { const list = slot?.querySelector(':scope > ul'); if (!list) return false; const room = box(slot), seen = box(list); return look(list).textAlign !== 'center' && Math.abs((seen.left - room.left) - (room.right - seen.right)) <= 2 })
+      return { alerts, lists,
         banner: !!banner && banner.previousElementSibling.matches('header.bar') && box(banner).width === document.documentElement.clientWidth && banner.getAttribute('aria-label') === 'Announcement',
         after: !!after && !!article && after.parentElement.id === 'hd:main' && !!(article.compareDocumentPosition(after) & 4) && box(after).top >= box(article).bottom - 41 && (!document.querySelector('.pager') || after.nextElementSibling.matches('.pager')) && Math.abs(box(after).left - box(article).left) <= 1,
         footer: !!footer && footer.parentElement.matches('.foot') && footer.nextSibling.textContent.startsWith('Built with'),
         wide: document.scrollingElement.scrollWidth > ${width}, hacked: typeof window.hacked, dialog: document.querySelector('[id="hd:search"]').tagName }`)
+    check(`${what}: an alert looks like one, and a list is read from its start`, seen.alerts && seen.lists, JSON.stringify(seen))
     check(`${what}: each is in its place`, seen.banner && seen.after && seen.footer, JSON.stringify(seen))
     check(`${what}: no sideways scrolling`, !seen.wide)
     check(`${what}: hostile markup stays where it is`, seen.hacked === 'undefined' && seen.dialog === 'DIALOG', JSON.stringify(seen))
   }
   if (width === 1440) {
+    await tab.open(`${host}${look}/docs/items.html`)
+    const stays = await tab.evaluate(`const holds = (frame, text) => [...document.querySelectorAll(frame + ' p')].some(p => p.textContent === text)
+      const after = document.querySelector('.hd-slot-after'), pager = document.querySelector('.pager')
+      return { article: holds('main .article', 'End of the article.'), slot: holds('.hd-slot-after', 'End of the lists.'), frames: after?.parentElement.id === 'hd:main' && pager?.parentElement.id === 'hd:main' }`)
+    check(`slots ${look}: a list item written in a div leaves what follows in its place`, stays.article && stays.slot && stays.frames, JSON.stringify(stays))
     await tab.open(`${host}${look}/docs/deep/er/page.html`)
     await tab.click('.hd-slot-banner a')
     check(`slots ${look}: a link in the banner works from a nested page`, await wait(tab, `location.href.endsWith('/docs/guide.html#the-valve') && document.getElementById('the-valve')`), await tab.evaluate('return location.href'))

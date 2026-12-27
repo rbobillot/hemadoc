@@ -104,6 +104,31 @@ test "raw HTML can't break out of its container" {
     assert html("<div><div>\n") == "<div><div>\n</div></div>"
 }
 
+/// A browser ends an open `<li>`, `<dt>` or `<dd>` when another starts, straight through a `<div>`.
+/// What is left of the end tags then closes the page around the text.
+priv fn flat(markdown: str) -> str { html(markdown).replace("\n", "") }
+
+test "a list item never ends another one from inside it" {
+    assert flat("<ul><li><div><li>Item</li></div></li></ul>") == "<ul><li><div></div></li><li>Item</li></ul>"
+    assert flat("<ul><li><p><b>a<li>b</ul>") == "<ul><li><p><b>a</b></p></li><li>b</li></ul>"
+    assert flat("<li><div><li>x") == "<li><div></div></li><li>x</li>"
+    assert flat("<li><center><li>x") == "<li><div align=\"center\"></div></li><li>x</li>"
+    assert flat("<dl><dt><div><dd>y</dd></div></dt></dl>") == "<dl><dt><div></div></dt><dd>y</dd></dl>"
+    // A list item of Markdown is not the author's to end.
+    assert flat("- <div><li>x</li></div>") == "<ul><li><div>x</div></li></ul>"
+    assert flat("- <li>x") == "<ul><li>x</li></ul>"
+    // A table that starts straight in a table ends it, and the list inside goes with it.
+    assert flat("<ul><li><div><table><ul><table></table><li>x") == "<ul><li><div><table><ul><table></table></ul></table></div></li><li>x</li></ul>"
+}
+
+test "list items that a browser keeps apart stay as they are" {
+    for whole in ["<ul><li>a</li><li>b</li></ul>", "<ul><li>a<ul><li>b</li></ul></li></ul>", "<ul><li><blockquote><li>a</li></blockquote></li></ul>", "<ul><li><table><tr><td><ul><li>a</li></ul></td></tr></table></li></ul>", "<dl><div><dt>a</dt><dd>b</dd></div></dl>", "<ul><li><dl><dt>a</dt></dl></li></ul>", "<div><li>a</li></div>"] {
+        assert flat(whole) == whole
+    }
+    assert flat("<ul><li>a<li>b</ul>") == "<ul><li>a</li><li>b</li></ul>"
+    assert flat("<dl><dt>a<dd>b<dt>c</dl>") == "<dl><dt>a</dt><dd>b</dd><dt>c</dt></dl>"
+}
+
 /// Whether `markup` holds a tag or attribute that could run script.
 priv fn is_inert(markup: str) -> bool {
     let low = std.text.ascii_lower_str(markup)

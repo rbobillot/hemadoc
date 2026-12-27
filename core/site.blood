@@ -10,6 +10,8 @@ pub const MAX_IMAGE: u64 = 20_000_000
 const MAX_CARDS: u64 = 6
 /// Every page holds its slots, so they are as small as a paragraph or two.
 const MAX_SLOT: u64 = 10_000
+/// A slot stands in every page, and a reference used many times repeats its title at each use.
+const MAX_SLOT_HTML: u64 = 100_000
 /// A slot is rendered for a page one folder deep, in a folder that no file name can be: so every
 /// address of the site in it starts with `../`, and nothing is shared with it.
 const SLOT_PAGE: str = "\0/slot.html"
@@ -98,11 +100,13 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     let slots: Vec<hemadoc.content.Slot> = []
     for i in 0..slot_files.len() {
         let id: str = slot_files[i].source.clone()
-        for problem in slot_articles[i].problems {
-            checks.push(hemadoc.content.Check { severity: .Warning, code: problem.code.clone(), page: id.clone(), message: problem.message.clone() })
-        }
-        for hint in slot_articles[i].hints {
-            checks.push(hemadoc.content.Check { severity: .Info, code: hint.code.clone(), page: id.clone(), message: hint.message.clone() })
+        if is_first_use(slot_files, i) {
+            for problem in slot_articles[i].problems {
+                checks.push(hemadoc.content.Check { severity: .Warning, code: problem.code.clone(), page: id.clone(), message: problem.message.clone() })
+            }
+            for hint in slot_articles[i].hints {
+                checks.push(hemadoc.content.Check { severity: .Info, code: hint.code.clone(), page: id.clone(), message: hint.message.clone() })
+            }
         }
         // One that shows nothing draws no frame either, and publishes nothing.
         if slot_articles[i].html.trim().is_empty() { continue }
@@ -123,6 +127,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
             for message in articles[i].unmatched { checks.push(hemadoc.content.Check { severity: .Info, code: "page-unmatched", page: page_id(chosen[i].output), message: message.clone() }) }
         }
         for i in 0..slot_files.len() {
+            if !is_first_use(slot_files, i) { continue }
             for message in slot_articles[i].unmatched { checks.push(hemadoc.content.Check { severity: .Info, code: "page-unmatched", page: slot_files[i].source.clone(), message: message.clone() }) }
         }
         check_paths_in_text(chosen, articles, links, key, mut checks)
@@ -155,6 +160,7 @@ priv fn render_slots(config: Config, links: Links, key: std.crypto.SipKey) -> (V
         }
         let article = render_article(text, path, SLOT_PAGE, links, config.keep, key)
         let at = "`slots.${slot.name}`: $path"
+        if article.html.len() > MAX_SLOT_HTML { fail ConfigError { message: "$at: renders to more than $MAX_SLOT_HTML bytes of HTML" } }
         if article.heading_line > 0 { fail ConfigError { message: "$at:${article.heading_line}: a heading is not allowed in a slot: it would be a heading of every page, beside the article's own" } }
         if article.code_line > 0 { fail ConfigError { message: "$at:${article.code_line}: a code block is not allowed in a slot: code blocks and their source links belong to an article" } }
         files.push(Chosen { source: path.clone(), output: SLOT_PAGE.clone() })
@@ -410,7 +416,15 @@ priv fn check_anchors(chosen: Vec<Chosen>, articles: Vec<Article>, slot_files: V
         for id in articles[i].ids { known.insert("$id ${chosen[i].output}", ()) }
     }
     for i in 0..chosen.len() { check_jumps(page_id(chosen[i].output), articles[i].jumps, known, key, thorough, mut checks) }
-    for i in 0..slot_files.len() { check_jumps(slot_files[i].source, slot_articles[i].jumps, known, key, thorough, mut checks) }
+    for i in 0..slot_files.len() {
+        if is_first_use(slot_files, i) { check_jumps(slot_files[i].source, slot_articles[i].jumps, known, key, thorough, mut checks) }
+    }
+}
+
+/// Whether no slot before this one reads the same file: what is wrong in a file is said once.
+priv fn is_first_use(slot_files: Vec<Chosen>, i: u64) -> bool {
+    for j in 0..i { if slot_files[j].source == slot_files[i].source { return false } }
+    true
 }
 
 priv fn check_jumps(page: str, jumps: Vec<Jump>, known: std.SecureMap<str, ()>, key: std.crypto.SipKey, thorough: bool, mut checks: Vec<hemadoc.content.Check>) {

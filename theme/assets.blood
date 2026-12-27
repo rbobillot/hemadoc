@@ -581,6 +581,9 @@ pub const SLOTS_CSS: str = r##"/* What a project puts at the named places. Only 
 .hd-slot thead:not(:has(th:not(:empty))) { display: none }
 .hd-slot-banner { padding: 10px max(3%, 20px); border-bottom: 1px solid var(--border); background: var(--mint); color: var(--ink); font-size: 14.5px; text-align: center }
 .hd-slot-after { margin-top: 40px; padding: 20px 0 0; border-top: 1px solid var(--border) }
+/* In a centred place a list keeps its bullets beside its words: it is as wide as they are. */
+:is(.hd-slot-banner, .hd-slot-footer, .hd-slot [align=center]) > :is(ul, ol, blockquote) { width: fit-content; max-width: 100%; margin-inline: auto; text-align: start }
+.hd-slot :is(ul, ol) { padding-left: 1.5em }
 /* The landing page: under the README, where its bottom margin was. */
 .hd-slot-after.overview { margin-top: -40px; margin-bottom: 72px; padding: 20px 0 0 }
 .hd-slot-footer { margin-bottom: 14px }

@@ -13,9 +13,9 @@ checked: 1c5ccdf
 
 - `[slots]` names tracked `.md` files for three places: `banner`, `after` and `footer`. Any other key is an error.
 - A slot file goes through the renderer of pages, so it has the same sanitiser, the same link rules and the same report. It is no page.
-- It stands on every page. So headings and code blocks stop the build, `id` and `name` are left out, and it is 10,000 bytes at most.
+- It stands on every page. So headings and code blocks stop the build, `id` and `name` are left out, and the file is 10,000 bytes and its HTML 100,000 bytes at most.
 - It is rendered once, for a page one folder deep in a folder that no file can have. Every address of the site in it then starts with `../`, and `content.json` holds `html` cut there, as a list. A page joins it with its own path to the root. No theme parses HTML.
-- The field is left out when it is empty, and the presets add `theme/assets/slots.css` only when it is not. A site without slots is built as before.
+- The field is left out when it is empty, and the presets add `theme/assets/slots.css`, with an article's rules for alerts, only when it is not. A site without slots is built as before.
 - The frames are `hd-slot` classes, which an article can't write.
 
 **Not chosen.**

@@ -69,7 +69,13 @@ pub fn Theme.files(theme: Theme, site: hemadoc.content.Site) -> Vec<File> {
         File { path: ".nojekyll", text: "" }
     ]
     // Only a site with slots gets their rules.
-    if !site.slots.is_empty() { files[0].text.push("\n$SLOTS_CSS") }
+    if !site.slots.is_empty() {
+        files[0].text.push("\n$SLOTS_CSS")
+        // And an article's rules for alerts, for the places too.
+        for line in std.text.lines_views(SITE_CSS) {
+            if line.starts_with(".article") && line.contains(".alert") { files[0].text.push("${std.text.replace(line.to_owned(), ".article", ".hd-slot")}\n") }
+        }
+    }
     if site.page("index").is_none() { files.push(File { path: "index.html", text: landing(theme, site, .None) }) }
     files
 }

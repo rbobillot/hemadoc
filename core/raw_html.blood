@@ -7,6 +7,8 @@ namespace hemadoc.core
 
 const ALLOWED_TAGS: str = " a abbr b blockquote br center code dd del details div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p picture pre q s samp small source span strong sub summary sup table tbody td tfoot th thead tr u ul var wbr "
 const VOID_TAGS: str = " br hr img source wbr "
+/// Inside one of these, a browser leaves an open item of a list alone when another starts.
+const ITEM_HOLDERS: str = " blockquote dd details dl dt figcaption figure li ol pre summary ul "
 /// Elements whose content is dropped too, up to their end tag.
 const DROPPED_TAGS: str = " script style iframe object embed template noscript svg math textarea select title xmp noembed noframes plaintext "
 
@@ -148,8 +150,11 @@ fn all_unseen(text: [u8]) -> Vec<md.Span> {
 /// Copy raw HTML to the page through the allow-list.
 priv fn raw_html(mut w: Writer, links: Links, html: [u8]) {
     let i: u64 = 0
+    let counted: u64 = 0
     while i < html.len {
         let open = std.bytes.find_byte(html, i, html.len, '<')
+        for at in counted..open { if html[at] == '\n' { w.down += 1 } }
+        counted = open
         raw_text(mut w, html[i..open])
         if open == html.len { return }
         match markup_at(html, open) {
@@ -370,9 +375,36 @@ priv fn splits_text(html: [u8]) -> bool {
     if markup_at(html, 0) is .Tag { name, .. } { name == "br" || name == "hr" } else { false }
 }
 
+/// A browser ends the open `<li>`, `<dt>` or `<dd>` when another starts, straight through a `<div>`,
+/// and the end tags written after it then close what is around. End that item here as a browser
+/// would. False when it is Markdown's to end, so the new tag must be left out and only its text kept.
+priv fn start_item(mut w: Writer, name: str) -> bool {
+    let i = w.open.len()
+    let held = false
+    let cell = false
+    let raw = true
+    while i > 0 {
+        i -= 1
+        if !w.open[i].raw { raw = false }
+        let tag: str = w.open[i].tag.clone()
+        if (name == "li" && tag == "li") || (name != "li" && (tag == "dt" || tag == "dd")) {
+            if held { return true }
+            if raw { close_raw(mut w, tag) }
+            return raw
+        }
+        if tag == "td" || tag == "th" { cell = true }
+        // A table that starts straight in another one ends it, with all that is inside: outside a
+        // cell, nothing under a table can be counted on.
+        if tag == "table" { held = cell; cell = false }
+        else if listed(ITEM_HOLDERS, tag) { held = true }
+    }
+    true
+}
+
 priv fn open_raw_tag(mut w: Writer, links: Links, name: str, attributes: Vec<Attribute>) {
     let void = listed(VOID_TAGS, name)
     if !void && w.raw_depth >= MAX_RAW_DEPTH { return }
+    if (name == "li" || name == "dt" || name == "dd") && !start_item(mut w, name) { return }
     // Resolve first: an image without a usable source shows its description instead.
     let source: str = ""
     if name == "img" || name == "source" {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Random mixtures of the Markdown and HTML that interact badly. Every page must build, close each
-// tag it opens, hold no script, and put no code block inside a link. Its parts join back into it, are cut
+// tag it opens, end no list item behind a browser's back, hold no script, and put no code block inside a link. Its parts join back into it, are cut
 // between tags, list its headings and code blocks, balance its folds, and stay balanced when a theme
 // wraps sections around the outer headings. The last builds keep `class` and `data-` attributes: no tag may
 // then write one twice, or a name of the site's own. Usage: scripts/test-fuzz.mjs BINARY [SEED]
@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path'
 const binary = resolve(process.argv[2]), seed = Number(process.argv[3] ?? 1), BUILDS = 12, KEEPING = 4, PAGES = 250
 let state = seed
 const random = n => { state = (Math.imul(state, 1103515245) + 12345) >>> 0; return (state >>> 8) % n }
-const tags = ['h1', 'h2', 'div', 'b', 'a', 'details', 'summary', 'table', 'td', 'p', 'center', 'script', 'svg', 'pre']
+const tags = ['h1', 'h2', 'div', 'b', 'a', 'details', 'summary', 'table', 'td', 'p', 'center', 'script', 'svg', 'pre', 'ul', 'ol', 'dl', 'li', 'dt', 'dd']
 const open = () => { const t = tags[random(tags.length)]; return `<${t}${['', ' id="x"', ' name=y', ' align="center"', ' onclick=z', ' id="a" name="b"', ' class="code mine" CLASS=x', ' Data-Do=copy data-x="&#34;>"', " class='\"><script>' data-y='<hd-snippet'", ' data-"z=1 class="c&#111;de&#9;hd-h1"'][random(10)]}>` }
 const pieces = [open, open, open, () => `</${tags[random(tags.length)]}>`, () => `</${tags[random(tags.length)]}>`, () => '<details>', () => '<details>\n<summary>s</summary>\n\n', () => '<summary>', () => '</summary>', () => '</details>', () => '# ', () => '## ', () => '> ', () => '- ', () => '1. ',
   () => '<a href="#word">', () => '<a href="#word">\n\n', () => '```\nls\n```\n', () => '\n', () => '\n\n', () => '\n\n', () => 'word ', () => 'word ', () => '&amp;', () => '&#39;', () => '[^1]: x', () => '[l](#word)', () => '[', () => '](#word)', () => '*', () => '![i](x.svg)', () => '`', () => '```\n', () => '**', () => '| a | b |\n|---|---|\n', () => '    ', () => '\t', () => '<!--', () => '-->', () => 'é', () => '<']
@@ -33,6 +33,30 @@ const problem = html => {
     else if (stack.pop() !== name) return `</${name}> closes nothing`
   }
   return stack.length ? `<${stack.pop()}> stays open` : ''
+}
+/** The elements inside which a browser leaves an open item of a list alone when another starts. */
+const HOLDERS = /^(ul|ol|dl|blockquote|details|summary|figure|figcaption|pre|h[1-6]|table|thead|tbody|tr|th|td|li|dt|dd)$/
+/** Where a browser would end an item that hemadoc did not end. A balanced page can still do this:
+ * the HTML parser closes an open `<li>`, `<dt>` or `<dd>` through a `<div>`, and the end tags that
+ * follow then close what is around the page. */
+const itemProblem = html => {
+  const stack = []
+  const cut = name => { const at = stack.lastIndexOf(name); if (at >= 0) stack.length = at }
+  for (const [, end, name] of html.matchAll(/<(\/?)([a-z][a-z0-9-]*)(?:"[^"]*"|[^">])*>/g)) {
+    if (VOID.has(name)) continue
+    if (end) { cut(name); continue }
+    if (/^(tr|th|td)$/.test(name) && !stack.includes('table')) continue
+    // A table straight in a table ends it, and all that is inside.
+    if (name === 'table' && stack.findLast(one => /^(table|thead|tbody|tr|th|td)$/.test(one))?.match(/^(table|thead|tbody|tr)$/)) cut('table')
+    if (/^h[1-6]$/.test(name) && /^h[1-6]$/.test(stack.at(-1) ?? '')) stack.pop()
+    if (name === 'li' || name === 'dt' || name === 'dd') {
+      const same = name === 'li' ? /^li$/ : /^d[td]$/
+      const open = stack.findLast(one => same.test(one) || HOLDERS.test(one))
+      if (open && same.test(open)) return `<${name}> ends the <${open}> it is inside`
+    }
+    stack.push(name)
+  }
+  return ''
 }
 /** How many elements `html` leaves open. */
 const depth = html => [...html.matchAll(/<(\/?)([a-z][a-z0-9-]*)(?:"[^"]*"|[^">])*>/g)]
@@ -107,7 +131,7 @@ for (let build = 0; build < BUILDS; build++) {
   const { status, stdout, stderr } = spawnSync(binary, ['content', '--root', repo], { encoding: 'utf8', maxBuffer: 1 << 28 })
   if (status !== 0) { failures.push(`build ${build} ends with ${status}: ${stderr.slice(0, 300)}\n  in ${repo}`); continue }
   for (const page of JSON.parse(stdout).pages) {
-    const wrong = problem(page.html) || partsProblem(page)
+    const wrong = problem(page.html) || itemProblem(page.html) || partsProblem(page)
     if (wrong) failures.push(`${wrong}\n  from ${JSON.stringify(texts.get(page.id))}\n  to ${JSON.stringify(page.html)}`)
   }
 }
