@@ -52,7 +52,7 @@ function start(args = ['mcp', '--root', repo, '--repository', 'owner/name']) {
     }
   })
   child.stderr.on('data', data => { server.log += data })
-  const gone = new Promise(done => child.once('exit', (code, signal) => done({ code, signal })))
+  const gone = new Promise(done => child.once('close', (code, signal) => done({ code, signal })))
   server.gone = why => {
     let timer
     const late = new Promise((done, fail) => { timer = setTimeout(() => fail(new Error(`still runs 10 s after ${why}\n${server.log}`)), 10_000) })
