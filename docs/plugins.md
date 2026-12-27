@@ -1,6 +1,6 @@
 # Plugins
 
-Tabs and charts from ordinary Markdown. They are part of hemadoc: nothing to install, and no script of your own to allow. A project can also bring [a plugin of its own](#your-own-plugin).
+Tabs, charts and diagrams from ordinary Markdown. They are part of hemadoc: nothing to install, and no script of your own to allow. A project can also bring [a plugin of its own](#your-own-plugin).
 
 Turn on the ones you want in `hemadoc.toml`:
 
@@ -8,11 +8,12 @@ Turn on the ones you want in `hemadoc.toml`:
 [plugins]
 tabs = true
 chart = true
+mermaid = true
 ```
 
-hemadoc brings these two, and each is off until you ask for it. A page loads the files of a plugin only when it uses it, and a site that uses none has none of them.
+hemadoc brings these three, and each is off until you ask for it. A page loads the files of a plugin only when it uses it, and a site that uses none has none of them.
 
-Each works on a `div` with its name, around plain Markdown. **Leave a blank line after `<div ...>` and before `</div>`**, or Markdown reads what is inside as HTML. Where there is no JavaScript, and on GitHub, the reader sees the Markdown as you wrote it.
+Tabs and charts work on a `div` with their name, around plain Markdown. **Leave a blank line after `<div ...>` and before `</div>`**, or Markdown reads what is inside as HTML. Where there is no JavaScript, and on GitHub, the reader sees the Markdown as you wrote it. [Diagrams](#diagrams) need no `div` and no JavaScript.
 
 ## Tabs
 
@@ -89,6 +90,38 @@ A table with a label and a number in each row becomes a bar chart:
 
 The numbers are digits, with a decimal part if you like: `20` or `48.5`. With anything else, such as `1,000`, `10%` or `-3`, the table stays a table. Only the first table in the `div` is drawn, and the others stay below it. The chart shows the text of the cells, without their links and images, and a link to an `id` inside the table leads nowhere once the chart is drawn.
 
+## Diagrams
+
+A `mermaid` block, which GitHub draws too, becomes a picture while the site is built. The page holds an SVG: no script, nothing loaded from elsewhere, nothing to install.
+
+```mermaid
+flowchart LR
+  accTitle: From a repository to a site
+  A[Markdown and code] --> B(hemadoc build)
+  B --> C[Static site]
+```
+
+That picture is this block:
+
+````markdown
+```mermaid
+flowchart LR
+  accTitle: From a repository to a site
+  A[Markdown and code] --> B(hemadoc build)
+  B --> C[Static site]
+```
+````
+
+- **Drawn:** `flowchart` and `graph`, `sequenceDiagram`, `stateDiagram`, `classDiagram` and `pie`. Of each, a part of what Mermaid knows.
+- **Not drawn:** other kinds, such as `erDiagram`, `gantt` or `mindmap`, and what hemadoc can't read. The block stays a code block, and the [report](check.md) says why with `diagram-undrawn`.
+- Under each picture, "Diagram source" holds the code with its copy button. It is closed, and left out on paper.
+- A screen reader is told one image, named by its `accTitle`, else its `title`, else "Diagram". Give a diagram that matters an `accTitle`: the source under it says the rest.
+- The colours are those of the theme, in light and in dark. A diagram with colours of its own (`style`, `classDef`, `rect`) keeps them all, on a light background in both modes.
+- On a phone, a picture under 480 pixels wide shrinks to fit. A wider one keeps its size and scrolls sideways in its own box. On paper, all shrink to fit.
+- `click` and links do nothing.
+- A picture takes 200,000 bytes at most, and those of one page 2,000,000. A diagram is limited too, such as to 400 nodes.
+- A drawn diagram needs no [source link](configuration.md#required-sources), and the report does not ask for one.
+
 ## Your own plugin
 
 A plugin of your own is a folder of the repository with a script, and a style if you want one:
@@ -112,7 +145,7 @@ A page asks for it with `<div data-timeline>` around ordinary Markdown. **Have y
 
 When it is on, it works like a built-in one: the name stays on a `div` of a page, without a value, and nowhere else. A page loads the files only when it uses the plugin, after the built-in ones and in the order of `hemadoc.toml`, and the site holds them only when some page does. What [a component must live with](themes.md#add-your-own-scripts) holds for it too.
 
-- A name has `a` to `z`, `0` to `9` and `-`, starts with a letter and has 32 characters at most. A name that makes a [reserved](content-json.md#reserved-names) `data-` name, such as `mode`, is refused. `tabs` and `chart` are taken.
+- A name has `a` to `z`, `0` to `9` and `-`, starts with a letter and has 32 characters at most. A name that makes a [reserved](content-json.md#reserved-names) `data-` name, such as `mode`, is refused. `tabs`, `chart` and `mermaid` are taken.
 - A project has 16 plugins of its own at most, each with a folder of its own.
 - Both files must be tracked, inside the repository, with no symbolic link on the way. A wrong name or folder, or a `plugin.js` that is not tracked, is an error, with the option or without. A tracked file that is missing on disk, or behind a link by now, stops the build only when it is copied, as a script does.
 - Nothing is downloaded and nothing runs during the build.

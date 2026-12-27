@@ -43,6 +43,8 @@ There are **no unit tests** here. `scripts/test-site.mjs` uses the result in Chr
 
 ## Plugins: `plugin-tabs.js`, `plugin-chart.js`
 
+`plugin-mermaid.css` has no script. `diagram` in `theme/theme.blood` puts the picture of `Snippet.svg` in place of the code card, which goes in a `<details>` under it. The stylesheet undoes two rules of `site.css` for `svg` (icon size and `max-width`), and maps the colours that `core/diagrams.blood` draws with to those of the theme.
+
 - A closed tab is moved below the screen, not taken out (`plugin-tabs.css`). `site.js` marks the last heading above the top of the screen, and a heading without a box would count as read.
 - `reveal` opens every tab and fold around its target. The browser tells only the innermost closed one what it found (`beforematch`), and Chromium then leaves a closed fold around it shut and does not scroll. So a click opens all before the browser follows the link, and the browser does the scrolling.
 - A heading out of sight is placed where its row of tabs starts, so a link to it shows the tabs. One in sight gets that distance as its `scroll-margin-top`.

@@ -805,3 +805,23 @@ test "a plugin of the project needs its script, allowed or not" {
         assert message == want
     }
 }
+
+priv const DRAWN: str = "# T\n\nHi.\n\n```mermaid\nflowchart LR\n A --> B\n A --> C\n```\n\n```mermaid\nerDiagram\n A ||--o{ B : has\n```\n"
+priv const DIAGRAMS: str = "[plugins]\nmermaid = true\ntabs = true\n"
+
+test "a drawn diagram is on its snippet and its page, and needs no source" {
+    let files: Vec<(str, str)> = [("README.md", DRAWN), ("docs/a.md", "# A\n\n<div data-tabs>\n\n```mermaid\nflowchart LR\n A --> B\n```\n\n</div>\n\n<div data-mermaid>x</div>\n")]
+    let site = site_of(files, DIAGRAMS, [])?
+    assert site.pages[0].snippets[0].svg.starts_with("<svg role=\"img\"") && site.pages[0].snippets[1].svg.is_empty()
+    assert ["${p.id}:${std.text.join(p.plugins, ",")}" for p in site.pages] == ["index:mermaid", "docs/a:tabs,mermaid"]
+    assert !site.pages[1].html.contains("data-mermaid")
+    let lines = ["${c.code} ${c.page} ${c.severity is .Info} ${c.message}" for c in site.checks if c.code == "diagram-undrawn" || c.code.starts_with("snippet")]
+    assert lines == ["snippet-unlinked index true README.md:11: shorter than 3 lines", "diagram-undrawn index true README.md:12: `erDiagram` is not a kind of diagram that is drawn"]
+    let strict = site_of(files, "[snippets]\nrequire_source = true\n$DIAGRAMS", [])?
+    assert ["${c.code} ${c.message}" for c in strict.checks if c.code.starts_with("snippet")].len() == 1
+}
+
+test "without the plugin a diagram is a code block and the document has no field for a picture" {
+    let written = hemadoc.content.encode(site_of([("README.md", DRAWN)], "[plugins]\ntabs = true\n", [])?)
+    assert !written.contains("\"svg\"") && !written.contains("\"plugins\"") && !written.contains("diagram-")
+}

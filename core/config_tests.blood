@@ -217,9 +217,16 @@ test "plugins are turned on by name" {
     assert parse_config("")?.plugins.is_empty() && parse_config("[plugins]")?.plugins.is_empty()
     assert parse_config("[plugins]\nchart = true\ntabs = true")?.plugins == ["tabs", "chart"]
     assert parse_config("[plugins]\nchart = true\ntabs = false")?.plugins == ["chart"]
-    assert config_error("[plugins]\ntab = true") == "`plugins.tab` must be text, the folder of a plugin of your own; the built-in ones are tabs and chart"
+    assert config_error("[plugins]\ntab = true") == "`plugins.tab` must be text, the folder of a plugin of your own; the built-in ones are tabs, chart and mermaid"
     for wrong in ["\"true\"", "1", "[]", "{}"] { assert config_error("[plugins]\ntabs = $wrong") == "`plugins.tabs` must be true or false" }
     assert config_error("plugins = [\"tabs\"]") == "`plugins` must be a table"
+}
+
+test "mermaid is turned on like a built-in plugin, and no div asks for it" {
+    assert !parse_config("")?.mermaid && !parse_config("[plugins]\nmermaid = false")?.mermaid
+    let c = parse_config("[plugins]\nmermaid = true\ntabs = true")?
+    assert c.mermaid && c.plugins == ["tabs"] && c.own_plugins.is_empty()
+    assert config_error("[plugins]\nmermaid = \"docs/m\"") == "`plugins.mermaid` must be true or false"
 }
 
 test "a plugin of the project is a name and a folder" {
@@ -240,7 +247,7 @@ test "a wrong name or folder of a plugin is an error with its key" {
         assert config_error("[plugins]\nx = \"$folder\"").starts_with("`plugins.x`: `")
     }
     for wrong in ["true", "1", "[]", "{}"] {
-        assert config_error("[plugins]\nx = $wrong") == "`plugins.x` must be text, the folder of a plugin of your own; the built-in ones are tabs and chart"
+        assert config_error("[plugins]\nx = $wrong") == "`plugins.x` must be text, the folder of a plugin of your own; the built-in ones are tabs, chart and mermaid"
     }
     assert config_error("[plugins]\na = \"p\"\nb = \"q\"\nc = \"p\"") == "`plugins.c`: `p` is the folder of `plugins.a` too"
     for name in ["tabs", "chart"] { assert config_error("[plugins]\n$name = \"docs/p\"") == "`plugins.$name` must be true or false" }

@@ -11,7 +11,8 @@ checked: 7bd4d5f
 - Write fewer bytes: the [proposals below](#fewer-bytes). One is built: a preset writes no `content.json` unless asked.
 - Bound what the [other shapes below](#one-page-that-costs-much) can cost on one page.
 - Compress or split the search index of large sites.
-- Render Mermaid blocks at build time with `pkg/mermaid`.
+- Draw the Mermaid kinds that `pkg/mermaid` does not have yet (ER, gantt, mindmap), when it does.
+- Bound the pictures of a whole site: 5,000 pages full of diagrams could ask for gigabytes ([decision 28](decisions/0028-diagrams.md)).
 - API outline from `blood map` and other tools, as a new `content.json` section.
 - A wasm island in a preset.
 - Versioned docs.

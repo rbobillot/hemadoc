@@ -7,10 +7,11 @@ exclude = ["wiki/**", ".agents/**", ".claude/**", ".cursor/**", "AGENTS.md", "CL
 palette = "crimson"
 landing = "readme"
 
-# docs/plugins.md shows both.
+# docs/plugins.md shows all three.
 [plugins]
 tabs = true
 chart = true
+mermaid = true
 
 # The sidebar, in reading order. A new page must be listed here, or the gate reports page-unlisted.
 [[navigation]]

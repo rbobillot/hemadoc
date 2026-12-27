@@ -66,7 +66,8 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
 
     let (slot_files, slot_articles) = render_slots(config, links, key)?
     check_anchors(chosen, articles, slot_files, slot_articles, key, thorough, mut checks)
-    let (snippets, findings) = link_snippets(config, repository, files, chosen, mut articles, key, mut checks)?
+    let drawings: Vec<Vec<Drawing>> = [if config.mermaid { draw_diagrams(article.fences) } else { [] } for article in articles]
+    let (snippets, findings) = link_snippets(config, repository, files, chosen, mut articles, drawings, key, mut checks)?
     // What a page holds is moved to it. The files for agents need the rest of each article.
     let pages: Vec<hemadoc.content.Page> = []
     let images: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
@@ -84,6 +85,10 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
         for n in 0..findings[i].len() {
             note_source(config, findings[i][n], snippets[i][n].language, id, read_from[i], articles[i].fences[n].line, mut checks)
         }
+        for drawing in drawings[i] {
+            if !drawing.reason.is_empty() { checks.push(hemadoc.content.Check { severity: .Info, code: "diagram-undrawn", page: id.clone(), message: "${read_from[i]}:${drawing.line}: ${drawing.reason}" }) }
+        }
+        let plugins = std.mem.take(mut articles[i].plugins)
         if config.require_source && articles[i].plain_fence > 0 {
             checks.push(hemadoc.content.Check { severity: .Warning, code: "snippet-unsourced", page: id.clone(), message: "${read_from[i]}:${articles[i].plain_fence}: more than $MAX_MARKED code blocks, so from here on none was looked for in the code" })
         }
@@ -92,7 +97,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
             source_url: if links.committed.contains_str(source) { pinned_url(repository, "blob", source) ?? "" } else { "" }, source
             html: std.mem.take(mut articles[i].html), headings: std.mem.take(mut articles[i].headings)
             snippets: std.mem.take(mut snippets[i]), text: std.mem.take(mut articles[i].text), parts: std.mem.take(mut articles[i].parts)
-            plugins: std.mem.take(mut articles[i].plugins)
+            plugins: if drawings[i].view_of().any({ one => !one.svg.is_empty() }) { with_mermaid(plugins) } else { plugins }
         })
     }
 
@@ -601,16 +606,18 @@ priv struct Finding {
     priv reason: str
     /// Why the configuration says that no code backs it, or empty.
     priv excuse: str = ""
+    /// The block is shown as a picture, so it needs no source.
+    priv drawn: bool = false
 }
 
 /// The snippets of each page, and what was found about each.
 priv fn link_snippets(
-    config: Config, repository: hemadoc.content.Repository, files: Vec<str>, chosen: Vec<Chosen>, mut articles: Vec<Article>, key: std.crypto.SipKey,
-    mut checks: Vec<hemadoc.content.Check>,
+    config: Config, repository: hemadoc.content.Repository, files: Vec<str>, chosen: Vec<Chosen>, mut articles: Vec<Article>, drawings: Vec<Vec<Drawing>>,
+    key: std.crypto.SipKey, mut checks: Vec<hemadoc.content.Check>,
 ) -> (Vec<Vec<hemadoc.content.Snippet>>, Vec<Vec<Finding>>) needs { Source } fails { ConfigError, SourceError } {
     let findings: Vec<Vec<Finding>> = []
-    for article in articles {
-        findings.push([Finding { ticket: .None, place: .None, kind: .Exact, reason: "" } for _fence in article.fences])
+    for i in 0..articles.len() {
+        findings.push([Finding { ticket: .None, place: .None, kind: .Exact, reason: "", drawn: config.mermaid && !drawings[i][n].svg.is_empty() } for n in 0..articles[i].fences.len()])
     }
     // Mappings are checked even without a repository: a stale one is wrong in every build.
     for example in config.examples {
@@ -689,7 +696,8 @@ priv fn link_snippets(
                     findings[i][n].reason = "`$path` differs from revision ${repository.revision}"
                 }
             }
-            row.push(snippet_of(mut articles[i].fences[n], n + 1, findings[i][n], repository))
+            let svg: str = if findings[i][n].drawn { drawings[i][n].svg.clone() } else { "" }
+            row.push(snippet_of(mut articles[i].fences[n], n + 1, findings[i][n], svg, repository))
         }
         out.push(row)
     }
@@ -701,10 +709,10 @@ priv fn link_snippets(
 priv fn note_source(config: Config, finding: Finding, language: str, page: str, source: str, line: u64, mut checks: Vec<hemadoc.content.Check>) {
     let missing = is_unsourced(config, finding, language)
     if !missing && !finding.excuse.is_empty() {
-        let why: str = if finding.place.is_some() { "the snippet has a source" } else if finding.ticket.is_none() { "it is shorter than $MIN_LINES lines" } else { "`${language_name(language)}` is in `ignore_languages`" }
+        let why: str = if finding.drawn { "it is drawn as a diagram" } else if finding.place.is_some() { "the snippet has a source" } else if finding.ticket.is_none() { "it is shorter than $MIN_LINES lines" } else { "`${language_name(language)}` is in `ignore_languages`" }
         checks.push(hemadoc.content.Check { severity: .Warning, code: "unsourced-unneeded", page: page.clone(), message: "$source:$line: `[[unsourced]]` is not needed here: $why" })
     }
-    if finding.reason.is_empty() { return }
+    if finding.reason.is_empty() || finding.drawn { return }
     if missing && finding.excuse.is_empty() {
         checks.push(hemadoc.content.Check { severity: .Warning, code: "snippet-unsourced", page: page.clone(), message: "$source:$line: ${finding.reason}" })
         return
@@ -715,7 +723,7 @@ priv fn note_source(config: Config, finding: Finding, language: str, page: str, 
 
 /// Whether a source is required, and no single place holds the snippet.
 priv fn is_unsourced(config: Config, finding: Finding, language: str) -> bool {
-    config.require_source && finding.ticket.is_some() && finding.place.is_none() && !config.ignore_languages.contains(language_name(language))
+    config.require_source && !finding.drawn && finding.ticket.is_some() && finding.place.is_none() && !config.ignore_languages.contains(language_name(language))
 }
 
 /// A block without a language is `text`, as on the page.
@@ -741,7 +749,7 @@ priv fn is_pinned(mut known: std.SecureMap<str, bool>, path: str) -> bool needs 
 }
 
 /// The snippet takes the code out of `block`, once it is highlighted.
-priv fn snippet_of(mut block: Fence, number: u64, finding: Finding, repository: hemadoc.content.Repository) -> hemadoc.content.Snippet {
+priv fn snippet_of(mut block: Fence, number: u64, finding: Finding, svg: str, repository: hemadoc.content.Repository) -> hemadoc.content.Snippet {
     let source: Option<hemadoc.content.SnippetSource> = .None
     if finding.reason.is_empty() {
         if finding.place is .Some(place) {
@@ -755,7 +763,7 @@ priv fn snippet_of(mut block: Fence, number: u64, finding: Finding, repository: 
     }
     hemadoc.content.Snippet {
         id: "s$number", language: block.language.clone(), html: highlight(block.language, block.code)
-        code: std.mem.take(mut block.code), source, reason: finding.reason.clone()
+        code: std.mem.take(mut block.code), source, reason: finding.reason.clone(), svg: svg.clone()
     }
 }
 
@@ -931,4 +939,12 @@ priv fn start_link(pages: Vec<hemadoc.content.Page>, unlisted: Vec<bool>, naviga
         }
     }
     .None
+}
+
+/// `plugins` of a page with a drawn diagram: `mermaid` stands after the other built-in ones.
+priv fn with_mermaid(move plugins: Vec<str>) -> Vec<str> {
+    let out: Vec<str> = [name.clone() for name in plugins if PLUGINS.contains(name)]
+    out.push("mermaid")
+    for name in plugins { if !PLUGINS.contains(name) { out.push(name.clone()) } }
+    out
 }

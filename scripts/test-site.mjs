@@ -282,6 +282,34 @@ for (const page of slotPages) {
 }
 check('slots: a slot file is no page', !existsSync(join(work, 'www/grove-green-slots/parts')))
 
+// ---- Diagrams of `plugins.mermaid`, drawn by the build
+const drawn = join(work, 'drawn')
+const flow = (...lines) => `\`\`\`mermaid\n${lines.join('\n')}\n\`\`\`\n\n`
+const kinds = [
+  flow('flowchart LR', 'accTitle: How water moves', 'A[Well] -->|pull| B{Full?}', 'B -.-> C((Pump))', 'subgraph House', 'B ==> D[(Tank)]', 'end'),
+  flow('sequenceDiagram', 'autonumber', 'participant U as User', 'U->>+P: start', 'Note over U,P: primes first', 'loop every second', 'P-->>-U: pressure', 'end'),
+  flow('stateDiagram-v2', '[*] --> Idle', 'state Busy {', '[*] --> Run', '}', 'Idle --> Busy: go', 'note right of Idle', 'waits', 'end note'),
+  flow('classDiagram', 'Pump <|-- Solar : extends', 'class Pump {', '<<interface>>', '+int rate', '+prime()$', '}', 'Pump o-- "1..*" Valve'),
+  flow('pie showData', 'title Power', '"Solar" : 60', '"Grid" : 30', '"Hand" : 10'),
+]
+const painted = flow('flowchart LR', 'A[Plain] --> B[Red]', 'style B fill:#ffdddd,stroke:#cc0000')
+const wide = flow('sequenceDiagram', ...Array.from({ length: 9 }, (_, i) => `station${i}->>station${i + 1}: hand it over`))
+const drawnFiles = {
+  'README.md': `# Pump\n\nMoves water.\n\n${kinds[0]}`,
+  'docs/kinds.md': `# Kinds\n\n${kinds.join('')}${painted}`,
+  'docs/wide.md': `# Wide\n\n${wide}`,
+  'docs/boxed.md': `# Boxed\n\n<div data-tabs>\n\n### First\n\nWords.\n\n### Second\n\n${kinds[0]}</div>\n\n<details><summary>Fold</summary>\n\n${kinds[2]}</details>\n`,
+  'docs/none.md': `# None\n\n${flow('erDiagram', 'A ||--o{ B : has')}\`\`\`text\nflowchart LR\n\`\`\`\n`,
+}
+for (const [path, text] of Object.entries(drawnFiles)) { mkdirSync(join(drawn, path, '..'), { recursive: true }); writeFileSync(join(drawn, path), text) }
+execFileSync('git', ['-C', drawn, 'init', '-q'])
+execFileSync('git', ['-C', drawn, 'add', '-A'])
+for (const look of looks) {
+  const [preset, palette] = look.split('-')
+  writeFileSync(join(drawn, 'hemadoc.toml'), `[theme]\npreset = "${preset}"\npalette = "${palette}"\n[plugins]\nmermaid = true\ntabs = true\n`)
+  execFileSync(binary, ['build', '--root', drawn, '--out', join(work, 'www', `${look}-drawn`)], { stdio: 'pipe' })
+}
+
 // ---- Served below a sub-path, like a GitHub project page
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.md': 'text/markdown; charset=utf-8' }
 const server = createServer((request, response) => {
@@ -1079,6 +1107,103 @@ for (const look of looks) for (const mode of ['light', 'dark']) part(async () =>
     const low = await tab.evaluate(contrast)
     check(`contrast: plugins ${look} ${mode} ${page}`, !low, low)
   }
+  await tab.close()
+})
+
+for (const look of ['grove-green-drawn', 'paper-green-drawn']) {
+  for (const [page, want] of [['index.html', 'plugin-mermaid.css'], ['docs/kinds.html', 'plugin-mermaid.css'], ['docs/boxed.html', 'plugin-tabs.css plugin-mermaid.css plugin-tabs.js'], ['docs/none.html', '']]) {
+    check(`diagrams ${look} ${page}: loads what it uses`, loads(look, page) === want, loads(look, page))
+  }
+}
+check('diagrams: the site has plugin-mermaid.css as it is in theme/assets/, and no script', held('grove-green-drawn') === 'plugin-mermaid.css plugin-tabs.css plugin-tabs.js'
+  && asset('grove-green-drawn', 'plugin-mermaid.css') === readFileSync(new URL('../theme/assets/plugin-mermaid.css', import.meta.url), 'utf8'), held('grove-green-drawn'))
+const drawnStyle = asset('grove-green-drawn', 'plugin-mermaid.css').replace(/\/\*[\s\S]*?\*\/|"[^"\n]*"/g, '')
+const styled = names(drawnStyle, /\.([a-z][\w-]*)/g).filter(name => !reserved.has(name) && !prefixed(name))
+check('diagrams: the style acts on no class of an author', drawnStyle.includes('.hd-diagram') && styled.length === 0, styled.join(' '))
+// Text of a picture against the shape it is painted on, or else the page.
+const inked = `
+  const canvas = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })
+  const rgba = color => { canvas.clearRect(0, 0, 1, 1); canvas.fillStyle = color; canvas.fillRect(0, 0, 1, 1); const d = canvas.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255] }
+  const over = (top, under) => top.slice(0, 3).map((c, i) => c * top[3] + under[i] * (1 - top[3]))
+  const light = c => { const [r, g, b] = c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b }
+  const bad = [], texts = [...document.querySelectorAll('.hd-diagram-picture svg text')]
+  for (const text of texts) {
+    text.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
+    const box = text.getBoundingClientRect(), svg = text.closest('svg')
+    const shapes = document.elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2).filter(e => svg.contains(e) && e.matches('rect, path, circle') && getComputedStyle(e).fill !== 'none')
+    const layers = []
+    for (let p = svg; p; p = p.parentElement) layers.push(rgba(getComputedStyle(p).backgroundColor))
+    for (const shape of shapes.reverse()) { const paint = rgba(getComputedStyle(shape).fill); paint[3] *= Number(getComputedStyle(shape).fillOpacity); layers.unshift(paint) }
+    const back = layers.reverse().reduce((under, top) => over(top, under), [255, 255, 255])
+    const a = light(over(rgba(getComputedStyle(text).fill), back)), b = light(back)
+    const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05)
+    // The shares on a slice of a pie are bold, on the colours of the package.
+    if (ratio < (/%$/.test(text.textContent) ? 3 : 4.5)) bad.push(text.textContent + ' ' + ratio.toFixed(2))
+  }
+  return { count: texts.length, bad: bad.join(', ') }`
+for (const look of looks) for (const mode of ['light', 'dark']) part(async () => {
+  const tab = await browser.tab({ width: 1440, mode })
+  await tab.open(`${host}${look}-drawn/docs/kinds.html`)
+  const { count, bad } = await tab.evaluate(inked)
+  check(`diagrams ${look} ${mode}: contrast of the text of the pictures`, count > 30 && !bad, `${count} ${bad}`)
+  const low = await tab.evaluate(contrast)
+  check(`diagrams ${look} ${mode}: contrast`, !low, low)
+  // Each picture takes the colours of the theme, but the one with colours of its own.
+  const paints = await tab.evaluate(`const paint = e => getComputedStyle(e).stroke
+    const probe = document.body.appendChild(document.createElement('i'))
+    probe.style.color = 'var(--accent)'
+    const accent = getComputedStyle(probe).color
+    probe.remove()
+    return [...document.querySelectorAll('.hd-diagram-picture > svg')].map(svg => svg.matches('.hd-plate') ? 'own:' + paint(svg.querySelector('[stroke="#cc0000"]')) + ':' + getComputedStyle(svg).backgroundColor : [...svg.querySelectorAll('[stroke="#0969db"]')].every(e => paint(e) === accent) ? 'theme' : 'fixed')`)
+  check(`diagrams ${look} ${mode}: colours`, paints.join() === 'theme,theme,theme,theme,theme,own:rgb(204, 0, 0):rgb(254, 254, 255)', paints.join())
+  clean(`diagrams ${look} ${mode}: no browser errors`, tab)
+  await tab.close()
+})
+for (const look of ['grove-green-drawn', 'paper-green-drawn']) for (const width of [320, 390]) if (!narrow(width)) part(async () => {
+  const tab = await browser.tab({ width, height: 800, phone: true })
+  for (const page of ['kinds', 'wide', 'boxed']) {
+    await tab.open(`${host}${look}/docs/${page}.html`)
+    check(`diagrams ${look} ${page} at ${width}px: the page does not scroll sideways`, await tab.evaluate('return document.scrollingElement.scrollWidth') <= width)
+  }
+  await tab.open(`${host}${look}/docs/kinds.html`)
+  const pie = await tab.evaluate(`const box = [...document.querySelectorAll('.hd-diagram-picture')].find(one => one.querySelector('[aria-label=Power]')), svg = box.querySelector('svg')
+    return { drawn: svg.getBoundingClientRect().width, meant: Number(svg.getAttribute('width')), inside: box.clientWidth, all: box.scrollWidth }`)
+  check(`diagrams ${look} at ${width}px: a picture a little too wide, such as a pie, shrinks to fit with its legend`, pie.meant > pie.inside && pie.all <= pie.inside && pie.drawn > pie.inside - 1, JSON.stringify(pie))
+  await tab.open(`${host}${look}/docs/wide.html`)
+  const box = await tab.evaluate(`const box = document.querySelector('.hd-diagram-picture'), svg = box.querySelector('svg')
+    box.focus()
+    return { drawn: svg.getBoundingClientRect().width, meant: Number(svg.getAttribute('width')), inside: box.clientWidth, all: box.scrollWidth, focused: document.activeElement === box, start: svg.getBoundingClientRect().left - box.getBoundingClientRect().left }`)
+  check(`diagrams ${look} at ${width}px: a wide picture keeps its size and scrolls in its box, from its start, which takes the focus`,
+    Math.abs(box.drawn - box.meant) < 1 && box.all > box.inside && box.focused && box.start > -1, JSON.stringify(box))
+  await tab.close()
+})
+part(async () => {
+  const tab = await browser.tab({ width: 1280 })
+  await tab.open(`${host}grove-green-drawn/docs/kinds.html`)
+  const seen = await tab.evaluate(`return [...document.querySelectorAll('.hd-diagram')].map(one => [one.querySelector('.hd-diagram-picture > svg').getAttribute('role'), one.querySelector('.hd-diagram-picture > svg').getAttribute('aria-label'), one.querySelector('details').open, one.querySelector('details pre').checkVisibility({ contentVisibilityAuto: true })].join())`)
+  check('diagrams: six on a page, each a picture with a label and its source closed under it', seen.join('|') === ['img,How water moves', 'img,Diagram', 'img,Diagram', 'img,Diagram', 'img,Power', 'img,Diagram'].map(one => `${one},false,false`).join('|'), seen.join('|'))
+  await tab.click('.hd-diagram summary')
+  check('diagrams: the source opens, with its copy button', await wait(tab, `document.querySelector('.hd-diagram details pre').checkVisibility() && document.querySelector('.hd-diagram details [data-do=copy]').checkVisibility() && document.querySelector('.hd-diagram details code').textContent.startsWith('flowchart LR')`))
+  await tab.open(`${host}grove-green-drawn/docs/boxed.html`)
+  await tab.evaluate(`document.querySelectorAll('.article [role=tab]')[1].click(); document.querySelector('.article details:has(.hd-diagram)').open = true`)
+  check('diagrams: a picture shows in a tab and in a fold, at its size', await tab.evaluate(`const all = [...document.querySelectorAll('.hd-diagram-picture > svg')]; return all.length === 2 && all.every(svg => svg.checkVisibility() && Math.abs(svg.getBoundingClientRect().width - Number(svg.getAttribute('width'))) < 1)`))
+  clean('diagrams in boxes: no browser errors', tab)
+  await tab.close()
+})
+if (browser.lacks?.scripts || process.env.HEMADOC_BROWSER === 'firefox') skipped++
+else part(async () => {
+  const tab = await browser.tab({ width: 700, height: 800 })
+  await tab.open(`${host}grove-green-drawn/docs/wide.html`)
+  await tab.send('Emulation.setEmulatedMedia', { media: 'print' })
+  check('diagrams, on paper: the picture fits the width, and no source', await tab.evaluate(`const box = document.querySelector('.hd-diagram-picture'), svg = box.querySelector('svg'); return svg.getBoundingClientRect().width <= box.clientWidth + 1 && Number(svg.getAttribute('width')) > box.clientWidth && !document.querySelector('.hd-diagram details').checkVisibility()`))
+  await tab.close()
+})
+if (!browser.lacks?.scripts) part(async () => {
+  const tab = await browser.tab({ width: 1280, scripts: false })
+  await tab.send('Emulation.setScriptExecutionDisabled', { value: true })
+  await tab.open(`${host}grove-green-drawn/docs/kinds.html`, { settle: false })
+  await tab.send('Emulation.setScriptExecutionDisabled', { value: false })
+  check('diagrams, no JavaScript: the pictures are there', await tab.evaluate(`const all = [...document.querySelectorAll('.hd-diagram-picture > svg')]; return all.length === 6 && all.every(svg => svg.checkVisibility() && svg.getBoundingClientRect().height > 20)`))
   await tab.close()
 })
 

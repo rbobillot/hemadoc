@@ -34,6 +34,7 @@ dist/hemadoc preview --root ../some-repository                # http://127.0.0.1
 - The first pull request that the [workflow for new Blood releases](../.github/workflows/blood.yml) opens by itself: it has only run when there was nothing new. Look at its branch, its text and its CI.
 - A banner, a line after the article and a footer in Safari, on paper and with a screen reader.
 - The plugins in Safari, on a touch screen and with a screen reader, and words in a closed tab found with Ctrl+F by hand.
+- Drawn diagrams in Safari, with a screen reader and on paper in Firefox. Whether their text fits its box with a system font much wider than the one of the test machine, since the package estimates the width.
 - The comparison with other tools on another machine, and how good any tool's search is.
 
 **Decisions to check:**
@@ -50,7 +51,7 @@ dist/hemadoc preview --root ../some-repository                # http://127.0.0.1
 
 **Next:** make hemadoc adaptable enough to replace a site written by hand, with a preset where possible and a small theme where not.
 
-1. Plugins ([144](https://github.com/rbobillot/hemadoc/issues/144)): `tabs` and `chart` are built in ([decision 26](decisions/0026-built-in-plugins.md)), and a project brings its own from a folder ([decision 27](decisions/0027-own-plugins.md)).
+1. Plugins ([144](https://github.com/rbobillot/hemadoc/issues/144)): `tabs` and `chart` are built in ([decision 26](decisions/0026-built-in-plugins.md)), a project brings its own from a folder ([decision 27](decisions/0027-own-plugins.md)), and `mermaid` draws diagrams during the build ([decision 28](decisions/0028-diagrams.md)).
 2. A playground that a project plugs its own language or library into ([145](https://github.com/rbobillot/hemadoc/issues/145)).
 3. Awesome lists as sites to search and filter ([146](https://github.com/rbobillot/hemadoc/issues/146)).
 4. An MCP server, if it does more than the skill ([147](https://github.com/rbobillot/hemadoc/issues/147)).

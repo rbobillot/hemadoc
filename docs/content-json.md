@@ -44,7 +44,7 @@ A page matched by `unlisted` is in `pages` and in no section.
 | `snippets` | See below |
 | `text` | The article as plain text without code, for search |
 | `parts` | The same article, cut into pieces. See [parts](#parts) |
-| `plugins` | Names of the [plugins](plugins.md) that the page uses, such as `tabs`, the built-in ones first: `html` then holds a `div` with the attribute `data-tabs`. For a built-in one, load a script and styles of your own; for one of the project, the files that the `plugins` of the document name. Or ignore the field, and the reader has the plain Markdown. The field is absent when there are none |
+| `plugins` | Names of the [plugins](plugins.md) that the page uses, such as `tabs`, the built-in ones first. For `tabs` or `chart`, `html` holds a `div` with the attribute `data-tabs` or `data-chart`; `mermaid` marks a page where a snippet has an `svg`. For a built-in one, load a script or styles of your own; for one of the project, the files that the `plugins` of the document name. Or ignore the field, and the reader has the plain Markdown. The field is absent when there are none |
 
 A code block appears in `html` as `<hd-snippet data-id="s1"><pre><code>...</code></pre></hd-snippet>`. Replace it with your own markup, or leave it: it shows the code. After 10,000 on one page, a block is only `<pre><code>...</code></pre>` and no snippet.
 
@@ -56,6 +56,7 @@ A code block appears in `html` as `<hd-snippet data-id="s1"><pre><code>...</code
 | `html` | The same text, highlighted with `tok-` classes |
 | `source` | Null, or `kind`, `path`, `start`, `end`, `url` and `adapted`. `kind` is `exact` for the same lines and `example` for a mapping: the fuller version, or with `adapted` the code that the snippet was changed from |
 | `reason` | Why there is no source, or empty |
+| `svg` | The [picture](#pictures) of a `mermaid` block, when [`plugins.mermaid`](plugins.md#diagrams) is on and it could be drawn: an `<svg>` element that can go in a page as it is, with `role="img"` and a label. The field is absent otherwise, and then a theme shows the code |
 
 A snippet's `html` is escaped text, with some runs in `<span class="tok-X">...</span>`, written exactly so. A span holds no other span, and may hold line breaks. Text outside a span has no class, and a snippet may have no span at all. So a theme can [rename the classes](themes.md#use-the-colours-of-your-stylesheet) with a plain replacement.
 
@@ -79,6 +80,22 @@ A snippet's `html` is escaped text, with some runs in `<span class="tok-X">...</
 The highlighter is small and reads one token at a time, so it can be wrong about what a name is.
 
 A local image in `html` has as `src` the relative address from the page to the `path` of an asset. Each part of it is percent-encoded: everything but ASCII letters, digits, `-`, `_`, `.` and `~`.
+
+### Pictures
+
+An `svg` holds only `svg`, `rect`, `path`, `circle` and `text` elements, without ids, links, scripts or `style` attributes. It is drawn with one colour for each role, so that a stylesheet can replace them by attribute, as `[fill="#1f2329"] { fill: currentColor }`:
+
+| Colour | Role |
+|---|---|
+| `#1f2329` | Text |
+| `#59636f` | Muted text |
+| `#fefeff`, `#d0d7df` | Background and border inside a picture |
+| `#f6f8fb`, `#0969db` | A box and its border |
+| `#57606b` | Lines and arrow heads |
+| `#f6f8fc`, `#afb8c2` | A group and its border |
+| `#fffffd` | Behind the label of a line |
+
+A picture with the class `hd-plate` has colours of its author's own: leave its colours as they are, and give it a light background. A pie keeps the colours of its slices.
 
 ## Slots
 
