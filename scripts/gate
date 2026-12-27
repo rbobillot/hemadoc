@@ -12,11 +12,13 @@ cores=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
 together() {
   local step name
   printf '%s\0' "$@" | xargs -0 -n 1 -P "$cores" bash -c \
-    'name=${2%%:*}; bash -c "${2#*: }" >"$1/$name" 2>&1; echo $? >"$1/$name.status"' _ "$logs"
+    'name=${2%%:*}; bash -c "${2#*: }" >"$1/$name" 2>&1; echo $? >"$1/$name.status"; echo $SECONDS >"$1/$name.time"' _ "$logs"
   for step in "$@"; do
     name=${step%%:*}
-    if [ "$(cat "$logs/$name.status" 2>/dev/null)" = 0 ]; then echo "ok    $name"
-    else echo "FAIL  $name"; tail -n 60 "$logs/$name" | sed 's/^/      /'; failed=1; fi
+    if [ "$(cat "$logs/$name.status" 2>/dev/null)" = 0 ]; then
+      echo "ok    $name ($(cat "$logs/$name.time") s)"
+      grep '^slowest' "$logs/$name" | sed 's/^/      /'
+    else echo "FAIL  $name ($(cat "$logs/$name.time") s)"; tail -n 60 "$logs/$name" | sed 's/^/      /'; failed=1; fi
   done
 }
 
