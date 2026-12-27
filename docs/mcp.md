@@ -52,8 +52,9 @@ claude mcp add --transport stdio hemadoc -- hemadoc mcp --root /path/to/reposito
 
 - A page is named by its Markdown file, such as `docs/install.md`, and a section by the id it has on the site, such as `windows`.
 - A section ends at the next heading, of any level.
+- An id of more than 200 bytes is given as `~` and the number of the section on its page, such as `~3`, and `read` takes it.
 - Search counts whole words, and case and accents don't matter. A rare word weighs more, and a word in a heading more than one in text. A section counts for more when its page holds more of the words. Of a query it reads 500 bytes and 16 words.
-- An answer holds up to 16,000 bytes of the docs. A longer one says from where to ask for the rest, with `from`.
+- An answer holds up to 16,000 bytes of the docs. A longer one of `read` says from where to ask for the rest, with `from`.
 
 The Markdown is the one a build publishes: [without what the pages hide](agents.md#files-an-agent-can-read).
 
@@ -61,7 +62,7 @@ The Markdown is the one a build publishes: [without what the pages hide](agents.
 
 `--root`, `--config`, `--repository` and `--revision` mean what they mean for [`hemadoc content`](content-json.md). Only the pages of the site are answered from.
 
-An edit is seen by the next call, committed or not. A new file is seen once git tracks it. When the docs no longer load, for example after a mistake in `hemadoc.toml`, the last good ones still answer, and standard error says why. The report of the build goes there too.
+An edit is seen by the next call, committed or not. A new file is seen once git tracks it. When the docs no longer load, for example after a mistake in `hemadoc.toml`, the last good ones still answer: each answer says to the agent that it comes from an earlier load, and standard error says why. The report of the build goes there too.
 
 ## Trust
 

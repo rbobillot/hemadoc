@@ -145,13 +145,18 @@ check('a new page too, once git knows it', (await call(server, 'search', { query
 write('hemadoc.toml', 'nonsense = [')
 answer = await call(server, 'search', { query: 'dirigible' })
 check('the last good docs still answer', !answer.failed && answer.text.includes('docs/guide.md#install'), answer.text)
+const stale = 'The docs no longer load, so this answers from an earlier load.'
+check('and the agent is told, outside the marks and without the failure', content(answer.text)?.note === `${stale}\n` && !answer.text.includes('nonsense') && !answer.text.includes('hemadoc.toml'), answer.text)
+answer = await call(server, 'search', { query: 'absentword' })
+check('also when nothing is found', answer.text === `No section holds a word of this query.\n${stale}\n`, answer.text)
 check('and it says so on standard error', server.log.includes('hemadoc: hemadoc.toml:') && server.log.includes('last good'), server.log)
 const said = server.log.length
 await call(server, 'search', { query: 'dirigible' })
 check('once, not at every call', server.log.length === said, server.log.slice(said))
 write('hemadoc.toml', 'title = "Again"\n')
 write('docs/guide.md', '# Guide\n\n## Install\n\nRun the blimp installer.\n')
-check('and loads again when it can', (await call(server, 'search', { query: 'blimp' })).text.includes('docs/guide.md#install'))
+answer = await call(server, 'search', { query: 'blimp' })
+check('and loads again when it can', answer.text.includes('docs/guide.md#install') && !answer.text.includes(stale), answer.text)
 server.child.stdin.end()
 const ended = await server.gone
 check('ends with the input', ended.code === 0, JSON.stringify(ended) + server.log)

@@ -22,6 +22,8 @@ priv struct Served {
     priv checkout: Checkout
     priv seen: Stamp
     priv shelf: hemadoc.core.Shelf
+    /// The sources changed since, and no longer load.
+    priv stale: bool = false
 }
 
 priv fn serve_mcp(request: Request) needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Random } fails { Failure } {
@@ -37,7 +39,7 @@ priv fn serve_mcp(request: Request) needs { std.sys.Env, std.sys.Stdio, std.sys.
         while runner.next(mut session)? is .Some(event) {
             if move event is .CallTool(call) {
                 refresh(mut served, request)
-                let result = answer_call(served.shelf, call)?
+                let result = answer_call(served, call)?
                 let _ = session.reply_tool(call.id, move result)
             }
         }
@@ -69,27 +71,38 @@ priv fn refresh(mut served: Served, request: Request) needs { std.sys.Env, std.s
     if stamp(served.checkout, request.config, "") == served.seen { return }
     served.checkout = open_checkout(request.root) ?? served.checkout
     served.seen = stamp(served.checkout, request.config, "")
-    try { served.shelf = load_shelf(request)? } catch {
-        Failure { message } => std.sys.Stdio.eprintln("hemadoc: ${printable(message)}\nStill answering from the last good docs.")
+    try {
+        served.shelf = load_shelf(request)?
+        served.stale = false
+    } catch {
+        Failure { message } => {
+            served.stale = true
+            std.sys.Stdio.eprintln("hemadoc: ${printable(message)}\nStill answering from the last good docs.")
+        }
     }
 }
 
-priv fn answer_call(shelf: hemadoc.core.Shelf, call: mcp.Tool.Call) -> mcp.Tool.Result needs { std.sys.Random } fails { std.os.Errno } {
+priv fn answer_call(served: Served, call: mcp.Tool.Call) -> mcp.Tool.Result needs { std.sys.Random } fails { std.os.Errno } {
     if call.name == "search" {
         match try call.decode<SearchArgs>() {
-            .Ok(args) => quoted(shelf.search(args.query))?
+            .Ok(args) => quoted(served.shelf.search(args.query), served.stale)?
             .Err(bad) => mcp.Tool.Result.error(bad.format())
         }
     } else {
         match try call.decode<ReadArgs>() {
-            .Ok(args) => quoted(shelf.read(args.page, args.section.clone(), args.from))?
+            .Ok(args) => quoted(served.shelf.read(args.page, args.section.clone(), args.from), served.stale)?
             .Err(bad) => mcp.Tool.Result.error(bad.format())
         }
     }
 }
 
-/// With a new mark for each answer, so that no text written before it can hold it.
-priv fn quoted(reply: hemadoc.core.Reply) -> mcp.Tool.Result needs { std.sys.Random } fails { std.os.Errno } {
+/// With a new mark for each answer, so that no text written before it can hold it. An answer from an
+/// earlier load says so in words of hemadoc alone: the failure can quote a file.
+priv fn quoted(move reply: hemadoc.core.Reply, stale: bool) -> mcp.Tool.Result needs { std.sys.Random } fails { std.os.Errno } {
+    if stale {
+        let before: str = if reply.note.is_empty() { "" } else { "${reply.note}\n" }
+        reply.note = "${before}The docs no longer load, so this answers from an earlier load."
+    }
     let text = hemadoc.core.marked(reply, std.text.to_hex(std.sys.Random.bytes(12)?))
     if reply.failed { mcp.Tool.Result.error(move text) } else { mcp.Tool.Result.text(move text) }
 }

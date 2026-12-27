@@ -19,6 +19,22 @@ priv struct Parsed {
 /// A link reference definition: its lines, and its destination.
 priv struct Definition { priv at: md.Span, priv dest: md.Span }
 
+/// `markdown` with a CR that ends a line alone turned into LF. CommonMark ends a line at both, and
+/// what counts lines here counts LF only.
+pub fn with_line_feeds(markdown: str) -> str {
+    let bytes: [u8] = markdown
+    let out: str = ""
+    let at: u64 = 0
+    for i in 0..bytes.len {
+        if bytes[i] != '\r' || (i + 1 < bytes.len && bytes[i + 1] == '\n') { continue }
+        out.push("${markdown[at..i]}\n")
+        at = i + 1
+    }
+    if at == 0 { return markdown.clone() }
+    out.push(markdown[at..markdown.len()])
+    out
+}
+
 /// Left out: the front matter; Obsidian comments; HTML comments, `<!..>`, `<?..>` and CDATA; elements that a block of HTML
 /// loses with their content, such as `<script>`; and definitions that no link uses.
 pub fn published_markdown(markdown: str) -> str { published_sections(markdown, []).0 }

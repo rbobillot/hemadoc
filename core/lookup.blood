@@ -14,17 +14,16 @@ const MAX_WORD: u64 = 64
 /// The matching line of a result, and the title and heading above it.
 const MAX_LINE: u64 = 240
 const MAX_TITLE: u64 = 120
+/// A longer section id is not printed: its number on the page stands for it.
+const MAX_ID: u64 = 200
 /// The start of a page, under the list of its sections.
 const MAX_START: u64 = 1500
 const MAX_SUGGESTED: u64 = 10
 
 priv struct Book {
     priv source: str
-    priv path: str
     priv title: str
     priv text: str
-    /// The words of the title.
-    priv words: Vec<str>
     /// Its sections are `parts[first..end]`.
     priv first: u64
     priv end: u64
@@ -84,13 +83,10 @@ priv fn add_book(mut shelf: Shelf, page: hemadoc.content.Page, move copy: TextFi
     }
     shelf.places.insert(page.source.clone(), book)
     shelf.places.insert(page.path.clone(), book)
-    let words: Vec<str> = []
-    each_word(page.title, { word, _at => words.push(word.clone()) })
     let source = page.source.clone()
-    let path = page.path.clone()
     let title = page.title.clone()
     let TextFile { text, .. } = move copy
-    shelf.books.push(Book { source, path, title, text, words, first, end: shelf.parts.len() })
+    shelf.books.push(Book { source, title, text, first, end: shelf.parts.len() })
 }
 
 priv fn add_part(mut shelf: Shelf, move part: Chapter, text: str) {
@@ -190,8 +186,8 @@ pub fn Shelf.search(shelf: Shelf, query: str) -> Reply {
             // More of a word counts, ever less, and less in a long section.
             let often = hit.count * 1000 / (hit.count + 1)
             let long = shelf.parts[part].to - shelf.parts[part].from
-            let score = often * 4000 / (2400 + long) + if hit.heading { 2000 } else { 0 }
-                + if shelf.books[shelf.parts[part].book].words.contains(word) { 500 } else { 0 }
+            // Never 0: a section that holds a word is found, however long it is.
+            let score = std.num.max(often * 4000 / (2400 + long), 1) + if hit.heading { 2000 } else { 0 }
             scores[part] += worth * score
         }
         terms.push(Term { word: word.clone(), worth })
@@ -206,7 +202,7 @@ pub fn Shelf.search(shelf: Shelf, query: str) -> Reply {
     let body: str = ""
     for number in best {
         let book = shelf.parts[number].book
-        let id: str = if shelf.parts[number].id.is_empty() { "" } else { "#${shelf.parts[number].id}" }
+        let id: str = if shelf.parts[number].id.is_empty() { "" } else { "#${printed_id(shelf, number)}" }
         let title: str = shelf.parts[number].title.clone()
         let under: str = if title.is_empty() || title == shelf.books[book].title { "" } else { " > ${short(title, MAX_TITLE)}" }
         body.push("${shelf.books[book].source}$id  ${short(shelf.books[book].title, MAX_TITLE)}$under\n")
@@ -276,7 +272,8 @@ priv fn short(text: str, most: u64) -> str {
 pub fn Shelf.read(shelf: Shelf, page: str, section: Option<str>, from: u64) -> Reply {
     let name: str = page.clone()
     let wanted: Option<str> = section.clone()
-    let cut = std.text.find(page, "#") ?? page.len()
+    // A file name can hold `#`, so the whole of it is looked up first. No id holds one.
+    let cut = if shelf.places.contains_str(page) { page.len() } else { std.text.rfind(page, "#") ?? page.len() }
     if cut < page.len() {
         name = page[0..cut].clone()
         if wanted.is_none() { wanted = .Some(page[cut + 1..page.len()].clone()) }
@@ -288,9 +285,10 @@ pub fn Shelf.read(shelf: Shelf, page: str, section: Option<str>, from: u64) -> R
     if wanted is .Some(asked) {
         let id: str = if asked.starts_with("#") { asked[1..asked.len()].clone() } else { asked.clone() }
         for number in first..end {
-            if shelf.parts[number].id != id { continue }
+            if shelf.parts[number].id != id && printed_id(shelf, number) != id { continue }
             let text: view str = shelf.books[book].text[shelf.parts[number].from..shelf.parts[number].to]
-            return windowed(text, from, "")
+            let reply = windowed(text, from, "")
+            return if text.is_empty() && reply.note.is_empty() { Reply { note: "This section is empty.", ..reply } } else { reply }
         }
         let reply = windowed(sections(shelf, book), from, "")
         let note: str = if reply.note.is_empty() { "No such section. These are the sections of the page." } else { "No such section. ${reply.note}" }
@@ -306,12 +304,20 @@ priv fn sections(shelf: Shelf, book: u64) -> str {
     let out: str = ""
     for number in shelf.books[book].first..shelf.books[book].end {
         let depth = shelf.parts[number].level
-        let id: str = if shelf.parts[number].id.is_empty() { "section \"\"" } else { "#${shelf.parts[number].id}" }
-        let title: str = if shelf.parts[number].title.is_empty() { "before the first heading" } else { short(shelf.parts[number].title, MAX_TITLE) }
+        let before = shelf.parts[number].id.is_empty()
+        let id: str = if before { "section \"\"" } else { "#${printed_id(shelf, number)}" }
+        let title: str = if before { "before the first heading" } else { short(shelf.parts[number].title, MAX_TITLE) }
         let under = "  ".repeat(if depth > 2 { depth - 2 } else { 0 })
         out.push("$under$id (${shelf.parts[number].to - shelf.parts[number].from} bytes) $title\n")
     }
     out
+}
+
+/// The id of a section, or when that is too long `~` and its number on the page. No id of a heading
+/// holds `~`, and `read` takes either.
+priv fn printed_id(shelf: Shelf, number: u64) -> str {
+    if shelf.parts[number].id.len() <= MAX_ID { return shelf.parts[number].id.clone() }
+    "~${number - shelf.books[shelf.parts[number].book].first}"
 }
 
 /// The pages whose path and title share the most words with `asked`, then the first ones.
@@ -324,7 +330,7 @@ priv fn suggestions(shelf: Shelf, asked: str) -> str {
     for book in shelf.books {
         let score: u64 = 0
         each_word(book.source, { word, _at => if words.contains(word) { score += 1 } })
-        for word in book.words { if words.contains(word) { score += 1 } }
+        each_word(book.title, { word, _at => if words.contains(word) { score += 1 } })
         scores.push(score)
     }
     let order: Vec<u64> = [i for i in 0..shelf.books.len()]

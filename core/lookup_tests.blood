@@ -106,3 +106,75 @@ test "what a page is about counts for each of its sections" {
     assert found(shelf, "old baseline")[0] == "docs/a.md#builds"
     assert found(shelf, "old baseline searches code")[1] == "docs/finder.md#install"
 }
+
+test "a huge title costs a search nothing for each section" {
+    let page = "---\ntitle: ${"word ".repeat(200_000)}\n---\n${"## a zebra\n\n".repeat(9_000)}"
+    let shelf = shelf_of([("README.md", page)])?
+    let before = std.perf.now_ns()
+    assert found(shelf, "zebra").len() == MAX_RESULTS
+    assert std.perf.now_ns() - before < 1_000_000_000
+}
+
+test "a page whose name holds a number sign can be read" {
+    let page = "# Sharp\n\n## Intro\n\nText.\n"
+    let shelf = shelf_of([("README.md", LOOKUP_HOME), ("docs/c#.md", page.clone()), ("docs/#x.md", page.clone()), ("docs/d#/e.md", page)])?
+    for name in ["docs/c#.md", "docs/#x.md", "docs/d#/e.md"] {
+        assert !shelf.read(name, .None, 0).failed
+        assert shelf.read("$name#intro", .None, 0).body == "## Intro\n\nText.\n"
+        assert shelf.read(name, .Some("intro"), 0).body == "## Intro\n\nText.\n"
+    }
+}
+
+test "one word in a section of millions of bytes is still found" {
+    let page = "# Huge\n\nThe ocelot.\n\n${"filler words here\n\n".repeat(120_000)}"
+    assert found(shelf_of([("README.md", page)])?, "ocelot") == ["README.md#huge"]
+}
+
+test "a long heading takes a short handle that read accepts, and leaves room for the other results" {
+    let long = "needle ".repeat(3_000)
+    let page = "# Long\n\n## $long\n\nFirst.\n\n${"## Other\n\nneedle\n\n".repeat(8)}"
+    let shelf = shelf_of([("README.md", page)])?
+    let results = found(shelf, "needle")
+    assert results.len() == MAX_RESULTS && results[0] == "README.md#~1"
+    assert shelf.search("needle").note.is_empty()
+    assert shelf.read(results[0], .None, 0).body.starts_with("## needle ")
+    assert shelf.read(results[0], .None, 16_000).body.ends_with("First.\n\n")
+    assert shelf.read("README.md", .None, 0).body.contains("\n#~1 (")
+}
+
+test "an empty heading is listed as itself, and an empty section says so" {
+    let shelf = shelf_of([("README.md", "Intro.\n\n##\n\nUnder.\n"), ("docs/none.md", "---\ntitle: None\n---\n")])?
+    let list = shelf.read("README.md", .None, 0).body
+    assert list.contains("section \"\" (8 bytes) before the first heading\n") && list.split("before the first heading").len() == 2
+    let empty = shelf.read("docs/none.md", .Some(""), 0)
+    assert !empty.failed && empty.body.is_empty() && empty.note == "This section is empty."
+}
+
+test "a file whose lines end with CR alone has the sections of the site" {
+    let shelf = shelf_of([("README.md", "# One\r\rFirst.\r\r## Two\r\rSecond.\r")])?
+    assert shelf.read("README.md", .Some("one"), 0).body == "# One\n\nFirst.\n\n"
+    assert shelf.read("README.md", .Some("two"), 0).body == "## Two\n\nSecond.\n"
+}
+
+test "blank lines above the first heading move no section" {
+    let shelf = shelf_of([("README.md", "---\ntitle: T\n---\n\n\n## A\n\ntext\n\n## B\n\nmore\n")])?
+    assert shelf.read("README.md", .Some("a"), 0).body == "## A\n\ntext\n\n"
+    assert shelf.read("README.md", .Some("b"), 0).body == "## B\n\nmore\n"
+}
+
+test "of a long word only the start counts" {
+    let shelf = shelf_of([("README.md", "# T\n\n${"x".repeat(100)}\n")])?
+    assert found(shelf, "x".repeat(64)) == ["README.md#t"]
+}
+
+test "a query is cut between characters, not inside one" {
+    let shelf = sample()?
+    let query = "${"a".repeat(499)}é"
+    assert found(shelf, query).is_empty()
+    assert shelf.read(query, .None, 0).failed
+}
+
+test "the matching line of a result is text before a heading" {
+    let body = shelf_of([("README.md", "## Zebra\n\nThe zebra runs.\n")])?.search("zebra").body
+    assert body.ends_with("\n    The zebra runs.\n")
+}
