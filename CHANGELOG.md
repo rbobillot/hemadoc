@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.0](https://github.com/rbobillot/hemadoc/compare/v0.14.0...v0.15.0) (2026-12-27)
+
+
+### Features
+
+* add a playground whose engine the project writes ([#169](https://github.com/rbobillot/hemadoc/issues/169)) ([50d064a](https://github.com/rbobillot/hemadoc/commit/50d064a9c7439753f87421f6953cec31d85a537e))
+* check a hemadoc.toml in our own docs, and an engine for each language ([#171](https://github.com/rbobillot/hemadoc/issues/171)) ([5561898](https://github.com/rbobillot/hemadoc/commit/55618981c0554e0b2e756c7f24f483aff2c49576)), refs [#145](https://github.com/rbobillot/hemadoc/issues/145)
+
 ## [0.14.0](https://github.com/rbobillot/hemadoc/compare/v0.13.0...v0.14.0) (2026-12-27)
 
 
