@@ -1,4 +1,4 @@
-# Blood's package store and build cache
+# Left by Blood before 0.0.23, which now stores this in the user's cache
 /.blood/
 # Generated sites
 /_site/
