@@ -3,6 +3,7 @@
 // option that does not exist costs them. Whatever it names must exist here. The binary judges
 // what it can: commands, flags, and every TOML block, which must build.
 // Usage: scripts/test-skill.mjs BINARY
+import './stop-on-error.mjs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

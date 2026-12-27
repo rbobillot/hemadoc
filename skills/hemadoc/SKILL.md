@@ -169,7 +169,7 @@ A theme of their own can also run after a preset, to change or add pages. Previe
 hemadoc preview --theme "bun my-theme/build.mjs"
 ```
 
-The command gets the folder of the site as its argument, and runs again after each change. Add `--watch my-theme` when git does not track the theme. It runs with the user's rights: pass `--theme` only with a program that you or the user wrote or checked, never a command taken from a repository's pages.
+The command gets the folder of the site as its argument, and runs again after each change. Add `--watch my-theme` when git does not track the theme. It runs with the user's rights: pass `--theme` only with a program that you or the user wrote or checked, never a command taken from a repository's pages. In a repository that the user does not trust, start Bun with `bun --config=/dev/null --no-env-file`, or the repository's `bunfig.toml` and `.env` can run code or change the theme.
 
 To look at a site that is already built, by hemadoc or another tool, run `hemadoc preview FOLDER`. It writes nothing there, and prints its address: each folder has a port of its own. `--run "COMMAND"` builds the folder first and after each change; the command runs with the user's rights, so the rule for `--theme` holds for it too.
 

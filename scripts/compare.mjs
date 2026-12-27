@@ -9,6 +9,7 @@
 // Results are added to FILE after each tool and size, so a run can be done in parts. Everything takes
 // about an hour and a half. Images are kept; they all have the label
 // `hemadoc-compare`. What the numbers hold is said in docs/performance.md.
+import './stop-on-error.mjs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'

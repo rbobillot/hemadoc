@@ -10,6 +10,7 @@
 // microseconds before the exit can be missed. Only Linux has it.
 // `--check` exits 3 when the second binary is clearly worse than the first: see LIMITS. Any other
 // failure exits with another code, so that a crash is never taken for a loss.
+import './stop-on-error.mjs'
 import { spawn, spawnSync } from 'node:child_process'
 import { closeSync, cpSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

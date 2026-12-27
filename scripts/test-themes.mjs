@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 // The contract is documented, and the example themes work. Usage: scripts/test-themes.mjs BINARY
+import './stop-on-error.mjs'
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

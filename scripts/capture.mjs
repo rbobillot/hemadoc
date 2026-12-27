@@ -14,6 +14,7 @@
 // A .png is taken after the last step, at twice the size; `crop: '.sidebar'` in the view cuts it to
 // one element. A .gif shows every step.
 // Needs Chromium, and ffmpeg for a .gif.
+import './stop-on-error.mjs'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'

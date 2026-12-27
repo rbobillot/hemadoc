@@ -65,7 +65,7 @@ Behind all this, the built-in themes set a content security policy (`POLICY` in 
 - Images of any `https` host load, so that host sees the reader.
 - A script that the person who runs the build allowed can do anything on the site's origin, which all project sites of one owner share on GitHub Pages. The page policy does not stop it from sending what it reads elsewhere, for example by leaving the page, or from installing a service worker through a published SVG. Such a worker stays in the reader's browser after the script is gone.
 - The scripts of a previewed site run in your browser. Its origin is `127.0.0.1` and a port, which other previews use before and after it. By default a folder has a port of its own, so an open page of one can't read another; two folders can still get the same one (1 chance in 999), and `--port` gives any two the same. What a site stored on an origin stays for the next, and cookies are shared by all ports.
-- A theme command and `--run` run with the rights of the user, and can write anywhere they can. Their output is checked, not their actions.
+- A theme command and `--run` run with the rights of the user, and can write anywhere they can. Their output is checked, not their actions. The program starts in the folder the user is in, and some run code they find there: Bun loads the `preload` scripts of `bunfig.toml`, and `.env`. [preview.md](../docs/preview.md#your-own-theme) gives the flags that stop it for a repository the user does not trust.
 - A custom theme must escape every field except `html` itself: see [content-json.md](../docs/content-json.md).
 
 ## Known gaps

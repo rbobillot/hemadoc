@@ -4,6 +4,7 @@
 // between tags, list its headings and code blocks, balance its folds, and stay balanced when a theme
 // wraps sections around the outer headings. The last builds keep `class` and `data-` attributes: no tag may
 // then write one twice, or a name of the site's own. Usage: scripts/test-fuzz.mjs BINARY [SEED]
+import './stop-on-error.mjs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

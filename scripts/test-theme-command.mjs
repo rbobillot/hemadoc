@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 // `hemadoc serve --theme`: someone writing their own theme, and a theme that misbehaves.
 // Usage: scripts/test-theme-command.mjs BINARY
+import './stop-on-error.mjs'
 import { execFileSync, spawn } from 'node:child_process'
 import { closeSync, existsSync, ftruncateSync, mkdirSync, openSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'

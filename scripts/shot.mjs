@@ -3,6 +3,7 @@
 // Usage: scripts/shot.mjs SITE_DIR OUT_DIR PAGE...   (PAGE like index.html or docs/a.html)
 // Needs Chromium; set CHROMIUM to use another binary. No package to install: it speaks the
 // DevTools protocol over the WebSocket built into Bun.
+import './stop-on-error.mjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { launch } from './browser.mjs'
