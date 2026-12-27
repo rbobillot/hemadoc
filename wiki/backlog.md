@@ -31,6 +31,7 @@ checked: 7bd4d5f
 - Start the site at `Home.md` when there is no README and no `index.md`, as GitHub wikis do. Today the first page in path order is the start.
 - `[[page]]` near an escaped bracket: `escapes_bracket` misses rare spellings (`&#091;`, or only the closing bracket as a reference) and counts `\\[` and code as an escape. In a heading, a `[[page|text]]` inside a link that is refused gives an id that differs from the text shown.
 - Keep indented code with two `%%` when it comes right after an Obsidian comment that holds a list: `"%%\n- a\n%%\n\n    %% x %%\n"` loses `x` without a report line. While the comment is there, the parser puts that line in the list. Reading again after each comment of several lines would fix it, but spends the reading limit of pages with many ([decision 14](decisions/0014-obsidian-comments.md)). The same happens to code after a comment that holds half a link title.
+- Rare shapes of an awesome list ([decision 32](decisions/0032-facts-of-a-list.md)): `core/facts.blood` and `plugin-awesome.js` choose another link when a table in a cell or an item has rows before its head, or when a table with a head stands in the head or foot of another. And in a fold that holds both an entry and a list of plain words, the words are found but stay hidden.
 
 ## Fewer bytes
 

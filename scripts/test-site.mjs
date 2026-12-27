@@ -428,6 +428,9 @@ const shapePages = {
   quoted: ['# Q', 'Intro.', `> Said.\n>\n${bullets('Aa', 'Bb').replace(/^/gm, '> ')}`, 'End.'],
   nested: ['# N', 'Intro.', `<ul><li>\n\n> ${bullets('Aa')}\n\n</li></ul>`, bullets('Bb')],
   boxed: ['# B', 'Intro.', '<div>', 'In the box.', bullets('Aa', 'Bb'), '</div>'],
+  // An item that only groups entries, with their headings in boxes; and one outside a list, before the list.
+  grouped: ['# G', 'Intro.', `<ul><li><div><h2>First</h2></div>\n\n${bullets('Aa')}\n\n<div><h2>Second</h2></div>\n\n${bullets('Bb')}\n\n</li></ul>`],
+  stray: ['# S', 'Intro.', '<li><div><h2>Stray</h2></div></li>', bullets('Aa', 'Bb')],
   forms: ['# F', '## Forms', [
     '- **[Bold](https://bold.example)** - x', '- <a name="x"></a>[Anchored](https://anchored.example)', '- ![logo](logo.svg) [Logo](https://logo.example)',
     '- [x] [Task](https://task.example)', '- *see* [Later](https://later.example)', '- [Local](#forms) then [web](https://web.example)', '- `\u26A0` [Warned](https://warned.example)',
@@ -488,8 +491,8 @@ writeFileSync(join(grid, 'README.md'), [
   '## Others', table('| Name | What |', `| ${item('Td')} | zed |`), '<table>\n<thead></thead>\n<tr><td><a href="https://rr.example">Rr</a></td><td>raw</td></tr>\n</table>',
   '## Words', table('| Word | Meaning |', `| one | ${item('Te')} |`),
   '## Nested', '<table>\n<thead></thead>\n<tr><td><a href="https://ca.example">Ca</a><ul><li><a href="https://cb.example">Cb</a> inner</li></ul></td><td>outer</td></tr>\n</table>',
-  // What holds no entry is the text of its item: a table, and a list in a fold.
-  `- ${item('Wa')} tool\n\n  ${table('| System | State |', '| windows | fine |').replaceAll('\n', '\n  ')}\n\n  <details><summary>More</summary>\n\n  - solaris\n\n  </details>`,
+  // What holds no entry is the text of its item: a table, and a list in a fold, with a heading too.
+  `- ${item('Wa')} tool\n\n  ${table('| System | State |', '| windows | fine |').replaceAll('\n', '\n  ')}\n\n  <details><summary>More</summary>\n\n  - solaris\n\n  </details>\n\n  <details><summary>Older</summary>\n\n  - #### Unix\n\n    illumos\n\n  </details>`,
   '## Headed', `- ### ${item('Ja')}\n- ### ${item('Jb')}\n  words`, ...Array(30).fill('Text.'),
 ].join('\n\n') + '\n')
 writeFileSync(join(grid, 'awesome.json'), JSON.stringify(Object.fromEntries(Object.entries({ Ta: 5, Tb: 1234, Xx: 9, Td: 2, Ja: 1, Jb: 3, Sp: 4 }).map(([name, stars]) => [`https://${name.toLowerCase()}.example`, { stars }]))))
@@ -1881,7 +1884,7 @@ for (const preset of ['grove', 'paper']) part(async () => {
   await filter('', '10 entries')
   const above = `[...document.querySelectorAll('.article > p, .article > table:first-of-type')].filter(${sight}).map(e => e.textContent.trim()).filter(t => /^(Intro|Welcome|Sponsor)/.test(t)).join()`
   check(`tables ${preset}: what stands above the list stays under a filter, a sponsor's table too`, await filter('', '10 entries') && await filter('bson', '1 of 10 entries') && await get(above) === 'Intro.,Sponsor,Welcome.', await get(above))
-  for (const word of ['windows', 'solaris']) check(`tables ${preset}: "${word}", in a table or a list that holds no entry, finds its item`, await filter('', '10 entries') && await filter(word, '1 of 10 entries') && await get(`[...document.querySelectorAll('.article li > a, .article li > p > a')].filter(${sight}).map(a => a.textContent).join()`) === 'Wa', await get(counted))
+  for (const word of ['windows', 'solaris', 'illumos', 'unix']) check(`tables ${preset}: "${word}", in a table or a list that holds no entry, finds its item, whole`, await filter('', '10 entries') && await filter(word, '1 of 10 entries') && await get(`[...document.querySelectorAll('.article li > a, .article li > p > a')].filter(${sight}).map(a => a.textContent).join()`) === 'Wa' && await get(`!document.querySelector('.article li .hd-awesome-off')`), await get(counted))
   await filter('', '10 entries')
   await tab.evaluate(pick('libraries'))
   check(`tables ${preset}: a category holds its rows`, await get(rows) === 'Ta,Tb,Tc' && await get(headers) === 'NameAuthorWhat', await get(rows))
@@ -1952,6 +1955,12 @@ for (const preset of ['grove', 'paper']) part(async () => {
   check(`awesome ${preset}: before the outermost list`, await get(`${bar}.parentElement.matches('.article') && ${bar}.nextElementSibling.tagName === 'UL'`))
   await at('boxed')
   check(`awesome ${preset}: and not out of a plain div`, await get(`${bar}.parentElement.tagName === 'DIV' && ${bar}.parentElement.parentElement.matches('.article')`))
+
+  await at('grouped')
+  const boxedHeads = `[...document.querySelectorAll('.article li h2')].filter(h => h.checkVisibility({ visibilityProperty: true })).map(h => h.textContent.replace(/\\W/g, '').toLowerCase()).join()`
+  check(`awesome ${preset}: an item that groups entries shows the headings of the matches only`, await get(boxedHeads) === 'first,second' && await filter('aa.example', '1 of 2 entries') && await get(boxedHeads) === 'first' && await filter('', '2 entries') && await filter('bb.example', '1 of 2 entries') && await get(boxedHeads) === 'second', await get(boxedHeads))
+  await at('stray')
+  check(`awesome ${preset}: a heading in an item outside a list keeps the filter working`, await filter('aa.example', '1 of 2 entries') && await get(links) === 'Aa', await get(links))
 
   await at('forms')
   // Text before the link, such as the word of another link, makes an item no entry.

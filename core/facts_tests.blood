@@ -67,8 +67,11 @@ test "a table without a head lays out, and has no entries of its own" {
     // What such a table holds in an item is the item's own.
     assert shown("<ul><li><table><tr><td>$A</td></tr></table></li></ul>")? == "<ul><li><table><tr><td>$A{A}</td></tr></table></li></ul>"
     assert shown("<ul><li><table><tr><td>x</td></tr></table>$A</li></ul>")? == "<ul><li><table><tr><td>x</td></tr></table>$A</li></ul>"
-    // A head is that of its own table only.
-    assert shown("<table><thead></thead><tr><td><table><tr><td>$A</td></tr></table></td></tr></table>")? == "<table><thead></thead><tr><td><table><tr><td>$A</td></tr></table></td></tr></table>"
+    // Nor does it end the row that it stands in: what it holds is that row's own.
+    let head = "<table><thead></thead><tbody><tr><td>"
+    assert shown("$head<table><tr><td>$A</td></tr><tr><td>$B</td></tr></table></td></tr></tbody></table>")? == "$head<table><tr><td>$A{A}</td></tr><tr><td>$B</td></tr></table></td></tr></tbody></table>"
+    assert shown("$head<table><tr><td></td></tr></table></td><td>$A</td></tr><tr><td>$B</td></tr></tbody></table>")? == "$head<table><tr><td></td></tr></table></td><td>$A{A}</td></tr><tr><td>$B{B}</td></tr></tbody></table>"
+    assert shown("$head<table><tr><td>x</td></tr></table>$A</td></tr></tbody></table>")? == "$head<table><tr><td>x</td></tr></table>$A</td></tr></tbody></table>"
 }
 
 test "a table in an item and a list in a cell are not their own text" {
