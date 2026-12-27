@@ -197,7 +197,7 @@ export async function run(code, { language, title }) {
 }
 ```
 
-`language` is the label of the code block, and `title` the heading of the example, or empty.
+`language` is the label of the code block in lower case, or `text` when it has none, and `title` the heading of the example, or empty.
 
 | Field of a problem | Meaning |
 |---|---|
@@ -218,7 +218,7 @@ export async function run(code, { language, title }) {
 
 ### Several languages
 
-When your docs show more than one language, `engine.js` can export `engines` in place of `check`: an engine for each label of a code block, each with its own `check`, `about` and `run`. A block of another language stays as it is.
+When your docs show more than one language, `engine.js` can export `engines` in place of `check`: an engine for each label of a code block, each with its own `check`, `about` and `run`. Write the labels in lower case, and `text` for a block without one. A block of another language stays as it is.
 
 ```js
 import * as config from './config.js'

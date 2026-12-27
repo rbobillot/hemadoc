@@ -11,6 +11,7 @@ COPY content content
 COPY core core
 COPY theme theme
 COPY app app
+COPY playground playground
 COPY examples/blood-theme examples/blood-theme
 RUN blood pkg fetch && blood build hemadoc.app.main -o /hemadoc
 

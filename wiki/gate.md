@@ -15,7 +15,7 @@ It has three stages and stops after a red one: `check` alone, then eight steps, 
 |---|---|---|---|
 | check | `blood check` | All code compiles | Behaviour. That a package uses only what it declares: see `boundaries` |
 | boundaries | `scripts/test-boundaries.mjs` | [What it enforces](#package-boundaries) | A name hidden on purpose |
-| files | `scripts/test-files.mjs` | Every workflow, `action.yml` and example is valid YAML, and no tracked file holds conflict markers | That a workflow does what it should: only GitHub runs it. A key written twice in one YAML file, of which the last counts here |
+| files | `scripts/test-files.mjs` | Every workflow, `action.yml` and example is valid YAML, no tracked file holds conflict markers, and an image that builds hemadoc copies every member of the workspace | That a workflow does what it should: only GitHub runs it. A key written twice in one YAML file, of which the last counts here |
 | embed | `scripts/embed.mjs --check` | `theme/assets.blood` equals `theme/assets/` | |
 | update-blood | `scripts/test-update-blood` | `scripts/update-blood` refuses a bad version, sums that GitHub does not confirm and a patch that does more than move to a release, offline with a stand-in `gh` and toolchain | The workflow, and a real release |
 | lint | `blood lint` | Blood's own style rules | |

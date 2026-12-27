@@ -68,6 +68,15 @@ for (const [text, want] of [
   ['title = "a"\ntitle = "b"', { says: 'line 2: duplicate key', under: 'title = "b"' }],
   // Which of the two lists is wrong is not known, so no place is better than a wrong one.
   ['[[navigation]]\ntitle = "A"\npages = []\n[[navigation]]\ntitle = "B"\npages = 1', { says: 'Error: `navigation.pages` must be a list' }],
+  // A Fix is a name that hemadoc takes, never another word of the message.
+  ['[theme]\ndark = true', { says: 'unknown theme option `dark`', under: 'dark' }],
+  ['[theme]\npalette = "x"', { says: 'unknown palette `x`', under: 'x' }],
+  ['[theme]\npalette = "embre"', { says: 'unknown palette `embre`', under: 'embre', fixed: '[theme]\npalette = "ember"' }],
+  // The same word in a text, a comment or another key is not the mistake.
+  ['description = """\ntitel = one\n"""\ntitel = "x"', { says: 'line 4: unknown key `titel`', under: 'titel', fixed: 'description = """\ntitel = one\n"""\ntitle = "x"' }],
+  ['title = "grov"\n[theme] # preset = "grov"\npreset = "grov"', { says: 'line 3: unknown theme preset', under: 'grov', fixed: 'title = "grov"\n[theme] # preset = "grov"\npreset = "grove"' }],
+  ["title = 'a # b'\n[theme]\nlanding = 'heroo'", { says: 'line 3: unknown landing `heroo`', under: 'heroo', fixed: "title = 'a # b'\n[theme]\nlanding = 'hero'" }],
+  ['"titel" = 1', { says: 'Error: unknown key `titel`' }],
   ['[theme]\npreset = "none"\nmine = "yes"', { says: 'No problem found.' }],
   ['', { says: 'No problem found.' }],
 ]) {

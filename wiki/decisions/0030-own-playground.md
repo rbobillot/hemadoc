@@ -14,7 +14,7 @@ checked: 50d064a
 - `playground/check.blood` calls `parse_config` and `Theme.new`, as the command line does, and compiles to WebAssembly. `playground/config.js` only finds the place of a message in the text, and offers the nearest right name.
 - The compiled file is not in git. The docs workflow builds it from the commit it publishes and stages it. The gate builds it and tries it in a browser.
 - An engine can export `engines`, one for each label of a code block. It came before the first release of the playground, so nothing changed for anybody.
-- The docs site is built with `allow-scripts`. `hemadoc.toml` names no script but the engine.
+- The docs site is built with `allow-scripts`. `hemadoc.toml` names no script but the engine. The build is a job of its own, without the token that deploys.
 
 **Not chosen.**
 

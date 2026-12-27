@@ -1,5 +1,5 @@
 // The engine for a `hemadoc.toml`. hemadoc itself judges it, from `check.blood`, compiled to WebAssembly.
-// It gives one message, as the command line does. What is here finds the place of it in the text.
+// It gives one message, as the command line does. What is here finds its place in the text, and a name to put there.
 
 export const about = 'Checked by hemadoc itself, compiled to WebAssembly. It does not know your files, so it can\'t tell whether a page exists.'
 
@@ -31,31 +31,45 @@ const distance = (a, b) => {
   return row[b.length]
 }
 
-// Where the text names `name`: as a table or a key, such as `plugins.tabs`, or else as a value.
+// Where a key such as `plugins.tabs` or a table stands. A quoted key, or one in an inline table, is not found.
 const places = (code, name) => {
   const last = name.split('.').at(-1), found = []
+  // A name in a text or a comment is none, so both are blank here, at the same length.
+  const bare = code.replace(/"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'[^'\n]*'|#.*/g, text => text.replace(/[^\n]/g, ' '))
   let table = ''
-  for (const { 0: line, index } of code.matchAll(/.+/g)) {
+  for (const { 0: line, index } of bare.matchAll(/.+/g)) {
     const [head, path] = line.match(/^\s*\[\[?\s*([\w.-]+)/) ?? line.match(/^\s*([\w.-]+)(?=\s*=)/) ?? []
     if (!path) continue
-    const isTable = head.includes('['), whole = isTable || !table ? path : `${table}.${path}`
+    const isTable = head.includes('[')
+    if ((isTable || !table ? path : `${table}.${path}`) === name) found.push({ from: index + head.length - last.length, to: index + head.length })
     if (isTable) table = path
-    // An option of the theme is named without its table.
-    if (whole === name || whole === `theme.${name}`) found.push(index + head.length)
   }
-  if (!found.length) for (const { 0: value, index } of code.matchAll(/"[^"\n]*"/g)) if (value === `"${name}"`) found.push(index + value.length - 1)
-  return found.map(to => ({ from: to - last.length, to }))
+  return found
 }
+
+// The options of the theme and their values are named without their table and their key.
+const OPTIONS = { 'theme preset': 'theme.preset', palette: 'theme.palette', landing: 'theme.landing' }
 
 export function check(code) {
   const message = say(code)
   if (!message) return []
   const [, line, rest] = message.match(/^line (\d+), column \d+: (.*)$/s) ?? []
   if (line) return [{ line: Number(line), message: rest }]
-  const name = message.match(/`([^`]+)`/)?.[1] ?? '', all = places(code, name)
-  if (!message.startsWith('unknown')) return [{ ...all.length === 1 ? all[0] : {}, message }]
-  // What is unknown is wrong wherever it stands. The right names follow the first `;`.
-  const names = message.slice(message.indexOf(';')).match(/[\w-]+/g) ?? [], wrong = name.split('.').at(-1)
+  const [, kind, name = ''] = message.match(/^(?:unknown ([a-z ]+) )?`([^`]+)`/) ?? []
+  if (!kind) {
+    const all = places(code, name)
+    return [{ ...all.length === 1 ? all[0] : {}, message }]
+  }
+  // What is unknown is wrong wherever it stands, so the first place will do.
+  let [at] = places(code, OPTIONS[kind] ?? (kind === 'theme option' ? `theme.${name}` : name))
+  if (at && OPTIONS[kind]) {
+    const before = code.slice(at.to).match(/^\s*=\s*["']/)?.[0].length
+    at = before && code.startsWith(name, at.to + before) ? { from: at.to + before, to: at.to + before + name.length } : undefined
+  }
+  // The right names follow the `;`, in backticks when there are other words too.
+  const after = message.slice(message.indexOf('; ') + 2), wrong = name.split('.').at(-1)
+  const names = after.includes('`') ? [...after.matchAll(/`([\w-]+)`/g)].map(one => one[1]) : after.replace(/^known keys:|^use | or /g, ' ').match(/[\w-]+/g) ?? []
   const [near] = names.map(one => [one, distance(one, wrong)]).sort((a, b) => a[1] - b[1])
-  return [{ ...all[0], message, fix: near?.[1] < 3 ? near[0] : undefined }]
+  // Two letters off at most, and fewer than half of them: `x` is no slip for anything.
+  return [{ ...at, message, fix: near?.[1] < Math.min(3, wrong.length / 2) ? near[0] : undefined }]
 }
