@@ -12,7 +12,7 @@
   /* The tab says it. A heading with a link stays, or the link could not be used. Out of sight, it is where the
      tabs start, so a link to it shows them, and the outline finds it there. */
   .article [data-tabs] { position: relative }
-  .article .hd-tab-heading:not(:has(a:not(.hd-anchor))) { position: absolute; top: 0; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%) }
+  .article .hd-tab-heading:not(:has(a[href]:not(.hd-anchor))) { position: absolute; top: 0; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%) }
   /* Closed, but with a place below the screen: the outline takes a heading without one for one that was read. */
   .hd-tab-panel[hidden] { display: block !important; position: fixed; top: 200vh; width: 100% }
   .hd-tab-panel[hidden=""] { visibility: hidden }

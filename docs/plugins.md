@@ -49,7 +49,7 @@ Open `install.exe`.
 
 ### When it stays plain
 
-A box keeps its plain sections when it does not start with a heading, when it has fewer than two headings of that level, or when one of them has no text, such as an image alone.
+A box keeps its plain sections when it does not start with a heading (an empty anchor may come before it), when it has fewer than two headings of that level, or when one of them has no text, such as an image alone.
 
 </div>
 
@@ -57,7 +57,7 @@ The first heading sets the level: write `###` for the tabs, and `####` inside on
 
 A tab shows the text of its heading, without an image that stands beside it. A heading that holds a link stays in view below the tabs too, so that the link can be used.
 
-The headings keep their anchors, so an old link to one still works. The `#` that appears beside a heading is not shown for one that became a tab. The outline has a link to it when the heading is `##` or `###`, but the landing page has no outline.
+The headings keep their anchors, so an old link to one still works. The `#` that appears beside a heading is not shown for one that became a tab, unless the heading stays in view because it holds a link. An empty anchor in a heading or right before it, such as `<a name="linux"></a>`, opens the tab of that heading. The outline has a link to it when the heading is `##` or `###`, but the landing page has no outline.
 
 ## Chart
 
@@ -91,6 +91,7 @@ The numbers are digits, with a decimal part if you like: `20` or `48.5`. With an
 
 ## Limits
 
-- The name goes on a `div` of a page. On any other element, such as `center` or `td`, it is left out while the plugin is on, also when [`html.keep`](configuration.md#classes-and-data-attributes) asks for it, and the [report](check.md) says so. On a `div` it loses its value. A [banner, a footer or a line after the article](configuration.md#banner-after-the-article-and-footer) can't use a plugin.
+- The name goes on a `div` of a page. On any other element of a page, such as `center` or `td`, it is left out while the plugin is on, also when [`html.keep`](configuration.md#classes-and-data-attributes) asks for it, and the [report](check.md) says so. On a `div` it loses its value. A [banner, a footer or a line after the article](configuration.md#banner-after-the-article-and-footer) can't use a plugin: `html.keep` can keep the name there, with its value, but nothing acts on it.
+- In Firefox, a link to words of a page (`#:~:text=`) does not open the closed tab that holds them. A link to a heading does.
 - With `preset = "none"`, hemadoc adds no script or style. [`content.json`](content-json.md) says which plugins each page uses, and your theme draws them.
 - For something else, [add your own script](themes.md#add-your-own-scripts). The [chart example](../examples/chart/README.md) shows how one is made.

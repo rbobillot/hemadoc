@@ -193,6 +193,9 @@ const pluginFiles = {
   'docs/many.md': `# Many\n\n<div data-tabs>\n\n${'#### Tab\n\nText.\n\n'.repeat(1000)}</div>\n\n${'<div data-tabs>\n\n#### Tab\n\nText.\n\n#### Tab\n\nText.\n\n</div>\n\n'.repeat(500)}`,
   'docs/links.md': `# Links\n\n[To b](#fb).\n\n${'Text.\n\n'.repeat(30)}<details><summary>Fold</summary>\n\n<div data-tabs>\n\n### Fa\n\nWords.\n\n### Fb\n\nWords.\n\n</div>\n\n</details>\n\n${'Text.\n\n'.repeat(40)}`,
   'docs/wide.md': `# Wide\n\n[To Fedora](#fedora-and-rhel).\n\n${'Text.\n\n'.repeat(30)}<div data-tabs>\n\n### macOS (Homebrew)\n\nOne.\n\n### Debian and Ubuntu\n\nTwo.\n\n### Fedora and RHEL\n\nThree.\n\n### Windows<br>or [another](none.md)\n\nFour.\n\n</div>\n\n${'Text.\n\n'.repeat(60)}## Last\n\nEnd.\n`,
+  'docs/anchors.md': `# Anchors\n\n${'Text.\n\n'.repeat(30)}<div data-tabs>\n\n### macOS\n\nOne.\n\n<a id="brew"></a>\n\nHomebrew.\n\n### <a id="win"></a>Windows\n\nTwo.\n\n### <a name="both"></a>[Linux](none.md) tools\n\nThree.\n\n<a name="last"></a>\n<a id="last-too"></a>\n\n### Last one\n\nFour.\n\n</div>\n\n${'Text.\n\n'.repeat(60)}`,
+  'docs/first.md': `# First\n\n${'Text.\n\n'.repeat(30)}<div data-tabs>\n\n<a name="mac"></a>\n\n### macOS\n\nOne.\n\n### Windows\n\nTwo.\n\n</div>\n\n${'Text.\n\n'.repeat(60)}`,
+  'docs/raw.md': '# Raw\n\n<div data-tabs><a id="raw-a"></a><h3>A</h3><p>One.</p><a id="raw-b"></a><h3>B</h3><p>Two.</p></div>\n',
   'docs/other.md': `# Other\n\n${['center', 'div', 'h1'].map(tag => `<${tag} data-tabs>\n\n## In ${tag}\n\n## More\n\n</${tag}>\n\n`).join('')}`,
   'docs/none.md': '# None\n\nNo plugin here, only `<div data-tabs>`.\n',
 }
@@ -881,6 +884,27 @@ for (const look of ['grove-green-plugins', 'paper-green-plugins']) part(async ()
   await tab.open(`${host}${look}/index.html`)
   check(`tabs ${look}: on the landing page too`, await say() === '0')
 
+  // A click that opens another tab of the browser, or that a script has stopped, leaves this page alone.
+  await tab.open(page)
+  for (const how of ['ctrlKey', 'metaKey', 'shiftKey', 'altKey', 'defaultPrevented']) {
+    await tab.evaluate(`const link = document.querySelector('.article > p a[href="#two-deep"]'), stop = event => event.preventDefault()
+      const where = '${how}' === 'defaultPrevented' ? link : window // In the window it comes last, and only keeps the test on its page.
+      where.addEventListener('click', stop, { once: true })
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ${how}: true }))`)
+    check(`tabs ${look}: a click with ${how} changes no tab`, await say() === '0,0', await say())
+  }
+
+  // A name without an address is no link: its heading is out of sight like any other.
+  await tab.open(`${host}${look}/docs/anchors.html`)
+  check(`tabs ${look}: a heading with an empty anchor is not said twice`, await tab.evaluate(`const seen = id => document.getElementById(id).getBoundingClientRect().height > 9; document.querySelectorAll('.article [role=tab]')[1].click(); const win = seen('windows'); document.querySelectorAll('.article [role=tab]')[2].click(); return !win && seen('linux-tools')`))
+  await tab.evaluate(`location.hash = 'last'`)
+  check(`tabs ${look}: an anchor right before a heading opens its tab`, await wait(tab, `${opened} === '3'`), await say())
+  await tab.evaluate(`location.hash = 'brew'`)
+  check(`tabs ${look}: one before other text stays with that text`, await wait(tab, `${opened} === '0' && document.getElementById('brew').parentElement.nextElementSibling.textContent === 'Homebrew.'`), await say())
+
+  await tab.open(`${host}${look}/docs/raw.html#raw-b`)
+  check(`tabs ${look}: also in HTML without a blank line`, await wait(tab, `${opened} === '1' && document.getElementById('raw-b').closest('h3').textContent.startsWith('B')`), await say())
+
   // A closed fold around the box: one click opens both and goes there.
   const near = id => `(top => top >= document.querySelector('.bar').getBoundingClientRect().bottom && top < innerHeight / 2)(document.getElementById('${id}').getBoundingClientRect().top)`
   const folded = `document.querySelector('details').open && ${opened} === '1' && ${near('fb')}`
@@ -974,12 +998,13 @@ for (const look of ['grove-green-plugins', 'paper-green-plugins']) for (const wi
     }
     check(`plugins ${look} ${page} at ${width}px: tabs are 44 px high and in the page`, await tab.evaluate(`return [...document.querySelectorAll('[role=tab]')].filter(e => e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })).every(e => { const box = e.getBoundingClientRect(); return box.height >= 43.5 && box.left >= 0 && box.right <= ${width} })`))
   }
-  // The row may take several lines. The last heading holds a link, so it stays in view below the row.
-  for (const [n, id] of ['macos-homebrew', 'debian-and-ubuntu', 'fedora-and-rhel', 'windowsor-another'].entries()) {
+  // The row may take several lines. A heading that holds a link stays in view below the row.
+  for (const [at, n, id] of [['wide', 0, 'macos-homebrew'], ['wide', 1, 'debian-and-ubuntu'], ['wide', 2, 'fedora-and-rhel'], ['wide', 3, 'windowsor-another'],
+    ['first', 0, 'mac'], ['anchors', 1, 'win'], ['anchors', 2, 'both'], ['anchors', 3, 'last'], ['anchors', 3, 'last-too']]) {
     const inView = `${opened} === '${n}' && (tab => tab.top >= document.querySelector('.bar').getBoundingClientRect().bottom && tab.bottom < innerHeight)(document.querySelectorAll('.article [role=tab]')[${n}].getBoundingClientRect())`
-    const state = `return 'tab ' + ${opened} + ' at ' + Math.round(document.querySelector('.article [aria-selected=true]').getBoundingClientRect().top)`
+    const state = `return 'tab ' + ${opened} + ' at ' + Math.round(document.querySelector('.article [aria-selected=true]')?.getBoundingClientRect().top)`
     await tab.open('about:blank')
-    await tab.open(`${host}${look}/docs/wide.html#${id}`)
+    await tab.open(`${host}${look}/docs/${at}.html#${id}`)
     check(`tabs ${look} at ${width}px: the open tab is in view at #${id}`, await wait(tab, inView), await tab.evaluate(state))
     if (id !== 'fedora-and-rhel') continue
     await tab.evaluate(`document.querySelector('.article [role=tab]').click(); scrollTo({ top: 0, behavior: 'instant' })`)

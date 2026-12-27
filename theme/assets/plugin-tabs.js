@@ -10,9 +10,15 @@
     return element
   }
 
+  // The anchors in a node that holds nothing else, such as `<a name="x"></a>` on a line before a heading.
+  const anchors = node => {
+    const held = node.tagName === 'P' ? [...node.children] : [node]
+    return !node.textContent.trim() && held.every(a => a.tagName === 'A' && !a.href && !a.children.length) ? held : null
+  }
+
   for (const box of document.querySelectorAll('.article div[data-tabs]')) {
-    const nodes = [...box.childNodes]
-    const first = nodes.find(node => node.nodeType !== Node.TEXT_NODE || node.data.trim())
+    const nodes = [...box.childNodes], solid = nodes.filter(node => node.nodeType !== Node.TEXT_NODE || node.data.trim())
+    const first = solid.find(node => !anchors(node))
     if (!/^H[1-6]$/.test(first?.tagName)) continue
     const heads = nodes.filter(node => node.tagName === first.tagName)
     // A tab without a name could not be told from another.
@@ -20,6 +26,17 @@
 
     // As in the outline: a line break is a space.
     for (const head of heads) for (const br of head.querySelectorAll('br')) br.after(' ')
+
+    // An anchor right before a heading means that heading, so it goes in there.
+    let waiting = []
+    for (const node of solid) {
+      const held = anchors(node)
+      if (held) for (const a of held) waiting.push(a)
+      else {
+        if (node.tagName === first.tagName) for (const a of waiting.reverse()) node.prepend(a)
+        waiting = []
+      }
+    }
 
     const row = make('div', 'tablist'), split = document.createDocumentFragment()
     row.className = 'hd-tab-row'
@@ -42,7 +59,8 @@
         row.append(tab)
         split.append(section)
       }
-      sections.at(-1)?.append(node)
+      // An anchor may be in its heading by now.
+      if (node.parentNode === box) sections.at(-1)?.append(node)
     }
 
     const set = (n, on) => {
@@ -87,7 +105,7 @@
       if (at.tagName === 'DETAILS' && !at.open && inner && inner.tagName !== 'SUMMARY') closed = at.open = true
     }
     // A heading that is in sight is below the tabs, which may take several lines. Stop where they start.
-    if (target?.matches('.hd-tab-heading')) {
+    if (target?.closest('.hd-tab-heading')) {
       const row = target.closest('[data-tabs]').querySelector('.hd-tab-row')
       target.style.scrollMarginTop = `${target.getBoundingClientRect().top - row.getBoundingClientRect().top}px`
     }
@@ -101,6 +119,8 @@
   document.addEventListener('beforematch', event => reveal(event.target))
   // Before the browser follows a link, so that it finds the place open and goes there by itself.
   document.addEventListener('click', event => {
+    // Not when it goes to another tab of the browser, or nowhere.
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
     const link = event.target.closest?.('a[href]')
     if (link?.hash && link.href.split('#')[0] === location.href.split('#')[0]) reveal(named(link.hash))
   })

@@ -187,7 +187,7 @@ tabs = true
 chart = true
 ```
 
-Tabs and bar charts from ordinary Markdown: see [plugins](plugins.md). Any other name is an error. While a plugin is on, its `data-` name is its own: it stays on a `div` of a page, without `keep`, and nowhere else, whatever `keep` says.
+Tabs and bar charts from ordinary Markdown: see [plugins](plugins.md). Any other name is an error. While a plugin is on, its `data-` name is its own: on a page it stays on a `div`, without `keep`, and on nothing else, whatever `keep` says. In a [slot](#banner-after-the-article-and-footer), `keep` works as without the plugin, and the plugin does nothing.
 
 ## Theme
 
