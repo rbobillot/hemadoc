@@ -105,7 +105,7 @@ The [workflow](../.github/workflows/blood.yml) or `scripts/update-blood VERSION`
 
 1. Read the release notes and `UPGRADE.md` of every release since the last one, then run the gate. The script runs no migration (`blood rewrite --to`).
 2. Try each problem of [blood-issues.md](blood-issues.md) again. Remove the fixed ones with their workaround, and name the new version.
-3. Run `examples.blood` of the `blood-coding` skill in a scratch package, and name the version in its first line.
+3. Run `examples.blood` of the `blood-coding` skill in a scratch package, and name the version in its `Last run with` line.
 4. Build this repository's site with the binary of before and of after, and compare the bytes. Measure speed ([performance skill](../.agents/skills/performance/SKILL.md)).
 
 Write a version only where the script can change it without claiming anything: `CONTRIBUTING.md`, or a sentence in `blood-issues.md` or `examples.blood` that somebody has checked. `scripts/test-update-blood` holds what the script refuses.
