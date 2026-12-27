@@ -1,0 +1,130 @@
+namespace hemadoc.core
+
+priv fn block(language: str, code: str) -> Fence { Fence { language: language.clone(), code: code.clone(), line: 7 } }
+
+priv fn one(code: str) -> Drawing {
+    let drawn = draw_diagrams([block("mermaid", code)])
+    drawn[0].clone()
+}
+
+test "a mermaid block is drawn, and another language is not looked at" {
+    let drawn = draw_diagrams([block("mermaid", "flowchart LR\n A --> B\n"), block("text", "flowchart LR\n A --> B\n")])
+    assert drawn[0].svg.starts_with("<svg role=\"img\" aria-label=\"Diagram\" xmlns=") && drawn[0].reason.is_empty()
+    assert drawn[1].svg.is_empty() && drawn[1].reason.is_empty()
+    for code in ["sequenceDiagram\n a->>b: c", "stateDiagram-v2\n [*] --> a", "classDiagram\n A <|-- B", "pie\n \"a\" : 1"] {
+        assert !one(code).svg.is_empty()
+    }
+}
+
+test "the label of the picture is its accTitle, else its title, escaped" {
+    assert one("flowchart LR\n accTitle: How \"water\" <flows>\n A --> B").svg.starts_with("<svg role=\"img\" aria-label=\"How &quot;water&quot; &lt;flows&gt;\" ")
+    assert one("---\ntitle: The pump\n---\nflowchart LR\n A --> B").svg.starts_with("<svg role=\"img\" aria-label=\"The pump\" ")
+    assert one("flowchart LR\n accTitle : Spaced\n A").svg.starts_with("<svg role=\"img\" aria-label=\"Spaced\" ")
+    assert one("flowchart LR\n accTitle: a\u{202E}b\n A").svg.starts_with("<svg role=\"img\" aria-label=\"a b\" ")
+}
+
+test "what can't be drawn says why, with its line" {
+    let kind = one("erDiagram\n A ||--o{ B : has")
+    assert kind.svg.is_empty() && kind.line == 8 && kind.reason == "`erDiagram` is not a kind of diagram that is drawn"
+    let syntax = one("flowchart LR\n A -->")
+    assert syntax.svg.is_empty() && syntax.line == 9 && syntax.reason == "expected target node after edge"
+    assert one("").reason == "the diagram is empty" && one("").line == 7
+    let many = one("flowchart LR\n${std.text.join([" n$i" for i in 0..500], "\n")}")
+    assert many.svg.is_empty() && many.reason == "more nodes than the 400 that are drawn"
+}
+
+test "a limit is named for what it is" {
+    let breaks = one("flowchart LR\n A[\"${"x<br>".repeat(70)}\"]")
+    assert breaks.reason == "a label has more than 64 lines"
+    assert one("flowchart LR\n A[\"${"x".repeat(5000)}\"]").reason == "a label is longer than 4096 bytes"
+    assert one("flowchart LR\n A:::${"x".repeat(300)}").reason == "a class name is longer than 256 bytes, or more than 256 classes are defined"
+    // The package gives line 1 for what it finds while it places the shapes: the block is named.
+    let names = std.text.join(["participant p$i" for i in 0..400], "\n")
+    let cut = one("sequenceDiagram\n$names\n${"Note over p0,p399: n\n".repeat(1500)}")
+    assert cut.reason == "the lifelines of the sequence diagram are cut more than 65536 times"
+    assert cut.line == 7
+}
+
+test "a picture and the pictures of a page have a size limit" {
+    let wide = "flowchart LR\n ${std.text.join(["a$i" for i in 0..19], "&")} --> ${std.text.join(["b$i" for i in 0..19], "&")}"
+    assert one(wide).reason == "the picture would take more than 200000 bytes"
+    let chain = "flowchart TD\n${std.text.join([" n$i --> n${i + 1}" for i in 0..80], "\n")}"
+    assert !one(chain).svg.is_empty()
+    let drawn = draw_diagrams([block("mermaid", chain) for _ in 0..40])
+    let total: u64 = 0
+    for one in drawn { total += one.svg.len() }
+    assert !drawn[0].svg.is_empty() && total <= 2_000_000
+    assert drawn[39].svg.is_empty() && drawn[39].reason == "the pictures of this page would take more than 2000000 bytes"
+}
+
+test "a diagram with colours of its own keeps them on a plate" {
+    let plain = one("flowchart LR\n A --> B\n style B stroke-width:4px").svg
+    assert !plain.contains("hd-plate")
+    for code in ["flowchart LR\n A\n style A fill:#ffffff", "flowchart LR\n classDef x stroke:#0969da\n A:::x", "stateDiagram-v2\n a --> b\n style a fill:#f00"
+        "sequenceDiagram\n rect rgb(200,255,200)\n a->>b: c\n end"] {
+        assert one(code).svg.contains(" class=\"hd-plate\"")
+    }
+    // The colours of a pie are its own, and stay as they are without a plate.
+    assert !one("pie\n \"a\" : 1\n \"b\" : 2").svg.contains("hd-plate")
+}
+
+priv const WANTED_TAGS: str = " svg rect path circle text "
+priv const WANTED_NAMES: str = " role aria-label class xmlns width height viewBox x y rx d cx cy r fill fill-opacity stroke stroke-opacity stroke-width stroke-linecap stroke-linejoin stroke-dasharray text-anchor dominant-baseline font-family font-size font-weight font-style "
+
+test "hostile text in every place of a diagram reaches the picture as text only" {
+    // Mermaid decodes entities, so `&quot;` is how a quote gets into a quoted label.
+    let evil = "</text><script>alert(1)</script>&quot; onload=&quot;x"
+    let sources = [
+        "---\ntitle: $evil\n---\nflowchart LR\n accTitle: $evil\n accDescr: $evil\n A[\"$evil\"] -->|\"$evil\"| B\n subgraph s [\"$evil\"]\n C\n end\n click A \"javascript:alert(1)\"\n style B fill:url(http://x.example/a),stroke:red\n classDef k fill:\"onload=x\"\n %%{init: {'theme': '$evil'}}%%"
+        "%%{init: {\"a\": \"$evil\"}}%%\nsequenceDiagram\n participant a as $evil\n a->>b: $evil\n Note over a: $evil\n link a: x @ javascript:alert(1)\n loop $evil\n b->>a: c\n end"
+        "stateDiagram-v2\n state \"$evil\" as s\n s --> t: $evil"
+        "classDiagram\n class A[\"$evil\"]\n A : $evil\n A --> B : $evil\n click A href \"javascript:alert(1)\""
+        "pie title $evil\n \"$evil\" : 1"
+    ]
+    let pictures: u64 = 0
+    for source in sources {
+        let drawn = one(source)
+        if drawn.svg.is_empty() { continue }
+        pictures += 1
+        let svg: str = drawn.svg.clone()
+        assert !svg.contains("<script")
+        for piece in svg.split("<") {
+            if piece.is_empty() || piece.starts_with("/") { continue }
+            let end = std.text.find(piece, ">") ?? piece.len()
+            let tag: str = piece[0..end].clone()
+            // Text may hold these words. No tag does, whatever the author wrote.
+            assert !tag.contains("javascript:") || tag.starts_with("svg ")
+            assert !tag.contains("url(") && !tag.contains("href") && !tag.contains(" id=")
+            let name: str = tag[0..std.text.find(tag, " ") ?? tag.len()].clone()
+            assert WANTED_TAGS.contains(" $name ")
+            // Between the quotes stand values; before each `="` stands a name.
+            let halves = tag.split("\"")
+            for i in 0..halves.len() {
+                if i % 2 != 0 || !halves[i].ends_with("=") { continue }
+                let words = std.text.split_whitespace(halves[i])
+                let last: str = words[words.len() - 1].clone()
+                assert WANTED_NAMES.contains(" ${last[0..last.len() - 1]} ")
+            }
+        }
+    }
+    assert pictures == sources.len()
+}
+
+test "very deep and very repetitive input ends with a reason" {
+    let sizes: Vec<u64> = [1000, 2000, 4000]
+    for size in sizes {
+        for code in ["sequenceDiagram\n${"loop x\n".repeat(size)}a->>b: c\n${"end\n".repeat(size)}", "flowchart LR\n${"subgraph\n".repeat(size)}A\n${"end\n".repeat(size)}"
+            "stateDiagram-v2\n${"state s {\n".repeat(size)}${"}\n".repeat(size)}", "flowchart LR\n${" A-->A\n".repeat(size)}", "flowchart LR\n A[\"${"word ".repeat(size)}\"]"] {
+            let drawn = one(code)
+            assert drawn.svg.is_empty() != drawn.reason.is_empty()
+        }
+    }
+}
+
+test "a picture with anything else in it is refused" {
+    assert finished("<svg width=\"1\"><rect x=\"0\"/></svg>", "a", false).is_some()
+    for bad in ["<svg><script></script></svg>", "<svg onload=\"x\"></svg>", "<svg><rect href=\"x\"/></svg>", "<svg><rect id=\"a\"/></svg>", "<svg><text style=\"x\">a</text></svg>"
+        "<svg><rect x=0/></svg>", "<svg><rect x=\"0/></svg>", "<p></p>", "x<svg></svg>"] {
+        assert finished(bad, "a", false).is_none()
+    }
+}

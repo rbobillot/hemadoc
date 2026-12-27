@@ -76,10 +76,11 @@ pub fn Theme.files(theme: Theme, site: hemadoc.content.Site) -> Vec<File> {
             if line.starts_with(".article") && line.contains(".alert") { files[0].text.push("${std.text.replace(line.to_owned(), ".article", ".hd-slot")}\n") }
         }
     }
-    let plugins: Vec<(str, str, str)> = [("tabs", PLUGIN_TABS_JS.clone(), PLUGIN_TABS_CSS.clone()), ("chart", PLUGIN_CHART_JS.clone(), PLUGIN_CHART_CSS.clone())]
+    let plugins: Vec<(str, str, str)> = [("tabs", PLUGIN_TABS_JS.clone(), PLUGIN_TABS_CSS.clone()), ("chart", PLUGIN_CHART_JS.clone(), PLUGIN_CHART_CSS.clone()), ("mermaid", "", PLUGIN_MERMAID_CSS.clone())]
     for (name, script, styles) in plugins {
         if site.pages.view_of().any({ page => page.plugins.contains(name) }) {
-            files.push(File { path: "$ASSETS/plugin-$name.js", text: script.clone() })
+            // A drawn diagram needs no script.
+            if !script.is_empty() { files.push(File { path: "$ASSETS/plugin-$name.js", text: script.clone() }) }
             files.push(File { path: "$ASSETS/plugin-$name.css", text: styles.clone() })
         }
     }
@@ -104,7 +105,7 @@ priv fn landing(theme: Theme, site: hemadoc.content.Site, readme: Option<u64>) -
     let sample: str = ""
     if readme is .Some(i) {
         for snippet in site.pages[i].snippets {
-            if sample.is_empty() && snippet.source.is_some() { sample = code_block(snippet) }
+            if sample.is_empty() && snippet.source.is_some() && snippet.svg.is_empty() { sample = code_block(snippet) }
         }
     }
     out.push_str("<div class=\"wrap\"><div class=\"hero${if sample.is_empty() { " alone" } else { "" }}\"><div><h1>${esc(site.title)}</h1>")
@@ -202,7 +203,10 @@ priv fn head(theme: Theme, site: hemadoc.content.Site, path: str, title: str, de
         if !style.is_empty() { out.push_str("<link rel=\"stylesheet\" href=\"$style\">") }
     }
     out.push_str("$own<script src=\"$root$ASSETS/mode.js\"></script><script defer src=\"$root$ASSETS/site.js\"></script>")
-    for name in plugins { out.push_str("<script defer src=\"${plugin_url(site, path, name, "js")}\"></script>") }
+    for name in plugins {
+        let script = plugin_url(site, path, name, "js")
+        if !script.is_empty() { out.push_str("<script defer src=\"$script\"></script>") }
+    }
     // The repository's own, after ours, and classic: a module does not load from `file://`.
     for script in site.scripts { out.push_str("<script defer src=\"${esc(hemadoc.content.relative_url(path, script))}\"></script>") }
     out.push_str("</head>")
@@ -211,13 +215,14 @@ priv fn head(theme: Theme, site: hemadoc.content.Site, path: str, title: str, de
 }
 
 /// The address, from the page at `path`, of the script (`js`) or the style (`css`) of a plugin: the
-/// project's file, or else the one that hemadoc brings. Empty when the project's has no style.
+/// project's file, or else the one that hemadoc brings. Empty when the plugin has no such file.
 priv fn plugin_url(site: hemadoc.content.Site, path: str, name: str, kind: str) -> str {
     for plugin in site.plugins {
         if plugin.name != name { continue }
         let file: str = if kind == "js" { plugin.script.clone() } else { plugin.style.clone() }
         return if file.is_empty() { "" } else { esc(hemadoc.content.relative_url(path, file)) }
     }
+    if name == "mermaid" && kind == "js" { return "" }
     "${root_of(path)}$ASSETS/plugin-$name.$kind"
 }
 
@@ -410,11 +415,27 @@ priv fn article(page: hemadoc.content.Page) -> str {
         let close = std.text.find_from(page.html, CLOSE, start) ?? page.html.len()
         if close == page.html.len() { break }
         out.push_str(page.html[from..start])
-        out.push_str(code_block(snippet))
+        out.push_str(if snippet.svg.is_empty() { code_block(snippet) } else { diagram(snippet) })
         from = close + CLOSE.len()
     }
     out.push_str(page.html[from..page.html.len()])
     out.to_str() ?? ""
+}
+
+/// A drawn diagram, and under it its source in a code card, closed: to read, to copy, and for a
+/// screen reader. The picture is from the core, which checked every element and attribute of it.
+priv fn diagram(snippet: hemadoc.content.Snippet) -> str {
+    let fit: str = if is_narrow(snippet.svg) { " hd-fit" } else { "" }
+    "<div class=\"hd-diagram\"><div class=\"hd-diagram-picture$fit\" tabindex=\"0\" role=\"group\" aria-label=\"Diagram\">${snippet.svg}</div><details><summary>Diagram source</summary>${code_block(snippet)}</details></div>"
+}
+
+/// Whether three quarters of the width of a picture fit a phone: it may shrink so far, and its text
+/// can still be read. A wider one keeps its size and scrolls.
+priv fn is_narrow(svg: str) -> bool {
+    let before = " width=\""
+    let start = (std.text.find(svg, before) ?? { return false }) + before.len()
+    let digits: str = svg[start..std.text.find_byte_from(svg, start, { c => c < '0' || c > '9' }) ?? start].clone()
+    (std.text.parse_u64(digits) ?? { return false }) < 480
 }
 
 priv fn code_block(snippet: hemadoc.content.Snippet) -> str {

@@ -58,7 +58,7 @@ Build once, with no configuration:
 hemadoc build
 ```
 
-A Mermaid block shows as its source, because hemadoc does not draw diagrams: if a page relies on one, tell the user and propose an image.
+A Mermaid block shows as its source, unless the plugin for diagrams is on (below): it draws flowcharts, sequence, state and class diagrams and pies during the build. If a page holds one, propose it. A block that is not drawn has `diagram-undrawn` in the report: tell the user, and propose a simpler diagram or an image.
 
 A page's description, in `llms.txt` among others, is its first plain paragraph before the first `##` heading: not one in a list, a quote or HTML. If there is none, or it makes no sense on its own ("It reads…"), propose a better one, or a `description` in the page's front matter.
 
@@ -165,15 +165,16 @@ A banner under the header, text after each article and a footer need no theme. E
 banner = "docs/parts/banner.md"      # also after = and footer =
 ```
 
-Tabs and bar charts are built in, and need no script of the user's:
+Tabs, bar charts and diagrams are built in, and need no script of the user's:
 
 ```toml
 [plugins]
 tabs = true
 chart = true
+mermaid = true
 ```
 
-Then `<div data-tabs>` around sections makes a tab of each heading, and `<div data-chart>` around a table with a label and a number in each row draws it. Leave a blank line inside both, at the start and at the end. More: [plugins](https://github.com/rbobillot/hemadoc/blob/main/docs/plugins.md).
+Then `<div data-tabs>` around sections makes a tab of each heading, and `<div data-chart>` around a table with a label and a number in each row draws it. Leave a blank line inside both, at the start and at the end. The third needs no `<div>`: it draws each Mermaid block. More: [plugins](https://github.com/rbobillot/hemadoc/blob/main/docs/plugins.md).
 
 A key of `[plugins]` with a folder, `timeline = "docs/plugins/timeline"`, is a plugin of the project, a script and maybe a style from that folder, used with `<div data-timeline>`. It is code of the repository, so the rule on scripts below holds for it too.
 

@@ -15,7 +15,7 @@ It has three stages and stops after a red one: `check` alone, then seven steps, 
 |---|---|---|---|
 | check | `blood check` | All code compiles | Behaviour. That a package uses only what it declares: see `boundaries` |
 | boundaries | `scripts/test-boundaries.mjs` | [What it enforces](#package-boundaries) | A name hidden on purpose |
-| files | `scripts/test-files.mjs` | Every workflow, `action.yml` and example is valid YAML, and no tracked file holds conflict markers | That a workflow does what it should: only GitHub runs it |
+| files | `scripts/test-files.mjs` | Every workflow, `action.yml` and example is valid YAML, and no tracked file holds conflict markers | That a workflow does what it should: only GitHub runs it. A key written twice in one YAML file, of which the last counts here |
 | embed | `scripts/embed.mjs --check` | `theme/assets.blood` equals `theme/assets/` | |
 | update-blood | `scripts/test-update-blood` | `scripts/update-blood` refuses a bad version, sums that GitHub does not confirm and a patch that does more than move to a release, offline with a stand-in `gh` and toolchain | The workflow, and a real release |
 | lint | `blood lint` | Blood's own style rules | |
@@ -45,7 +45,7 @@ A cost that is meant goes through with a line `Performance-cost: REASON` in a co
 
 ## Package boundaries
 
-`content` uses no other package, `core` and `theme` use what their `package.blood` declares, and only `app` does I/O. **Blood does not enforce this** ([how to see it](blood-issues.md)). `scripts/test-boundaries.mjs` does: it reads each manifest and looks in the code, subfolders included, for undeclared `hemadoc` packages, for five of Blood's own (`git`, `http`, `md`, `syntax`, `toml`) and, outside `app`, for the parts of `std` that do I/O.
+`content` uses no other package, `core` and `theme` use what their `package.blood` declares, and only `app` does I/O. **Blood does not enforce this** ([how to see it](blood-issues.md)). `scripts/test-boundaries.mjs` does: it reads each manifest and looks in the code, subfolders included, for undeclared `hemadoc` packages, for seven of Blood's own (`color`, `git`, `http`, `md`, `mermaid`, `syntax`, `toml`) and, outside `app`, for the parts of `std` that do I/O.
 
 It finds mistakes, not a name hidden on purpose. Known limits:
 

@@ -1,0 +1,167 @@
+/// `mermaid` blocks drawn as SVG while the site is built. The source is untrusted and `pkg/mermaid`
+/// knows only a part of Mermaid, so what can't be drawn stays a code block, and says why.
+namespace hemadoc.core
+
+/// One picture, in bytes. A few lines of source can ask for megabytes.
+const MAX_DIAGRAM: u64 = 200_000
+/// All the pictures of one page, so that a page stays in proportion to its Markdown.
+const MAX_PAGE_DIAGRAMS: u64 = 2_000_000
+/// The label of a picture, which a screen reader reads out.
+const MAX_LABEL: u64 = 200
+
+/// What a picture is made of. Anything else in one means that the package changed: it stays code.
+const SVG_TAGS: str = " svg rect path circle text "
+const SVG_NAMES: str = " xmlns width height viewBox x y rx d cx cy r fill fill-opacity stroke stroke-opacity stroke-width stroke-linecap stroke-linejoin stroke-dasharray text-anchor dominant-baseline font-family font-size font-weight font-style "
+
+/// The colours every diagram is drawn with, one for each role, and each unlike what an author
+/// would write. `plugin-mermaid.css` puts the colours of the theme on them, in this order.
+const INK: u32 = 0x1f2329ff
+const MUTED: u32 = 0x59636fff
+const SURFACE: u32 = 0xfefeffff
+const SURFACE_BORDER: u32 = 0xd0d7dfff
+const NODE: u32 = 0xf6f8fbff
+const NODE_BORDER: u32 = 0x0969dbff
+const LINE: u32 = 0x57606bff
+const CLUSTER: u32 = 0xf6f8fc99
+const CLUSTER_BORDER: u32 = 0xafb8c2ff
+const LABEL: u32 = 0xfffffde6
+const OWN_PAINT: str = " none #1f2329 #59636f #fefeff #d0d7df #f6f8fb #0969db #57606b #f6f8fc #afb8c2 #fffffd "
+/// A pie has these besides, and no colour of its author's: its slices and the text on them.
+const PIE_PAINT: str = " #0969da #1a7f37 #bf8700 #cf222e #8250df #1b7c83 #bc4c00 #bf3989 #218bff #2da44e #9a6700 #5e6ad2 #ffffff #0d1117 "
+
+/// A picture, or why there is none at `line` of the Markdown file. Both texts are empty for a block
+/// of another language.
+@derive(Eq, Show)
+pub struct Drawing {
+    pub svg: str = ""
+    pub reason: str = ""
+    pub line: u64 = 0
+}
+
+/// One drawing for each block of a page, in their order.
+pub fn draw_diagrams(fences: Vec<Fence>) -> Vec<Drawing> {
+    let out: Vec<Drawing> = []
+    // Every picture counts, also one that is too large: the work to make it was done.
+    let used: u64 = 0
+    for fence in fences {
+        if fence.language != "mermaid" { out.push(Drawing {}); continue }
+        let full = "the pictures of this page would take more than $MAX_PAGE_DIAGRAMS bytes"
+        if used >= MAX_PAGE_DIAGRAMS { out.push(Drawing { reason: full, line: fence.line }); continue }
+        let drawing = draw(fence.code, fence.line)
+        used += drawing.svg.len()
+        if drawing.svg.len() > MAX_DIAGRAM { out.push(Drawing { reason: "the picture would take more than $MAX_DIAGRAM bytes", line: fence.line }) }
+        else if used > MAX_PAGE_DIAGRAMS { out.push(Drawing { reason: full, line: fence.line }) }
+        else { out.push(drawing) }
+    }
+    out
+}
+
+priv fn style() -> mermaid.Style {
+    mermaid.Style {
+        text: color.from_rgba_u32(INK), muted: color.from_rgba_u32(MUTED), surface: color.from_rgba_u32(SURFACE)
+        surface_border: color.from_rgba_u32(SURFACE_BORDER), node_fill: color.from_rgba_u32(NODE), node_border: color.from_rgba_u32(NODE_BORDER)
+        line: color.from_rgba_u32(LINE), cluster_fill: color.from_rgba_u32(CLUSTER), cluster_border: color.from_rgba_u32(CLUSTER_BORDER)
+        label_bg: color.from_rgba_u32(LABEL)
+    }
+}
+
+/// Draw `code`, the text of a block whose opening fence is on `line`.
+priv fn draw(code: str, line: u64) -> Drawing {
+    try {
+        let diagram = mermaid.parse_with_limits(code, mermaid.Limits {})?
+        let pie = diagram is .Pie(_)
+        let scene = mermaid.layout(diagram, style())?
+        let title: str = scene.title.clone() ?? ""
+        finished(mermaid.to_svg_bare(scene, style()), label_of(code, title), pie) ?? Drawing { reason: "the picture holds what hemadoc does not allow", line }
+    } catch {
+        mermaid.Error.Empty => Drawing { reason: "the diagram is empty", line }
+        mermaid.Error.UnsupportedDiagram { header, line: at, .. } => Drawing { reason: "`$header` is not a kind of diagram that is drawn", line: line + at.to_u64() }
+        mermaid.Error.Syntax { line: at, message, .. } => Drawing { reason: message.clone(), line: line + at.to_u64() }
+        mermaid.Error.LimitExceeded { kind, limit, line: at, col } => Drawing {
+            reason: limit_reason(kind, limit)
+            // What the package finds while it places the shapes it puts at the very start: no line is known.
+            line: if at == 1 && col == 1 { line } else { line + at.to_u64() }
+        }
+    }
+}
+
+/// One kind stands for several limits of the package, which `limit` tells apart. The two limits
+/// of 256 on classes share a sentence.
+priv fn limit_reason(kind: mermaid.LimitKind, limit: u64) -> str {
+    let many: str = match kind {
+        .InputBytes => "bytes of source"
+        .Nodes => "nodes"
+        .Edges => "edges"
+        .Subgraphs => "subgraphs"
+        .Depth => "levels of nesting"
+        .Dummies => "bends in long edges"
+        .Labels => match limit {
+            64 => return "a label has more than 64 lines"
+            4096 => return "a label is longer than 4096 bytes"
+            8000 => return "the labels have more than 8000 lines"
+            262_144 => return "the labels take more than 262144 bytes"
+            _ => return "the labels are past a limit of $limit"
+        }
+        .Classes => match limit {
+            32 => "classes on one node"
+            256 => return "a class name is longer than 256 bytes, or more than 256 classes are defined"
+            _ => return "the class names are past a limit of $limit"
+        }
+        .Canvas => match limit {
+            65_536 => return "the lifelines of the sequence diagram are cut more than 65536 times"
+            _ => "points of width or height"
+        }
+    }
+    "more $many than the $limit that are drawn"
+}
+
+/// The `accTitle` of the diagram, else its `title`, else the word "Diagram".
+priv fn label_of(code: str, title: str) -> str {
+    let found: str = title.clone()
+    for line in code.split("\n") {
+        let words: str = line.trim().clone()
+        if words.starts_with("accTitle") {
+            let rest: str = words["accTitle".len()..words.len()].trim().clone()
+            if rest.starts_with(":") { found = rest[1..rest.len()].trim().clone() }
+        }
+    }
+    let out: str = ""
+    for c in found.chars() { if is_hidden(c) { out.push(" ") } else { std.text.push_char(mut out, c) } }
+    if out.trim().is_empty() { return "Diagram" }
+    out[0..std.text.floor_char_boundary(out, MAX_LABEL)].clone()
+}
+
+/// The picture with its role and label, on a plate when it has colours of its author's own, which
+/// are not remapped for dark mode. None when it holds an element or an attribute hemadoc does not allow.
+priv fn finished(svg: str, label: str, pie: bool) -> Option<Drawing> {
+    let bytes: [u8] = svg
+    let own = false
+    let at: u64 = 0
+    while at < bytes.len {
+        if bytes[at] != '<' { at += 1; continue }
+        at += 1
+        let closing = at < bytes.len && bytes[at] == '/'
+        if closing { at += 1 }
+        let start = at
+        while at < bytes.len && bytes[at] != ' ' && bytes[at] != '>' && bytes[at] != '/' { at += 1 }
+        if !SVG_TAGS.contains(" ${svg[start..at]} ") { return .None }
+        while at < bytes.len && bytes[at] != '>' {
+            if bytes[at] == ' ' || bytes[at] == '/' { at += 1; continue }
+            let from = at
+            while at < bytes.len && bytes[at] != '=' && bytes[at] != '>' { at += 1 }
+            let name: str = svg[from..at].clone()
+            if closing || !SVG_NAMES.contains(" $name ") || at + 1 >= bytes.len || bytes[at] != '=' || bytes[at + 1] != '"' { return .None }
+            let value = at + 2
+            let end = std.bytes.find_byte(bytes, value, bytes.len, '"')
+            if end == bytes.len { return .None }
+            if name == "fill" || name == "stroke" {
+                let paint: str = " ${svg[value..end]} "
+                if !OWN_PAINT.contains(paint) && !(pie && PIE_PAINT.contains(paint)) { own = true }
+            }
+            at = end + 1
+        }
+    }
+    if !svg.starts_with("<svg ") { return .None }
+    let plate: str = if own { " class=\"hd-plate\"" } else { "" }
+    .Some(Drawing { svg: "<svg role=\"img\" aria-label=\"${hemadoc.content.escape(label)}\"$plate ${svg["<svg ".len()..svg.len()].trim()}" })
+}

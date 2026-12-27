@@ -3,7 +3,8 @@
 // tag it opens, end no list item behind a browser's back, hold no script, and put no code block inside a link. Its parts join back into it, are cut
 // between tags, list its headings and code blocks, balance its folds, and stay balanced when a theme
 // wraps sections around the outer headings. The last builds keep `class` and `data-` attributes: no tag may
-// then write one twice, or a name of the site's own. Usage: scripts/test-fuzz.mjs BINARY [SEED]
+// then write one twice, or a name of the site's own. A last build draws random Mermaid blocks: each
+// picture holds only the elements and attributes of a short list, and no id. Usage: scripts/test-fuzz.mjs BINARY [SEED]
 import './stop-on-error.mjs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -136,6 +137,59 @@ for (let build = 0; build < BUILDS; build++) {
     if (wrong) failures.push(`${wrong}\n  from ${JSON.stringify(texts.get(page.id))}\n  to ${JSON.stringify(page.html)}`)
   }
 }
+// ---- Pictures of `plugins.mermaid`
+const SVG_TAGS = new Set(['svg', 'rect', 'path', 'circle', 'text'])
+const SVG_NAMES = new Set(('role aria-label class xmlns width height viewBox x y rx d cx cy r fill fill-opacity stroke stroke-opacity stroke-width '
+  + 'stroke-linecap stroke-linejoin stroke-dasharray text-anchor dominant-baseline font-family font-size font-weight font-style').split(' '))
+const words = ['A', 'B', 'C', 'end', '"x"', '[*]', '&quot;', '</text><script>', '" onload="x', 'javascript:alert(1)', 'url(//x.y)', '#f00', '\u202e', '\u0001', 'é', '&lt;', '`', '**b**', '%%', '{', '}', ':', ';', '|', '']
+const word = () => words[random(words.length)]
+const kinds = {
+  flowchart: [() => `${word()} --> ${word()}`, () => `A[${word()}] -->|${word()}| B((${word()}))`, () => `subgraph ${word()}`, () => 'end', () => `style A fill:${word()},stroke:${word()}`, () => `classDef k color:${word()}`, () => `class A k`, () => `click A ${word()}`, () => `accTitle: ${word()}${word()}`, () => `linkStyle 0 stroke:${word()}`, () => `A & B -.- C{${word()}}`],
+  sequenceDiagram: [() => `participant ${word()} as ${word()}`, () => `A->>B: ${word()}`, () => `B--x${word()}: ${word()}`, () => `Note over A,B: ${word()}`, () => `loop ${word()}`, () => `rect ${word()}`, () => 'end', () => `alt ${word()}`, () => 'activate A', () => 'deactivate A', () => `title ${word()}`],
+  'stateDiagram-v2': [() => `${word()} --> ${word()}: ${word()}`, () => `state ${word()} {`, () => '}', () => `state "${word()}" as s`, () => `note left of A: ${word()}`, () => '--', () => `style A fill:${word()}`],
+  classDiagram: [() => `class ${word()}["${word()}"]`, () => `A <|-- B : ${word()}`, () => `A : ${word()}`, () => 'class A {', () => '}', () => `A "${word()}" o-- "${word()}" C`, () => `click A href "${word()}"`, () => `title ${word()}`],
+  pie: [() => `"${word()}" : ${random(100)}`, () => `title ${word()}`],
+}
+const picture = () => {
+  const kind = Object.keys(kinds)[random(5)]
+  const head = random(4) ? '' : `---\ntitle: ${word()}${word()}\n---\n`
+  return `\`\`\`mermaid\n${head}${kind}\n${Array.from({ length: 1 + random(8) }, () => kinds[kind][random(kinds[kind].length)]()).join('\n')}\n\`\`\`\n`
+}
+const svgProblem = svg => {
+  for (const [, end, name, attributes] of svg.matchAll(/<(\/?)([^\s>\/]*)((?:"[^"]*"|[^">])*)>/g)) {
+    if (!SVG_TAGS.has(name)) return `<${name}>`
+    const rest = attributes.replace(/\s[^\s=]+="[^"]*"/g, '').trim()
+    if (rest !== '' && rest !== '/') return `loose text in ${name}: ${rest}`
+    const odd = [...attributes.matchAll(/\s([^\s=]+)="/g)].map(m => m[1]).find(one => end || !SVG_NAMES.has(one))
+    if (odd) return `${odd} on ${name}`
+  }
+  return /<(?![\/a-z])/.test(svg) ? 'a loose <' : ''
+}
+const diagrams = join(work, 'diagrams')
+mkdirSync(join(diagrams, 'docs'), { recursive: true })
+const blocks = new Map()
+for (let i = 0; i < PAGES; i++) {
+  const own = Array.from({ length: 4 }, picture)
+  blocks.set(`docs/p${i}`, own)
+  writeFileSync(join(diagrams, `docs/p${i}.md`), own.join('\n'))
+}
+writeFileSync(join(diagrams, 'hemadoc.toml'), '[plugins]\nmermaid = true\n')
+execFileSync('git', ['-C', diagrams, 'init', '-q'])
+execFileSync('git', ['-C', diagrams, 'add', '-A'])
+const made = spawnSync(binary, ['content', '--root', diagrams], { encoding: 'utf8', maxBuffer: 1 << 28 })
+let pictures = 0
+if (made.status !== 0) failures.push(`the diagrams end with ${made.status}: ${made.stderr.slice(0, 300)}\n  in ${diagrams}`)
+else for (const page of JSON.parse(made.stdout).pages) {
+  page.snippets.forEach((snippet, n) => {
+    if (!snippet.svg) return
+    pictures++
+    const wrong = svgProblem(snippet.svg)
+    if (wrong) failures.push(`${wrong}\n  from ${JSON.stringify(blocks.get(page.id)[n])}\n  to ${JSON.stringify(snippet.svg.slice(0, 2000))}`)
+  })
+}
+// Too few drawn would check nothing.
+if (made.status === 0 && pictures < 200) failures.push(`only ${pictures} of ${PAGES * 4} random diagrams were drawn`)
+
 for (const failure of failures.slice(0, 5)) console.error(`FAIL ${failure}`)
 if (failures.length) { console.error(`test-fuzz: ${failures.length} failures with seed ${seed}`); process.exit(1) }
 rmSync(work, { recursive: true, force: true })

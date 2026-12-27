@@ -45,6 +45,8 @@ pub struct Config {
     pub slots: Vec<SlotFile> = []
     /// The built-in plugins that are on: `[plugins]`, in the order of `PLUGINS`.
     pub plugins: Vec<str> = []
+    /// `plugins.mermaid`: draw the Mermaid blocks. No `div` asks for it, so it is not among `plugins`.
+    pub mermaid: bool = false
     /// The project's own plugins, in the order of the file. Like scripts, they need `allow_scripts`.
     pub own_plugins: Vec<OwnPlugin> = []
 }
@@ -212,8 +214,9 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
     if root.get("plugins") is .Some(plugins) {
         let toml.Value.Table { entries } = plugins else { fail ConfigError { message: "`plugins` must be a table" } }
         for name in PLUGINS { if flag_at(plugins, "plugins.", name)? { config.plugins.push(name.clone()) } }
+        config.mermaid = flag_at(plugins, "plugins.", "mermaid")?
         for entry in entries {
-            if PLUGINS.contains(entry.key) { continue }
+            if PLUGINS.contains(entry.key) || entry.key == "mermaid" { continue }
             let plugin = own_plugin(entry.key, entry.value)?
             for other in config.own_plugins {
                 if other.folder == plugin.folder { fail ConfigError { message: "`plugins.${plugin.name}`: `${plugin.folder}` is the folder of `plugins.${other.name}` too" } }
@@ -254,7 +257,7 @@ priv fn scripts_of(theme: toml.Value) -> Vec<str> fails { ConfigError } {
 priv fn own_plugin(name: str, value: toml.Value) -> OwnPlugin fails { ConfigError } {
     let key = "`plugins.$name`"
     let toml.Value.Str { v } = value else {
-        fail ConfigError { message: "$key must be text, the folder of a plugin of your own; the built-in ones are tabs and chart" }
+        fail ConfigError { message: "$key must be text, the folder of a plugin of your own; the built-in ones are tabs, chart and mermaid" }
     }
     if !is_plugin_name(name) {
         fail ConfigError { message: "$key: a plugin is named with a to z, 0 to 9 and -, starting with a letter, $MAX_PLUGIN_NAME characters at most" }

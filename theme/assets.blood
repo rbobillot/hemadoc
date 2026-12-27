@@ -103,6 +103,37 @@ pub const PLUGIN_CHART_JS: str = r##"// The plugin `chart`: draws bars over the 
 })()
 "##
 
+pub const PLUGIN_MERMAID_CSS: str = r##"/* The plugin `mermaid`. Only a page with a drawn diagram loads these rules. */
+.hd-diagram { margin: 24px 0 }
+.hd-diagram-picture { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent }
+/* A picture keeps its size, but for `hd-fit`: a small one, which shrinks to the width of a phone.
+   site.css draws every other svg as a small icon. */
+.hd-diagram-picture svg { display: block; width: auto; max-width: none; height: auto; margin-inline: auto; stroke: none; stroke-width: 1 }
+.hd-diagram-picture.hd-fit svg { max-width: 100% }
+.hd-diagram summary { width: fit-content; margin-inline: auto; min-height: 32px; color: var(--soft); font-size: 13.5px; cursor: pointer }
+.hd-diagram .code { margin: 8px 0 0 }
+/* One picture for light and dark: the colours it is drawn with, one for each role, become those of
+   the theme. A diagram with colours of its author's own keeps them all, on a light plate. */
+.hd-diagram svg.hd-plate { border-radius: 8px; background: #fefeff }
+.hd-diagram svg:not(.hd-plate) [fill="#1f2329"] { fill: var(--ink) }
+.hd-diagram svg:not(.hd-plate) [stroke="#1f2329"] { stroke: var(--ink) }
+.hd-diagram svg:not(.hd-plate) [fill="#59636f"] { fill: var(--soft) }
+.hd-diagram svg:not(.hd-plate) [fill="#fefeff"] { fill: var(--surface) }
+.hd-diagram svg:not(.hd-plate) [stroke="#fefeff"] { stroke: var(--surface) }
+.hd-diagram svg:not(.hd-plate) [stroke="#d0d7df"] { stroke: var(--border) }
+.hd-diagram svg:not(.hd-plate) [fill="#f6f8fb"] { fill: var(--mint) }
+.hd-diagram svg:not(.hd-plate) [stroke="#0969db"] { stroke: var(--accent) }
+.hd-diagram svg:not(.hd-plate) [fill="#57606b"] { fill: var(--soft) }
+.hd-diagram svg:not(.hd-plate) [stroke="#57606b"] { stroke: var(--soft) }
+.hd-diagram svg:not(.hd-plate) [fill="#f6f8fc"] { fill: var(--tint) }
+.hd-diagram svg:not(.hd-plate) [stroke="#afb8c2"] { stroke: var(--soft) }
+.hd-diagram svg:not(.hd-plate) [fill="#fffffd"] { fill: var(--paper) }
+/* Paper is white in either mode, and forced colours may be dark under light text: the picture
+   takes the light colours, on a ground of its own. */
+@media print, (forced-colors: active) { .hd-diagram-picture svg { color-scheme: light; forced-color-adjust: none; print-color-adjust: exact; border-radius: 8px; background: #fefeff } }
+@media print { .hd-diagram-picture { overflow: visible } .hd-diagram-picture svg { max-width: 100% } .hd-diagram details { display: none } }
+"##
+
 pub const PLUGIN_TABS_CSS: str = r##"/* The plugin `tabs`. Only a page that uses it loads these rules. */
 .hd-tab-row { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 24px 0 0; border-bottom: 1px solid var(--border) }
 .hd-tab-row > button { max-width: 100%; min-height: 44px; margin-bottom: -1px; padding: 8px 14px 11px; border-radius: 9px 9px 0 0; color: var(--soft); font: 650 15px/1.4 var(--sans); text-align: left; overflow-wrap: anywhere }

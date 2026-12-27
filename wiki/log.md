@@ -246,3 +246,11 @@ Builds as fast as 0.12.0, with the same memory and sizes ([performance.md](perfo
 ## [2026-12-27] ci | The docs site is published on releases only
 
 The released action builds the site, and between releases `hemadoc.toml` can use what it does not know: after #159 each `Docs` run failed until 0.13.0. `docs.yml` now skips every commit that is no release, so the site always describes the version that people can install.
+
+## [2026-12-27] build | Mermaid blocks drawn during the build
+
+`[plugins] mermaid` draws them into SVG with `pkg/mermaid` ([144](https://github.com/rbobillot/hemadoc/issues/144), [decision 28](decisions/0028-diagrams.md)). The rule of the preset that draws every `svg` as a small icon also reached the pictures, and the one that fits images to the article shrank wide ones on a phone.
+
+## [2026-12-27] fix | Diagrams after their review
+
+Pictures bring their own ground on paper and with forced colours, are held once during a build (100 pages at the picture limit: 447 to 254 MiB at the peak), a mapped diagram says why it lost its link, limit messages name the limit, and the docs say which colours are dropped and that wide text spills.

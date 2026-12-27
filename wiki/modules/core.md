@@ -59,6 +59,7 @@ Tests: `core/article_tests.blood` and `scripts/test-fuzz.mjs`.
 - Attribute values are decoded before they are judged, and escaped again when written. Judge the decoded value.
 - With `html.keep`, `class` and `data-` attributes pass without the reserved names ([decision 17](../decisions/0017-kept-attributes.md)). A raw `h1` has one `class`: `hd-h1`, then the author's.
 - The name of a plugin that is on passes on an element written as `div`, without a value, and nowhere else, whatever `html.keep` says. `Writer.used` notes it for `Page.plugins` ([decision 26](../decisions/0026-built-in-plugins.md)). `render_slots` passes no plugin.
+- `mermaid` is no name in that list: `build_docs` draws the blocks with `draw_diagrams`, `core/diagrams.blood`, before `link_snippets`, and adds the name to `Page.plugins` of a page with a picture ([decision 28](../decisions/0028-diagrams.md)).
 - A raw `<a>` that is open at a code block never was a link: `unlink` takes its start tag out, also from outside a list or a quote, and keeps its id on a `<span>`. Its element leaves the stack, so nothing closes it.
 - `<h1>` and `<center>` are written as `<div>`. `close_raw_tag` must map the end tag the same way.
 - An image without a usable source shows its `alt` text.

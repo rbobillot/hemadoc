@@ -120,8 +120,8 @@ pub struct Page {
     pub text: str
     /// `html` cut into pieces, in order: their `html` joined is `html`.
     pub parts: Vec<Part> = []
-    /// The plugins the page uses, built in first: `html` holds a `<div data-NAME>` for each. A page
-    /// without any leaves the field out.
+    /// The plugins the page uses, built in first. `html` holds a `<div data-NAME>` for each but
+    /// `mermaid`, whose pictures are in `snippets`. A page without any leaves the field out.
     @std.Json(omit_empty: true)
     pub plugins: Vec<str> = []
 }
@@ -159,6 +159,10 @@ pub struct Snippet {
     pub code: str
     /// `code` as escaped HTML with `<span class="tok-..">` runs.
     pub html: str
+    /// The picture of a `mermaid` block: an `<svg>` element that can go in a page as it is. Empty
+    /// when there is none, and then a document leaves the field out.
+    @std.Json(omit_empty: true)
+    pub svg: str = ""
     pub source: Option<SnippetSource>
     /// Why there is no `source`, or empty when there is one.
     pub reason: str
