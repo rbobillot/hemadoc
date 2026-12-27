@@ -238,6 +238,11 @@ async function safari() {
     const [got] = await run('return [innerWidth]')
     if (got !== width) throw new Error(`Safari gave a page ${got} px wide for ${width}`)
   }
+  // A page nobody can see gets no mouse click, and checks fail that have nothing wrong.
+  if (await run('return document.visibilityState') !== 'visible') {
+    await call('DELETE', `/session/${sessionId}`).catch(() => {})
+    throw new Error('Safari hides its page, so no mouse click would reach it: unlock the screen and keep the window in sight')
+  }
   return {
     serial: true,
     lacks: { scripts: true, errors: true },
