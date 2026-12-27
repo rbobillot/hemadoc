@@ -266,3 +266,7 @@ A code block becomes an editor that an engine of the project checks in a worker 
 ## [2026-12-27] build | Our own playground
 
 The first example of the configuration page is checked by hemadoc itself, compiled to WebAssembly in the docs workflow (118 KB compressed). An engine can hold one for each language ([decision 30](decisions/0030-own-playground.md)).
+
+## [2026-12-27] measure | 0.15.0
+
+Builds as fast as 0.14.0, with sites of the same size and a program of 4.61 MB, so the README and the docs keep their numbers ([performance.md](performance.md#the-benchmark)).
