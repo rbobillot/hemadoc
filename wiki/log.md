@@ -270,3 +270,7 @@ The first example of the configuration page is checked by hemadoc itself, compil
 ## [2026-12-27] measure | 0.15.0
 
 Builds as fast as 0.14.0, with sites of the same size and a program of 4.61 MB, so the README and the docs keep their numbers ([performance.md](performance.md#the-benchmark)).
+
+## [2026-12-27] build | A search for long lists
+
+`plugins.awesome` names a page whose list of links can then be searched by words and by category ([146](https://github.com/rbobillot/hemadoc/issues/146), [decision 31](decisions/0031-awesome-lists.md)).

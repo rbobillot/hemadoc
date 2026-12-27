@@ -43,6 +43,8 @@ pub struct Config {
     pub allow_scripts: bool = false
     /// The folder of the engine of the playground, or empty: `[plugins] playground`.
     pub playground: str = ""
+    /// The page that holds a long list to search, or empty: `[plugins] awesome`.
+    pub awesome: str = ""
     /// Markdown files that fill named places of a preset: `[slots]`, in the order of `SLOTS`.
     pub slots: Vec<SlotFile> = []
     /// The built-in plugins that are on: `[plugins]`, in the order of `PLUGINS`.
@@ -73,6 +75,8 @@ const SLOTS: Vec<str> = ["banner", "after", "footer"]
 const PLUGINS: Vec<str> = ["tabs", "chart"]
 /// Asked for like one of them, but its value is the folder of an engine of the project.
 pub const PLAYGROUND: str = "playground"
+/// No `div` asks for it: its value is the page that holds a list.
+pub const AWESOME: str = "awesome"
 
 /// Markdown under the folder `tracked` is read from the same place under `generated`, where a tool
 /// of the project writes it.
@@ -223,8 +227,16 @@ pub fn parse_config(text: str) -> Config fails { ConfigError } {
             let toml.Value.Str { v } = value else { fail ConfigError { message: "`plugins.playground` must be text, the folder of the engine" } }
             config.playground = inner_folder("`plugins.playground`", v)?
         }
+        if plugins.get(AWESOME) is .Some(value) {
+            let page: str = match value {
+                .Str { v } => v.clone()
+                _ => ""
+            }
+            if page.is_empty() { fail ConfigError { message: "`plugins.awesome` must be text, the page that holds the list" } }
+            config.awesome = page
+        }
         for entry in entries {
-            if PLUGINS.contains(entry.key) || entry.key == "mermaid" || entry.key == PLAYGROUND { continue }
+            if PLUGINS.contains(entry.key) || entry.key == "mermaid" || entry.key == PLAYGROUND || entry.key == AWESOME { continue }
             let plugin = own_plugin(entry.key, entry.value)?
             for other in config.own_plugins {
                 if other.folder == plugin.folder { fail ConfigError { message: "`plugins.${plugin.name}`: `${plugin.folder}` is the folder of `plugins.${other.name}` too" } }
@@ -265,7 +277,7 @@ priv fn scripts_of(theme: toml.Value) -> Vec<str> fails { ConfigError } {
 priv fn own_plugin(name: str, value: toml.Value) -> OwnPlugin fails { ConfigError } {
     let key = "`plugins.$name`"
     let toml.Value.Str { v } = value else {
-        fail ConfigError { message: "$key must be text, the folder of a plugin of your own; the built-in ones are tabs, chart and mermaid" }
+        fail ConfigError { message: "$key must be text, the folder of a plugin of your own; the built-in ones are tabs, chart, mermaid and awesome" }
     }
     if !is_plugin_name(name) {
         fail ConfigError { message: "$key: a plugin is named with a to z, 0 to 9 and -, starting with a letter, $MAX_PLUGIN_NAME characters at most" }

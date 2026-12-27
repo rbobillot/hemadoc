@@ -81,6 +81,194 @@ addEventListener('message', async ({ data }) => {
 })
 "##
 
+pub const PLUGIN_AWESOME_CSS: str = r##"/* The plugin `awesome`. Only a page that uses it loads these rules. */
+.hd-awesome { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin: 24px 0 }
+.hd-awesome label { display: grid; flex: 3 1 260px; gap: 4px; color: var(--soft); font: 650 14px/1.4 var(--sans) }
+.hd-awesome :is(input, select) { box-sizing: border-box; min-width: 0; max-width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--soft); border-radius: 9px; background: var(--surface); color: var(--ink); font: 16px/1.4 var(--sans) }
+.hd-awesome select { flex: 1 1 200px }
+.hd-awesome > :is(.hd-awesome-count, .hd-awesome-none) { flex-basis: 100%; margin: 0 }
+.hd-awesome-count { color: var(--soft); font: 14px/1.4 var(--sans) }
+.hd-awesome-none button { min-height: 44px; margin-top: 8px; padding: 8px 14px; border: 1px solid var(--soft); border-radius: 9px; color: var(--accent); font-weight: 650 }
+.article .hd-awesome-off { display: none !important }
+/* Out of sight, but with a place below the screen: the outline takes a heading without one for one that was read. */
+@media screen { .article :is(h1, h2, h3, h4, h5, h6).hd-awesome-off { display: block !important; position: fixed; top: 200vh; visibility: hidden } }
+/* What is shown is what is printed. */
+@media print { .hd-awesome { display: none } }
+"##
+
+pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a long list of links that hides what does not match. The list is the
+// HTML of the page, so without this file the reader has all of it.
+(() => {
+  const article = document.querySelector('.article')
+  if (!article) return
+  const headings = 'h1, h2, h3, h4, h5, h6'
+  // Without case and accents.
+  const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  const first = node => [...node.childNodes].find(child => child.nodeType === Node.ELEMENT_NODE || child.nodeType === Node.TEXT_NODE && child.data.trim())
+  // The link an item starts with, in a paragraph or not, when it leads to the web.
+  const linkOf = item => {
+    let at = first(item)
+    if (at?.tagName === 'P') at = first(at)
+    return at?.tagName === 'A' && /^https?:/i.test(at.getAttribute('href')) ? at : null
+  }
+  const words = (node, out) => [...node.childNodes].filter(child => !out(child)).map(child => child.textContent).join('')
+
+  // Each entry with its link and the headings above it.
+  const entries = [], heads = []
+  for (const node of article.querySelectorAll(`${headings}, li`)) {
+    if (node.tagName === 'LI') {
+      const link = linkOf(node)
+      if (link) entries.push({ item: node, link, heads: [...heads] })
+    } else {
+      while (heads.length && heads.at(-1).tagName >= node.tagName) heads.pop()
+      heads.push(node)
+    }
+  }
+  if (entries.length < 2) return
+  // A title over the whole list is no category.
+  const title = article.querySelector(headings)
+  if (title?.tagName === 'H1' && entries.every(entry => entry.heads.includes(title))) for (const entry of entries) entry.heads = entry.heads.filter(head => head !== title)
+
+  // The entries under each heading, and how deep it stands.
+  const counts = new Map(), depths = new Map()
+  for (const entry of entries) for (const [depth, head] of entry.heads.entries()) {
+    counts.set(head, (counts.get(head) ?? 0) + 1)
+    depths.set(head, depth)
+  }
+  const categories = [...article.querySelectorAll(headings)].filter(head => counts.has(head))
+  const listOf = item => {
+    let list
+    for (let at = item.parentElement; at !== article; at = at.parentElement) if (at.tagName === 'UL' || at.tagName === 'OL') list = at
+    return list ?? item
+  }
+  // The list area: from the first category, or the first list, to the end of the last list.
+  const firstList = listOf(entries[0].item), last = listOf(entries.at(-1).item)
+  const after = (a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+  const start = categories.length && after(categories[0], firstList) ? categories[0] : firstList
+  const within = node => node === start || after(start, node) && (!after(last, node) || last.contains(node))
+
+  // What a filter may hide: in the area, all that is beside the way to an entry or to a heading.
+  const holders = new Set()
+  for (const node of [...entries.map(entry => entry.item), ...article.querySelectorAll(headings)]) {
+    for (let at = node.parentElement; at !== article && !holders.has(at); at = at.parentElement) holders.add(at)
+  }
+  const hideable = []
+  const walk = node => {
+    for (const child of node.children) {
+      // In an item, what is no list of entries is its own text.
+      if (within(child) && (node.tagName !== 'LI' || holders.has(child))) hideable.push(child)
+      if (holders.has(child)) walk(child)
+    }
+  }
+  walk(article)
+
+  const make = (tag, name, text) => {
+    const element = document.createElement(tag)
+    if (name) element.className = name
+    if (text) element.textContent = text
+    return element
+  }
+  const number = count => count.toLocaleString('en')
+  const bar = make('div', 'hd-awesome'), label = make('label', '', 'Search this list'), input = make('input'), select = make('select')
+  const status = make('p', 'hd-awesome-count'), none = make('div', 'hd-awesome-none'), clear = make('button', '', 'Clear the filter')
+  input.type = 'search'
+  input.autocomplete = 'off'
+  input.spellcheck = false
+  label.append(input)
+  select.setAttribute('aria-label', 'Category')
+  select.append(new Option('All categories', ''))
+  // A heading without an id has no place in an address.
+  const byId = new Map(categories.filter(head => head.id).map(head => [head.id, head]))
+  for (const [id, head] of byId) {
+    select.append(new Option(`${'\u00a0\u00a0\u00a0'.repeat(depths.get(head))}${words(head, child => child.classList?.contains('hd-anchor')).trim()} (${number(counts.get(head))})`, id))
+  }
+  status.setAttribute('role', 'status')
+  clear.type = 'button'
+  none.append(make('p', '', 'No entry matches.'), clear)
+  none.hidden = true
+  bar.append(label)
+  if (byId.size) bar.append(select)
+  bar.append(status, none)
+
+  // The words of an entry are read once, at the first filter.
+  const headText = new Map()
+  const wordsOf = entry => entry.words ??= plain([
+    words(entry.item, child => child.tagName === 'UL' || child.tagName === 'OL'), entry.link.getAttribute('href'),
+    ...entry.heads.map(head => headText.get(head) ?? headText.set(head, words(head, child => child.classList?.contains('hd-anchor'))).get(head)),
+  ].join('\n'))
+
+  const opened = new Set()
+  let filtered = false, waiting
+  const apply = () => {
+    clearTimeout(waiting)
+    const terms = plain(input.value).split(/\s+/).filter(Boolean), category = byId.get(select.value)
+    filtered = terms.length > 0 || !!category
+    const found = filtered ? entries.filter(entry => (!category || entry.heads.includes(category)) && terms.every(term => wordsOf(entry).includes(term))) : entries
+    const shown = new Set()
+    if (filtered) for (const entry of found) for (const node of [entry.item, ...entry.heads]) {
+      for (let at = node; at !== article && !shown.has(at); at = at.parentElement) shown.add(at)
+    }
+    // A fold that hides a match opens, and closes again with the filter.
+    for (const fold of opened) if (!shown.has(fold)) { fold.open = false; opened.delete(fold) }
+    for (const node of shown) if (node.tagName === 'DETAILS' && !node.open) { node.open = true; opened.add(node) }
+    for (const node of hideable) node.classList.toggle('hd-awesome-off', filtered && !shown.has(node))
+    const total = `${number(entries.length)} entries`
+    status.textContent = filtered ? `${number(found.length)} of ${total}` : total
+    none.hidden = found.length > 0
+    // The outline looks again at which section is on the screen.
+    dispatchEvent(new Event('scroll'))
+  }
+  const remember = () => {
+    const url = new URL(location.href)
+    for (const [key, value] of [['q', input.value.trim()], ['in', select.value]]) value ? url.searchParams.set(key, value) : url.searchParams.delete(key)
+    // Browsers limit how often a page may do this.
+    try { if (url.href !== location.href) history.replaceState(history.state, '', url) } catch {}
+  }
+  const change = () => { apply(); remember() }
+  const reset = () => {
+    input.value = ''
+    select.value = ''
+    change()
+  }
+  // Not at each key: the list is long, and a screen reader tells each new count.
+  input.addEventListener('input', () => { clearTimeout(waiting); waiting = setTimeout(change, 200) })
+  select.addEventListener('change', change)
+  clear.addEventListener('click', () => { reset(); input.focus() })
+
+  const asked = new URLSearchParams(location.search)
+  input.value = asked.get('q') ?? ''
+  if (byId.has(asked.get('in'))) select.value = asked.get('in')
+  start.before(bar)
+  apply()
+
+  // Show all before going to something that is hidden. The answer is whether something was.
+  const reveal = target => {
+    if (!target?.closest('.hd-awesome-off')) return false
+    reset()
+    return true
+  }
+  const named = hash => {
+    // An address such as `#%` is no text.
+    try { return document.getElementById(decodeURIComponent(hash.slice(1))) } catch { return null }
+  }
+  // Before the browser follows a link, so that it finds the place and goes there by itself.
+  document.addEventListener('click', event => {
+    // Not when it goes to another tab of the browser, or nowhere.
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    const link = event.target.closest?.('a[href]')
+    if (link?.hash && link.href.split('#')[0] === location.href.split('#')[0]) reveal(named(link.hash))
+  })
+  addEventListener('hashchange', () => {
+    const target = named(location.hash)
+    if (reveal(target)) target.scrollIntoView()
+  })
+  const target = named(location.hash)
+  reveal(target)
+  // The browser went to the heading before the bar and the filter moved it.
+  if (target && performance.getEntriesByType('navigation')[0]?.type === 'navigate') target.scrollIntoView()
+})()
+"##
+
 pub const PLUGIN_CHART_CSS: str = r##"/* The plugin `chart`. Only a page that uses it loads these rules. */
 .hd-chart { margin: 1.5em 0; font: 15px/1.5 var(--sans); overflow-wrap: anywhere }
 .hd-chart-head { font-weight: 750 }

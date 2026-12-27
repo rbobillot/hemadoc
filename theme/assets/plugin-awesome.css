@@ -1,0 +1,13 @@
+/* The plugin `awesome`. Only a page that uses it loads these rules. */
+.hd-awesome { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin: 24px 0 }
+.hd-awesome label { display: grid; flex: 3 1 260px; gap: 4px; color: var(--soft); font: 650 14px/1.4 var(--sans) }
+.hd-awesome :is(input, select) { box-sizing: border-box; min-width: 0; max-width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--soft); border-radius: 9px; background: var(--surface); color: var(--ink); font: 16px/1.4 var(--sans) }
+.hd-awesome select { flex: 1 1 200px }
+.hd-awesome > :is(.hd-awesome-count, .hd-awesome-none) { flex-basis: 100%; margin: 0 }
+.hd-awesome-count { color: var(--soft); font: 14px/1.4 var(--sans) }
+.hd-awesome-none button { min-height: 44px; margin-top: 8px; padding: 8px 14px; border: 1px solid var(--soft); border-radius: 9px; color: var(--accent); font-weight: 650 }
+.article .hd-awesome-off { display: none !important }
+/* Out of sight, but with a place below the screen: the outline takes a heading without one for one that was read. */
+@media screen { .article :is(h1, h2, h3, h4, h5, h6).hd-awesome-off { display: block !important; position: fixed; top: 200vh; visibility: hidden } }
+/* What is shown is what is printed. */
+@media print { .hd-awesome { display: none } }
