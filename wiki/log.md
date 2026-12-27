@@ -290,3 +290,7 @@ A row of a table with a head is an entry too, as an item of a list is, so the se
 One run on macOS reached the limit of 300 s, and the next took nearly as long. Nothing said where the time went, so the gate now prints it for each step. In one run on Linux, a part of the site test that waits for engines that never answer took 41 of its 71 seconds. It is seven parts now, with the same checks, and the test took 45 s.
 
 On macOS it still took 242 s, with no part above 14: 275 parts on 3 cores are that much work. Twice as many at once saved 15 s of 95 on 3 cores here, and too many at once had made the browser silent (#125), so their number stays. The limit is 480 s now ([gate.md](gate.md#it-is-red)).
+
+## [2026-12-27] fix | Two leftovers of the awesome lists
+
+A table without a head in a cell of a table with one ended the outer row, so that row got no facts. And a list in a fold of an entry that holds a heading but no entry was neither searched nor shown with its entry: `plugin-awesome.js` took what holds a heading for what holds an entry.

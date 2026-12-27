@@ -206,10 +206,10 @@ pub fn add_facts(html: str, facts: Facts) -> str {
         let name: view str = html[from..to]
         if name == "li" {
             if !closing { items.push(Item {}) } else { let _ = items.pop() ?? Item {} }
-        } else if name == "tr" {
-            // The end of a row may be left unwritten.
+        } else if name == "tr" && !tables.is_empty() && tables[tables.len() - 1] {
+            // A row of a table without a head is none, and ends none. The end of a row may be left unwritten.
             if !items.is_empty() && items[items.len() - 1].row && items[items.len() - 1].lists == 0 { let _ = items.pop() ?? Item {} }
-            if !closing && !tables.is_empty() && tables[tables.len() - 1] && outside == 0 { items.push(Item { row: true }) }
+            if !closing && outside == 0 { items.push(Item { row: true }) }
         } else if name == "thead" || name == "tfoot" {
             if !closing { outside += 1 } else if outside > 0 { outside -= 1 }
             // With its head, a table begins to nest.

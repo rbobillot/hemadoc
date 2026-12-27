@@ -488,8 +488,8 @@ writeFileSync(join(grid, 'README.md'), [
   '## Others', table('| Name | What |', `| ${item('Td')} | zed |`), '<table>\n<thead></thead>\n<tr><td><a href="https://rr.example">Rr</a></td><td>raw</td></tr>\n</table>',
   '## Words', table('| Word | Meaning |', `| one | ${item('Te')} |`),
   '## Nested', '<table>\n<thead></thead>\n<tr><td><a href="https://ca.example">Ca</a><ul><li><a href="https://cb.example">Cb</a> inner</li></ul></td><td>outer</td></tr>\n</table>',
-  // What holds no entry is the text of its item: a table, and a list in a fold.
-  `- ${item('Wa')} tool\n\n  ${table('| System | State |', '| windows | fine |').replaceAll('\n', '\n  ')}\n\n  <details><summary>More</summary>\n\n  - solaris\n\n  </details>`,
+  // What holds no entry is the text of its item: a table, and a list in a fold, with a heading too.
+  `- ${item('Wa')} tool\n\n  ${table('| System | State |', '| windows | fine |').replaceAll('\n', '\n  ')}\n\n  <details><summary>More</summary>\n\n  - solaris\n\n  </details>\n\n  <details><summary>Older</summary>\n\n  - #### Unix\n\n    illumos\n\n  </details>`,
   '## Headed', `- ### ${item('Ja')}\n- ### ${item('Jb')}\n  words`, ...Array(30).fill('Text.'),
 ].join('\n\n') + '\n')
 writeFileSync(join(grid, 'awesome.json'), JSON.stringify(Object.fromEntries(Object.entries({ Ta: 5, Tb: 1234, Xx: 9, Td: 2, Ja: 1, Jb: 3, Sp: 4 }).map(([name, stars]) => [`https://${name.toLowerCase()}.example`, { stars }]))))
@@ -1881,7 +1881,7 @@ for (const preset of ['grove', 'paper']) part(async () => {
   await filter('', '10 entries')
   const above = `[...document.querySelectorAll('.article > p, .article > table:first-of-type')].filter(${sight}).map(e => e.textContent.trim()).filter(t => /^(Intro|Welcome|Sponsor)/.test(t)).join()`
   check(`tables ${preset}: what stands above the list stays under a filter, a sponsor's table too`, await filter('', '10 entries') && await filter('bson', '1 of 10 entries') && await get(above) === 'Intro.,Sponsor,Welcome.', await get(above))
-  for (const word of ['windows', 'solaris']) check(`tables ${preset}: "${word}", in a table or a list that holds no entry, finds its item`, await filter('', '10 entries') && await filter(word, '1 of 10 entries') && await get(`[...document.querySelectorAll('.article li > a, .article li > p > a')].filter(${sight}).map(a => a.textContent).join()`) === 'Wa', await get(counted))
+  for (const word of ['windows', 'solaris', 'illumos', 'unix']) check(`tables ${preset}: "${word}", in a table or a list that holds no entry, finds its item, whole`, await filter('', '10 entries') && await filter(word, '1 of 10 entries') && await get(`[...document.querySelectorAll('.article li > a, .article li > p > a')].filter(${sight}).map(a => a.textContent).join()`) === 'Wa' && await get(`!document.querySelector('.article li .hd-awesome-off')`), await get(counted))
   await filter('', '10 entries')
   await tab.evaluate(pick('libraries'))
   check(`tables ${preset}: a category holds its rows`, await get(rows) === 'Ta,Tb,Tc' && await get(headers) === 'NameAuthorWhat', await get(rows))

@@ -172,9 +172,13 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
 
   // What a filter may hide: in the area, all that is beside the way to an entry or to a heading.
   const holders = new Set()
-  for (const node of [...entries.map(entry => entry.item), ...article.querySelectorAll(headings)]) {
-    for (let at = node.parentElement; at !== article && !holders.has(at); at = at.parentElement) holders.add(at)
+  const hold = nodes => {
+    for (const node of nodes) for (let at = node.parentElement; at !== article && !holders.has(at); at = at.parentElement) holders.add(at)
   }
+  hold(entries.map(entry => entry.item))
+  // Those that hold an entry, not only a heading.
+  const listed = new Set(holders)
+  hold(article.querySelectorAll(headings))
   const hideable = []
   // In the order of the page, so that each element is seen once and none is compared with another.
   let within = false
@@ -186,8 +190,9 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
       // In an item or a cell, what holds no entry is its own text. A row keeps all its cells.
       const cell = (node.tagName === 'TD' || node.tagName === 'TH') && headed(node.closest('table'))
       const row = node.tagName === 'TR' && headed(node.closest('table'))
-      if (within && !row && (!(node.tagName === 'LI' || cell) || holders.has(child))) hideable.push(child)
-      if (holders.has(child)) walk(child)
+      const own = (node.tagName === 'LI' || cell) && !listed.has(child)
+      if (within && !row && !own) hideable.push(child)
+      if (holders.has(child) && !own) walk(child)
       if (child === last) within = false
     }
   }
@@ -233,7 +238,7 @@ pub const PLUGIN_AWESOME_JS: str = r##"// The plugin `awesome`: a bar above a lo
   // The words of an item or a row, without the lists and tables that have entries of their own, and without the
   // words around its facts: "stars" and "last commit" would match every entry that has them. The cells of a row
   // are apart.
-  const said = node => [...node.childNodes].filter(child => !(nested(child) && holders.has(child))).map(child =>
+  const said = node => [...node.childNodes].filter(child => !(nested(child) && listed.has(child))).map(child =>
     child.classList?.contains('hd-facts') ? child.textContent.replace(/^([\d,]+) stars?|last commit /g, '$1')
       : child.querySelector?.('.hd-facts, ul, ol, table') ? said(child) : child.textContent).join(node.tagName === 'TR' ? ' ' : '')
 
