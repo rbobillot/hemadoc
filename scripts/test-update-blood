@@ -115,6 +115,14 @@ grep -q "host=macos-arm64  sum=$(sum 3) ;;" "$repo/scripts/install-blood" || die
 [ -x "$repo/scripts/install-blood" ] || die "install-blood lost its mode"; ok
 git -C "$repo" diff >"$work/good.patch"
 
+# A package that only tests need is marked, and taken too.
+reset
+spoil lock 's/^      allow_ffi: true$/&\
+      test_only: true/'
+grep -q test_only "$work/lock" || die "the case is empty"
+"$repo/scripts/update-blood" "$version" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+ok
+
 # The same patch applies elsewhere; anything more in it is refused.
 reset
 (cd "$work" && repo/scripts/update-blood "$version" good.patch) >"$work/log" 2>&1 || die "$(cat "$work/log")"
@@ -148,6 +156,16 @@ lock_refused "package.lock: line 5" "sed '1,/url:/s|url: .*|url:\"$evil\"|' pack
 lock_refused "package.lock: line 5" "sed '1,/url:/s|url: .*|url : \"$evil\"|' package.lock"
 lock_refused "package.lock: line" "awk '/^  ]/ { print \"    LockedDep { name: \\\"x\\\" url: \\\"$evil\\\" }\" } { print }' package.lock"
 lock_refused "a byte that Blood does not write" "{ cat package.lock; printf '// \\0\\n'; }"
+# The first package without its name, its url or its commit, or with another tag or path.
+for line in name url commit; do
+  lock_refused "package.lock: line" "awk '/ $line: / && !done { done = 1; next } { print }' package.lock"
+done
+lock_refused "package.lock: line" "sed 's|refs/tags/v$version|refs/heads/dev|' package.lock"
+lock_refused "package.lock: line 9" "sed '1,/path:/s|path: .*|path: \"../x\"|' package.lock"
+# The file as a whole: its first lines, its end, and nothing after that.
+lock_refused "package.lock: line 1" "sed '1s/Lock/Look/' package.lock"
+lock_refused "package.lock: it is cut short" "sed '\$d' package.lock"
+lock_refused "package.lock: line" "{ cat package.lock; echo '}'; }"
 # A foreign url, then enough right ones to fill a pipe.
 lock_refused "package.lock: line 5" "awk '/url:/ && !done { done = 1; right = \$0; print \"      url: \\\"$evil\\\"\"; for (i = 0; i < 4000; i++) print right; next } { print }' package.lock"
 

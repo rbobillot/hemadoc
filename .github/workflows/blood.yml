@@ -100,15 +100,13 @@ jobs:
           git switch --quiet --create "$branch"
           git commit --quiet --all --message "build: move to Blood $VERSION"
           git push --quiet origin "$branch"
-          # The run of a pull request opened with this token waits for approval, so start CI here.
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
           new=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "build: move to Blood $VERSION" --body-file - <<END
           **Problem:** hemadoc is built with Blood $current, and Blood $VERSION is out.
           **Solution:** \`scripts/update-blood $VERSION\`: the toolchain, its checksums and \`package.lock\`.
 
           [Release notes](https://github.com/anomalyco/blood/releases/tag/v$VERSION). **Breaking changes: read them**, and those of every release since $current.
 
-          CI was started on the branch, \`speed\` included. The pull request also has a run that waits for approval: **do not approve it**, or CI runs twice. A commit that you push here starts CI as usual.
+          CI is started on the branch, \`speed\` included. The pull request also has a run that waits for approval: **do not approve it**, or CI runs twice. A commit that you push here starts CI as usual.
 
           - [ ] Release notes and \`UPGRADE.md\` read; what breaks is fixed on this branch
           - [ ] \`package.lock\`: no new package, capability, FFI or callback that we don't want
@@ -123,11 +121,11 @@ jobs:
           gh pr list --repo "$GITHUB_REPOSITORY" --state open --author app/github-actions --limit 100 --json number,headRefName --jq '.[] | select(.headRefName | startswith("build/blood-")) | "\(.number) \(.headRefName)"' |
             while read -r number head; do
               [ "$head" != "$branch" ] || continue
-              # Close and delete only what nobody else has worked on.
+              # Close and delete only what nobody else has worked on. The others stay as they are.
               committers=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number/commits" --jq 'map(.commit.committer.email) | join(" ")' </dev/null)
-              if [ "$committers" = "$bot" ]; then
-                gh pr close "$number" --repo "$GITHUB_REPOSITORY" --delete-branch --comment "Replaced by $new." </dev/null
-              else
-                gh pr comment "$number" --repo "$GITHUB_REPOSITORY" --body "A newer Blood has a pull request: $new. This one stays open, because its branch holds work to carry over." </dev/null
-              fi
+              [ "$committers" = "$bot" ] || continue
+              gh pr close "$number" --repo "$GITHUB_REPOSITORY" --delete-branch --comment "Replaced by $new." </dev/null
             done
+          # The run of a pull request opened with this token waits for approval, so start CI here. Last,
+          # so that a failure leaves the pull request, with the run to approve instead.
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"

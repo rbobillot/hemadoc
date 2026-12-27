@@ -84,7 +84,8 @@ LC_ALL=C awk -v url="https://github.com/$repo.git" -v commit="$commit" -v tag="r
   /^      name: "[a-z0-9._-]+"$/ { names++; next }
   $0 == "      url: \"" url "\"" { urls++; next }
   $0 == "      commit: \"" commit "\"" { commits++; next }
-  $0 == "      ref: \"" tag "\"" || $0 == "      allow_ffi: true" { next }
+  $0 == "      ref: \"" tag "\"" { next }
+  /^      (allow_ffi|test_only): true$/ { next }
   /^      (version: "[0-9.]+"|hash: "blake3:[0-9a-f]+"|path: "pkg(\/[a-z0-9_-]+)+")$/ { next }
   /^      (deps|allow_callbacks): \["[A-Za-z0-9._-]+"(, "[A-Za-z0-9._-]+")*\]$/ { next }
   /^      caps: \[\.[A-Za-z]+(, \.[A-Za-z]+)*\]$/ { next }
