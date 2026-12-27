@@ -29,7 +29,7 @@ Publishing (tags, releases, images, Pages) is a maintainer's decision: prepare i
 
 ## After the merge
 
-A release is done when the docs site shows it. The `Docs` workflow publishes the site after each `Release` run, with the action of the newest release.
+A release is done when the docs site shows it. The `Docs` workflow publishes the site after the `Release` run of a release commit, with the action of that release. After any other push to `main` it is skipped. If the `Release` run of the release commit was cancelled and a later one made the release, start `Docs` by hand, as in step 3.
 
 1. `gh run list --workflow Release` and `gh run list --workflow Docs`: both runs for the release commit succeeded.
 2. The live site was built from it. This prints the commit of the tag, or a later one of `main`:
