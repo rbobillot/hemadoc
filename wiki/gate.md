@@ -9,12 +9,13 @@ checked: 49c5781
 
 `scripts/gate` runs every check. CI runs the same script. Setup is in [CONTRIBUTING.md](../CONTRIBUTING.md#set-up).
 
-It has three stages and stops after a red one: `check` alone, then six steps, then eleven that use the binary built in stage two. In a stage, as many steps run at once as the machine has cores. `check` runs alone because of a [Blood problem](blood-issues.md) with a cold store.
+It has three stages and stops after a red one: `check` alone, then seven steps, then eleven that use the binary built in stage two. In a stage, as many steps run at once as the machine has cores. `check` runs alone because of a [Blood problem](blood-issues.md) with a cold store.
 
 | Step | Alone | Proves | Does not prove |
 |---|---|---|---|
 | check | `blood check` | All code compiles | Behaviour. That a package uses only what it declares: see `boundaries` |
 | boundaries | `scripts/test-boundaries.mjs` | [What it enforces](#package-boundaries) | A name hidden on purpose |
+| files | `scripts/test-files.mjs` | Every workflow, `action.yml` and example is valid YAML, and no tracked file holds conflict markers | That a workflow does what it should: only GitHub runs it |
 | embed | `scripts/embed.mjs --check` | `theme/assets.blood` equals `theme/assets/` | |
 | update-blood | `scripts/test-update-blood` | `scripts/update-blood` refuses a bad version, sums that GitHub does not confirm and a patch that does more than move to a release, offline with a stand-in `gh` and toolchain | The workflow, and a real release |
 | lint | `blood lint` | Blood's own style rules | |
