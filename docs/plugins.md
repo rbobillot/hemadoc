@@ -166,7 +166,7 @@ pond status
 </div>
 ````
 
-The first code block is the starting text. With headings inside the `div`, each heading with a code block is an example that the reader chooses. The first heading sets the level, as for [tabs](#tabs).
+The first code block is the starting text. Give the playground a `div` of its own: one that is also `data-tabs` becomes tabs, without an editor. With headings inside the `div`, each heading with a code block is an example that the reader chooses. The first heading sets the level, as for [tabs](#tabs).
 
 **4. Build with `--allow-scripts`**, on `build`, `preview`, `check` or `content`, or `allow-scripts: true` for the [GitHub Action](deploy.md#scripts-of-your-own):
 

@@ -3,17 +3,18 @@
 let engine
 
 addEventListener('message', async ({ data }) => {
+  const answer = fields => postMessage({ number: data.number, ...fields })
   try {
     if (data.engine) {
       engine = await import(data.engine)
       if (typeof engine.check !== 'function') throw new TypeError('the engine has no check')
-      postMessage({ about: typeof engine.about === 'string' ? engine.about.slice(0, 2000) : '', run: typeof engine.run === 'function' })
+      answer({ about: typeof engine.about === 'string' ? engine.about.slice(0, 2000) : '', run: typeof engine.run === 'function' })
       return
     }
     const value = await engine[data.what](data.code, data.info)
     // Cut here already: a copy of a million problems would hold up the page.
-    postMessage({ value: Array.isArray(value) ? value.slice(0, 100) : typeof value?.output === 'string' ? { output: value.output.slice(0, 100_000) } : value })
+    answer({ value: Array.isArray(value) ? value.slice(0, 100) : typeof value?.output === 'string' ? { output: value.output.slice(0, 100_000) } : value })
   } catch {
-    postMessage({ failed: true })
+    answer({ failed: true })
   }
 })

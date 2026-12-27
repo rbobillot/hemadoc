@@ -63,7 +63,7 @@ Tests in `*_tests.blood` are named by title. `scripts/test-cli` has no titles, s
 | Size and nesting | Named limits at the top of `core/site.blood`, `core/raw_html.blood`, `core/article.blood` and `core/highlight.blood` | `deeply nested input stays bounded and balanced`, `a tag keeps its first 64 attributes`. `hostile repetition takes linear time` checks results and measures no time |
 | Chosen hash keys | `std.SecureMap` in the core, with a random key from `load` | No test |
 
-Behind all this, the built-in themes set a content security policy (`POLICY` in `theme/theme.blood`): no inline script or style, nothing from another host but images and media, and no worker started by a page, but for a page with a playground, which may start one of its own site. Scripts may fetch from the site's own origin only. `policy: an injected script does not run`, `policy: a page cannot fetch from another origin` and `scripts: a page cannot register a service worker` in `scripts/test-site.mjs` prove those parts. Search results are built from text nodes, never markup.
+Behind all this, the built-in themes set a content security policy (`policy` in `theme/theme.blood`): no inline script or style, nothing from another host but images and media, and no worker started by a page, but for a page with a playground, which may start one of its own site. Scripts may fetch from the site's own origin only. `policy: an injected script does not run`, `policy: a page cannot fetch from another origin` and `scripts: a page cannot register a service worker` in `scripts/test-site.mjs` prove those parts. Search results are built from text nodes, never markup.
 
 ## Accepted
 

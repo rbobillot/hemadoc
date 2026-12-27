@@ -327,6 +327,7 @@ export async function check(code, info) {
     case 'loop': for (;;);
     case 'count': return [{ message: 'answer ' + ++answers }]
     case 'stray': setTimeout(() => { throw new Error('stray') }); return new Promise(done => setTimeout(done, 100, []))
+    case 'chatty': postMessage('progress'); postMessage({ value: [] }); return new Promise(done => setTimeout(done, 300, [{ message: 'the answer' }]))
     case 'close': self.close(); return new Promise(() => {})
     case 'info': return [{ message: JSON.stringify(info) }]
     default: return []
@@ -334,6 +335,7 @@ export async function check(code, info) {
 }
 export function run(code) {
   if (code.startsWith('loop')) for (;;);
+  if (code.startsWith('after ')) return new Promise(done => setTimeout(done, code.split(' ')[1], { output: code }))
   if (code.startsWith('throw')) throw new Error('no')
   if (code.startsWith('wrong')) return '<b>x</b>'
   return { output: '<img src=x onerror="window.hacked=1">' + 'o'.repeat(200000) }
@@ -1418,6 +1420,17 @@ part(async () => {
   check('playground, hostile: a worker that dies is given up', await wait(tab, `${report}.textContent === 'The check took too long and was stopped.'`))
   await tab.evaluate(put('count'))
   check('playground, hostile: and another one starts', await wait(tab, `${said}[0] === 'Error: answer 1'`))
+  await tab.evaluate(put('chatty'))
+  check('playground: a message that the engine sends on its own is no answer', await wait(tab, `${said}[0] === 'Error: the answer'`), await tab.evaluate(`return ${report}?.textContent`))
+  // The first run ends while the second one, of another text, still works.
+  await tab.evaluate(`window.outputs = []; new MutationObserver(() => window.outputs.push(${output}.textContent)).observe(${output}, { childList: true })`)
+  await tab.evaluate(put('after 500'))
+  await tab.click('.hd-play figcaption button')
+  await tab.evaluate(put('after 501'))
+  await tab.click('.hd-play figcaption button')
+  await wait(tab, `${output}.textContent === 'after 501'`)
+  check('playground: a run never shows the output of the one before it', await tab.evaluate(`return [...new Set(window.outputs)].join()`) === 'Running…,after 501', await tab.evaluate('return window.outputs.join()'))
+  check('playground: the output can be scrolled from the keyboard and has a name', await tab.evaluate(`return ${output}.tabIndex === 0 && ${output}.getAttribute('role') === 'group' && ${output}.getAttribute('aria-label') === 'Output'`))
   // Two editors on a page, and the first check of one fails.
   await tab.open(page('hostile').replace('one.html', 'three.html'))
   check('playground: an editor whose first check fails gives the card back, and the other stays', await wait(tab, `document.querySelectorAll('.hd-play').length === 1 && document.querySelectorAll('.hd-play-off').length === 1 && ${report}.textContent === 'No problem found.' && ${field}.value === 'fine' && ${card}.checkVisibility()`))

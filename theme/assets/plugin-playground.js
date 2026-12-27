@@ -19,20 +19,23 @@
   }
 
   // ---- One worker for the page, and one question at a time, so that the time of each is its own.
-  let worker, busy = false
+  let worker, busy = false, asked = 0
   const waiting = new Map()
   const end = () => {
     worker?.terminate()
     worker = null
   }
   // A worker that answers, also that it failed, lives on. One that is late is ended.
+  // An answer has the number of its question: the engine can send messages of its own.
   const ask = (message, seconds) => new Promise((done, fail) => {
+    const number = ++asked
     const timer = setTimeout(() => { end(); fail('late') }, seconds * 1000)
     worker.onmessage = ({ data }) => {
+      if (data?.number !== number) return
       clearTimeout(timer)
-      data?.failed ? fail('failed') : done(data)
+      data.failed ? fail('failed') : done(data)
     }
-    worker.postMessage(message)
+    worker.postMessage({ ...message, number })
   })
   const load = () => {
     worker = new Worker(workerAt, { type: 'module' })
@@ -40,7 +43,7 @@
     // Later, an error that the engine lets fall leaves the worker alive.
     worker.onerror = event => {
       event.preventDefault()
-      if (loading) worker.onmessage({ data: { failed: true } })
+      if (loading) worker.onmessage({ data: { number: asked, failed: true } })
     }
     return ask({ engine: engineAt }, 10).then(engine => {
       loading = false
@@ -98,7 +101,7 @@
     const mirror = make('pre'), code = make('code'), area = make('textarea')
     const report = make('div', 'hd-play-report'), list = make('div'), output = make('pre', 'hd-play-output')
     const about = make('p', 'hd-play-about', engine.about)
-    let checked, found = [], told, timer, composing = false, worked = false
+    let checked, found = [], told, timer, composing = false, worked = false, runs = 0
 
     const paint = () => {
       const value = area.value
@@ -194,11 +197,14 @@
       timer = setTimeout(check, 200)
     }
     const run = () => {
-      output.textContent = 'Running…'
+      // Only the last run may write: an earlier one can still be at work, on an older text.
+      const mine = ++runs
+      const show = text => { if (mine === runs) output.textContent = text }
+      show('Running…')
       output.hidden = false
       send(`${id} run`, { what: 'run', code: area.value, info }, 10,
-        answer => output.textContent = typeof answer.value?.output === 'string' ? answer.value.output.slice(0, 100_000) || '(no output)' : 'Run failed: the engine gave no output.',
-        why => output.textContent = why === 'late' ? 'The run took too long and was stopped.' : 'Run failed.')
+        answer => show(typeof answer.value?.output === 'string' ? answer.value.output.slice(0, 100_000) || '(no output)' : 'Run failed: the engine gave no output.'),
+        why => show(why === 'late' ? 'The run took too long and was stopped.' : 'Run failed.'))
     }
 
     bar.append(make('span', 'language', language), make('span', 'hd-play-hint', '· edit me'))
@@ -218,7 +224,10 @@
     report.setAttribute('aria-live', 'polite')
     area.setAttribute('aria-describedby', report.id)
     mirror.setAttribute('aria-hidden', 'true')
+    // It scrolls, so the keyboard must reach it.
     output.tabIndex = 0
+    output.setAttribute('role', 'group')
+    output.setAttribute('aria-label', 'Output')
     output.hidden = true
     area.addEventListener('input', () => { paint(); if (!composing) later() })
     // No check of a word that an input method is still writing.
