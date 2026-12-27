@@ -561,7 +561,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 @media (max-width: 480px) { .pager { grid-template-columns: 1fr } .pager [rel=next] { grid-column: 1 } }
-@media print { .bar, .sidebar, .outline, .pager, .foot, .code button, .agent, .handover { display: none !important } .layout { display: block } .code pre { white-space: pre-wrap } }
+@media print { .skip, .bar, .sidebar, .outline, .pager, .foot, .code button, .agent, .handover { display: none !important } .layout { display: block } .code pre { white-space: pre-wrap } }
 "##
 
 pub const SITE_JS: str = r##"// Enhancements only: every page reads and navigates without this file.

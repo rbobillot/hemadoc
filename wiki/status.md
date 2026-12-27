@@ -32,7 +32,7 @@ dist/hemadoc preview --root ../some-repository                # http://127.0.0.1
 - The sidebar groups with a real screen reader.
 - Generated Markdown in a real GitHub workflow with the action, on macOS where `.GIT` and `.git` are one folder, and with a bare repository inside the checkout.
 - The first pull request that the [workflow for new Blood releases](../.github/workflows/blood.yml) opens by itself: it has only run when there was nothing new. Look at its branch, its text and its CI.
-- A banner, a line after the article and a footer in Firefox, in Safari, on paper and with a screen reader.
+- A banner, a line after the article and a footer in Safari, on paper and with a screen reader.
 - The plugins in Safari, on a touch screen and with a screen reader, and words in a closed tab found with Ctrl+F by hand.
 - The comparison with other tools on another machine, and how good any tool's search is.
 

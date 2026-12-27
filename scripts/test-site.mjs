@@ -1006,12 +1006,13 @@ for (const look of ['grove-green-plugins', 'paper-green-plugins']) part(async ()
   await tab.close()
 })
 // On paper every section is there, with its heading.
-if (browser.lacks?.scripts || process.env.HEMADOC_BROWSER === 'firefox') skipped++
+if (browser.lacks?.scripts || process.env.HEMADOC_BROWSER === 'firefox') skipped += 2
 else part(async () => {
   const tab = await browser.tab({ width: 1280, height: 800 })
   await tab.open(`${base.replace('green/', 'green-plugins/')}docs/tabs.html`)
   await tab.send('Emulation.setEmulatedMedia', { media: 'print' })
   check('tabs, on paper: every section and heading, and no tabs', await tab.evaluate(`return [...document.querySelectorAll('.article :is(h2, h3, p)')].every(e => e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }) && e.getBoundingClientRect().height > 5 && getComputedStyle(e.closest('[role=tabpanel]') ?? e).position === 'static') && ![...document.querySelectorAll('[role=tab]')].some(e => e.checkVisibility())`))
+  check('on paper: nothing of the frame', await tab.evaluate(`const frame = [...document.querySelectorAll('.skip, .bar, .sidebar, .outline, .pager, .foot')]; return new Set(frame.map(e => e.classList[0])).size > 4 && !frame.some(e => e.checkVisibility())`))
   await tab.close()
 })
 if (!browser.lacks?.scripts) part(async () => {

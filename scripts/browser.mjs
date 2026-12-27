@@ -125,6 +125,7 @@ async function chromium() {
 // preferences, so each combination gets its own Firefox.
 async function firefox() {
   const instances = {}
+  let typing = Promise.resolve()
   const start = async (mode, scripts) => {
     const profile = mkdtempSync(join(tmpdir(), 'hemadoc-firefox-'))
     const prefs = { 'layout.css.prefers-color-scheme.content-override': mode === 'dark' ? 0 : 1, 'ui.prefersReducedMotion': 1, 'ui.useOverlayScrollbars': 1, 'javascript.enabled': scripts }
@@ -157,7 +158,15 @@ async function firefox() {
         if (exceptionDetails) throw new Error(exceptionDetails.text)
         return result.value === undefined ? undefined : JSON.parse(result.value)
       }
-      const press = actions => call('input.performActions', { context, actions: [{ type: 'key', id: 'keyboard', actions }] })
+      // Keys do nothing in a window behind another, and the parts of the test open several: one at a time, in front.
+      const press = actions => {
+        const done = typing.then(async () => {
+          await call('browsingContext.activate', { context })
+          await call('input.performActions', { context, actions: [{ type: 'key', id: 'keyboard', actions }] })
+        })
+        typing = done.catch(() => {})
+        return done
+      }
       const strokes = values => values.flatMap(value => [{ type: 'keyDown', value }, { type: 'keyUp', value }])
       return {
         evaluate, problems,
