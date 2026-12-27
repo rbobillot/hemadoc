@@ -21,6 +21,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | Change how a site looks, or search | [modules/theme.md](modules/theme.md) |
 | Change `content.json` | [modules/content.md](modules/content.md) |
 | Change the graph, `llms.txt` or the published Markdown | [decision 10](decisions/0010-files-for-agents.md) |
+| Change what an agent gets from `hemadoc mcp` | [decision 33](decisions/0033-mcp.md) |
 | Change what a reader copies for an agent | [decision 12](decisions/0012-copy-for-an-agent.md) |
 | Know what a build may delete, and what stops it | [decision 8](decisions/0008-output-folder.md) |
 | Accept a new input, or loosen a rule about HTML, SVG, paths or symbolic links | [security.md](security.md) |
@@ -66,6 +67,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | [0030](decisions/0030-own-playground.md) | Our own docs run our own check, built in the workflow and not committed; an engine for each language |
 | [0031](decisions/0031-awesome-lists.md) | A long list is searched in the page as it is, without data beside it |
 | [0032](decisions/0032-facts-of-a-list.md) | Stars and dates of a list come from a file of the repository, and the build writes them into the page |
+| [0033](decisions/0033-mcp.md) | `hemadoc mcp` has `search` and `read`, for agents without a shell |
 
 ## What we learned
 

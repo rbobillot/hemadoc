@@ -59,7 +59,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     for plugin in own { enabled.push(plugin.name.clone()) }
     let facts = list_facts(config, links, key)?
     let articles: Vec<Article> = []
-    let copies: Vec<str> = []
+    let copies: Vec<(str, Vec<u64>)> = []
     // The file each page was read from.
     let read_from: Vec<str> = []
     for page in chosen {
@@ -69,7 +69,7 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
         }
         read_from.push(from)
         let article = render_article(text, page.source, page.output, links, config.keep, enabled, key)
-        copies.push(published_markdown(text))
+        copies.push(published_sections(text, article.heading_lines))
         articles.push(move article)
     }
 

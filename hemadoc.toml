@@ -27,6 +27,7 @@ pages = [
   "docs/plugins.md",
   "docs/content-json.md",
   "docs/agents.md",
+  "docs/mcp.md",
   "docs/performance.md",
 ]
 

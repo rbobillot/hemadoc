@@ -12,5 +12,8 @@ Package {
         // For `preview` alone. The package asks for more than sockets and a clock because it also holds
         // a client, TLS and workers, which hemadoc never calls.
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        // For `mcp` alone: a protocol with no access of its own, and its transport over standard input and output.
+        Dep { name: "mcp", source: .Blood, caps: [] }
+        Dep { name: "mcp.stdio", source: .Blood, caps: [.Stdio] }
     ]
 }

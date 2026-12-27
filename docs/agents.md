@@ -17,6 +17,10 @@ For one project, put it in `.claude/skills/hemadoc/SKILL.md` of that repository.
 
 Save the file where your agent looks for skills, or give it the file with your request.
 
+## Apps without a shell
+
+An app that can't run commands or read files can ask [`hemadoc mcp`](mcp.md), an MCP server that searches and reads the docs of a repository on your machine.
+
 ## Copy a page for your agent
 
 Each page of the [built-in presets](themes.md) has a **Copy for an agent** button, to paste a page into the agent you already use. hemadoc runs no model and needs no key.

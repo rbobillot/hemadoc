@@ -95,6 +95,16 @@ Tests: `core/snippets_tests.blood`, and `no proof, no link, and the report says 
 
 Tests: `core/site_tests.blood`.
 
+## Search and read for agents
+
+`core/lookup.blood` ([decision 33](../decisions/0033-mcp.md)). A `Shelf` is built from the site and the files of `build_docs`; `search` and `read` answer from it.
+
+- A section starts at a byte of `TextFile.marks`, one for each of `Page.headings`. `published_sections` moves each by what was cut before it. Never find headings in the Markdown again: the ids must be those of the site.
+- Both the pages and the question are hostile. Every answer is at most `MAX_ANSWER`, and `MAX_WORD` bounds the folding of a word, which sorts its combining marks in quadratic time.
+- Repository text goes in `Reply.body` only. `note` stands outside the marks.
+
+Tests: `core/lookup_tests.blood`.
+
 ## Files for agents
 
 `core/graph.blood` ([decision 10](../decisions/0010-files-for-agents.md)). `render_article` records each link, file, inline code and snippet with its line and section; `agent_files` only turns that into records. What the page does not show must not be an edge.

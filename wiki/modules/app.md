@@ -74,6 +74,15 @@ Why it works this way: [decision 11](../decisions/0011-theme-commands.md).
 - `Process.run` with a time limit would take the command out of hemadoc's process group. `scripts/test-theme-command.mjs` sends Ctrl+C to the group and checks that the theme stops.
 - `watched` lists what `--watch` names, and `run_shell` starts `--run` too. `stamp` compares the names too, so a new or removed file counts, and follows the one link the user named.
 
+## MCP server: `app/mcp.blood`
+
+`hemadoc mcp` ([decision 33](../decisions/0033-mcp.md)). How to use it: [docs/mcp.md](../../docs/mcp.md).
+
+- **Standard output is the protocol.** Anything said to a person goes to standard error.
+- It reads only: no call may write, and no output folder is opened. `scripts/test-mcp.mjs` compares every file of the repository before and after.
+- `refresh` takes `stamp` before it loads, as the preview does. A call that finds nothing changed costs one `stat` per tracked file.
+- While it loads again, the old docs and the new are both in memory.
+
 ## Command line: `app/main.blood`
 
 - `plan_site`, then `write_site`, hold the order that protects the old site. Read [build.md](../build.md#what-holds) before moving a line in it.
