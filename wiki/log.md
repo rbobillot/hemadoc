@@ -254,3 +254,7 @@ The released action builds the site, and between releases `hemadoc.toml` can use
 ## [2026-12-27] fix | Diagrams after their review
 
 Pictures bring their own ground on paper and with forced colours, are held once during a build (100 pages at the picture limit: 447 to 254 MiB at the peak), a mapped diagram says why it lost its link, limit messages name the limit, and the docs say which colours are dropped and that wide text spills.
+
+## [2026-12-27] measure | 0.14.0
+
+Builds as fast as 0.13.0, with sites of the same size. The program is 4.57 MB instead of 3.80, so the README says 5 MB ([performance.md](performance.md#the-benchmark)).
