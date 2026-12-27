@@ -210,3 +210,7 @@ The skill of hemadoc tells an agent how to answer a question from the docs, with
 ## [2026-12-26] measure | 0.11.0, and a rule to keep the docs current
 
 The README, the docs and the chart hold the numbers of 0.11.0: 1,000 pages in 0.54 s and 48 MB, where 0.9.1 took 0.60 s and wrote 96 MB. The maintainer asked that they always follow the code, and that each release publishes the docs site: a rule in `AGENTS.md`, [what follows what](changes.md#keep-the-readme-and-the-docs-current), and two checks in the `release-check` skill.
+
+## [2026-12-27] toolchain | Blood 0.0.25
+
+From 0.0.21 ([143](https://github.com/rbobillot/hemadoc/issues/143)). `pkg/syntax` now lexes YAML, TOML, Swift and Kotlin and reads `a#b` in YAML as the start of a comment, so hemadoc's own table wins over it: a build of this repository writes the same bytes as before. Two recorded problems are gone, the dropped proxy password and the `blood test` that did not end. Packages and build cache moved from `.blood/` to the user's cache folder.
