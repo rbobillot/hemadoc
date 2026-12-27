@@ -1,6 +1,7 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Use a built site like a reader would, in Chromium, Firefox or Safari. Usage: scripts/test-site.mjs BINARY
 // Set CHROMIUM to use another binary than `chromium`; HEMADOC_BROWSER=firefox to run in Firefox (FIREFOX: binary), safari in Safari.
+import './stop-on-error.mjs'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -12,6 +13,8 @@ const binary = resolve(process.argv[2])
 const work = mkdtempSync(join(tmpdir(), 'hemadoc-site-'))
 let checks = 0
 const failures = []
+// A wait that never ends keeps Bun busy, where Node stops.
+setTimeout(() => { console.error(`test-site: not done in 300 s\n${failures.join('\n')}`); process.exit(1) }, 300_000).unref()
 const check = (what, ok, detail = '') => { checks++; if (!ok) failures.push(`${what}${detail ? `: ${detail}` : ''}`) }
 
 // ---- A repository with the shapes that break layouts, and a hostile page

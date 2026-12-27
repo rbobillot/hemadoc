@@ -1,7 +1,8 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Each package uses only the packages it declares, and only `app` does I/O.
 // Blood 0.0.21 accepts both without a word, so the gate has to look. This finds mistakes, not
 // someone hiding a name on purpose, for example by splitting it over two lines.
+import './stop-on-error.mjs'
 import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
