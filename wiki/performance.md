@@ -25,6 +25,8 @@ Measured 2026-12-26 with `scripts/bench.mjs dist/hemadoc`, release build of comm
 | One page and what it loads (gzip) | 57 kB (17 kB) | 62 kB (18 kB) | 71 kB (19 kB) | 93 kB (19 kB) |
 | `serve`, from a save to the new page | | | | 0.95 s (0.72 to 1.23) |
 
+0.12.0 (`6a360ac`) against the released 0.11.0, 2026-12-27, both for a generic processor, taking turns, five timed runs each, another program busy on one core: 0.54 s and 0.54 s for 1,000 pages, 3.21 s and 3.39 s for 5,000 (best runs 3.10 s and 2.98 s), 0.90 s and 0.91 s with 5,000 source files, memory within 1% on these. `serve` took 0.87 s and 1.00 s from a save to the new page (0.75 to 1.15, 0.83 to 1.48), within its half second of variation. The table above was not measured again.
+
 The gzip sizes were made with Node's zlib. The benchmark runs on Bun since 2026-12-27, whose gzip gives up to 5% more for the same bytes: 5.64 MB, not 5.40, for `content.json` of 1,000 pages. Times, memory and plain sizes agree on both.
 
 5,000 pages is the most hemadoc takes (`MAX_PAGES`). The snippets of the last repository are all linked (12,000); those of the others have no source.
