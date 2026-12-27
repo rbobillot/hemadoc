@@ -89,6 +89,8 @@ A table with a label and a number in each row becomes a bar chart:
 
 The numbers are digits, with a decimal part if you like: `20` or `48.5`. With anything else, such as `1,000`, `10%` or `-3`, the table stays a table. Only the first table in the `div` is drawn, and the others stay below it. The chart shows the text of the cells, without their links and images, and a link to an `id` inside the table leads nowhere once the chart is drawn.
 
+Did you copy the [chart example](../examples/chart/README.md) before? With `chart = true` you can drop your script and `data-chart` under `keep`.
+
 ## Your own plugin
 
 A plugin of your own is a folder of the repository with a script, and a style if you want one:
