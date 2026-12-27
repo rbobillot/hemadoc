@@ -1,6 +1,6 @@
-#!/usr/bin/env node
-// A complete theme in one file: content.json in, HTML out. Node 22.18 or newer runs it as it is.
-// Usage: node build.ts SITE_DIR
+#!/usr/bin/env bun
+// A complete theme in one file: content.json in, HTML out. Bun runs it as it is.
+// Usage: bun build.ts SITE_DIR
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix } from 'node:path'
 

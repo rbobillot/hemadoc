@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // The repositories that benchmarks build. They are the same on every machine: the text comes from a
 // seeded generator and the commits have fixed names and dates. Objects are packed, as in a clone.
 // Usage: scripts/bench-repos.mjs DIR [NAME...]

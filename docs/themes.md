@@ -6,7 +6,7 @@ To shape a site while you look at it, run [`hemadoc preview`](preview.md):
 
 ```sh
 hemadoc preview                                    # a built-in preset
-hemadoc preview --theme "node my-theme/build.mjs"    # your own theme, in any language
+hemadoc preview --theme "bun my-theme/build.mjs"   # your own theme, in any language
 ```
 
 Save a page, the configuration or a file of your theme, and the open page reloads.

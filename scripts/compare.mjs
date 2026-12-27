@@ -1,6 +1,6 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Build the same pages with hemadoc and with other documentation tools, each in its own container,
-// and compare time, memory and sizes. Needs Docker on Linux with cgroup v2, Node, git and Chromium.
+// and compare time, memory and sizes. Needs Docker on Linux with cgroup v2, Bun, git and Chromium.
 // How each tool is set up, and what was adapted for it: compare/.
 //
 // Usage: scripts/compare.mjs [--only TOOL,...] [--sizes NAME,...] [--results FILE] [--keep DIR]
@@ -9,6 +9,7 @@
 // Results are added to FILE after each tool and size, so a run can be done in parts. Everything takes
 // about an hour and a half. Images are kept; they all have the label
 // `hemadoc-compare`. What the numbers hold is said in docs/performance.md.
+import './stop-on-error.mjs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
