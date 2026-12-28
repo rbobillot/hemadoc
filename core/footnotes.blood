@@ -86,6 +86,8 @@ priv fn def_at(bytes: [u8], from: u64) -> Option<(u64, u64)> {
 /// Whether `content` escapes a bracket that opens a mention, which makes it text. The parser decodes
 /// the escape before it hands the text over, so none in `content` is a mention then.
 priv fn escapes_mention(content: [u8]) -> bool {
+    // Every form holds a `^`, and few paragraphs do.
+    if std.bytes.find_byte(content, 0, content.len, '^') == content.len { return false }
     let forms: Vec<str> = ["\\[^", "[\\^", "&#91;^", "&#x5b;^", "&#x5B;^", "&#X5b;^", "&#X5B;^", "&lbrack;^", "&lsqb;^"]
     for form in forms {
         if std.bytes.find(content, 0, content.len, form) < content.len { return true }

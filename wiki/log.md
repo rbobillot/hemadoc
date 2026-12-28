@@ -309,4 +309,4 @@ The site test passes in Chrome 123 (1,948 checks, twice). A run at the same time
 
 ## [2026-12-28] build | Footnotes
 
-`[^1]` is drawn as on GitHub ([186](https://github.com/rbobillot/hemadoc/issues/186), [decision 34](decisions/0034-footnotes.md)). On the 1,000 pages of the benchmark, which hold footnotes, a build takes about 11% longer and writes 2% more; without footnotes time, memory and output are the same.
+`[^1]` is drawn as on GitHub ([186](https://github.com/rbobillot/hemadoc/issues/186), [decision 34](decisions/0034-footnotes.md)). On the 1,000 pages of the benchmark, which hold footnotes, a build takes about 7% longer (0.46 s to 0.49 s) and writes 2% more; without footnotes time, memory and output are the same.
