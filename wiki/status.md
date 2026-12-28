@@ -25,7 +25,7 @@ dist/hemadoc preview --root ../some-repository                # http://127.0.0.1
 - That `code-changed` is useful: in a trial on eight public repositories it spoke twice, and neither page needed a change.
 - A real GitHub Pages deployment of an image from a dot folder: the test imitates what the upload action leaves out.
 - The macOS binary on a macOS 15 older than the one that builds it, and one downloaded by a browser (its signature is ad hoc only, and it is not notarised).
-- Safari on a phone and touch screens. Safari 27.3 on a Mac passes what it can run.
+- Safari on a phone and touch screens. Safari 27.3 on a Mac passed what it could run, but before there were plugins. The steps for a new run are in [issue 180](https://github.com/rbobillot/hemadoc/issues/180).
 - Any old browser itself. The oldest versions in [themes](../docs/themes.md#browsers) come from published support tables, and the test only takes `light-dark()` away in a current Chromium.
 - The button for an agent with a real clipboard in Firefox and Safari (the test replaces it), and on a published site.
 - The comment rules against the Obsidian app: they follow its help page.
@@ -56,6 +56,6 @@ dist/hemadoc preview --root ../some-repository                # http://127.0.0.1
 
 1. An MCP server with `search` and `read`, for apps without a shell on large sites, where it halves what an agent has to read ([147](https://github.com/rbobillot/hemadoc/issues/147)).
 2. A real awesome list published with hemadoc ([146](https://github.com/rbobillot/hemadoc/issues/146)).
-3. Leftovers: the browser tests in Firefox and Safari ([15](https://github.com/rbobillot/hemadoc/issues/15)), and a page that sometimes does not load in the macOS test ([125](https://github.com/rbobillot/hemadoc/issues/125)).
+3. Leftovers: the browser tests in Firefox and Safari ([15](https://github.com/rbobillot/hemadoc/issues/15), and [180](https://github.com/rbobillot/hemadoc/issues/180) for Safari on a Mac), and a page that sometimes does not load in the macOS test ([125](https://github.com/rbobillot/hemadoc/issues/125)).
 
 The rest is in the [backlog](backlog.md).
