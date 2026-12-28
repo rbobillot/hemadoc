@@ -665,6 +665,28 @@ has "$work/log" "warning[link-missing] index: \`Linked\`: \`Linked\` is not a tr
 has "$work/log" "\`Linked\` is not a tracked file, and no page has this name"
 repo=$made
 
+# A wiki needs no configuration, and `![[name]]` shows the tracked image with that name, never one
+# behind a symbolic link or one that could run script.
+repo=$work/pictures && mkdir -p "$repo/art" && git -C "$repo" init -q -b main
+printf '# Wiki\n\n![[pump.png|20x10]] ![[linked.png]] ![[run.svg]] ![[../../etc/passwd]] ![[https://x.example/a.png]]\n' >"$repo/Home.md"
+printf '# Side\n' >"$repo/_Sidebar.md" && printf 'PNG' >"$repo/art/pump.png" && printf '<svg onload=alert(1)/>' >"$repo/art/run.svg"
+save pictures
+"$hemadoc" build --root "$repo" --out "$work/pictures-site" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+[ -f "$work/pictures-site/index.html" ] && [ ! -e "$work/pictures-site/_Sidebar.html" ] || die "a wiki was not read as one"; ok
+# With anything but notes and images in it, even only a link, nobody asked to publish the notes.
+echo TOP-SECRET >"$work/secret.png" && ln -s "$work/secret.png" "$repo/art/linked.png" && save linked
+fails "no Markdown page found" build --root "$repo" --out "$work/pictures-none"
+printf 'include = ["Home.md"]\n' >"$repo/hemadoc.toml" && save named
+"$hemadoc" build --root "$repo" --out "$work/pictures-site" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/pictures-site/index.html" '<img src="art/pump.png" alt="pump" loading="lazy" width="20" height="10"> ![[linked.png]] run ![[../../etc/passwd]] '
+has "$work/log" "warning[image-unsafe] index: \`![[run.svg]]\`: \`art/run.svg\` could run script"
+[ -f "$work/pictures-site/art/pump.png" ] && [ ! -e "$work/pictures-site/art/run.svg" ] && [ ! -e "$work/pictures-site/art/linked.png" ] || die "the wrong pictures were published"; ok
+! grep -rq "TOP-SECRET" "$work/pictures-site" || die "a picture was read through a symbolic link"; ok
+has "$work/pictures-site/Home.md" '![[pump.png|20x10]]'
+"$hemadoc" check --root "$repo" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/log" "info[page-unmatched] index: \`[[linked.png]]\`: no image has this name"
+repo=$made
+
 # `[slots]`: a banner, a line after the article and a footer from files of the repository, which are
 # no pages.
 repo=$work/slots && mkdir -p "$repo/docs/parts" && git -C "$repo" init -q -b main

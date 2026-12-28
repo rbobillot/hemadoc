@@ -4,7 +4,7 @@ A `wiki/` folder, an Obsidian vault or notes kept by agents can be part of the s
 
 ## Publish it or keep it private
 
-Without configuration, the pages are the READMEs, the Markdown in `docs/`, and `CONTRIBUTING.md`, `CHANGELOG.md` and `index.md` at the root. Other notes are left out, but a README inside their folder is a page, and so are notes kept in `docs/`.
+Without configuration, the pages are the READMEs, the Markdown in `docs/`, and `CONTRIBUTING.md`, `CHANGELOG.md` and `index.md` at the root. Other notes are left out, but a README inside their folder is a page, and so are notes kept in `docs/`. A repository that is a [wiki](#publish-a-github-wiki) is read whole.
 
 To publish the notes, name them. `include` replaces the default pages, so list all you want:
 
@@ -87,18 +87,39 @@ As with double brackets, only exactly one document opens. With none or several, 
 
 A `Home.md` at the root that is a page is the first page of the site, built as `index.html`, when no tracked file at the root would be `index.html`: a README, `index.md` or `index.markdown`, on the site or not. A link to `/` then opens `Home.md`. A symbolic link does not count. When there are both a README and an `index.md`, the README wins and the other is reported as `page-skipped`.
 
+## Pictures by name
+
+`![[picture.png]]` shows the tracked image with that file name, in any folder, or at that path from the root, as in `![[art/picture.png]]`. Case, spaces and dashes count as for pages.
+
+| Written | Shows |
+|---|---|
+| `![[pump.png]]` | The picture, with `pump` as its `alt` text |
+| `![[pump.png\|200]]`, `![[pump.png\|200x100]]` | The same, with that `width`, and that `height`, each from 1 to 10000. The presets keep the picture's proportions, so the width decides |
+| `![[pump.png\|The pump]]` | The same, with your text as `alt` |
+
+From there it is an image like `![](pump.png)`: the same size limit, and an SVG that could run script is refused, with `image-unsafe`. With no image of that name, or several, the text stays as written and `hemadoc check` says why, with `page-unmatched`. In code, inside a link and in a paragraph with an escaped bracket it stays too. The published Markdown keeps it as written.
+
+## Publish a GitHub wiki
+
+A GitHub wiki is a repository of its own, whose address ends in `.wiki.git`. Clone it and build there:
+
+```sh
+git clone https://github.com/OWNER/NAME.wiki.git
+cd NAME.wiki
+hemadoc build --out ../site
+```
+
+No configuration is needed. Without `include`, a repository is read as a wiki when `Home.md` is its first page, nothing is under `docs/` or `doc/`, and it holds only Markdown and images, hidden files and `hemadoc.toml` aside. Then every Markdown file is a page except `_Sidebar`, `_Footer` and `_Header`, in any folder, and what is in a hidden folder. `exclude` still applies. Anything else, such as a script, a PDF, a symbolic link or a submodule, means that the notes beside it may not be for the site: then name them in `include`.
+
 ## What does not carry over
 
 - `![[Set up]]` is a link to that page. Its content is not copied in.
-- `![[picture.png]]` stays as written. Use `![A picture](picture.png)`.
 - `[[#First run]]`, a heading of the same page, stays as written. Use `[First run](#first-run)`.
 - Obsidian leaves some signs out of a heading it links to: for `Setup & start` it writes `#Setup start`. Such a link opens the page, not the heading, and is reported.
 - A link to a marked paragraph, `[[Set up#^a1b2]]`, opens the top of the page.
 - Aliases, tags, `==highlights==`, Obsidian's own callouts, Dataview and Canvas have no effect or show as text.
 - `obsidian://` links are refused, with `link-unsafe`.
 - A site has 5,000 pages at most, and a page 4,000,000 bytes of Markdown. Above either, the build stops and says so.
-
-A GitHub wiki is a repository of its own, whose address ends in `.wiki.git`. Clone it and build there.
 
 ## Check the result
 

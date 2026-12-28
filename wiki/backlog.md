@@ -26,7 +26,6 @@ checked: 7bd4d5f
 - Write an id once when an author puts `<a name="x">` above a heading with the same name.
 - Links inside links: `<a href="x">p [q](y) r</a>` writes one link inside another, as does a raw `<a>` around a heading with the anchor hemadoc adds to it, and an autolink in bold text inside a link drops the bold and the link after it. Rare, and the tags stay balanced.
 - A page that `include` takes from a dot folder is missing on GitHub Pages, whose upload action leaves such names out. Images are published under `dot-` instead (`asset_path`). Pages would need the same for their Markdown copy, whose path is the source path in the contract.
-- Publish the image of `![[picture.png]]`, found by its name like a page.
 - `[[page]]` near an escaped bracket: `escapes_bracket` misses rare spellings (`&#091;`, or only the closing bracket as a reference) and counts `\\[` and code as an escape. In a heading, a `[[page|text]]` inside a link that is refused gives an id that differs from the text shown.
 - Keep indented code with two `%%` when it comes right after an Obsidian comment that holds a list: `"%%\n- a\n%%\n\n    %% x %%\n"` loses `x` without a report line. While the comment is there, the parser puts that line in the list. Reading again after each comment of several lines would fix it, but spends the reading limit of pages with many ([decision 14](decisions/0014-obsidian-comments.md)). The same happens to code after a comment that holds half a link title.
 - Rare shapes of an awesome list ([decision 32](decisions/0032-facts-of-a-list.md)): `core/facts.blood` and `plugin-awesome.js` choose another link when a table in a cell or an item has rows before its head. The rows of a table with a head that stands in the head or foot of another count as entries, but get no facts. And in a fold that holds both an entry and a list of plain words, the words are found but stay hidden.
@@ -67,6 +66,7 @@ A page of 4 MB of ordinary text takes 74 MiB and makes a 35 MB site. These take 
 | `<details></details>` | 279 MiB | 0.5 s | 65 MB | The same kind of limit as for headings: a fold makes parts |
 | Tables of one cell | 256 MiB | 1.1 s | 180 MB | The frame around each table |
 | Tasks, `- [ ] a` | 220 MiB | 0.8 s | 126 MB | |
+| `![[p.png]]` or `![][r]`, each to an image 200 folders deep (3.9 MB of the first) | 2,526 MiB | 7.4 s | 355 MB | The long address is written each time. A limit on the images of a page |
 | Links to a tracked file | 210 MiB | 0.9 s | 116 MB | |
 | Links or images that lead nowhere, each to another place | 190 MiB | 1.4 s | 41 to 63 MB | The report has 21 to 23 MB, a line for each. A limit on the lines for one page |
 

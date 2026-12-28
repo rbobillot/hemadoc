@@ -48,7 +48,7 @@ The site also holds the Markdown of each page and `graph.json`, which names the 
 
 What is left out is still in the repository, so a public repository shows it. What else differs from Obsidian or a GitHub wiki: [use a knowledge base](https://github.com/rbobillot/hemadoc/blob/main/docs/knowledge-base.md).
 
-Do not decide this yourself. Without configuration, only READMEs, `docs/` and a few root files become pages, but a README inside a notes folder is one of them.
+Do not decide this yourself. Without configuration, only READMEs, `docs/` and a few root files become pages, but a README inside a notes folder is one of them. A repository that holds only Markdown and images, with `Home.md` and no README or `index.md` at its root, and nothing under `docs/`, is taken for a GitHub wiki: then every note is a page.
 
 ## 1. Set up
 

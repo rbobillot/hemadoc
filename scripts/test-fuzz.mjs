@@ -17,7 +17,7 @@ const random = n => { state = (Math.imul(state, 1103515245) + 12345) >>> 0; retu
 const tags = ['h1', 'h2', 'div', 'b', 'a', 'details', 'summary', 'table', 'td', 'p', 'center', 'script', 'svg', 'pre', 'ul', 'ol', 'dl', 'li', 'dt', 'dd']
 const open = () => { const t = tags[random(tags.length)]; return `<${t}${['', ' id="x"', ' name=y', ' align="center"', ' onclick=z', ' id="a" name="b"', ' class="code mine" CLASS=x', ' Data-Do=copy data-x="&#34;>"', " class='\"><script>' data-y='<hd-snippet'", ' data-"z=1 class="c&#111;de&#9;hd-h1"'][random(10)]}>` }
 const pieces = [open, open, open, () => `</${tags[random(tags.length)]}>`, () => `</${tags[random(tags.length)]}>`, () => '<details>', () => '<details>\n<summary>s</summary>\n\n', () => '<summary>', () => '</summary>', () => '</details>', () => '# ', () => '## ', () => '> ', () => '- ', () => '1. ',
-  () => '<a href="#word">', () => '<a href="#word">\n\n', () => '```\nls\n```\n', () => '\n', () => '\n\n', () => '\n\n', () => 'word ', () => 'word ', () => '&amp;', () => '&#39;', () => '[^1]: x', () => '\n\n[^1]: ', () => '\n[^a]: ', () => '[^1]', () => '[^a]', () => '\n\n    ', () => '\n\n    - ', () => '[l](#word)', () => '[', () => '](#word)', () => '*', () => '![i](x.svg)', () => '`', () => '```\n', () => '**', () => '| a | b |\n|---|---|\n', () => '    ', () => '\t', () => '<!--', () => '-->', () => 'é', () => '<']
+  () => '<a href="#word">', () => '<a href="#word">\n\n', () => '```\nls\n```\n', () => '\n', () => '\n\n', () => '\n\n', () => 'word ', () => 'word ', () => '&amp;', () => '&#39;', () => '[^1]: x', () => '\n\n[^1]: ', () => '\n[^a]: ', () => '[^1]', () => '[^a]', () => '\n\n    ', () => '\n\n    - ', () => '[l](#word)', () => '[', () => '](#word)', () => '*', () => '![i](x.svg)', () => '![[x.svg]]', () => '![[x.svg|20x30]]', () => '![[x.svg|a "b" &lt;i&gt;]]', () => '![[', () => '|', () => ']]', () => '`', () => '```\n', () => '**', () => '| a | b |\n|---|---|\n', () => '    ', () => '\t', () => '<!--', () => '-->', () => 'é', () => '<']
 const VOID = new Set(['br', 'hr', 'img', 'source', 'wbr', 'input'])
 /** The first problem in `html`, or nothing. */
 const problem = html => {
@@ -127,6 +127,7 @@ for (let build = 0; build < BUILDS; build++) {
     texts.set(`docs/p${i}`, text)
     writeFileSync(join(repo, `docs/p${i}.md`), text)
   }
+  writeFileSync(join(repo, 'docs/x.svg'), '<svg/>')
   if (build >= BUILDS - KEEPING) writeFileSync(join(repo, 'hemadoc.toml'), '[html]\nkeep = ["class", "data-*"]\n')
   execFileSync('git', ['-C', repo, 'init', '-q'])
   execFileSync('git', ['-C', repo, 'add', '-A'])

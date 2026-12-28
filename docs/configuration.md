@@ -1,6 +1,6 @@
 # Configure
 
-hemadoc needs no configuration. To change something, add `hemadoc.toml` at the root of the repository. Every key is optional, and an unknown key is an error.
+hemadoc needs no configuration, also for a [GitHub wiki](knowledge-base.md#publish-a-github-wiki). To change something, add `hemadoc.toml` at the root of the repository. Every key is optional, and an unknown key is an error.
 
 <div data-playground>
 

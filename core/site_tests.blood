@@ -464,6 +464,7 @@ priv layer Source.Dated(files: view Map<str, str>, later: view Vec<str>): Source
         out
     }
     fn missing() -> Vec<str> { [] }
+    fn is_whole() -> bool { true }
     fn read(path: str, _limit: u64) -> Vec<u8> fails { SourceError } {
         let .Some(text) = files.get_view(path) else { fail SourceError { path: path.clone(), reason: "no such file" } }
         std.bytes.of_str(text)
@@ -988,4 +989,48 @@ test "Home.md at the root is the first page without a root README or index" {
         // Left out of the site or not, the file is there, so nothing changes.
         assert site_of(with, "$config exclude = [\"${other.0}\"]\n", [])?.page("Home") != .None
     }
+}
+
+test "an embedded picture is drawn like any other, wherever an image can stand" {
+    let readme = "# T ![[pump.png]]\n\nHi ![[pump.png|200x100]] and ![[pump.png|a \"pump\" &lt;x&gt;]].\n\n## ![[pump.png]] Two\n\n- ![[pump.png|50]]\n\n| a |\n|---|\n| ![[pump.png\\|60]] |\n\nSee[^1].\n\n[^1]: ![[pump.png|70]]\n\n`![[pump.png]]` \\[![[pump.png]]\n\n![[bad.svg]] ![[bad.svg]] ![[gone.png]] ![[n]]\n\n```\n![[pump.png]]\n```\n"
+    let files: Vec<(str, str)> = [("README.md", readme), ("art/pump.png", "p"), ("bad.svg", "<svg onload=x>"), ("docs/n.md", "# N")]
+    let site = site_of(files, "description = \"d\"", [])?
+    let html: str = site.pages[0].html.clone()
+    assert site.assets.len() == 1 && site.assets[0].source == "art/pump.png"
+    for drawn in [
+        "Hi <img src=\"art/pump.png\" alt=\"pump\" loading=\"lazy\" width=\"200\" height=\"100\"> and "
+        "<li><img src=\"art/pump.png\" alt=\"pump\" loading=\"lazy\" width=\"50\"></li>"
+        "width=\"60\">", "width=\"70\">", "<code>![[pump.png]]</code>", "<p>bad bad ![[gone.png]] <a href=\"docs/n.html\">n</a>"
+    ] { assert html.contains(drawn) }
+    // Nothing in the description leaves the attribute.
+    assert html.contains("alt=\"a &quot;pump&quot; &lt;x&gt;\"")
+    assert site.pages[0].headings[1].id == "-two" && site.pages[0].headings[1].text == "Two"
+    let codes = ["${c.code} ${c.message}" for c in site.checks if c.code != "snippet-unlinked"]
+    assert codes == ["image-unsafe `![[bad.svg]]`: `bad.svg` could run script when opened: it holds a script, a DOCTYPE line, embedded HTML or an unusual encoding"]
+    let extra = std.text.join(extra_checks(files)?, "|")
+    assert extra.contains("page-unmatched index `[[gone.png]]`: no image has this name")
+    assert extra.contains("a bracket near it is escaped")
+}
+
+test "a slot shows an embedded picture" {
+    let site = site_of([("README.md", "# T"), ("b.md", "![[pump.png|9]]"), ("art/pump.png", "p")], "[slots]\nbanner = \"b.md\"", [])?
+    assert site.assets.len() == 1 && std.text.join(site.slots[0].html, "../").contains("alt=\"pump\" loading=\"lazy\" width=\"9\">")
+}
+
+test "a repository that is a wiki needs no configuration" {
+    let wiki: Vec<(str, str)> = [("Home.md", "# W"), ("Set-up.md", "# S"), ("guides/a.md", "# A"), ("_Sidebar.md", "x"), ("guides/_Footer.md", "x"), ("_header.markdown", "x"), (".obsidian/x.md", "x"), (".obsidian/app.json", "x"), ("test/Plan.md", "# P"), ("img/a.png", "x")]
+    let pages = [page.source.clone() for page in site_of(wiki, "", [])?.pages]
+    assert std.text.join(pages, " ") == "Home.md Set-up.md guides/a.md test/Plan.md"
+    // A root README, an `index.md` or a `docs/` folder says that this is no wiki, and
+    // so does any file that is no Markdown or image: nobody asked to publish the notes beside it.
+    for (path, text) in [("README.rst", "R"), ("src/main.rs", "x"), ("LICENSE", "x"), ("docs/index.rst", "x"), ("README.md", "# R"), ("index.md", "# I"), ("docs/x.md", "# D"), ("doc/x.md", "# D")] {
+        let with: Vec<(str, str)> = [(path.clone(), text.clone()), ("pkg/README.md", "# P")]
+        for file in wiki { with.push((file.0.clone(), file.1.clone())) }
+        assert !site_of(with, "", [])?.pages.view_of().any({ page => page.source == "Set-up.md" })
+    }
+    // Nothing changes without a root `Home.md`, or with `include`.
+    assert [page.source.clone() for page in site_of([("Set-up.md", "# S"), ("a/README.md", "# A")], "", [])?.pages] == ["a/README.md"]
+    assert site_of(wiki, "include = [\"Set-up.md\"]", [])?.pages.len() == 1
+    let excluded = site_of(wiki, "exclude = [\"guides/**\"]", [])?
+    assert excluded.pages.len() == 3
 }

@@ -35,6 +35,8 @@ Everything is in one namespace, `hemadoc.core`. So tests can call `priv` functio
 
 - A link whose path is not tracked and has no extension is looked up like a `[[page]]`, at the end of `resolve` ([decision 35](../decisions/0035-wiki-links.md)). It comes after `page_at` and the folder check, so an existing path wins.
 
+- `Links.embedded` finds the picture of `![[name]]` in `images`, and publishes it through `Links.image`, as `![](…)` does. `pieces_of` asks it before `named`; a picture gives a heading no words ([decision 36](../decisions/0036-wiki-pictures.md)).
+
 Also here: `is_image`, `pinned_url` and `is_safe_svg`, used by `core/site.blood`. Tests: `core/links_tests.blood`; with a whole site, `a link never opens a file its revision does not hold` and `a link to a heading that does not exist is reported`.
 
 ## Article
@@ -98,6 +100,7 @@ Tests: `core/snippets_tests.blood`, and `no proof, no link, and the report says 
 
 - Without `include`, `is_default_page` chooses: READMEs outside vendored, generated and test folders, everything under `docs/` or `doc/`, and a few root files. Hidden folders and `node_modules` never count. `include` replaces that choice, and `exclude` applies to both.
 - A root `Home.md` takes `index.html` when no tracked file at the root would be `index.html`, and `page_at` then takes it for the root's page ([decision 35](../decisions/0035-wiki-links.md)).
+- Without `include`, a repository that `is_wiki_repository` is read whole instead ([decision 36](../decisions/0036-wiki-pictures.md)).
 - READMEs are chosen first, so they win an output path over `index.md` ([decision 5](../decisions/0005-output-paths.md)).
 - An asset is published only if a page uses it as an image, or `logo`, `css` or a sidebar `icon` names it. The configured ones go through `add_named_file`.
 - `read_entries` in `core/config.blood` flattens a subgroup into entries that carry its name, so nothing after it sees a tree. A page both listed and matched by `unlisted` is an error, because one of the two would be silently ignored.

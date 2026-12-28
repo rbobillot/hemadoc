@@ -7,6 +7,8 @@ pub struct Checkout {
     pub root: str
     /// Tracked regular files, sorted.
     pub files: Vec<str>
+    /// Whether `files` has every tracked name: no symbolic link or submodule is left out.
+    pub is_whole: bool
     /// Full hash of the commit links are pinned to, or empty.
     pub commit: str
     /// Tracked files that commit does not hold.
@@ -34,7 +36,7 @@ pub fn open_checkout(start: str) -> Checkout needs { std.sys.Fs } fails { Checko
         files.push(path)
     }
     files.sort()
-    Checkout { root: repo.root.clone(), files, commit: "", missing: [], pinned: Map.new(), repo }
+    Checkout { root: repo.root.clone(), is_whole: files.len() == index.len(), files, commit: "", missing: [], pinned: Map.new(), repo }
 }
 
 /// The commit `name` stands for. Only a full hash or a tag is accepted, because a link must keep
@@ -177,6 +179,8 @@ pub layer hemadoc.core.Source.Git(checkout: view Checkout): hemadoc.core.Source 
     fn history(uses: Vec<hemadoc.core.CodeUse>) -> hemadoc.core.History { history_of(checkout, uses) }
 
     fn missing() -> Vec<str> { checkout.missing.clone() }
+
+    fn is_whole() -> bool { checkout.is_whole }
 
     fn read(path: str, limit: u64) -> Vec<u8> fails { hemadoc.core.SourceError } {
         read_tracked(checkout.root, path, limit)?

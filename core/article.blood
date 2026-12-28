@@ -144,6 +144,8 @@ priv struct Writer {
     priv images: Vec<str>
     priv problems: Vec<Problem>
     priv unmatched: std.OrderedMap<str, ()>
+    /// The `![[...]]` whose image was refused, and reported.
+    priv refused: std.OrderedMap<str, ()>
     /// Text not written yet: the parser can cut `[[page]]` into pieces.
     priv run: std.bytes.Bytes
     /// Whether the text being read escapes a bracket.
@@ -201,7 +203,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
         out: std.bytes.Bytes.with_capacity(body.len() * 2), text: std.bytes.Bytes.new()
         open: [], inline: 0, raw_depth: 0, unlinked: [], unlinked_line: 0, keep: keep.clone(), reserved: std.OrderedMap.new(), plugins: plugins.clone(), used: [], slugs: std.SecureMap.with_key(key)
         title: front.title.clone(), title_from: .None, titled: false, sections: false, description: front.description.clone()
-        headings: [], fences: [], images: [], problems: [], unmatched: std.OrderedMap.new(), run: std.bytes.Bytes.new(), escaped: false, literal: 0, ids: [], written: std.SecureMap.with_key(key), jumps: [], codes: []
+        headings: [], fences: [], images: [], problems: [], unmatched: std.OrderedMap.new(), refused: std.OrderedMap.new(), run: std.bytes.Bytes.new(), escaped: false, literal: 0, ids: [], written: std.SecureMap.with_key(key), jumps: [], codes: []
         files: [], heading_lines: [], fence_sections: [], plain_heading: 0, plain_fence: 0, heading_line: 0, code_line: 0, slot: page == SLOT_PAGE, line: 0, down: 0, section: ""
         image_depth: 0, image_src: .None, image_title: "", alt: std.bytes.Bytes.new(), link_open: false, link_at: 0, emphases: [], notes, escaped_note: false
     }
@@ -923,8 +925,8 @@ priv fn escapes_bracket(content: [u8]) -> bool {
     false
 }
 
-/// Text as written, or a `[[page]]` with the text it shows and where it leads.
-priv struct Piece { priv text: str, priv target: Option<Target> = .None, priv written: str = "" }
+/// Text as written, a `[[page]]` with the text it shows and where it leads, or a `![[picture]]`.
+priv struct Piece { priv text: str, priv target: Option<Target> = .None, priv written: str = "", priv picture: Option<Picture> = .None }
 
 /// Cut `run` at its `[[page]]` links. Each byte is looked at a fixed number of times.
 priv fn pieces_of(run: str, links: Links, source: str, page: str, escaped: bool) -> Vec<Piece> {
@@ -936,6 +938,16 @@ priv fn pieces_of(run: str, links: Links, source: str, page: str, escaped: bool)
         // The innermost pair: `[[a [[b]]` holds `b`.
         let start = first + (std.text.rfind(run[first..end].clone(), "[[") ?? 0)
         let written: str = run[start + 2..end].clone()
+        let bang = start > at && run.byte(start - 1) == '!'
+        if bang && links.embedded(page, written) is .Some((picture, target)) {
+            let drawn = !escaped && picture.is_some()
+            if escaped && picture.is_some() { target = .Refused { code: "page-unmatched", reason: "a bracket near it is escaped, so it is text" } }
+            pieces.push(Piece { text: run[at..if drawn { start - 1 } else { start }].clone() })
+            // A picture gives a heading no words.
+            pieces.push(Piece { text: if drawn { "" } else { run[start..end + 2].clone() }, target: .Some(target), written: run[if drawn { start - 1 } else { start }..end + 2].clone(), picture: if drawn { picture } else { .None } })
+            at = end + 2
+            continue
+        }
         // Obsidian marks a page to show in place with `!`. Here it is a link.
         let (label, target) = links.named(source, page, written)
         let opens = target is .Page { .. } && !escaped
@@ -958,6 +970,10 @@ priv fn write_run(mut w: Writer, links: Links) {
     if w.literal > 0 { put_text(mut w, run); return }
     if !run.contains("[[") { put_mentions(mut w, run); return }
     for piece in pieces_of(run, links, w.source, w.page, w.escaped) {
+        if piece.picture is .Some(picture) {
+            if piece.target is .Some(target) { embed(mut w, piece.written, picture, target) }
+            continue
+        }
         match piece.target {
             .Some(.Page { path, href, anchor }) => {
                 w.jumps.push(Jump { page: path.clone(), anchor: anchor.clone(), written: piece.written.clone(), line: w.line, section: w.section.clone(), named: true })
@@ -1048,7 +1064,13 @@ priv fn mention(w: Writer, text: str) -> Mention { Mention { text: text.clone(),
 
 /// The URL for a link, or `None` after recording why there is none.
 priv fn link_url(mut w: Writer, links: Links, raw: str, how: Use) -> Option<str> {
-    match links.resolve(w.source, w.page, raw, how) {
+    let target = links.resolve(w.source, w.page, raw, how)
+    used_url(mut w, raw, target)
+}
+
+/// Note what the page does with `target`, written as `raw`, and give the URL to write.
+priv fn used_url(mut w: Writer, raw: str, target: Target) -> Option<str> {
+    match target {
         .Href(url) => {
             // A relative link that leads out of the site names a tracked file or folder.
             if scheme_of(raw.trim().clone()).is_none() {
@@ -1096,10 +1118,27 @@ priv fn close_link(mut w: Writer) {
 priv fn put_image(mut w: Writer) {
     let alt = text_of(w.alt)
     if w.image_src is .Some(src) {
-        w.out.push_str("<img src=\"${hemadoc.content.escape(src)}\" alt=\"${hemadoc.content.escape(alt)}\" loading=\"lazy\"")
+        image_tag(mut w, src, alt)
         if !w.image_title.is_empty() { w.out.push_str(" title=\"${hemadoc.content.escape(w.image_title)}\"") }
         w.out.push_byte('>')
     } else {
         w.out.push_str(hemadoc.content.escape(alt))
     }
+}
+
+priv fn image_tag(mut w: Writer, src: str, alt: str) {
+    w.out.push_str("<img src=\"${hemadoc.content.escape(src)}\" alt=\"${hemadoc.content.escape(alt)}\" loading=\"lazy\"")
+}
+
+/// Write the picture of `![[...]]`, or its description when the image is refused.
+priv fn embed(mut w: Writer, written: str, picture: Picture, target: Target) {
+    // One report for each text: the reason holds a path, which the text need not.
+    let told = target is .Refused { .. } && w.refused.contains(written)
+    if target is .Refused { .. } { w.refused.insert(written.clone(), ()) }
+    let src: Option<str> = if told { .None } else { used_url(mut w, written, target) }
+    let .Some(src) = src else { w.out.push_str(hemadoc.content.escape(picture.alt)); return }
+    image_tag(mut w, src, picture.alt)
+    if !picture.width.is_empty() { w.out.push_str(" width=\"${picture.width}\"") }
+    if !picture.height.is_empty() { w.out.push_str(" height=\"${picture.height}\"") }
+    w.out.push_byte('>')
 }
