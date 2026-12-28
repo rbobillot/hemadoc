@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.18.0](https://github.com/rbobillot/hemadoc/compare/v0.17.0...v0.18.0) (2026-12-28)
+
+
+### Features
+
+* draw footnotes as GitHub does ([#188](https://github.com/rbobillot/hemadoc/issues/188)) ([56a6f84](https://github.com/rbobillot/hemadoc/commit/56a6f848aa36afb2236f5399a21a050c63c01b50))
+* open pages that a GitHub wiki links without .md, and start at Home.md ([#190](https://github.com/rbobillot/hemadoc/issues/190)) ([9431db9](https://github.com/rbobillot/hemadoc/commit/9431db94b851ea5205ea28161975bdd33569d180))
+* show pictures by name, and read a GitHub wiki without configuration ([#191](https://github.com/rbobillot/hemadoc/issues/191)) ([c253213](https://github.com/rbobillot/hemadoc/commit/c253213f6ce9a7c41f448daf51a0575ad79374c8))
+
 ## [0.17.0](https://github.com/rbobillot/hemadoc/compare/v0.16.0...v0.17.0) (2026-12-28)
 
 
