@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.16.0](https://github.com/rbobillot/hemadoc/compare/v0.15.0...v0.16.0) (2026-12-28)
+
+
+### Features
+
+* search a long list of links, such as an awesome list ([#173](https://github.com/rbobillot/hemadoc/issues/173)) ([870cdca](https://github.com/rbobillot/hemadoc/commit/870cdca0be10af0342c596c74ab83bcd77520487))
+* show stars and dates in an awesome list, sort by them, and search its tables ([#176](https://github.com/rbobillot/hemadoc/issues/176)) ([26219c4](https://github.com/rbobillot/hemadoc/commit/26219c45a43f24a79c1e0b20b379fe049dd52894))
+
+
+### Bug Fixes
+
+* keep the facts of a row with a table in it, and search a fold with a heading ([#178](https://github.com/rbobillot/hemadoc/issues/178)) ([8f675ca](https://github.com/rbobillot/hemadoc/commit/8f675ca3adb1cdb43ac24e0fe5a5ab1bbbc23593))
+
 ## [0.15.0](https://github.com/rbobillot/hemadoc/compare/v0.14.0...v0.15.0) (2026-12-27)
 
 
