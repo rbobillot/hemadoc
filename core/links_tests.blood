@@ -151,3 +151,47 @@ test "a name opens a page only when it belongs to exactly one" {
     assert links.named("notes/Beta.md", "x.html", "a/Same|Beta") == ("Beta", Target.Page { path: "a/Same.md.html", href: "a/Same.md.html", anchor: "" })
     assert links.named("notes/Beta.md", "x.html", "Alpha|alpha").1 == Target.Page { path: "notes/Alpha.md.html", href: "notes/Alpha.md.html", anchor: "" }
 }
+
+priv fn wiki_links() -> Links {
+    let files: Vec<str> = ["Home.md", "docs/a.md", "guides/Set-up.md", "guides/v1.2.md", "a/Same.md", "b/same.md", "LICENSE", "license.md", "lib/x.rs", "lib.md", "private/Plan.md"]
+    let links = Links.new(test_key(), files, [], hemadoc.content.Repository { url: "https://github.com/o/r", revision: "abc123" })
+    for path in files { if is_markdown(path) && !path.starts_with("private/") { links.pages.insert(path.clone(), "${path[0..path.len() - 3]}.html") } }
+    links
+}
+
+priv fn reason_of(target: Target) -> str {
+    match target { .Refused { code, reason } => "$code $reason", _ => "ok" }
+}
+
+test "a link without an extension opens the one page with that name" {
+    let links = wiki_links()
+    let setup: Target = .Page { path: "guides/Set-up.html", href: "../guides/Set-up.html", anchor: "" }
+    for raw in ["Set-up", "set%20up", "../guides/Set-up", "/guides/set-up"] { assert links.resolve("docs/a.md", "docs/a.html", raw, .Link) == setup }
+    assert links.resolve("docs/a.md", "docs/a.html", "Set-up#two", .Link) == Target.Page { path: "guides/Set-up.html", href: "../guides/Set-up.html#two", anchor: "two" }
+    // A tracked file or folder with that exact path wins, as before.
+    assert links.resolve("Home.md", "index.html", "LICENSE", .Link) == Target.Href("https://github.com/o/r/blob/abc123/LICENSE")
+    assert links.resolve("Home.md", "index.html", "lib", .Link) == Target.Href("https://github.com/o/r/tree/abc123/lib")
+}
+
+test "a link without an extension that names no single page stays missing, with the reason" {
+    let links = wiki_links()
+    let why = [reason_of(links.resolve("docs/a.md", "docs/a.html", raw, .Link)) for raw in ["same", "gone", "Plan", "./Set-up"]]
+    assert why[0] == "link-missing `docs/same` is not a tracked file, and several pages have this name, such as `a/Same.md` and `b/same.md`"
+    assert why[1] == "link-missing `docs/gone` is not a tracked file, and no page has this name"
+    assert why[2] == "link-missing `docs/Plan` is not a tracked file, and `private/Plan.md` is not on the site"
+    // A path counts from the page, as in any Markdown link.
+    assert why[3] == "link-missing `docs/Set-up` is not a tracked file, and no page has this name"
+    // With an extension, or as a folder or an image, nothing is looked up.
+    for raw in ["v1.2", "Set-up.html", "Set-up/"] { assert reason_of(links.resolve("docs/a.md", "docs/a.html", raw, .Link)).ends_with("is not a tracked file") }
+    assert reason_of(links.resolve("docs/a.md", "docs/a.html", "Set-up", .Image)).ends_with("is not a tracked file")
+}
+
+test "hostile links without an extension lead nowhere new" {
+    let links = wiki_links()
+    for raw in ["../../Set-up", "%2e%2e/%2e%2e/Set-up", "Set-up\u{1}", "javascript:Set-up", "//Set-up", "<script>", "%3Cb%3ESet-up", "Set-up%00"] {
+        assert !(links.resolve("docs/a.md", "docs/a.html", raw, .Link) is .Page { .. })
+    }
+    // A name that many pages could share keeps the message short.
+    let long = std.text.join(["a" for _i in 0..2_000], "")
+    assert reason_of(links.resolve("docs/a.md", "docs/a.html", long, .Link)).ends_with("no page has this name")
+}

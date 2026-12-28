@@ -33,6 +33,8 @@ Everything is in one namespace, `hemadoc.core`. So tests can call `priv` functio
 
 - `Links.named` is the second way to a page, for `[[page]]` ([decision 13](../decisions/0013-page-name-links.md)). It looks the name up in `names` and `paths`, which `Links.new` fills with every tracked document, published or not. `pieces_of` in `core/article.blood` finds the brackets in the text that waits in `run`: the parser cuts that text at brackets, so every other event writes it first (`write_run`). `literal` counts the open elements in which a name is no link: walking `open` for each text took quadratic time.
 
+- A link whose path is not tracked and has no extension is looked up like a `[[page]]`, at the end of `resolve` ([decision 35](../decisions/0035-wiki-links.md)). It comes after `page_at` and the folder check, so an existing path wins.
+
 Also here: `is_image`, `pinned_url` and `is_safe_svg`, used by `core/site.blood`. Tests: `core/links_tests.blood`; with a whole site, `a link never opens a file its revision does not hold` and `a link to a heading that does not exist is reported`.
 
 ## Article
@@ -84,6 +86,7 @@ Tests: `core/snippets_tests.blood`, and `no proof, no link, and the report says 
 `core/site.blood` makes the decisions that need the whole repository: pages, sidebar, landing page, published files, checks.
 
 - Without `include`, `is_default_page` chooses: READMEs outside vendored, generated and test folders, everything under `docs/` or `doc/`, and a few root files. Hidden folders and `node_modules` never count. `include` replaces that choice, and `exclude` applies to both.
+- A root `Home.md` takes `index.html` when no README or `index.md` is tracked at the root ([decision 35](../decisions/0035-wiki-links.md)).
 - READMEs are chosen first, so they win an output path over `index.md` ([decision 5](../decisions/0005-output-paths.md)).
 - An asset is published only if a page uses it as an image, or `logo`, `css` or a sidebar `icon` names it. The configured ones go through `add_named_file`.
 - `read_entries` in `core/config.blood` flattens a subgroup into entries that carry its name, so nothing after it sees a tree. A page both listed and matched by `unlisted` is an error, because one of the two would be silently ignored.

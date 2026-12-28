@@ -650,6 +650,21 @@ fails "two files would be written to \`hemadoc-assets/search.js\`" build --root 
 diff -r "$work/before" "$work/withscript" >&2 || die "a script at the place of the search index changed the old site"; ok
 repo=$made
 
+# A link without the `.md` opens the page with that name, never one behind a symbolic link.
+repo=$work/wiki && mkdir -p "$repo" && git -C "$repo" init -q -b main
+printf '# Wiki\n\n[a](Set-up#two) [b](Linked) [c](Away)\n' >"$repo/Home.md" && printf '# Set up\n\n## Two\n' >"$repo/Set-up.md"
+ln -s "$work/secret.md" "$repo/Linked.md" && ln -s "$work/secret.md" "$repo/Away"
+printf '# Away\n' >"$repo/sub-Away" && mkdir "$repo/sub" && mv "$repo/sub-Away" "$repo/sub/Away.md"
+printf 'include = ["**/*.md"]\n' >"$repo/hemadoc.toml" && save wiki
+"$hemadoc" build --root "$repo" --out "$work/wiki-site" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/wiki-site/index.html" '<a href="Set-up.html#two">a</a>'
+has "$work/wiki-site/index.html" '<a href="sub/Away.html">c</a>'
+has "$work/log" "warning[link-missing] index: \`Linked\`: \`Linked\` is not a tracked file, and no page has this name"
+! grep -rq "TOP-SECRET" "$work/wiki-site" || die "a link without an extension followed a symbolic link"; ok
+"$hemadoc" check --root "$repo" >"$work/log" 2>&1 || die "$(cat "$work/log")"
+has "$work/log" "\`Linked\` is not a tracked file, and no page has this name"
+repo=$made
+
 # `[slots]`: a banner, a line after the article and a footer from files of the repository, which are
 # no pages.
 repo=$work/slots && mkdir -p "$repo/docs/parts" && git -C "$repo" init -q -b main

@@ -964,3 +964,20 @@ test "facts that are wrong give one warning, and a missing file stops the build"
     assert error_of(listed_files("[]"), table) == "`plugins.awesome.facts`: `facts.json` is not a JSON object"
     assert error_of(listed_files("{${" ".repeat(4_000_000)}}"), table) == "`plugins.awesome.facts`: `facts.json`: larger than 4000000 bytes"
 }
+
+test "Home.md at the root is the first page without a root README or index" {
+    let files: Vec<(str, str)> = [("About.md", "# About\n"), ("Home.md", "# Wiki\n\n[About](About#top) <a href=\"Set-up\">s</a>\n"), ("Set-up.md", "# Set up\n\n[home](Home)\n"), ("docs/Home.md", "# Other\n")]
+    let config = "include = [\"**/*.md\"]\n"
+    let site = site_of(files, config, [])?
+    assert site.home.page == "index" && site.title == "Wiki"
+    let .Some(home) = site.page("index") else { fail ConfigError { message: "no home" } }
+    assert home.source == "Home.md" && site.page("docs/Home") != .None
+    assert home.html.contains("<a href=\"About.html#top\">About</a> <a href=\"Set-up.html\">s</a>")
+    for other in [("README.md", "# R"), ("readme.markdown", "# R"), ("index.md", "# I")] {
+        let with: Vec<(str, str)> = [(other.0.clone(), other.1.clone())]
+        for file in files { with.push((file.0.clone(), file.1.clone())) }
+        assert site_of(with, config, [])?.page("Home") != .None
+        // Left out of the site or not, the file is there, so nothing changes.
+        assert site_of(with, "$config exclude = [\"${other.0}\"]\n", [])?.page("Home") != .None
+    }
+}
