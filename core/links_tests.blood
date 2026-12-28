@@ -183,9 +183,21 @@ test "a link without an extension that names no single page stays missing, with 
     assert why[3] == "link-missing `docs/Set-up` is not a tracked file, and no page has this name"
     // `/` is the root of the repository only, not any folder.
     assert reason_of(links.resolve("docs/a.md", "docs/a.html", "/Set-up", .Link)) == "link-missing `Set-up` is not a tracked file, and no page has this name"
-    // With an extension, or as a folder or an image, nothing is looked up.
-    for raw in ["v1.2", "Set-up.html", "Set-up/"] { assert reason_of(links.resolve("docs/a.md", "docs/a.html", raw, .Link)).ends_with("is not a tracked file") }
+    // As a document, a folder or an image, nothing is looked up. Nor is a page a file with an extension.
+    for raw in ["Set-up.html", "Set-up/", "Set-up.md"] { assert reason_of(links.resolve("docs/a.md", "docs/a.html", raw, .Link)).ends_with("is not a tracked file") }
     assert reason_of(links.resolve("docs/a.md", "docs/a.html", "Set-up", .Image)).ends_with("is not a tracked file")
+}
+
+test "a link can name a page whose name has an extension in it" {
+    let key = test_key()
+    let files: Vec<str> = ["Home.md", "Sample-config.rb.md", "tsconfig.json.md", "tsconfig.json"]
+    let links = Links.new(key, files, [], hemadoc.content.Repository { url: "https://github.com/o/r", revision: "abc123" })
+    for file in files { if is_markdown(file) { links.pages.insert(file.clone(), "${file[0..file.len() - 3]}.html") } }
+    assert links.resolve("Home.md", "Home.html", "sample-config.rb#x", .Link) == Target.Page { path: "Sample-config.rb.html", href: "Sample-config.rb.html#x", anchor: "x" }
+    assert wiki_links().resolve("docs/a.md", "docs/a.html", "v1.2", .Link) == Target.Page { path: "guides/v1.2.html", href: "../guides/v1.2.html", anchor: "" }
+    // The file with that name wins.
+    assert links.resolve("Home.md", "Home.html", "tsconfig.json", .Link) == Target.Href("https://github.com/o/r/blob/abc123/tsconfig.json")
+    assert reason_of(links.resolve("Home.md", "Home.html", "other.rb", .Link)) == "link-missing `other.rb` is not a tracked file"
 }
 
 test "hostile links without an extension lead nowhere new" {

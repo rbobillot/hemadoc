@@ -8,6 +8,8 @@ namespace hemadoc.core
 pub struct Links {
     /// Markdown source path to output path.
     pub pages: std.SecureMap<str, str>
+    /// `anchor path` of a link that differs from an id of that page only in case, to that id.
+    pub anchors: std.SecureMap<str, str>
     /// For `[[name]]` links: the tracked documents with that file name, or that whole path, by
     /// `name_key`. Two are enough to know that there are several.
     priv names: std.SecureMap<str, Vec<str>>
@@ -78,7 +80,7 @@ pub fn Links.new(key: std.crypto.SipKey, files: Vec<str>, missing: Vec<str>, mov
             dir = dir_of(dir)
         }
     }
-    Links { pages: std.SecureMap.with_key(key), names: move names, paths: move paths, images: move images, files: move known, directories: move directories, blocked: std.SecureMap.with_key(key), committed: move committed, repository: move repository }
+    Links { pages: std.SecureMap.with_key(key), anchors: std.SecureMap.with_key(key), names: move names, paths: move paths, images: move images, files: move known, directories: move directories, blocked: std.SecureMap.with_key(key), committed: move committed, repository: move repository }
 }
 
 priv fn note_name(mut known: std.SecureMap<str, Vec<str>>, name: str, source: str) {
@@ -266,9 +268,11 @@ pub fn Links.resolve(links: Links, source: str, page: str, raw: str, how: Use) -
     if !is_directory && !links.files.contains_str(path) {
         let none: str = "`$path` is not a tracked file"
         // GitHub wikis leave out the `.md`: such a link names a page, as `[[page]]` does.
-        if !extension_of(path).is_empty() || written.ends_with("/") { return .Refused { code: "link-missing", reason: none } }
+        if is_markdown(path) || written.ends_with("/") { return .Refused { code: "link-missing", reason: none } }
         // A name alone can be in any folder. A path counts from the page, as in every link.
         let found = links.documents(if written.contains("/") { "/$path" } else { written })
+        // `config.rb` is a missing file, unless there is a page `config.rb.md`.
+        if found.is_empty() && !extension_of(path).is_empty() { return .Refused { code: "link-missing", reason: none } }
         // The report holds this once for each link, so a path is named only when it is short.
         let why: str = if found.is_empty() { "no page has this name" }
             else if found.len() > 1 { if found[0].len() > MAX_EXAMPLE { "several pages have this name" } else { "several pages have this name, such as `${found[0]}`" } }

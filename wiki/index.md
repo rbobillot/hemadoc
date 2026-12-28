@@ -70,6 +70,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | [0033](decisions/0033-mcp.md) | `hemadoc mcp` has `search` and `read`, for agents without a shell |
 | [0034](decisions/0034-footnotes.md) | Footnotes are written in place, then moved to the end; what cannot move stays as written |
 | [0036](decisions/0036-wiki-pictures.md) | `![[picture]]` shows the one image with that name, and a wiki is read without configuration |
+| [0037](decisions/0037-links-as-github-finds-them.md) | A link finds its heading in any case, and a page whose name has an extension in it |
 | [0035](decisions/0035-wiki-links.md) | A link without `.md` opens a page by name, and `Home.md` can be the first page |
 
 ## What we learned
