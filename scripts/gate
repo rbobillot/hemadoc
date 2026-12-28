@@ -46,6 +46,7 @@ together \
   "skill: scripts/test-skill.mjs dist/hemadoc" \
   "refresh: scripts/test-refresh.mjs dist/hemadoc" \
   "serve: scripts/test-serve.mjs dist/hemadoc" \
+  "mcp: scripts/test-mcp.mjs dist/hemadoc" \
   "preview: scripts/test-preview.mjs dist/hemadoc" \
   "theme-command: scripts/test-theme-command.mjs dist/hemadoc" \
   "fuzz: scripts/test-fuzz.mjs dist/hemadoc" \

@@ -40,6 +40,7 @@ Also here: `is_image`, `pinned_url` and `is_safe_svg`, used by `core/site.blood`
 `core/article.blood` turns the events of `pkg/md` into HTML.
 
 - **`without_comments` runs first** ([decision 14](../decisions/0014-obsidian-comments.md)), for the page here and for the copy in `published_markdown`. Anything new that shows a document's text must start from it. It is in `core/comments.blood`.
+- **`with_line_feeds` runs before both**, in `core/site.blood`: a CR that ends a line alone becomes LF, because offsets and front matter count LF only. CRLF stays as it is. The line numbers of the report count such a CR as a line.
 - **One stack, `open`, holds Markdown and raw elements.** `close_raw` stops at the first Markdown element, so a raw end tag cannot leave its container. Every element you write must be pushed on it, as `open_tag` does, or the page can end unbalanced. `close_all` closes the rest.
 - Emphasis and links remember their depth in the stack, because a raw tag may have closed them already (`close_inline`).
 - **Only one heading is lifted** as the title. The rules (front matter, raw `<h1>`, centred headers) are in `heading` and `close_raw_tag`. Test: `only one heading becomes the title, and no words are lost`.
@@ -94,6 +95,16 @@ Tests: `core/snippets_tests.blood`, and `no proof, no link, and the report says 
 - `[slots]` files are no pages: `choose_pages` passes over them. `render_slots` renders each once, for `SLOT_PAGE`, a page one folder deep in a folder that no file can have, and `cut_at_root` cuts the HTML where the path to the root goes ([decision 25](../decisions/0025-slots.md)). Anything new that writes an address into an article must write it with `relative_url`, in `href`, `src` or `srcset`, or a slot gets it wrong. Their links are checked and count for `page-unlinked`, and their images are published.
 
 Tests: `core/site_tests.blood`.
+
+## Search and read for agents
+
+`core/lookup.blood` ([decision 33](../decisions/0033-mcp.md)). A `Shelf` is built from the site and the files of `build_docs`; `search` and `read` answer from it.
+
+- A section starts at a byte of `TextFile.marks`, one for each of `Page.headings`. `published_sections` moves each by what was cut before it. Never find headings in the Markdown again: the ids must be those of the site.
+- Both the pages and the question are hostile. Every answer is at most `MAX_ANSWER`, and `MAX_WORD` bounds the folding of a word, which sorts its combining marks in quadratic time.
+- Repository text goes in `Reply.body` only. `note` stands outside the marks.
+
+Tests: `core/lookup_tests.blood`.
 
 ## Files for agents
 

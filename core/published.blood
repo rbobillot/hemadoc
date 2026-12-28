@@ -19,10 +19,40 @@ priv struct Parsed {
 /// A link reference definition: its lines, and its destination.
 priv struct Definition { priv at: md.Span, priv dest: md.Span }
 
+/// `markdown` with a CR that ends a line alone turned into LF. CommonMark ends a line at both, and
+/// what counts lines here counts LF only.
+pub fn with_line_feeds(markdown: str) -> str {
+    let bytes: [u8] = markdown
+    let out: str = ""
+    let at: u64 = 0
+    for i in 0..bytes.len {
+        if bytes[i] != '\r' || (i + 1 < bytes.len && bytes[i + 1] == '\n') { continue }
+        out.push("${markdown[at..i]}\n")
+        at = i + 1
+    }
+    if at == 0 { return markdown.clone() }
+    out.push(markdown[at..markdown.len()])
+    out
+}
+
 /// Left out: the front matter; Obsidian comments; HTML comments, `<!..>`, `<?..>` and CDATA; elements that a block of HTML
 /// loses with their content, such as `<script>`; and definitions that no link uses.
-pub fn published_markdown(markdown: str) -> str {
-    let open = without_comments(markdown[front_matter(markdown).body..markdown.len()].clone())
+pub fn published_markdown(markdown: str) -> str { published_sections(markdown, []).0 }
+
+/// The same, and where each of `lines`, numbers of lines of `markdown` in order, starts in it.
+pub fn published_sections(markdown: str, lines: Vec<u64>) -> (str, Vec<u64>) {
+    let front = front_matter(markdown).body
+    let open = without_comments(markdown[front..markdown.len()].clone())
+    // Where each of the lines starts in the body, which keeps the lines of `open.text`.
+    let above = std.bytes.count_byte(markdown[0..front], '\n')
+    let numbers: Vec<u64> = []
+    let number: u64 = 0
+    for line in lines {
+        let asked = if line > above { line - above - 1 } else { 0 }
+        if open.lines.is_empty() { numbers.push(asked); continue }
+        while number + 1 < open.lines.len() && open.lines[number] < asked { number += 1 }
+        numbers.push(number)
+    }
     let (body, added) = keep_footnotes(std.mem.take(mut open.text))
     let parsed = parsed_of(body)
     let cut: Vec<md.Span> = parsed.hidden.clone()
@@ -31,17 +61,35 @@ pub fn published_markdown(markdown: str) -> str {
     cut.sort_by { a, b => a.start.cmp(b.start) }
 
     let bytes: [u8] = body
+    let marks: Vec<u64> = []
+    let line: u64 = 0
+    let from: u64 = 0
+    for asked in numbers {
+        while line < asked && from < bytes.len {
+            from = std.bytes.find_byte(bytes, from, bytes.len, '\n') + 1
+            line += 1
+        }
+        marks.push(std.num.min(from, bytes.len))
+    }
     let out = std.bytes.Bytes.with_capacity(bytes.len)
     let at: u64 = 0
+    let next: u64 = 0
+    cut.push(md.Span { start: bytes.len, end: bytes.len })
     for span in cut {
+        // A mark moves by what was cut before it.
+        while next < marks.len() && marks[next] < span.end {
+            marks[next] = out.len() + if marks[next] > at && span.start > at { std.num.min(marks[next], span.start) - at } else { 0 }
+            next += 1
+        }
         if span.start > at { out.push_bytes(bytes[at..span.start]) }
         if span.end > at { at = span.end }
     }
-    if at < bytes.len { out.push_bytes(bytes[at..bytes.len]) }
+    while next < marks.len() { marks[next] = out.len(); next += 1 }
     let start: u64 = 0
     while start < out.len() && (out.byte(start) == '\n' || out.byte(start) == '\r') { start += 1 }
     out.consume(start)
-    into_text(move out)
+    for i in 0..marks.len() { marks[i] = if marks[i] > start { marks[i] - start } else { 0 } }
+    (into_text(move out), marks)
 }
 
 priv fn parsed_of(body: str) -> Parsed {

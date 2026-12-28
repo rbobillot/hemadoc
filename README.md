@@ -126,6 +126,7 @@ Each site has <code>llms.txt</code>, the Markdown of each page, and a graph of w
 - A [playground](docs/plugins.md#playground): readers edit an example, and an engine of your project checks it in the browser. [Try one](https://rbobillot.github.io/hemadoc/docs/configuration.html): it runs hemadoc itself.
 - Hostile Markdown, HTML and paths are kept out of the site.
 - [A skill for your agent](docs/agents.md): it sets the site up, and answers questions from your docs with the source of each claim.
+- [An MCP server](docs/mcp.md), `hemadoc mcp`: an agent in an app without a shell searches and reads the docs of a repository.
 - [One versioned file, `content.json`](docs/content-json.md), holds all a theme needs.
 - [GitHub Action, Docker image and Pages recipe](docs/deploy.md).
 

@@ -79,6 +79,17 @@ pub enum Cli {
         @cli.Command(help: "Publish the JavaScript of `theme.scripts`, of your own plugins and of your playground")
         allow_scripts: bool
     }
+    /// Answer an agent that has no shell: an MCP server with `search` and `read` over the docs.
+    Mcp {
+        @cli.Command(value_name: "DIR", help: "A directory inside the git repository", default: ".")
+        root: str
+        @cli.Command(value_name: "FILE", help: "Configuration, relative to the repository root", default: "hemadoc.toml")
+        config: str
+        @cli.Command(value_name: "OWNER/NAME", help: "GitHub repository; default: config, GITHUB_REPOSITORY, then origin")
+        repository: Option<str>
+        @cli.Command(value_name: "TAG|COMMIT", help: "Revision links are pinned to; default: the checked-out commit")
+        revision: Option<str>
+    }
 }
 
 /// A failure a person can act on.
@@ -137,6 +148,9 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Rand
             }
             .Check { root, config, repository, revision, format, strict, allow_scripts } => {
                 check(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone(), allow_scripts }, format, strict)?
+            }
+            .Mcp { root, config, repository, revision } => {
+                serve_mcp(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone(), allow_scripts: false })?
             }
             .Content { root, config, repository, revision, allow_scripts } => {
                 let loaded = load(Request { root: root.clone(), config: config.clone(), repository: repository.clone(), revision: revision.clone(), allow_scripts }, false)?

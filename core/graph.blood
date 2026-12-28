@@ -3,8 +3,9 @@
 /// with the file, line and section that write it. Nothing is guessed and no prose is added.
 namespace hemadoc.core
 
-/// A file of the site made of text.
-pub struct TextFile { pub path: str, pub text: str }
+/// A file of the site made of text. `marks` are, for the Markdown of a page, the byte where each of
+/// its headings starts, in the order of `Page.headings`.
+pub struct TextFile { pub path: str, pub text: str, pub marks: Vec<u64> = [] }
 
 priv const GRAPH_SCHEMA: u64 = 1
 
@@ -32,14 +33,14 @@ priv struct Edge {
 }
 
 /// The files for `site`, whose pages were rendered to `articles`; `copies` is their Markdown.
-pub fn agent_files(config: Config, site: hemadoc.content.Site, articles: Vec<Article>, move copies: Vec<str>, links: Links, key: std.crypto.SipKey) -> Vec<TextFile> {
+pub fn agent_files(config: Config, site: hemadoc.content.Site, articles: Vec<Article>, move copies: Vec<(str, Vec<u64>)>, links: Links, key: std.crypto.SipKey) -> Vec<TextFile> {
     let out: Vec<TextFile> = [
         TextFile { path: "graph.json", text: graph_of(config, site, articles, links, key) }
         TextFile { path: "llms.txt", text: index_of(site) }
     ]
     let i: u64 = 0
-    for text in move copies {
-        out.push(TextFile { path: site.pages[i].source.clone(), text: move text })
+    for (text, marks) in move copies {
+        out.push(TextFile { path: site.pages[i].source.clone(), text: move text, marks: move marks })
         i += 1
     }
     out

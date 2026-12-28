@@ -282,6 +282,8 @@ With that in `wiki/hemadoc.toml`, `hemadoc check --config wiki/hemadoc.toml` che
 
 ## 7. Answer a question from the docs
 
+If the user wants to ask from an app that has no shell, on a large site, `hemadoc mcp --root DIR` answers there: [MCP server](https://github.com/rbobillot/hemadoc/blob/main/docs/mcp.md). With a shell, do as below.
+
 Answer from the pages and the code, not from memory, and show where each part of the answer comes from.
 
 Read only files that git tracks or that are in an `overlay` folder, and nothing through a symbolic link: a link can lead out of the repository, to a file of the user's. `git ls-files -s` shows a link as mode `120000`. For an overlay folder, `realpath FOLDER` must give a path inside the repository.
