@@ -131,3 +131,8 @@ test "a file that is no JSON object, or names too much, is refused" {
 priv fn error_of_facts(json: str) -> str {
     try { let _ = facts_of(json)?; "" } catch { ConfigError { message } => message }
 }
+
+test "a note that is a link to a repository gets no facts" {
+    let notes = "<section class=\"hd-footnotes\" role=\"doc-endnotes\" aria-label=\"Footnotes\"><ol>\n<li id=\"hd:fn-1\"><p>$A</p></li>\n</ol></section>\n"
+    assert shown("<ul>\n<li>$B</li>\n</ul>\n$notes")? == "<ul>\n<li>$B{B}</li>\n</ul>\n$notes"
+}

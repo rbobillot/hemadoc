@@ -2040,6 +2040,75 @@ else part(async () => {
   await tab.close()
 })
 
+// ---- Footnotes: both ways, into a closed tab and fold, on a phone, in all looks and on paper
+const noted = join(work, 'noted'), filler = 'Water moves.\n\n'.repeat(40)
+for (const [path, text] of Object.entries({
+  'README.md': '# Noted\n\nRead the [notes](docs/notes.md).\n',
+  'docs/notes.md': `# Notes\n\nIt holds 40 litres[^tank]. Twice[^tank][^two].\n\n## Parts[^two]\n\n| Part |\n|---|\n| Pump[^two] |\n\n${filler}<div data-tabs>\n\n### First\n\nOpen.\n\n### Second\n\nHidden in a tab[^tab].\n\n</div>\n\n<details><summary>More</summary>\n\nHidden in a fold[^fold].\n\n</details>\n\n${filler}[^tank]: Measured at 20 degrees, see the [start](../README.md). ${'a_long_word_'.repeat(12)}\n[^two]: A second note.\n\n    With a second paragraph.\n\n    - and a list\n[^tab]: From the tab.\n[^fold]: From the fold.\n`,
+  // A note that is a bare link is no entry of an awesome list.
+  'docs/list.md': '# List\n\n- [One](https://one.example) does one.\n- [Two](https://two.example) does two[^src].\n\n[^src]: <https://three.example>\n',
+})) { mkdirSync(join(noted, path, '..'), { recursive: true }); writeFileSync(join(noted, path), text) }
+for (const args of [['init', '-q'], ['add', '-A'], ['commit', '-qm', 'x']]) execFileSync('git', ['-C', noted, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } })
+for (const look of looks) {
+  const [preset, palette] = look.split('-')
+  writeFileSync(join(noted, 'hemadoc.toml'), `[theme]\npreset = "${preset}"\npalette = "${palette}"\n[plugins]\nawesome = "docs/list.md"\n`)
+  execFileSync(binary, ['build', '--root', noted, '--out', join(work, 'www', `${look}-notes`), '--repository', 'owner/noted'], { stdio: 'pipe' })
+}
+const notes = look => `${host}${look}-notes/docs/notes.html`
+// Below the header, and in the window.
+const seenAt = id => `(box => location.hash === '#${id}' && box.height > 0 && box.top >= document.querySelector('.bar').getBoundingClientRect().bottom - 1 && box.top < innerHeight)(document.getElementById('${id}').getBoundingClientRect())`
+for (const look of ['grove-green', 'paper-green']) for (const width of [320, 390, 1280]) if (!narrow(width)) part(async () => {
+  const tab = await browser.tab({ width, height: 800, phone: width < 700 })
+  await tab.open(notes(look))
+  const what = `footnotes ${look} at ${width}px`
+  check(`${what}: no sideways scrolling`, await tab.evaluate('return document.scrollingElement.scrollWidth') <= width)
+  check(`${what}: a number is small and raised`, await tab.evaluate(`const sup = document.querySelector('.hd-noteref'); return parseFloat(getComputedStyle(sup).fontSize) < parseFloat(getComputedStyle(sup.parentElement).fontSize) && getComputedStyle(sup).verticalAlign === 'super'`))
+  check(`${what}: a number is easy to hit`, await tab.evaluate(`const a = document.querySelector('.hd-noteref a'); a.scrollIntoView({ block: 'center', behavior: 'instant' }); const box = a.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2; return [[0, -11], [0, 11], [-10, 0]].every(([dx, dy]) => document.elementFromPoint(x + dx, y + dy) === a)`))
+  check(`${what}: so is a link back`, await tab.evaluate(`return [...document.querySelectorAll('.hd-backref')].every(a => (box => box.width >= 24 && box.height >= 24)(a.getBoundingClientRect()))`))
+  check(`${what}: the notes have a line above and smaller text`, await tab.evaluate(`const s = getComputedStyle(document.querySelector('.hd-footnotes')); return s.borderTopStyle === 'solid' && parseFloat(s.fontSize) < parseFloat(getComputedStyle(document.querySelector('.article')).fontSize)`))
+  await tab.click('[id="hd:fnref-1"]')
+  check(`${what}: a number leads to its note, which is marked`, await wait(tab, `${seenAt('hd:fn-1')} && getComputedStyle(document.getElementById('hd:fn-1')).backgroundColor !== 'rgba(0, 0, 0, 0)'`), await tab.evaluate('return location.hash + " " + scrollY'))
+  await tab.click('[id="hd:fn-1"] .hd-backref')
+  check(`${what}: and the link back leads to the number`, await wait(tab, seenAt('hd:fnref-1')), await tab.evaluate('return location.hash + " " + scrollY'))
+  // Back from a note into what is closed.
+  for (const [where, label] of [['tab', 'Hidden in a tab'], ['fold', 'Hidden in a fold']]) {
+    await tab.open('about:blank')
+    await tab.open(notes(look))
+    const n = await tab.evaluate(`return [...document.querySelectorAll('.hd-footnotes > ol > li')].findIndex(li => li.textContent.includes('From the ${where}')) + 1`)
+    await tab.evaluate(`document.querySelector('[id="hd:fn-${n}"] .hd-backref').scrollIntoView({ block: 'center', behavior: 'instant' })`)
+    await tab.click(`[id="hd:fn-${n}"] .hd-backref`)
+    check(`${what}: a link back opens a closed ${where}`, await wait(tab, `${seenAt(`hd:fnref-${n}`)} && document.getElementById('hd:fnref-${n}').checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }) && (b => b.top > 0 && b.bottom < innerHeight)(document.getElementById('hd:fnref-${n}').getBoundingClientRect())`), await tab.evaluate('return location.hash + " " + scrollY'))
+  }
+  clean(`${what}: no browser errors`, tab)
+  await tab.close()
+})
+part(async () => {
+  const tab = await browser.tab({ width: 1280 })
+  await tab.open(`${host}grove-green-notes/docs/list.html`)
+  check('footnotes: a note is no entry of an awesome list', await wait(tab, `document.querySelector('.hd-awesome-count')?.textContent === '2 entries'`), await tab.evaluate(`return document.querySelector('.hd-awesome-count')?.textContent ?? 'no bar'`))
+  await tab.close()
+})
+for (const mode of ['light', 'dark']) part(async () => {
+  const tab = await browser.tab({ width: 1440, mode })
+  for (const look of looks) {
+    for (const at of ['', '#hd:fn-2', '#hd:fnref-1']) {
+      await tab.open('about:blank')
+      await tab.open(notes(look) + at)
+      const low = await tab.evaluate(contrast)
+      check(`contrast: footnotes ${look} ${mode} ${at}`, !low, low)
+    }
+  }
+  await tab.close()
+})
+if (browser.lacks?.scripts || process.env.HEMADOC_BROWSER === 'firefox') skipped++
+else part(async () => {
+  const tab = await browser.tab({ width: 1280 })
+  await tab.open(notes('grove-green'))
+  await tab.send('Emulation.setEmulatedMedia', { media: 'print' })
+  check('footnotes, on paper: the numbers and the notes stay, the links back go', await tab.evaluate(`const shown = s => [...document.querySelectorAll(s)].filter(e => e.checkVisibility()).length; const open = [...document.querySelectorAll('.hd-noteref')].filter(e => !e.closest('details:not([open])')); return open.length > 4 && open.every(e => e.checkVisibility()) && shown('.hd-footnotes > ol > li') === 4 && shown('.hd-backref') === 0`))
+  await tab.close()
+})
+
 await Promise.all(parts)
 console.log(slowest())
 check('every part of the test ran', ran === parts.length, `${ran} of ${parts.length}`)

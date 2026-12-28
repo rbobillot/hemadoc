@@ -321,9 +321,9 @@ test "a title after other headings is still the title" {
     assert !article.html.contains(">Real title<") && article.html.contains("Second")
 }
 
-test "footnotes keep their text" {
-    let out = html("# T\n\nA claim[^1].\n\n[^1]: Proof\n[^b]: More words\n\n```\n[^1]: code\n```\n")
-    assert out.contains("claim[^1].") && out.contains("[^1]: Proof") && out.contains("[^b]: More words")
+test "footnotes without a partner keep their text" {
+    let out = html("# T\n\nA claim[^2].\n\n[^1]: Proof\n[^b]: More words\n\n```\n[^1]: code\n[^2]: code\n```\n")
+    assert out.contains("claim[^2].") && out.contains("[^1]: Proof") && out.contains("[^b]: More words")
     assert !out.contains("\\[^1]")
 }
 
@@ -975,4 +975,250 @@ test "code blocks past the limit are drawn without a card, and that is said once
     let c = article("$full\n<a href=\"https://x.io\">\n\n```\n</a>\n```\n\n</a>\n\nEnd.\n")
     assert joined(c) == c.html && c.fences.len() == MAX_MARKED
     assert c.html.contains("<a href=\"https://x.io\">\n<pre><code>&lt;/a&gt;</code></pre>\n</a>")
+}
+
+priv fn ref_to(n: u64, id: str) -> str {
+    "<sup class=\"hd-noteref\"><a href=\"#hd:fn-$n\" id=\"hd:fnref-$id\" role=\"doc-noteref\" aria-label=\"Footnote $n\">$n</a></sup>"
+}
+
+priv fn back_to(n: u64, id: str, label: str) -> str {
+    let shown: str = if id.ends_with("-2") { "<sup>2</sup>" } else { "" }
+    " <a class=\"hd-backref\" href=\"#hd:fnref-$id\" role=\"doc-backlink\" aria-label=\"Back to reference $label\">\u{21a9}\u{fe0e}$shown</a>"
+}
+
+const NOTES_START: str = "<section class=\"hd-footnotes\" role=\"doc-endnotes\" aria-label=\"Footnotes\"><ol>\n"
+
+test "a footnote becomes a number that leads to a note at the end" {
+    let out = html("It holds 40 litres[^tank].\n\n[^tank]: Measured at 20 C.\n\nMore.\n")
+    assert out == "<p>It holds 40 litres${ref_to(1, "1")}.</p><p>More.</p>${NOTES_START}<li id=\"hd:fn-1\"><p>Measured at 20 C.${back_to(1, "1", "1")}</p></li>\n</ol></section>"
+}
+
+test "a footnote of one word is not read as a link definition" {
+    let out = html("A claim[^1].\n\n[^1]: Proof\n[^2]: http://x.io/\n\nAlso[^2].\n")
+    assert out.contains("claim${ref_to(1, "1")}.") && out.contains("<p>Proof${back_to(1, "1", "1")}</p>")
+    assert out.contains("<a href=\"http://x.io/\">http://x.io/</a>${back_to(2, "2", "2")}")
+    assert !out.contains("[^")
+}
+
+test "footnotes are numbered by first mention, those of the page before those of notes" {
+    let out = html("B[^b] and a[^a] and b again[^B].\n\n[^a]: See[^c].\n[^b]: Two\n[^c]: Three\n")
+    assert out.contains("<p>B${ref_to(1, "1")} and a${ref_to(2, "2")} and b again${ref_to(1, "1-2")}.</p>")
+    assert out.contains("<p>Two${back_to(1, "1", "1")}${back_to(1, "1-2", "1, mention 2")}</p>")
+    assert out.contains("<li id=\"hd:fn-2\"><p>See${ref_to(3, "3")}.${back_to(2, "2", "2")}</p>")
+    assert out.contains("<li id=\"hd:fn-3\"><p>Three${back_to(3, "3", "3")}</p>")
+}
+
+test "what nobody mentions stays as written, and what has no definition too" {
+    let lone = "Text[^none].\n\n[^lost]: Words\n[^gone]: More words\n"
+    assert html(lone) == "<p>Text[^none].</p><p>[^lost]: Words\n[^gone]: More words</p>"
+    // Mentioned only by itself, or by a note that nobody mentions.
+    let out = html("X.\n\n[^a]: Alpha[^a] and[^b]\n\n[^b]: Beta[^a]\n")
+    assert out.contains("<p>[^a]: Alpha[^a] and[^b]</p>") && out.contains("<p>[^b]: Beta[^a]</p>")
+    assert !out.contains("hd:fn") && !out.contains("<section")
+}
+
+test "notes that mention each other are drawn once" {
+    let out = html("Go[^a].\n\n[^a]: See[^b].\n[^b]: See[^a], or myself[^b].\n")
+    assert std.text.count(out, "<li id=") == 2 && std.text.count(out, "doc-noteref") == 4
+    assert out.contains("${back_to(2, "2", "2")}${back_to(2, "2-2", "2, mention 2")}")
+}
+
+test "a note holds paragraphs and lists indented by four spaces, and links" {
+    let out = html("A[^1].\n\n[^1]: First [ref][r] line\nlazy.\n\n    Second paragraph.\n\n    - one\n    - two\n\nAfter.\n\n[r]: https://x.io/\n")
+    assert out == "<p>A${ref_to(1, "1")}.</p><p>After.</p>${NOTES_START}<li id=\"hd:fn-1\"><p>First <a href=\"https://x.io/\">ref</a> line\nlazy.</p><p>Second paragraph.</p><ul><li>one</li><li>two</li></ul>${back_to(1, "1", "1")}</li>\n</ol></section>"
+    let tabbed = html("A[^1].\n\n[^1]: First\n\n\tSecond.\n")
+    assert tabbed.contains("<p>First</p><p>Second.${back_to(1, "1", "1")}</p></li>")
+}
+
+test "a definition ends the indented list of the note before it" {
+    let a = article("A[^1] B[^2].\n\n[^1]: First\n\n    - one\n[^2]: Second\n")
+    assert a.html.contains("<ul><li>one</li></ul>") && a.html.contains("<li id=\"hd:fn-2\"><p>Second")
+    // The lines the report names are those of the file.
+    let lined = article("A[^1] B[^2].\n\n[^1]: First\n\n    - one\n[^2]: Second\n\n```\nx\n```\n")
+    assert lined.fences[0].line == 8
+}
+
+test "a note with a heading, code, HTML or a table stays where it is" {
+    for held in ["        code", "    ```\n    code\n    ```", "    ## Head", "    <div>x</div>", "    | a |\n    |---|\n    | 1 |", "    > quoted", "    ---", "    [x]: https://x.io/", "    [foo\n    bar]: /url", "    - [foo\n      bar]: /url"] {
+        let out = article("A[^1].\n\n[^1]: First\n\n$held\n").html
+        // Nothing of it moves, and its mention is text. The continuation is what it was without footnotes.
+        assert out.starts_with("<p>A[^1].</p><p>[^1]: First</p>") && !out.contains("<section") && !out.contains("hd:fn")
+        assert out.contains("<hd-snippet")
+    }
+    assert article("A[^1].\n\n[^1]: First\n\n    [foo\n    bar]: /url\n").html.contains("bar]: /url")
+    // Another note of the page is still drawn.
+    let other = article("A[^1] B[^2].\n\n[^1]: First\n\n        code\n\n[^2]: Second\n").html
+    assert other.contains("A[^1] B${ref_to(1, "1")}.") && other.contains("<p>Second${back_to(1, "1", "1")}</p>")
+    // A raw tag that cuts the page inside the note.
+    let cut = html("A[^1].\n\n[^1]: <details><summary>s</summary> x\n\nB.\n")
+    assert cut.contains("A[^1].") && cut.contains("[^1]: <details>") && !cut.contains("<section")
+}
+
+test "footnotes are not read in code, links, images, comments, quotes, lists or front matter" {
+    let defined = "\n\nSee[^n].\n\n[^n]: Note\n"
+    for written in ["`[^n]`", "```\n[^n]: x\n```", "[go [^n]](https://x.io/)", "![[^n]](https://x.io/a.png)", "\\[^n]", "[\\^n]", "<code>[^n]</code>", "%% [^n] %%"] {
+        let out = article("$written$defined").html
+        assert std.text.count(out, "doc-noteref") == 1
+    }
+    for kept in ["> [^n]: Note", "- [^n]: Note", "```\n[^n]: Note\n```", "%% [^n]: Note %%", "---\n[^n]: Note\n---"] {
+        let out = article("$kept\n\nSee[^n].\n").html
+        assert !out.contains("hd:fn")
+    }
+    assert html("---\ntitle: T\n---\nSee[^n].\n") == "<p>See[^n].</p>"
+}
+
+test "a footnote stays out of titles, ids, headings in lists and search text" {
+    let a = article("# Name[^1]\n\n## Part[^1] two\n\nIntro[^1].\n\n[^1]: Words in the note\n")
+    assert a.title == "Name" && a.headings[0].id == "name" && a.headings[1].id == "part-two" && a.headings[1].text == "Part two"
+    assert a.html.contains("<h2 id=\"part-two\">Part${ref_to(1, "1")} two")
+    assert !a.text.contains("[^") && !a.text.contains("1") && a.text.contains("Words in the note")
+    assert a.parts[a.parts.len() - 1].kind == "html" && a.parts[a.parts.len() - 1].html.ends_with("</ol></section>\n")
+    let joined = std.text.join([part.html.clone() for part in a.parts], "")
+    assert joined == a.html
+}
+
+test "a footnote works in a table, a fold, a quote and a heading part" {
+    assert article("[^1]: N\n\nx[^1]\n").html.starts_with("<p>x<sup")
+    let a = article("| a[^1] |\n|---|\n| b[^1] |\n\n> q[^1]\n\n<details><summary>s</summary>\n\nf[^1]\n\n</details>\n\n## H[^1]\n\n```\nx\n```\n\n[^1]: N\n")
+    assert std.text.count(a.html, "role=\"doc-noteref\"") == 5 && std.text.count(a.html, "role=\"doc-backlink\"") == 5
+    for part in a.parts { if part.kind == "heading" { assert part.inner.contains("hd-noteref") } }
+    assert std.text.join([part.html.clone() for part in a.parts], "") == a.html
+}
+
+test "a hostile footnote name reaches no attribute" {
+    for name in ["\"onclick=alert(1)", "<script>", "a&amp;b", "__proto__", "x'y"] {
+        let out = article("A[^$name].\n\n[^$name]: n\n").html
+        assert is_inert(tags_only(out)) && !out.contains("<script") && !out.contains("id=\"hd:fn-$name")
+    }
+    for bad in ["${"n".repeat(101)}", "a b", "a]b", "a\nb", ""] {
+        assert !article("A[^$bad].\n\n[^$bad]: n\n").html.contains("hd:fn")
+    }
+    assert article("A[^${"n".repeat(100)}].\n\n[^${"n".repeat(100)}]: n\n").html.contains("hd:fn-1")
+    // The first definition of a name wins, and the second stays.
+    let twice = html("A[^1].\n\n[^1]: One\n\n[^1]: Two\n")
+    assert twice.contains("<p>One${back_to(1, "1", "1")}</p>") && twice.contains("<p>[^1]: Two</p>")
+    let together = html("A[^1].\n\n[^1]: One\n[^1]: Two\n")
+    assert together.contains("<p>One\n[^1]: Two${back_to(1, "1", "1")}</p>")
+}
+
+test "a note that would take an end tag of the page with it stays where it is" {
+    let out = html("<table>\n\nA[^1].\n\n[^1]: n\n\n    - one\n")
+    assert !out.contains("<section") && out.contains("[^1]: n")
+}
+
+test "a mention beside a fold stays on its side of the cut" {
+    let a = article("x[^1]<details><summary>[^1]</summary>\n\ny\n\n</details>\n\n<details></details>[^1]\n\n[^1]: n\n")
+    for part in a.parts { if part.kind == "fold" { assert part.html.starts_with("<details") } }
+    assert std.text.join([part.html.clone() for part in a.parts], "") == a.html
+}
+
+test "a raw item of a list can't end the note that holds it" {
+    let out = html("A[^1] B[^2].\n\n[^1]: <li>x</li> <dt>y <dd>z\n[^2]: <ul><li>kept</li></ul>\n")
+    assert std.text.count(out, "<li") == 3 && !out.contains("<dt") && out.contains("<ul><li>kept</li></ul>")
+    // Not even under a list that the page leaves open: the note moves out of it.
+    let under = html("<ul>\n\nA[^1].\n\n[^1]: > <li>x</li>\n")
+    assert std.text.count(under, "<li") == 1
+}
+
+test "footnotes past the limit stay as written, and that is said once" {
+    let many = std.bytes.Bytes.new()
+    for _n in 0..10_005 { many.push_str("a[^1] ") }
+    many.push_str("\n\n[^1]: n\n")
+    let a = article(text_of(many))
+    assert std.text.count(a.html, "doc-noteref") == 10_000 && std.text.count(a.html, "[^1]") == 5
+    assert [h.code.clone() for h in a.hints if h.code == "page-limit"].len() == 1
+    let notes = std.bytes.Bytes.new()
+    for n in 0..1_002 { notes.push_str("m[^$n]\n\n") }
+    for n in 0..1_002 { notes.push_str("[^$n]: note$n\n\n") }
+    let b = article(text_of(notes))
+    assert std.text.count(b.html, "<li id=") == 1_000 && b.html.contains("[^1001]: note1001")
+    assert [h.code.clone() for h in b.hints if h.code == "page-limit"].len() == 1
+}
+
+test "a note that only the indented block of another mentions is drawn" {
+    for block in ["    See also[^2] here.", "    - one[^2]", "\tSee[^2]"] {
+        let out = html("A[^1].\n\n[^1]: First\n\n$block\n\n[^2]: Second\n")
+        assert std.text.count(out, "<li id=") == 2 && !out.contains("[^2]")
+    }
+    // In code of the block it is no mention.
+    let code = html("A[^1].\n\n[^1]: First\n\n    Write `[^2]`.\n\n[^2]: Second\n")
+    assert std.text.count(code, "<li id=") == 1 && code.contains("<p>[^2]: Second</p>")
+}
+
+test "what follows the list of a note is not drawn into it" {
+    let out = article("A[^1].\n\n[^1]: First\n\n    - a\n    - b\n\n  Next paragraph.\n\n    [foo]: /url\n").html
+    assert out.contains("<p>Next paragraph.</p>") && out.contains("[^1]: First") && !out.contains("<section")
+}
+
+test "the line of a definition past the limit is right inside one paragraph" {
+    let text = std.bytes.Bytes.new()
+    for n in 0..1_002 { text.push_str("m[^$n]\n\n") }
+    for n in 0..1_002 { text.push_str("[^$n]: éé\n") }
+    let a = article(text_of(text))
+    assert [h.message.clone() for h in a.hints if h.code == "page-limit"][0].contains(":3005: ")
+}
+
+test "hostile footnotes take linear time" {
+    let opens = "[^".repeat(200_000)
+    assert article("$opens\n\n[^1]: n\n\nx[^1]").html.contains("hd:fn-1")
+    let defs = "[^a]: ".repeat(50_000)
+    assert article("$defs\n\nx[^a]").html.contains("x")
+    let lines = "[^a]: b\n".repeat(100_000)
+    assert article("x[^a]\n\n$lines").html.contains("hd:fn-1")
+    let spaced = "${" ".repeat(500_000)}${"[^a]".repeat(100_000)}"
+    assert article("[^a]: b\n\nx[^a]\n\n$spaced\n").html.contains("hd:fn-1")
+    let continued = "[^a]: b\n\n    c\n\n".repeat(20_000)
+    assert article("x[^a]\n\n$continued").html.contains("hd:fn-1")
+}
+
+test "a mention written in code leaves its definition as it was" {
+    for written in ["`[^1]`", "<code>[^1]</code>", "![[^1]](https://x.io/a.png)", "[[^1]](https://x.io/)"] {
+        let out = article("Write $written.\n\n[^1]: First\n\n    <b>x</b> y\n").html
+        assert out.contains("<p>[^1]: First</p>") && out.contains("<hd-snippet") && out.contains("&lt;b&gt;x") && !out.contains("<b>")
+    }
+}
+
+test "a name defined only in code is left in a heading's id" {
+    let a = article("# T\n\n## Part[^1]\n\n```\n[^1]: x\n```\n")
+    assert a.headings[1].id == "part1" && a.headings[1].text == "Part[^1]"
+}
+
+test "a note that only the title mentions is drawn, with no link back" {
+    let a = article("# Name[^1]\n\nText.\n\n[^1]: Words\n")
+    assert a.title == "Name" && a.html == "<span id=\"name\"></span><p>Text.</p>${NOTES_START}<li id=\"hd:fn-1\"><p>Words</p></li>\n</ol></section>\n"
+    // The title's notes get the first numbers.
+    let two = article("# Name[^b]\n\nx[^a] y[^b].\n\n[^a]: A\n[^b]: B\n").html
+    assert two.contains("x${ref_to(2, "2")} y${ref_to(1, "1")}.") && two.contains("<li id=\"hd:fn-1\"><p>B${back_to(1, "1", "1")}</p>")
+}
+
+test "a mention between brackets is shown between them" {
+    assert html("a[[^1]] b\n\n[^1]: n\n").starts_with("<p>a[${ref_to(1, "1")}] b</p>")
+    assert html("## a [[^1]]\n\nx\n\n[^1]: n\n").contains("<h2 id=\"a-\">a [${ref_to(1, "1")}]")
+}
+
+test "the report names the file's line of the first footnote past a limit" {
+    let page = std.bytes.Bytes.new()
+    page.push_str("---\ntitle: T\n---\n%%\nc\n%%\n\n")
+    for n in 0..1_001 { page.push_str("m[^$n] ") }
+    page.push_str("\n\n")
+    for n in 0..1_001 { page.push_str("[^$n]: w\n\n") }
+    let notes = [h.message.clone() for h in article(text_of(page)).hints if h.code == "page-limit"]
+    assert notes.len() == 1 && notes[0].starts_with("docs/a.md:2010: ")
+    let mentions = article("---\ntitle: T\n---\n\n${"a[^1] ".repeat(10_000)}\n\nb[^1]\n\n[^1]: n\n")
+    assert [h.message.clone() for h in mentions.hints if h.code == "page-limit"][0].starts_with("docs/a.md:7: ")
+}
+
+test "lines after an added blank one are still those of the file" {
+    let a = article("%%\nc\n%%\n\nA[^1] B[^2].\n\n[^1]: First\n\n    - one\n[^2]: Second\n\n```\nx\n```\n")
+    assert a.fences[0].line == 12
+}
+
+test "what follows a moved note keeps its place" {
+    let a = article("x[^1]\n\n[^1]: a long note that moves\n\n## Head\n\nAfter words.\n")
+    let inner = [part.inner.clone() for part in a.parts if part.kind == "heading"]
+    assert inner.len() == 1 && inner[0] == "Head"
+    let said = [part.text.clone() for part in a.parts if part.kind == "html" && part.html.contains("After")]
+    assert said.len() == 1 && said[0] == "After words. a long note that moves"
+    let linked = article("x[^1]\n\n[^1]: a long note that moves\n\n<a href=\"https://x.io\">\n\n```\ny\n```\n\n</a>\n\nEnd.\n").html
+    assert linked.starts_with("<p>x${ref_to(1, "1")}</p>") && !linked.contains("https://x.io") && linked.contains("<hd-snippet data-id=\"s1\">") && linked.contains("<p>End.</p>${NOTES_START}")
 }

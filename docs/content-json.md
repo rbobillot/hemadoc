@@ -98,6 +98,24 @@ An `svg` holds only `svg`, `rect`, `path`, `circle` and `text` elements, without
 
 A picture with the class `hd-plate` has colours of its author's own: leave its colours as they are, and give it a light background. A pie keeps the colours of its slices.
 
+## Footnotes
+
+A footnote is plain HTML at the end of `html`, and in its last part, which has the kind `html`. `text` holds the words of the notes, without the `[^1]` marks. A mention is
+
+```html
+<sup class="hd-noteref"><a href="#hd:fn-1" id="hd:fnref-1" role="doc-noteref" aria-label="Footnote 1">1</a></sup>
+```
+
+and the notes are one section, in the order of their numbers:
+
+```html
+<section class="hd-footnotes" role="doc-endnotes" aria-label="Footnotes"><ol>
+<li id="hd:fn-1"><p>Measured at 20 °C. <a class="hd-backref" href="#hd:fnref-1" role="doc-backlink" aria-label="Back to reference 1">↩︎</a></p></li>
+</ol></section>
+```
+
+A second mention of note 1 has the id `hd:fnref-1-2`, and its note a second link back to it, which shows `↩︎<sup>2</sup>`. When a note ends with a list, the links back follow the list, outside any paragraph. An author cannot write an id that starts with `hd:`. With no style, the numbers and the list are already readable.
+
 ## Slots
 
 `slots` holds what [`[slots]`](configuration.md#banner-after-the-article-and-footer) fills, in the order `banner`, `after`, `footer`: each with its `name` and its `html`. A place with nothing to show is not in the list. Ignore a name you do not know.

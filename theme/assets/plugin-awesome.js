@@ -35,7 +35,8 @@
   const isRow = node => node.tagName === 'LI' || node.tagName === 'TR'
   for (const node of article.querySelectorAll(`${headings}, li, tbody > tr`)) {
     if (isRow(node)) {
-      const link = (node.tagName === 'LI' || underHead(node)) && linkOf(node)
+      // A footnote is no entry, also when it is only the link to its source.
+      const link = !node.closest('.hd-footnotes') && (node.tagName === 'LI' || underHead(node)) && linkOf(node)
       if (link) entries.push({ item: node, link, heads: [...heads] })
     } else {
       while (heads.length && heads.at(-1).tagName >= node.tagName) heads.pop()

@@ -49,10 +49,21 @@ Also here: `is_image`, `pinned_url` and `is_safe_svg`, used by `core/site.blood`
 - `open` also carries what folds need: push and pop only through `push_open`, `close_top` and `unlink`, which keep `inline`, the count of elements that stop a fold from being cut.
 - **`MAX_MARKED` limits what each heading and each code block of one page costs** ([numbers](../performance.md#one-page-of-4-mb)). Past it, `heading` writes a bare `<h2>` and `fence` a bare `<pre>`: no entry in `headings` or `fences`, no cut, no slug. Raw headings then get no anchor either, because their number would differ from GitHub's and a link could lead to the wrong one. What follows belongs to the last section that has an id. Tests: `headings past the limit are drawn without an anchor, and that is said once`, the same for code blocks, `a link to a heading past the limit is reported`, and the size of two hostile sites in `scripts/test-cli`. Anything new that is kept once per heading or block must stay behind this limit.
 - Placeholders are numbered `s1`, `s2` in order, and `build_site` matches fences to snippets by that order. An author cannot write one, since `hd-snippet` is not an allowed tag.
-- `keep_footnotes` parses the document twice, on purpose. Scanning for fences instead broke code blocks ([lessons.md](../lessons.md)).
+- `keep_footnotes` parses the document twice, on purpose. Scanning for fences instead broke code blocks ([lessons.md](../lessons.md)). It only makes the words stay; `core/footnotes.blood` then draws notes from them.
 - Fence lines count from the start of the file, front matter included. `LineCounter` only moves forward.
 
 Tests: `core/article_tests.blood` and `scripts/test-fuzz.mjs`.
+
+## Footnotes
+
+`core/footnotes.blood` ([decision 34](../decisions/0034-footnotes.md)). Only `render_article` draws notes: the published Markdown and `hemadoc mcp` see what the author wrote.
+
+- A note is written where it stands, and a mention is one placeholder byte in `out` with an `Insert`. `settle_notes` runs after `close_all`: it numbers the used notes, moves them to the end and moves every offset of `cuts` and `unlinked`. The byte, not the offset alone, tells a mention before a cut from one after it.
+- A note moves only when it takes nothing with it: no part, heading or code block started in it (`marks`), and it closed nothing from before it and left nothing open (`broke`, `depth`). Else it stays as written and its mentions are text. A fuzz run found each of these.
+- A raw `<li>`, `<dt>` or `<dd>` in a note is judged from where the note starts (`start_item`), since the note leaves what is open around it.
+- `read_notes` parses the body before it is written, when `can_hold_notes`. A name is a note only with a definition at the top and a mention in text. It reads inlines as the writer does (`read_mentions`): change both together.
+- Indented blocks are moved left before writing, unless they hold something else: then the name is left out of the index. A definition right after such a block gets a blank line, and `lines` follows, so that the report still names the right lines.
+- A page with a lone definition keeps its bytes. Tests: `core/article_tests.blood`.
 
 ## Raw HTML
 

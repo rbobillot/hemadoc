@@ -419,7 +419,9 @@ priv fn splits_text(html: [u8]) -> bool {
 /// and the end tags written after it then close what is around. End that item here as a browser
 /// would. False when it is Markdown's to end, so the new tag must be left out and only its text kept.
 priv fn start_item(mut w: Writer, name: str) -> bool {
-    let floor = walk_floor(w)
+    // A note stands in an item of the list of notes, and takes nothing open around it there.
+    let noted = w.notes.open.is_some()
+    let floor = if noted { std.num.max(walk_floor(w), w.notes.depth) } else { walk_floor(w) }
     let i = w.open.len()
     let raw = true
     while i > floor {
@@ -437,7 +439,7 @@ priv fn start_item(mut w: Writer, name: str) -> bool {
         }
         if holds_items(tag) { return true }
     }
-    floor == 0
+    floor == 0 && !noted
 }
 
 /// A browser makes room for a row, a cell or a table inside a table: it ends what is open down to
