@@ -314,3 +314,7 @@ The site test passes in Chrome 123 (1,948 checks, twice). A run at the same time
 ## [2026-12-28] build | GitHub wiki links and Home.md
 
 `[text](Set-up)` opens the page with that name, and `Home.md` is the first page without a root README or `index.md` ([187](https://github.com/rbobillot/hemadoc/issues/187), [decision 35](decisions/0035-wiki-links.md)).
+
+## [2026-12-28] build | Pictures by name, and wikis without configuration
+
+`![[pump.png|200]]` shows the one image with that name, and a repository with a `Home.md` and no README or `docs/` is read as a wiki ([187](https://github.com/rbobillot/hemadoc/issues/187), [decision 36](decisions/0036-wiki-pictures.md)).

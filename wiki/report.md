@@ -33,7 +33,7 @@ The list, with levels and meanings, is in [docs/check.md](../docs/check.md). Wha
 | `script-not-allowed` | `add_scripts`, `own_plugins`, `playground_files` | One per script and per plugin of the project, and one for the playground, without a page. An info, so `--strict` passes |
 | `file-unsearched` | `link_snippets` | Over 1 MB, not UTF-8, or unreadable. A binary file (with a NUL byte) is skipped without a word |
 | `path-missing` | `check_paths_in_text` | Only with `hemadoc check`. Often not a mistake, so it is a hint |
-| `page-unmatched` | `Links.named`, pushed in `build_site`; `check_anchors` for a heading | Only with `hemadoc check`: text in double brackets is often no link at all. Once per page and text |
+| `page-unmatched` | `Links.named`, `Links.embedded`, pushed in `build_site`; `check_anchors` for a heading | Only with `hemadoc check`: text in double brackets is often no link at all. Once per page and text |
 | `page-unlinked`, `title-repeated` | `check_reach` | Only with `hemadoc check` |
 | `code-changed`, `history-unchecked` | `check_history`, with `history_of` in `app/history.blood` | Only with `hemadoc check`. One `code-changed` per page. The limits are `MAX_COMMITS` and `MAX_TREE_BYTES` |
 

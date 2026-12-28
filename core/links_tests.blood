@@ -202,3 +202,43 @@ test "the reason a link stays missing is short, whatever the paths of the pages"
     assert reason_of(links.resolve("x.md", "x.html", "Two", .Link)) == "link-missing `Two` is not a tracked file, and several pages have this name"
     assert reason_of(links.resolve("x.md", "x.html", "One", .Link)) == "link-missing `One` is not a tracked file, and its page is not on the site"
 }
+
+priv fn picture_links() -> Links {
+    let files: Vec<str> = ["README.md", "notes/n.md", "art/Big Pump.png", "a/two.png", "b/two.png", "art/run.svg", "art/plan.png.md", "art/plan.png", "200.md"]
+    let links = Links.new(test_key(), files, [], hemadoc.content.Repository { url: "", revision: "" })
+    for path in files { if is_markdown(path) { links.pages.insert(path.clone(), "${path[0..path.len() - 3]}.html") } }
+    links.blocked.insert("art/run.svg", "could run script")
+    links
+}
+
+/// `alt width height source`, or the reason, or `-` when the brackets hold no picture.
+priv fn embed_of(written: str) -> str {
+    match picture_links().embedded("notes/n.html", written) {
+        .Some((.Some(picture), .Asset { source, .. })) => "${picture.alt}/${picture.width}/${picture.height}/$source"
+        .Some((.Some(_), .Refused { code, .. })) => code.clone()
+        .Some((_, .Refused { reason, .. })) => reason.clone()
+        _ => "-"
+    }
+}
+
+test "an embed shows the one tracked image with that name" {
+    for written in ["Big Pump.png", "big-pump.PNG", "art/Big-Pump.png", "/art/big pump.png"] { assert embed_of(written) == "Big Pump///art/Big Pump.png" }
+    assert picture_links().embedded("notes/n.html", "Big Pump.png") == .Some((.Some(Picture { alt: "Big Pump", width: "", height: "" }), .Asset { source: "art/Big Pump.png", href: "../art/Big%20Pump.png" }))
+    assert embed_of("Big Pump.png|200") == "Big Pump/200//art/Big Pump.png"
+    assert embed_of("Big Pump.png| 200x100 ") == "Big Pump/200/100/art/Big Pump.png"
+    assert embed_of("Big Pump.png|10000x1") == "Big Pump/10000/1/art/Big Pump.png"
+    // Anything else after the bar describes the picture.
+    for other in ["The pump", "0", "200x", "x100", "10001", "99999999999", "2e2", "+5", "200X100", "200|a"] {
+        assert embed_of("Big Pump.png|$other") == "$other///art/Big Pump.png"
+    }
+    assert embed_of("art/run.svg") == "image-unsafe"
+}
+
+test "an embed that names no single image stays, with the reason" {
+    assert embed_of("two.png") == "several images have this name, such as `a/two.png` and `b/two.png`"
+    assert embed_of("none.png|200") == "no image has this name"
+    assert embed_of("../../art/big-pump.png") == "no image has this name"
+    assert embed_of("https://evil.example/x.png") == "no image has this name"
+    // Not a picture, or a document with that name: a link to a page, as before.
+    for other in ["n", "../../etc/passwd", "plan.png", "none|x.png", ""] { assert embed_of(other) == "-" }
+}

@@ -500,12 +500,12 @@ test "a page name in double brackets opens the page" {
 }
 
 test "double brackets that name no page stay as written" {
-    let a = article("[[nope]] [[1, 2], [3]] [[ ]] [[]] [[#]] [[|]] a[[ ]]b [[nope]] ![[x.png]] [[-f x] [[#123]] [[|b c]]")
-    assert a.html.trim() == "<p>[[nope]] [[1, 2], [3]] [[ ]] [[]] [[#]] [[|]] a[[ ]]b [[nope]] ![[x.png]] [[-f x] [[#123]] [[|b c]]</p>"
+    let a = article("[[nope]] [[1, 2], [3]] [[ ]] [[]] [[#]] [[|]] a[[ ]]b [[nope]] ![[y.png]] [[-f x] [[#123]] [[|b c]]")
+    assert a.html.trim() == "<p>[[nope]] [[1, 2], [3]] [[ ]] [[]] [[#]] [[|]] a[[ ]]b [[nope]] ![[y.png]] [[-f x] [[#123]] [[|b c]]</p>"
     assert a.problems.is_empty() && a.jumps.is_empty()
     assert a.unmatched.len() == 3
     assert a.unmatched[0] == "`[[nope]]`: no page has this name"
-    assert a.unmatched[1] == "`[[x.png]]`: no page has this name"
+    assert a.unmatched[1] == "`[[y.png]]`: no image has this name"
 }
 
 test "double brackets in code or in another link stay text" {
