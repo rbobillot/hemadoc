@@ -39,6 +39,8 @@ There are **no unit tests** here. `scripts/test-site.mjs` uses the result in Chr
 - One `light-dark()` declaration per colour covers both modes. `scripts/test-site.mjs` measures the contrast of every palette in both.
 - Every page reads and navigates without JavaScript. The phone menu is an HTML popover. A control that needs JavaScript has the class `needs-js`, which hides it otherwise.
 - `mode.js` runs before the first paint, so a saved dark mode does not flash. Keep it small and not deferred.
+- Safari on a Mac ignores `min-height` on a `select` that it draws itself. Give a list a `height` too, in `em`, so that it grows with larger text.
+- A link into a closed fold: the browser opens it, and Safari then moves the text to keep it in place, which ends its own smooth scrolling. So `site.js` goes there once more. Only a real click shows it, not `click()` of a script (`a link back opens a closed fold` in `scripts/test-site.mjs`, in Safari).
 - The search index is a script, not JSON, because a page opened from the disk cannot fetch. It loads on the first search.
 
 ## Plugins: `plugin-tabs.js`, `plugin-chart.js`

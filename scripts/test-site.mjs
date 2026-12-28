@@ -1115,10 +1115,10 @@ for (const look of ['grove-green-plugins', 'paper-green-plugins']) part(async ()
 
   // Links to what a closed tab hides, in a nested box too.
   const seen = id => `(box => box.top >= 0 && box.bottom <= innerHeight)(document.getElementById('${id}').getBoundingClientRect()) && document.getElementById('${id}').checkVisibility({ contentVisibilityAuto: true })`
-  await tab.evaluate('scrollTo(0, 0)')
+  await tab.evaluate(`scrollTo({ top: 0, behavior: 'instant' })`)
   await tab.click('.article > p a[href="#two-deep"]')
   check(`tabs ${look}: a link opens the tab around its heading, and the one around that`, await wait(tab, `${opened} === '1,1' && ${seen('two-deep')}`), await say())
-  await tab.evaluate(`document.querySelector('.article [role=tab]').click(); scrollTo(0, 0)`)
+  await tab.evaluate(`document.querySelector('.article [role=tab]').click(); scrollTo({ top: 0, behavior: 'instant' })`)
   await tab.click('.article > p a[href="#two-deep"]')
   check(`tabs ${look}: the same link opens it again`, await wait(tab, `${opened} === '1,1' && ${seen('two-deep')}`), await say())
   await tab.evaluate('history.back()')

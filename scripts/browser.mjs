@@ -238,8 +238,14 @@ async function safari() {
     const [got] = await run('return [innerWidth]')
     if (got !== width) throw new Error(`Safari gave a page ${got} px wide for ${width}`)
   }
-  // A page nobody can see gets no mouse click, and checks fail that have nothing wrong.
-  if (await run('return document.visibilityState') !== 'visible') {
+  // A page nobody can see gets no mouse click, and checks fail that have nothing wrong. A new window says
+  // that it is hidden for a moment.
+  let seen = false
+  for (let i = 0; i < 50 && !seen; i++) {
+    seen = await run('return document.visibilityState') === 'visible'
+    if (!seen) await new Promise(done => setTimeout(done, 100))
+  }
+  if (!seen) {
     await call('DELETE', `/session/${sessionId}`).catch(() => {})
     throw new Error('Safari hides its page, so no mouse click would reach it: unlock the screen and keep the window in sight')
   }
@@ -269,7 +275,8 @@ async function safari() {
           await session('POST', '/url', { url: 'about:blank' })
           await session('POST', '/url', { url })
           // The light or dark that was asked for is what a reader would have saved.
-          if (fresh) {
+          // An empty page has no storage.
+          if (fresh && url !== 'about:blank') {
             fresh = false
             await run('localStorage.clear(); localStorage.setItem("hemadoc-mode", arguments[0])', [mode])
             await session('POST', '/refresh', {})
@@ -279,7 +286,18 @@ async function safari() {
         key: key => press([keys[key] ?? key]),
         type: text => press([...text]),
         async click(selector) {
-          const [x, y] = (await evaluate(middle(selector))).map(Math.round)
+          // Safari can't be told that the reader wants less motion, so the page may still be scrolling to a
+          // heading, and a click where the element was would miss it. Behind another app Safari drops a click
+          // without a word: whoever uses the Mac may come back.
+          const at = await evaluate(`const at = () => { ${middle(selector)} }
+            const until = Date.now() + 25_000
+            for (let was = at(), now; Date.now() < until; was = now) {
+              await new Promise(done => setTimeout(done, 100))
+              now = at()
+              if (document.hasFocus() && now.join() === was.join()) return now
+            }`)
+          if (!at) throw new Error(`no click on ${selector}: Safari is not in front, or its page never stands still`)
+          const [x, y] = at.map(Math.round)
           await session('POST', '/actions', { actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [{ type: 'pointerMove', x, y, origin: 'viewport' }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }] })
         },
         close: () => run('localStorage.clear()'),
