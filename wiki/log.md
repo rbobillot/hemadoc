@@ -302,3 +302,7 @@ A table without a head in a cell of a table with one ended the outer row, so tha
 ## [2026-12-28] measure | 0.16.0 against 0.15.0
 
 As fast, as small and as light on a site without the new plugin ([performance.md](performance.md)).
+
+## [2026-12-28] test | The oldest browsers, run for real
+
+The site test passes in Chrome 123 (1,948 checks, twice). A run at the same time as Firefox failed once: a page did not answer for 60 s. Firefox 127 fails 28 of 1,925, none of them a fault of a page ([gate.md](gate.md#firefox-and-safari)). Issue 125 is closed: 100 macOS gates in a row without a page that did not load.
