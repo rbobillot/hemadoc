@@ -318,3 +318,7 @@ The site test passes in Chrome 123 (1,948 checks, twice). A run at the same time
 ## [2026-12-28] build | Pictures by name, and wikis without configuration
 
 `![[pump.png|200]]` shows the one image with that name, and a repository with a `Home.md` and no README or `docs/` is read as a wiki ([187](https://github.com/rbobillot/hemadoc/issues/187), [decision 36](decisions/0036-wiki-pictures.md)).
+
+## [2026-12-28] measure | 0.18.0 beside the other tools
+
+hemadoc was measured again in the containers of the comparison: 1,000 pages in 0.57 s, 76 MiB and 49 MB, where 0.11.0 took 0.54 s, 74 MiB and 48 MB. The difference is the footnotes, which every page there has. The README, the docs and the chart hold the new numbers.
