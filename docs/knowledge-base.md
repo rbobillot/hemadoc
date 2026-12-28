@@ -74,6 +74,19 @@ Because both orders are read, `[[Old page|Set up]]` opens `Set up` when no docum
 
 In code, brackets are always left alone. To keep them as text elsewhere, use inline code or escape one, as in `\[[Set up]]`: then no name in that paragraph is a link.
 
+## Links as a GitHub wiki writes them
+
+A GitHub wiki also links a page without the `.md`, as in `[the set-up](Set-up)` or `[part](Set-up#two)`. So does `<a href="Set-up">`. When no tracked file or folder has that exact path and its last part has no extension, hemadoc looks for the page by name:
+
+| Written | Opens |
+|---|---|
+| `[text](Set-up)` | The page whose name `[[Set-up]]` would open, in any folder |
+| `[text](guides/Set-up)` | The page at that path, counted from the page that links, as any Markdown link |
+
+As with double brackets, only exactly one document opens. With none or several, the link is left out and `link-missing` says why. A path that ends in `/`, or that an image uses, is never looked up. The published Markdown keeps the link as written.
+
+A `Home.md` at the root that is a page is the first page of the site, built as `index.html`, when no tracked file at the root would be `index.html`: a README, `index.md` or `index.markdown`, on the site or not. A link to `/` then opens `Home.md`. A symbolic link does not count. When there are both a README and an `index.md`, the README wins and the other is reported as `page-skipped`.
+
 ## What does not carry over
 
 - `![[Set up]]` is a link to that page. Its content is not copied in.
@@ -81,8 +94,6 @@ In code, brackets are always left alone. To keep them as text elsewhere, use inl
 - `[[#First run]]`, a heading of the same page, stays as written. Use `[First run](#first-run)`.
 - Obsidian leaves some signs out of a heading it links to: for `Setup & start` it writes `#Setup start`. Such a link opens the page, not the heading, and is reported.
 - A link to a marked paragraph, `[[Set up#^a1b2]]`, opens the top of the page.
-- Normal links need the `.md`: a GitHub wiki also accepts `[text](Set-up)`, which hemadoc reports as `link-missing`.
-- The first page is the `README.md` or `index.md` at the root. When there are both, the README wins and the other is reported as `page-skipped`. A GitHub wiki starts at `Home.md` instead: add a `README.md`.
 - Aliases, tags, `==highlights==`, Obsidian's own callouts, Dataview and Canvas have no effect or show as text.
 - `obsidian://` links are refused, with `link-unsafe`.
 - A site has 5,000 pages at most, and a page 4,000,000 bytes of Markdown. Above either, the build stops and says so.

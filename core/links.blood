@@ -87,6 +87,9 @@ priv fn name_key(path: str) -> str {
     folded(path[0..end].clone()).replace(" ", "-")
 }
 
+/// The longest path that the reason for a missing link names.
+const MAX_EXAMPLE: u64 = 32
+
 /// Folding a long run of accents is slow, and a name is not that long.
 const MAX_NAME: u64 = 1_024
 
@@ -198,7 +201,18 @@ pub fn Links.resolve(links: Links, source: str, page: str, raw: str, how: Use) -
     if links.page_at(page, path, fragment) is .Some(target) { return target }
     let is_directory = links.directories.contains_str(path)
     if !is_directory && !links.files.contains_str(path) {
-        return .Refused { code: "link-missing", reason: "`$path` is not a tracked file" }
+        let none: str = "`$path` is not a tracked file"
+        // GitHub wikis leave out the `.md`: such a link names a page, as `[[page]]` does.
+        if !extension_of(path).is_empty() || written.ends_with("/") { return .Refused { code: "link-missing", reason: none } }
+        // A name alone can be in any folder. A path counts from the page, as in every link.
+        let found = links.documents(if written.contains("/") { "/$path" } else { written })
+        // The report holds this once for each link, so a path is named only when it is short.
+        let why: str = if found.is_empty() { "no page has this name" }
+            else if found.len() > 1 { if found[0].len() > MAX_EXAMPLE { "several pages have this name" } else { "several pages have this name, such as `${found[0]}`" } }
+            else if links.page_at(page, found[0], fragment) is .Some(target) { return target }
+            else if found[0].len() > MAX_EXAMPLE { "its page is not on the site" }
+            else { "`${found[0]}` is not on the site" }
+        return .Refused { code: "link-missing", reason: "$none, and $why" }
     }
     if !path.is_empty() && !links.repository.revision.is_empty() && !links.committed.contains_str(path) {
         return .Refused { code: "link-missing", reason: "`$path` is not in revision ${links.repository.revision}" }
@@ -217,6 +231,8 @@ priv fn Links.page_at(links: Links, page: str, path: str, fragment: str) -> Opti
             wanted.push(if path.is_empty() { index.clone() } else { "$path/$index" })
         }
     }
+    // A wiki starts at `Home.md`, which then is the root's page: see `choose_pages`.
+    if path.is_empty() && (links.pages.get_cloned_str("Home.md") ?? "") == "index.html" { wanted.push("Home.md") }
     for candidate in wanted {
         if links.pages.get_cloned_str(candidate) is .Some(output) {
             let anchor = if fragment.is_empty() { "" } else { decode_url_path(fragment[1..fragment.len()]) }
