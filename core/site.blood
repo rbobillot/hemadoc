@@ -38,8 +38,8 @@ pub fn build_site(config: Config, move repository: hemadoc.content.Repository, g
 pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, generator: str, key: std.crypto.SipKey, thorough: bool) -> (hemadoc.content.Site, Vec<TextFile>) needs { Source } fails { SourceError, ConfigError } {
     let files = Source.files()?
     let checks: Vec<hemadoc.content.Check> = []
-    let chosen = choose_pages(files, config, mut checks)
-    if chosen.is_empty() { fail ConfigError { message: "no Markdown page found; add a README.md or set `include`" } }
+    let chosen = choose_pages(files, Source.is_whole()?, config, mut checks)
+    if chosen.is_empty() { fail ConfigError { message: "no Markdown page found; add a README.md, or name the pages, as in `include = [\"**/*.md\"]`" } }
     if chosen.len() > MAX_PAGES { fail ConfigError { message: "more than $MAX_PAGES pages; narrow `include`" } }
 
     if !config.awesome.is_empty() && !chosen.view_of().any({ page => page.source == config.awesome }) {
@@ -366,7 +366,7 @@ priv fn marked_above(folders: std.OrderedMap<str, ()>, path: str) -> Option<str>
     .None
 }
 
-priv fn choose_pages(files: Vec<str>, config: Config, mut checks: Vec<hemadoc.content.Check>) -> Vec<Chosen> {
+priv fn choose_pages(files: Vec<str>, whole: bool, config: Config, mut checks: Vec<hemadoc.content.Check>) -> Vec<Chosen> {
     let out: Vec<Chosen> = []
     // The folded output of each page, and the file it comes from.
     let taken: std.OrderedMap<str, str> = std.OrderedMap.new()
@@ -376,7 +376,7 @@ priv fn choose_pages(files: Vec<str>, config: Config, mut checks: Vec<hemadoc.co
     let told: std.OrderedMap<str, ()> = std.OrderedMap.new()
     let at_home = starts_at_home(files)
     let unconfigured = config.include.is_empty()
-    let wiki = unconfigured && is_wiki_repository(files)
+    let wiki = unconfigured && whole && is_wiki_repository(files)
     // READMEs first: when a directory also has an `index.md`, the README is its index.
     for wanted_rank in 0..3 {
         for path in files {

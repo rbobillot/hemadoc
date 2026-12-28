@@ -28,6 +28,8 @@ pub service Source {
     fn files() -> Vec<str> fails { SourceError };
     /// The tracked files that the pinned revision does not hold, such as a file only just staged.
     fn missing() -> Vec<str> fails { SourceError };
+    /// Whether `files` has every tracked name, so that no symbolic link or submodule was left out.
+    fn is_whole() -> bool fails { SourceError };
     /// The whole file. Fails when it is larger than `limit` bytes or isn't a regular file now.
     fn read(path: str, limit: u64) -> Vec<u8> fails { SourceError };
     /// Like `read`, for a file that need not be tracked: a generated twin of a tracked page.
@@ -51,6 +53,7 @@ pub layer Source.Memory(files: view Map<str, str>, edited: view Vec<str>, missin
         out
     }
     fn missing() -> Vec<str> { missing.to_owned() }
+    fn is_whole() -> bool { true }
     fn read(path: str, limit: u64) -> Vec<u8> fails { SourceError } {
         let .Some(text) = files.get_view(path) else { fail SourceError { path: path.clone(), reason: "no such file" } }
         if text.len() > limit { fail SourceError { path: path.clone(), reason: "larger than $limit bytes" } }

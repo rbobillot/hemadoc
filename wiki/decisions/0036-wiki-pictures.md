@@ -15,7 +15,7 @@ checked: 9b86d00
 - Exactly one tracked image must fit, by the rules of `[[page]]` ([decision 13](0013-page-name-links.md)), extension included. It then goes through the code of `![](…)`.
 - After the bar, `W` or `WxH` from 1 to 10000 is a size, anything else the description.
 - A refused image is reported once for each text on a page: its path can be far longer than the text.
-- A wiki is a repository without `include` that starts at `Home.md` ([decision 35](0035-wiki-links.md)), has nothing under `docs/` or `doc/`, and holds only Markdown and images. So no code repository changes, and no notes beside code are published unasked.
+- A wiki is a repository without `include` that starts at `Home.md` ([decision 35](0035-wiki-links.md)), has nothing under `docs/` or `doc/`, and tracks only Markdown and images, hidden files and `hemadoc.toml` aside. A symbolic link or a submodule counts as something else. So no code repository changes, and no notes beside code are published unasked.
 
 **Consequences.** Inside a link a picture by name stays as written. The stylesheets set `height: auto`, so a height shows only where a theme lets it.
 
