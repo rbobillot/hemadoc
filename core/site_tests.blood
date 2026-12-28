@@ -1017,12 +1017,13 @@ test "a slot shows an embedded picture" {
 }
 
 test "a repository that is a wiki needs no configuration" {
-    let wiki: Vec<(str, str)> = [("Home.md", "# W"), ("Set-up.md", "# S"), ("guides/a.md", "# A"), ("_Sidebar.md", "x"), ("guides/_Footer.md", "x"), ("_header.markdown", "x"), (".obsidian/x.md", "x"), ("node_modules/p/x.md", "x"), ("vendor/x.md", "x"), ("src/README.md", "# R")]
+    let wiki: Vec<(str, str)> = [("Home.md", "# W"), ("Set-up.md", "# S"), ("guides/a.md", "# A"), ("_Sidebar.md", "x"), ("guides/_Footer.md", "x"), ("_header.markdown", "x"), (".obsidian/x.md", "x"), (".obsidian/app.json", "x"), ("test/Plan.md", "# P"), ("img/a.png", "x")]
     let pages = [page.source.clone() for page in site_of(wiki, "", [])?.pages]
-    assert std.text.join(pages, " ") == "Home.md Set-up.md guides/a.md src/README.md"
-    // A root README, an `index.md` or a `docs/` folder says that this is a code repository.
-    for (path, text) in [("README.md", "# R"), ("index.md", "# I"), ("docs/x.md", "# D"), ("doc/x.md", "# D")] {
-        let with: Vec<(str, str)> = [(path.clone(), text.clone())]
+    assert std.text.join(pages, " ") == "Home.md Set-up.md guides/a.md test/Plan.md"
+    // A root README, an `index.md` or a `docs/` folder says that this is no wiki, and
+    // so does any file that is no Markdown or image: nobody asked to publish the notes beside it.
+    for (path, text) in [("README.rst", "R"), ("src/main.rs", "x"), ("LICENSE", "x"), ("docs/index.rst", "x"), ("README.md", "# R"), ("index.md", "# I"), ("docs/x.md", "# D"), ("doc/x.md", "# D")] {
+        let with: Vec<(str, str)> = [(path.clone(), text.clone()), ("pkg/README.md", "# P")]
         for file in wiki { with.push((file.0.clone(), file.1.clone())) }
         assert !site_of(with, "", [])?.pages.view_of().any({ page => page.source == "Set-up.md" })
     }

@@ -109,7 +109,7 @@ cd NAME.wiki
 hemadoc build --out ../site
 ```
 
-No configuration is needed. A repository without `include`, without a README or `index.md` at its root, without Markdown under `docs/` or `doc/`, and with a `Home.md` at its root is read as a wiki: every Markdown file is a page except `_Sidebar`, `_Footer` and `_Header`, in any folder. Hidden folders, `node_modules` and the folders of copied or built files, such as `vendor` or `build`, stay out. `exclude` still applies.
+No configuration is needed. Without `include`, a repository is read as a wiki when `Home.md` is its first page, nothing is under `docs/` or `doc/`, and it holds only Markdown and images, hidden files and `hemadoc.toml` aside. Then every Markdown file is a page except `_Sidebar`, `_Footer` and `_Header`, in any folder, and what is in a hidden folder. `exclude` still applies. Any other file, such as a script or a `README.rst`, means that the notes beside it may not be for the site: then name them in `include`.
 
 ## What does not carry over
 

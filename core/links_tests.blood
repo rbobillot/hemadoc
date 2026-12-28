@@ -240,5 +240,5 @@ test "an embed that names no single image stays, with the reason" {
     assert embed_of("../../art/big-pump.png") == "no image has this name"
     assert embed_of("https://evil.example/x.png") == "no image has this name"
     // Not a picture, or a document with that name: a link to a page, as before.
-    for other in ["n", "../../etc/passwd", "plan.png", "none|x.png", ""] { assert embed_of(other) == "-" }
+    for other in ["n", "../../etc/passwd", "plan.png", "none|x.png", "none.png|n", ""] { assert embed_of(other) == "-" }
 }

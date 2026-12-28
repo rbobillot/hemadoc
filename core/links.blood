@@ -193,15 +193,17 @@ pub fn Links.embedded(links: Links, page: str, written: str) -> Option<(Option<P
         let whole: str = if !key.contains("/") || key.starts_with("/") { key } else { "/$key" }
         found = links.images.get_cloned_str(whole) ?? []
     }
-    if found.len() != 1 {
-        let reason: str = if found.is_empty() { "no image has this name" } else { "several images have this name, such as `${found[0]}` and `${found[1]}`" }
-        return .Some((.None, .Refused { code: "page-unmatched", reason }))
-    }
     let rest: str = if bar < written.len() { written[bar + 1..written.len()].trim().clone() } else { "" }
     let cut = std.text.find(rest, "x") ?? rest.len()
     let width: str = rest[0..cut].clone()
     let height: str = if cut < rest.len() { rest[cut + 1..rest.len()].clone() } else { "" }
     let sized = is_side(width) && (cut == rest.len() || is_side(height))
+    // `![[text|Page]]` stays a link when no image has the name.
+    if found.is_empty() && !sized && !links.meant(rest).0.is_empty() { return .None }
+    if found.len() != 1 {
+        let reason: str = if found.is_empty() { "no image has this name" } else { "several images have this name, such as `${found[0]}` and `${found[1]}`" }
+        return .Some((.None, .Refused { code: "page-unmatched", reason }))
+    }
     let file = base_of(found[0])
     let alt: str = if sized || rest.is_empty() { file[0..file.len() - extension_of(file).len() - 1].clone() } else { rest }
     let picture = Picture { alt, width: if sized { width } else { "" }, height: if sized { height } else { "" } }

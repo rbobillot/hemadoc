@@ -330,14 +330,24 @@ priv fn starts_at_home(files: Vec<str>) -> bool {
     home
 }
 
+priv fn in_hidden(path: str) -> bool { path.starts_with(".") || path.contains("/.") }
+
+/// A repository that is nothing but a wiki, as GitHub keeps one: it starts at `Home.md` and holds only
+/// Markdown and images. Any other file means that its notes may not be for the site.
+priv fn is_wiki_repository(files: Vec<str>) -> bool {
+    if !starts_at_home(files) { return false }
+    for path in files {
+        if in_hidden(path) || path == "hemadoc.toml" { continue }
+        if !is_markdown(path) && !is_image(path) { return false }
+        if path.starts_with("docs/") || path.starts_with("doc/") { return false }
+    }
+    true
+}
+
 /// Every page of a wiki, without the files GitHub shows around each.
 priv fn is_wiki_page(path: str) -> bool {
-    let parts = path.split("/")
-    for i in 0..parts.len() {
-        if parts[i].starts_with(".") || parts[i] == "node_modules" { return false }
-        if i + 1 < parts.len() && listed(SKIPPED_DIRS, parts[i]) { return false }
-    }
-    let name = std.text.ascii_lower_str(parts[parts.len() - 1])
+    if in_hidden(path) { return false }
+    let name = std.text.ascii_lower_str(base_of(path))
     let stem: str = name[0..std.text.rfind(name, ".") ?? name.len()].clone()
     stem != "_sidebar" && stem != "_footer" && stem != "_header"
 }
@@ -366,8 +376,7 @@ priv fn choose_pages(files: Vec<str>, config: Config, mut checks: Vec<hemadoc.co
     let told: std.OrderedMap<str, ()> = std.OrderedMap.new()
     let at_home = starts_at_home(files)
     let unconfigured = config.include.is_empty()
-    // Without Markdown under `docs/` too, the whole repository is a wiki.
-    let wiki = unconfigured && at_home && !files.view_of().any({ path => is_markdown(path) && (path.starts_with("docs/") || path.starts_with("doc/")) })
+    let wiki = unconfigured && is_wiki_repository(files)
     // READMEs first: when a directory also has an `index.md`, the README is its index.
     for wanted_rank in 0..3 {
         for path in files {

@@ -66,6 +66,7 @@ A page of 4 MB of ordinary text takes 74 MiB and makes a 35 MB site. These take 
 | `<details></details>` | 279 MiB | 0.5 s | 65 MB | The same kind of limit as for headings: a fold makes parts |
 | Tables of one cell | 256 MiB | 1.1 s | 180 MB | The frame around each table |
 | Tasks, `- [ ] a` | 220 MiB | 0.8 s | 126 MB | |
+| `![[p.png]]` or `![][r]`, each to an image 200 folders deep (3.9 MB of the first) | 2,526 MiB | 7.4 s | 355 MB | The long address is written each time. A limit on the images of a page |
 | Links to a tracked file | 210 MiB | 0.9 s | 116 MB | |
 | Links or images that lead nowhere, each to another place | 190 MiB | 1.4 s | 41 to 63 MB | The report has 21 to 23 MB, a line for each. A limit on the lines for one page |
 
