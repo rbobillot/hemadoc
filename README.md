@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>Your READMEs and <code>docs/</code> become a docs site. Nothing to configure, 1,000 pages in 0.5 seconds.</b><br>
+  <b>Your READMEs and <code>docs/</code> become a docs site. Nothing to configure, 1,000 pages in 0.6 seconds.</b><br>
   For any language. Written in <a href="https://github.com/anomalyco/blood">Blood</a>. Still young: expect changes between versions.
 </p>
 
@@ -138,7 +138,7 @@ It arranges what people wrote and generates no prose. Not there yet: API referen
 ## Next to the others
 
 <p align="center">
-  <img src="docs/assets/speed.svg" alt="Seconds to build the same 1,000 pages, with search and coloured code. hemadoc: 0.5, Zola with Goyo: 2.0, mdBook: 6.5, Hugo with Book: 9.6, MkDocs Material: 13, Starlight: 18, Docusaurus: 22, VitePress: 29" width="760">
+  <img src="docs/assets/speed.svg" alt="Seconds to build the same 1,000 pages, with search and coloured code. hemadoc: 0.6, Zola with Goyo: 2.0, mdBook: 6.5, Hugo with Book: 9.6, MkDocs Material: 13, Starlight: 18, Docusaurus: 22, VitePress: 29" width="760">
 </p>
 
 | | hemadoc | mdBook | Zola | MkDocs | Hugo | Starlight | VitePress | Docusaurus |
@@ -149,15 +149,15 @@ It arranges what people wrote and generates no prose. Not there yet: API referen
 | `llms.txt` and Markdown for agents | ✅ | plugin | – | plugin | partly | plugin | plugin | plugin |
 | Dead links inside the docs | ✅ | plugin | ✅ | ✅ | partly | plugin | partly | ✅ |
 | Search without a service | ✅ | ✅ | option | ✅ | ✅ | ✅ | option | plugin |
-| Memory for 1,000 pages | **74 MiB** | 1198 | 354 | 86 | 503 | 1756 | 2538 | 3082 |
-| Site of 1,000 pages | **48 MB** | 98 | 271 | 363 | 119 | 234 | 517 | 71 |
-| Weight of one page | **18 kB** | 364 | 1200 | 227 | 36 | 81 | 282 | 361 |
+| Memory for 1,000 pages | **76 MiB** | 1198 | 354 | 86 | 503 | 1756 | 2538 | 3082 |
+| Site of 1,000 pages | **49 MB** | 98 | 271 | 363 | 119 | 234 | 517 | 71 |
+| Weight of one page | **19 kB** | 364 | 1200 | 227 | 36 | 81 | 282 | 361 |
 | Installed | **5 MB** | 13 | 96 | 137 | 173 | 389 | 268 | 466 |
 | Site in several languages | – | plugin | option | plugin | option | option | option | option |
 | Versioned docs | – | – | – | plugin | option | plugin | plugin | ✅ |
 | Plugins, or parts to reuse | partly | ✅ | partly | ✅ | partly | ✅ | ✅ | ✅ |
 
-Zola is measured with the Goyo theme, Hugo with Book, MkDocs with Material: another theme gives other numbers. Pick another tool if you need several languages, versioned docs, or plugins that others wrote. Zola is faster at 1,000 pages without search and coloured code. Above 300 pages hemadoc's sidebar lists the current section only: with every page listed, its site is 126 MB, larger than those of Hugo, mdBook and Docusaurus, and a page weighs 34 kB. [Every result, how it was measured, and where hemadoc does worse](docs/performance.md) · [What the table compares](docs/performance.md#what-each-tool-does)
+Zola is measured with the Goyo theme, Hugo with Book, MkDocs with Material: another theme gives other numbers. Pick another tool if you need several languages, versioned docs, or plugins that others wrote. Zola is faster at 1,000 pages without search and coloured code. Above 300 pages hemadoc's sidebar lists the current section only: with every page listed, its site is 127 MB, larger than those of Hugo, mdBook and Docusaurus, and a page weighs 35 kB. [Every result, how it was measured, and where hemadoc does worse](docs/performance.md) · [What the table compares](docs/performance.md#what-each-tool-does)
 
 ## How it works
 

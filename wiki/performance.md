@@ -37,6 +37,8 @@ Measured 2026-12-26 with `scripts/bench.mjs dist/hemadoc`, release build of comm
 
 0.17.0 (`ace9587`, before its version was set) against the released 0.16.0, the same day and in the same way: 0.46 s and 0.48 s for 1,000 pages, 2.65 s and 2.75 s for 5,000, 0.77 s and 0.80 s with 5,000 source files, the same memory and sizes. `serve` took 0.93 s and 1.05 s, within its half second of variation. Again no gain is claimed, for the same reason. The program grew from 4.71 to 4.95 MB, now that `hemadoc mcp` is in it. The speed of that command is in the [log](log.md): 0.46 s to the first answer on 1,000 pages, then 2 ms a call.
 
+0.18.0 (a build of pull request 191 before its last fixes, which touch only how a repository is read) against the released 0.17.0, the same day and in the same way, seven timed runs each: 0.51 s and 0.46 s for 1,000 pages, 2.83 s and 2.67 s for 5,000, 0.80 s and 0.77 s with 5,000 source files. Peak memory is 81 and 79 MiB, 382 and 371, 141 and 139. **This is slower, by 4 to 9%, and it is the price of footnotes**: each page of the benchmark has several, which earlier versions left as plain text. A page without `[^` is not parsed an extra time. The output grew by 1 to 2% for the same reason, a page and what it loads from 18.4 to 18.8 kB (gzip). `serve` took 0.97 s and 0.98 s. The program grew from 4.95 to 5.03 MB. In the containers of the [comparison](../docs/performance.md), the release itself took 0.57 s, 76 MiB and 49 MB for 1,000 pages, where 0.11.0 took 0.54 s, 74 MiB and 48 MB.
+
 The gzip sizes were made with Node's zlib. The benchmark runs on Bun since 2026-12-27, whose gzip gives up to 5% more for the same bytes: 5.64 MB, not 5.40, for `content.json` of 1,000 pages. Times, memory and plain sizes agree on both.
 
 5,000 pages is the most hemadoc takes (`MAX_PAGES`). The snippets of the last repository are all linked (12,000); those of the others have no source.
@@ -84,9 +86,9 @@ The time of `serve` is shown and not checked: the preview looks for changes ever
 
 ## Beside other tools
 
-[docs/performance.md](../docs/performance.md) has the results and the method, [wiki/data/compare.json](data/compare.json) every run. `scripts/compare.mjs` measures again; it is not a gate step, and needs Docker. Measured 2026-12-26: the other tools with the set-ups in this repository, hemadoc again on the same day at `ff927b8` with the version set to 0.11.0, hemadoc built in the container with `BLOOD_CPU=generic`, on cores 0, 2, 4 and 6 of the AMD Ryzen 5 6600H, under the gate's lock, one tool at a time, load 1.5 to 4 from other work.
+[docs/performance.md](../docs/performance.md) has the results and the method, [wiki/data/compare.json](data/compare.json) every run. `scripts/compare.mjs` measures again; it is not a gate step, and needs Docker. Measured 2026-12-26: the other tools with the set-ups in this repository, hemadoc again on 2026-12-28 at `d73cc5d`, the head of the release pull request of 0.18.0, built in the container with `BLOOD_CPU=generic`, on cores 0, 2, 4 and 6 of the AMD Ryzen 5 6600H, under the gate's lock, one tool at a time, load 1.5 to 4 from other work, and 2 for hemadoc.
 
-What this shows for hemadoc itself: at 5,000 pages it holds 366 MiB, more than MkDocs Material (315) and than Zola without search or colours (280). Zola without them is also faster at 1,000 pages. Since a preset no longer writes `content.json` it writes the smallest site of all at every size, with its own sidebar: 268 MB at 5,000 pages, where 0.9.1 wrote 508.
+What this shows for hemadoc itself: at 5,000 pages it holds 377 MiB, more than MkDocs Material (315) and than Zola without search or colours (280). Zola without them is also faster at 1,000 pages. Since a preset no longer writes `content.json` it writes the smallest site of all at every size, with its own sidebar: 273 MB at 5,000 pages, where 0.9.1 wrote 508.
 
 What made the numbers wrong or hard to read, so as not to do it again:
 
