@@ -1,0 +1,766 @@
+/// Footnotes, drawn as GitHub does ([decision 34](../wiki/decisions/0034-footnotes.md)).
+///
+/// A first parse tells which names are both defined and mentioned. The page is then written once, so
+/// reference links work inside notes. A note is written where it stands and a mention is only written
+/// down by its place: `settle_notes` moves the used notes to the end and writes the numbers.
+namespace hemadoc.core
+
+/// A page can have this many notes, and `MAX_MARKED` mentions of them. Past it they stay as written.
+const MAX_NOTES: u64 = 1_000
+const MAX_NOTE_NAME: u64 = 100
+
+/// A definition that can become a note.
+priv struct Note {
+    /// Where its indented blocks end in the body, or 0 when it is one paragraph.
+    priv end: u64 = 0
+    priv written: bool = false
+    /// Whether it can leave its place: no part of the page starts inside it.
+    priv movable: bool = false
+    priv from: u64 = 0
+    priv to: u64 = 0
+    priv text_from: u64 = 0
+    priv text_to: u64 = 0
+    priv inserts_from: u64 = 0
+    priv inserts_to: u64 = 0
+    /// The parts and code blocks the page had when the note started.
+    priv marks: u64 = 0
+    /// Given by `settle`; 0 for a note that nothing mentions.
+    priv number: u64 = 0
+}
+
+/// A mention of note `note`, or the `[^name]:` that starts it. `out` holds one byte for it at `at`, so
+/// that a part of the page that starts there is told apart from one that starts after it.
+priv struct Insert {
+    priv at: u64
+    priv text_at: u64
+    priv note: u64
+    /// The note it stands in.
+    priv owner: Option<u64>
+    priv start: bool
+    priv written: str
+}
+
+struct Notes {
+    /// Lower-case name to its place in `list`.
+    priv index: std.SecureMap<str, u64>
+    priv list: Vec<Note>
+    /// Places in `list`, in the order the notes were written.
+    priv order: Vec<u64>
+    priv inserts: Vec<Insert>
+    priv open: Option<u64>
+    /// How many elements were open where that note started.
+    priv depth: u64
+    /// Whether that note closed an element from before it, which it then can't leave behind.
+    priv broke: bool
+    /// The notes that the title mentions, which the themes draw without them.
+    priv titled: Vec<u64>
+    priv mentions: u64
+    /// The line of the first definition or mention past its limit, or 0.
+    priv over: u64
+}
+
+priv fn no_notes(key: std.crypto.SipKey) -> Notes {
+    Notes { index: std.SecureMap.with_key(key), list: [], order: [], inserts: [], open: .None, depth: 0, broke: false, titled: [], mentions: 0, over: 0 }
+}
+
+// ---- Reading names --------------------------------------------------------------------------------
+
+/// Where the `]` of the `[^name]` at `at` is.
+priv fn name_end(bytes: [u8], at: u64) -> Option<u64> {
+    if !has_at(bytes, at, "[^") { return .None }
+    let end = at + 2
+    let stop = std.num.min(bytes.len, at + 3 + MAX_NOTE_NAME)
+    while end < stop && bytes[end] > ' ' && bytes[end] != 0x7F && bytes[end] != '[' && bytes[end] != ']' { end += 1 }
+    if end < stop && end > at + 2 && bytes[end] == ']' { .Some(end) } else { .None }
+}
+
+priv fn note_key(bytes: [u8], at: u64, end: u64) -> str { std.text.ascii_lower_str(text_of(bytes[at + 2..end])) }
+
+/// The `[` and the `]` of the definition that starts the line at `from`. The bracket may be escaped,
+/// as `keep_footnotes` leaves it.
+priv fn def_at(bytes: [u8], from: u64) -> Option<(u64, u64)> {
+    let at = skip_spaces(bytes, from)
+    if at < bytes.len && bytes[at] == '\\' { at += 1 }
+    let .Some(end) = name_end(bytes, at) else { return .None }
+    if end + 1 < bytes.len && bytes[end + 1] == ':' { .Some((at, end)) } else { .None }
+}
+
+/// How a `[` can be escaped.
+priv fn bracket_escapes() -> Vec<str> { ["\\[", "&#91;", "&#x5b;", "&#x5B;", "&#X5b;", "&#X5B;", "&lbrack;", "&lsqb;"] }
+
+/// Whether `content` escapes a bracket that opens a mention, which makes it text. The parser decodes
+/// the escape before it hands the text over, so none in `content` is a mention then.
+priv fn escapes_mention(content: [u8]) -> bool {
+    // Every form holds a `^`, and few paragraphs do.
+    if std.bytes.find_byte(content, 0, content.len, '^') == content.len { return false }
+    if std.bytes.find(content, 0, content.len, "[\\^") < content.len { return true }
+    for escape in bracket_escapes() {
+        if std.bytes.find(content, 0, content.len, "$escape^") < content.len { return true }
+    }
+    false
+}
+
+// ---- Before the page is written -------------------------------------------------------------------
+
+/// Indented lines of the body that follow the definition of the name at `def`.
+@derive(Copy)
+priv struct Indented { priv def: u64, priv from: u64, priv to: u64 }
+
+/// A line that starts a definition in a paragraph at the top of the page.
+priv struct NoteDef {
+    priv name: str
+    /// Where its paragraph starts, and how many lines of it come before.
+    priv paragraph: u64
+    priv above: u64
+    /// Where its paragraph ends, when it is the last definition of it, or 0.
+    priv before: u64
+}
+
+/// The definitions of a page, the names that its text mentions, and its blocks that show something.
+priv struct NoteRead { priv shown: Vec<md.Span>, priv defs: Vec<NoteDef>, priv used: std.SecureMap<str, ()> }
+
+/// The notes of `body`, and the body with their indented blocks moved left. `lines` holds the number
+/// in the file of each line of the body, or is empty when they are the same, and follows the lines
+/// that are added. `first` is the number in the file of the first line of the body.
+priv fn find_notes(move body: str, mut lines: Vec<u64>, first: u64, key: std.crypto.SipKey) -> (str, Notes) {
+    let notes = no_notes(key)
+    if !can_hold_notes(body) { return (keep_footnotes(body).0, notes) }
+    let read = read_notes(body, key)
+    let (kept, escaped) = escape_definitions(body, read.shown)
+    body = kept
+    // What was a link definition is text now. Most pages have none, and are parsed only once here.
+    if !escaped.is_empty() { read = read_notes(body, key) }
+    read_blocks(mut read, body, key)
+    let chosen: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+    let names: Vec<u64> = []
+    let indented: Vec<Indented> = []
+    for i in 0..read.defs.len() {
+        let name = read.defs[i].name.clone()
+        if !read.used.contains_str(name) || chosen.contains_str(name) { continue }
+        if names.len() == MAX_NOTES {
+            let line = std.bytes.count_byte(body[0..read.defs[i].paragraph], '\n') + read.defs[i].above
+            notes.over = first + if line < lines.len() { lines[line] } else { line }
+            break
+        }
+        chosen.insert(name, ())
+        names.push(i)
+        if read.defs[i].before > 0 {
+            if indented_after(body, read.defs[i].before) is .Some((from, to)) { indented.push(Indented { def: i, from, to }) }
+        }
+    }
+    let ends: std.SecureMap<str, u64> = std.SecureMap.with_key(key)
+    let held: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+    if !indented.is_empty() {
+        let moved = dedent(body, indented)
+        let refused = holds_other_blocks(moved.body, moved.places)
+        if refused.any({ one => one }) {
+            // A note that can't have all of its blocks stays as written, whole.
+            for i in 0..indented.len() { if refused[i] { held.insert(read.defs[indented[i].def].name.clone(), ()) } }
+            moved = dedent(body, [indented[i] for i in 0..indented.len() if !refused[i]])
+        }
+        for place in moved.places { ends.insert(read.defs[place.def].name.clone(), place.to) }
+        add_lines(mut lines, moved.body, moved.added)
+        body = std.mem.take(mut moved.body)
+    }
+    for i in names {
+        let name = read.defs[i].name.clone()
+        if held.contains_str(name) { continue }
+        notes.index.insert(name.clone(), notes.list.len())
+        notes.list.push(Note { end: ends.get_cloned(name) ?? 0 })
+    }
+    (body, notes)
+}
+
+/// Add the names that the indented blocks of used notes mention. A parser takes such a block for code
+/// until it is moved left, so each is read apart, once.
+priv fn read_blocks(mut read: NoteRead, body: str, key: std.crypto.SipKey) {
+    let bytes: [u8] = body
+    let index: std.SecureMap<str, u64> = std.SecureMap.with_key(key)
+    let todo: Vec<u64> = []
+    for i in 0..read.defs.len() {
+        if index.contains_str(read.defs[i].name) { continue }
+        index.insert(read.defs[i].name.clone(), i)
+        if read.used.contains_str(read.defs[i].name) { todo.push(i) }
+    }
+    let next: u64 = 0
+    while next < todo.len() {
+        let before = read.defs[todo[next]].before
+        next += 1
+        if before == 0 { continue }
+        let .Some((from, to)) = indented_after(bytes, before) else { continue }
+        if std.bytes.find(bytes, from, to, "[^") >= to { continue }
+        let block = std.bytes.Bytes.with_capacity(to - from)
+        push_dedented(mut block, bytes, from, to)
+        for name in read_notes(text_of(block), key).used.keys() {
+            if read.used.contains_str(name) { continue }
+            if index.get_cloned(name) is .Some(def) { todo.push(def) }
+            read.used.insert(name.clone(), ())
+        }
+    }
+}
+
+/// Whether a line defines a name and `[^` also stands elsewhere. Most pages have neither.
+priv fn can_hold_notes(body: str) -> bool {
+    let bytes: [u8] = body
+    if std.bytes.find(bytes, 0, bytes.len, "[^") == bytes.len { return false }
+    let defined = false
+    let used = false
+    let line: u64 = 0
+    while line < bytes.len && !(defined && used) {
+        let end = std.bytes.find_byte(bytes, line, bytes.len, '\n')
+        let from = line
+        if def_at(bytes, line) is .Some((_, close)) { defined = true; from = close + 1 }
+        if std.bytes.find(bytes, from, end, "[^") < end { used = true }
+        line = end + 1
+    }
+    defined && used
+}
+
+/// Parse `body` as the writer will, for the definitions at its top and the mentions in its text.
+priv fn read_notes(body: str, key: std.crypto.SipKey) -> NoteRead {
+    let read = NoteRead { shown: [], defs: [], used: std.SecureMap.with_key(key) }
+    let depth: u64 = 0
+    md.parse_events(body, .Gfm) { batch, inlines =>
+        for i in 0..batch.events.len {
+            if is_shown(batch.events[i]) { read.shown.push(batch.sources[i]) }
+            match batch.events[i] {
+                .Quote { count } => depth += count
+                .EndQuote { count } => depth -= count
+                .Item { position, .. } => if position is .First { .. } { depth += 1 }
+                .EndList { count, .. } => depth -= count
+                .Heading { text, .. } => read_mentions(mut read.used, mut inlines, text.slice(batch.text), false)
+                .Para { text, .. } => {
+                    let content = text.slice(batch.text)
+                    if depth == 0 { read_paragraph(mut read, mut inlines, content, batch.sources[i]) }
+                    else { read_mentions(mut read.used, mut inlines, content, false) }
+                }
+                .Table { text, layout } => read_table(mut read.used, mut inlines, text.slice(batch.text), batch.columns[layout.start..layout.end], layout.body)
+                _ => ()
+            }
+        }
+    }
+    read
+}
+
+/// A paragraph at the top of the page: its definitions, and the mentions between them. It is cut as
+/// `note_paragraph` cuts it.
+priv fn read_paragraph(mut read: NoteRead, mut inl: md.Inlines, content: [u8], source: md.Span) {
+    let from: u64 = 0
+    let line: u64 = 0
+    let above: u64 = 0
+    let last: Option<u64> = .None
+    while line < content.len {
+        let end = std.bytes.find_byte(content, line, content.len, '\n')
+        if def_at(content, line) is .Some((open, close)) {
+            read_mentions(mut read.used, mut inl, trim_lines(content[from..line]), false)
+            from = close + 2
+            while from < end && content[from] <= ' ' { from += 1 }
+            last = .Some(read.defs.len())
+            read.defs.push(NoteDef { name: note_key(content, open, close), paragraph: source.start, above, before: 0 })
+        }
+        line = end + 1
+        above += 1
+    }
+    if last is .Some(def) { read.defs[def].before = source.end }
+    if from < content.len { read_mentions(mut read.used, mut inl, trim_lines(content[from..content.len]), false) }
+}
+
+priv fn read_table(mut used: std.SecureMap<str, ()>, mut inl: md.Inlines, text: [u8], columns: [md.TableColumn], body: u64) {
+    for column in columns { read_mentions(mut used, mut inl, column.cell.slice(text), true) }
+    let at = body
+    let cells: Vec<md.Span> = []
+    while at < text.len {
+        let end = std.bytes.find_byte(text, at, text.len, '\n')
+        let row = text[at..end]
+        md.split_table_row(row, mut cells)
+        for i in 0..columns.len { if i < cells.len() { read_mentions(mut used, mut inl, cells[i].slice(row), true) } }
+        at = end + 1
+    }
+}
+
+/// Add to `used` the names that `content` mentions where the writer would read them: in text that is
+/// not in code, a link or an image, and only if no bracket of a mention is escaped.
+priv fn read_mentions(mut used: std.SecureMap<str, ()>, mut inl: md.Inlines, content: [u8], cell: bool) {
+    if std.bytes.find(content, 0, content.len, "[^") == content.len || escapes_mention(content) { return }
+    let run = std.bytes.Bytes.new()
+    let literal: u64 = 0
+    if cell { inl.parse_cell(content) { ev => read_event(mut used, mut run, mut literal, ev) } }
+    else { inl.parse(content) { ev => read_event(mut used, mut run, mut literal, ev) } }
+    read_run(mut used, mut run)
+}
+
+priv fn read_event(mut used: std.SecureMap<str, ()>, mut run: std.bytes.Bytes, mut literal: u64, ev: md.Inline) {
+    if !(ev is .Text { .. }) { read_run(mut used, mut run) }
+    match ev {
+        .Text { text } => if literal == 0 { run.push_bytes(text) }
+        .Link { .. } | .Image { .. } => literal += 1
+        .EndLink | .EndImage => if literal > 0 { literal -= 1 }
+        .Html { text } => {
+            let closing = has_at(text, 0, "</")
+            let from: u64 = if closing { 2 } else { 1 }
+            let to = from
+            while to < text.len && (is_letter(text[to]) || is_digit(text[to])) { to += 1 }
+            if to > from && listed(LITERAL_TAGS, std.text.ascii_lower_str(text_of(text[from..to]))) {
+                if !closing { literal += 1 } else if literal > 0 { literal -= 1 }
+            }
+        }
+        _ => ()
+    }
+}
+
+priv fn read_run(mut used: std.SecureMap<str, ()>, mut run: std.bytes.Bytes) {
+    if run.len() == 0 { return }
+    let bytes: [u8] = run.view_of()
+    let at = std.bytes.find(bytes, 0, bytes.len, "[^")
+    while at < bytes.len {
+        if name_end(bytes, at) is .Some(end) { used.insert(note_key(bytes, at, end), ()) }
+        at = std.bytes.find(bytes, at + 2, bytes.len, "[^")
+    }
+    run.clear()
+}
+
+/// `lines` with an entry for each of the lines `added` to `body`: that of the line after it.
+priv fn add_lines(mut lines: Vec<u64>, body: str, added: Vec<u64>) {
+    if added.is_empty() { return }
+    let count = std.bytes.count_byte(body, '\n') + 1
+    let out: Vec<u64> = Vec.with_capacity(count)
+    let next: u64 = 0
+    for line in 0..count {
+        let old = line - next
+        if next < added.len() && added[next] == line { next += 1 }
+        out.push(if lines.is_empty() { old } else if old < lines.len() { lines[old] } else { old })
+    }
+    lines = move out
+}
+
+priv fn is_blank_line(bytes: [u8], from: u64, to: u64) -> bool {
+    for i in from..to { if bytes[i] > ' ' { return false } }
+    true
+}
+
+priv fn is_indented(bytes: [u8], from: u64) -> bool { has_at(bytes, from, "    ") || has_at(bytes, from, "\t") }
+
+/// The indented lines that follow the paragraph that ends at `after`, past a blank line.
+priv fn indented_after(bytes: [u8], after: u64) -> Option<(u64, u64)> {
+    let line = after
+    if line > 0 && line < bytes.len && bytes[line - 1] != '\n' { line = std.bytes.find_byte(bytes, line, bytes.len, '\n') + 1 }
+    if line >= bytes.len || !is_blank_line(bytes, line, std.bytes.find_byte(bytes, line, bytes.len, '\n')) { return .None }
+    let from: Option<u64> = .None
+    let to: u64 = 0
+    while line < bytes.len {
+        let end = std.bytes.find_byte(bytes, line, bytes.len, '\n')
+        if !is_blank_line(bytes, line, end) {
+            if !is_indented(bytes, line) { break }
+            if from.is_none() { from = .Some(line) }
+            to = std.num.min(end + 1, bytes.len)
+        }
+        line = end + 1
+    }
+    match from { .Some(from) => .Some((from, to)), .None => .None }
+}
+
+priv struct Dedented {
+    priv body: str
+    priv places: Vec<Indented>
+    /// The numbers, in `body`, of the blank lines that were added.
+    priv added: Vec<u64>
+}
+
+/// `body` with one indentation less in each of `ranges`. A definition right after one gets a blank
+/// line before it, as it ends the list it would else be a lazy line of.
+priv fn dedent(body: str, ranges: Vec<Indented>) -> Dedented {
+    let bytes: [u8] = body
+    let out = std.bytes.Bytes.with_capacity(bytes.len)
+    let places: Vec<Indented> = Vec.with_capacity(ranges.len())
+    let at: u64 = 0
+    let added: Vec<u64> = []
+    let counted: u64 = 0
+    let number: u64 = 0
+    for range in ranges {
+        out.push_bytes(bytes[at..range.from])
+        let from = out.len()
+        push_dedented(mut out, bytes, range.from, range.to)
+        places.push(Indented { def: range.def, from, to: out.len() })
+        at = range.to
+        if def_at(bytes, range.to) is .Some {
+            number += std.bytes.count_byte(out.view_of()[counted..out.len()], '\n')
+            counted = out.len()
+            added.push(number)
+            out.push_byte('\n')
+        }
+    }
+    out.push_bytes(bytes[at..bytes.len])
+    Dedented { body: into_text(move out), places, added }
+}
+
+/// Write the lines from `from` to `to` with one indentation less.
+priv fn push_dedented(mut out: std.bytes.Bytes, bytes: [u8], from: u64, to: u64) {
+    let line = from
+    while line < to {
+        let next = std.num.min(std.bytes.find_byte(bytes, line, to, '\n') + 1, to)
+        let skip: u64 = if has_at(bytes, line, "    ") { 4 } else if has_at(bytes, line, "\t") { 1 } else { 0 }
+        out.push_bytes(bytes[line + skip..next])
+        line = next
+    }
+}
+
+/// For each of `places`, whether it holds more than paragraphs and lists, or a list that goes on
+/// past it, or a link definition that would show nothing.
+priv fn holds_other_blocks(body: str, places: Vec<Indented>) -> Vec<bool> {
+    let refused: Vec<bool> = [false for _place in places]
+    let bytes: [u8] = body
+    for i in 0..places.len() {
+        let line = places[i].from
+        while line < places[i].to {
+            let end = std.bytes.find_byte(bytes, line, places[i].to, '\n')
+            let open = after_marks(bytes, line, end)
+            if open < end && bytes[open] == '[' {
+                // A label can go over lines. The first `[` tells for all that follow it.
+                if std.bytes.find(bytes, open, places[i].to, b"]:") < places[i].to { refused[i] = true }
+                break
+            }
+            line = end + 1
+        }
+    }
+    let next: u64 = 0
+    let depth: u64 = 0
+    let list_in: Option<u64> = .None
+    md.parse_events(body, .Gfm) { batch, _inlines =>
+        for i in 0..batch.events.len {
+            let at = batch.sources[i].start
+            while next < places.len() && places[next].to <= at { next += 1 }
+            let inside = next < places.len() && places[next].from <= at
+            if list_in is .Some(n) && at >= places[n].to && !(batch.events[i] is .EndItem | .EndList { .. } | .EndQuote { .. }) { refused[n] = true }
+            match batch.events[i] {
+                .Quote { count } => { depth += count; if inside { refused[next] = true } }
+                .EndQuote { count } => depth -= count
+                .Item { position, .. } => {
+                    if position is .First { .. } {
+                        if depth == 0 && inside { list_in = .Some(next) }
+                        depth += 1
+                    }
+                }
+                .EndList { count, .. } => { depth -= count; if depth == 0 { list_in = .None } }
+                .Heading { .. } | .Code { .. } | .Raw { .. } | .Table { .. } | .Rule => if inside { refused[next] = true }
+                .Para { .. } | .EndItem => ()
+            }
+        }
+    }
+    refused
+}
+
+// ---- While the page is written --------------------------------------------------------------------
+
+/// Whether nothing of Markdown is open: raw HTML can't be nested deeper than `MAX_RAW_DEPTH`.
+priv fn at_top(w: Writer) -> bool {
+    w.open.len() <= MAX_RAW_DEPTH && w.open.view_of().all({ element => element.raw })
+}
+
+/// A line of a paragraph that starts a note: where it is, and where its `[` and `]` are.
+@derive(Copy)
+priv struct Start { priv line: u64, priv open: u64, priv end: u64, priv note: u64 }
+
+/// The lines of `content` that become notes, each name once.
+priv fn starts_in(mut notes: Notes, content: [u8]) -> Vec<Start> {
+    let starts: Vec<Start> = []
+    let line: u64 = 0
+    while line < content.len {
+        if def_at(content, line) is .Some((open, end)) && notes.index.get_cloned(note_key(content, open, end)) is .Some(note) && !notes.list[note].written {
+            notes.list[note].written = true
+            starts.push(Start { line, open, end, note })
+        }
+        line = std.bytes.find_byte(content, line, content.len, '\n') + 1
+    }
+    starts
+}
+
+/// A paragraph at the top of the page, cut at the definitions that become notes. False when it
+/// holds none.
+priv fn note_paragraph(mut w: Writer, mut inl: md.Inlines, links: Links, content: [u8]) -> bool {
+    let starts = starts_in(mut w.notes, content)
+    if starts.is_empty() { return false }
+    if starts[0].line > 0 { paragraph(mut w, mut inl, links, trim_lines(content[0..starts[0].line]), false) }
+    for i in 0..starts.len() {
+        let start = starts[i]
+        let stop = if i + 1 < starts.len() { starts[i + 1].line } else { content.len }
+        let from = start.end + 2
+        while from < stop && content[from] <= ' ' { from += 1 }
+        start_note(mut w, start.note)
+        open_tag(mut w, "p", "")
+        let written = "[^${text_of(content[start.open + 2..start.end])}]:${text_of(content[start.end + 2..from])}"
+        put_insert_mark(mut w, start.note, true, written)
+        inline_into(mut w, mut inl, links, trim_lines(content[from..stop]))
+        close_tag(mut w, "p")
+        w.text.push_byte(GAP)
+        if i + 1 < starts.len() || w.notes.list[start.note].end == 0 { close_note(mut w) }
+    }
+    true
+}
+
+priv fn trim_lines(content: [u8]) -> [u8] from { content } {
+    let end = content.len
+    while end > 0 && content[end - 1] <= ' ' { end -= 1 }
+    content[0..end]
+}
+
+priv fn start_note(mut w: Writer, note: u64) {
+    close_note(mut w)
+    w.notes.list[note].from = w.out.len()
+    w.notes.list[note].text_from = w.text.len()
+    w.notes.list[note].inserts_from = w.notes.inserts.len()
+    w.notes.list[note].marks = w.cuts.len() + w.fences.len() + w.headings.len()
+    w.notes.open = .Some(note)
+    w.notes.depth = w.open.len()
+    w.notes.broke = false
+    w.notes.order.push(note)
+}
+
+priv fn close_note(mut w: Writer) {
+    let .Some(note) = w.notes.open else { return }
+    w.notes.list[note].to = w.out.len()
+    w.notes.list[note].text_to = w.text.len()
+    w.notes.list[note].inserts_to = w.notes.inserts.len()
+    let balanced = !w.notes.broke && w.open.len() == w.notes.depth
+    w.notes.list[note].movable = balanced && w.notes.list[note].marks == w.cuts.len() + w.fences.len() + w.headings.len()
+    w.notes.open = .None
+}
+
+/// A block starts at byte `at` of the body: the note whose indented blocks ended before it is over.
+priv fn leave_note(mut w: Writer, at: u64) {
+    let .Some(note) = w.notes.open else { return }
+    if at >= w.notes.list[note].end && at_top(w) { close_note(mut w) }
+}
+
+priv fn put_insert_mark(mut w: Writer, note: u64, start: bool, move written: str) {
+    let owner: Option<u64> = if start { .None } else { w.notes.open }
+    w.notes.inserts.push(Insert { at: w.out.len(), text_at: w.text.len(), note, owner, start, written })
+    w.out.push_byte(' ')
+}
+
+/// Text of the page, with its mentions.
+priv fn put_mentions(mut w: Writer, text: str) {
+    if w.notes.list.is_empty() || w.escaped_note { put_text(mut w, text); return }
+    let bytes: [u8] = text
+    let from: u64 = 0
+    let at = std.bytes.find(bytes, 0, bytes.len, "[^")
+    while at < bytes.len {
+        let next = at + 2
+        if name_end(bytes, at) is .Some(end) && w.notes.index.get_cloned(note_key(bytes, at, end)) is .Some(note) {
+            if w.notes.mentions == MAX_MARKED {
+                if w.notes.over == 0 { w.notes.over = w.line }
+            } else {
+                put_text(mut w, bytes[from..at])
+                w.notes.mentions += 1
+                put_insert_mark(mut w, note, false, text_of(bytes[at..end + 1]))
+                from = end + 1
+                next = from
+            }
+        }
+        at = std.bytes.find(bytes, next, bytes.len, "[^")
+    }
+    put_text(mut w, bytes[from..bytes.len])
+}
+
+/// `text` without its mentions, for a title, an id and the lists of headings. `found` gets their notes.
+priv fn without_mentions(mut out: std.bytes.Bytes, text: str, notes: Notes, mut found: Vec<u64>) {
+    let bytes: [u8] = text
+    let from: u64 = 0
+    let at = std.bytes.find(bytes, 0, bytes.len, "[^")
+    while at < bytes.len {
+        let next = at + 2
+        if name_end(bytes, at) is .Some(end) && notes.index.get_cloned(note_key(bytes, at, end)) is .Some(note) {
+            found.push(note)
+            out.push_bytes(bytes[from..at])
+            from = end + 1
+            next = from
+        }
+        at = std.bytes.find(bytes, next, bytes.len, "[^")
+    }
+    out.push_bytes(bytes[from..bytes.len])
+}
+
+// ---- After the page is written --------------------------------------------------------------------
+
+/// A place where bytes changed, and how many were removed and added up to and including it.
+@derive(Copy)
+priv struct Change { priv at: u64, priv less: u64, priv more: u64 }
+
+priv struct Edited {
+    priv from: std.bytes.Bytes
+    priv out: std.bytes.Bytes
+    priv at: u64
+    priv changes: Vec<Change>
+}
+
+priv fn edited(move from: std.bytes.Bytes) -> Edited {
+    let out = std.bytes.Bytes.with_capacity(from.len())
+    Edited { from, out, at: 0, changes: [] }
+}
+
+/// Replace `removed` bytes at `at`, past the last change, with `added`.
+priv fn change(mut e: Edited, at: u64, removed: u64, added: str) {
+    e.out.push_bytes(e.from.view_of()[e.at..at])
+    e.out.push_str(added)
+    e.at = at + removed
+    let less: u64 = 0
+    let more: u64 = 0
+    if !e.changes.is_empty() {
+        less = e.changes[e.changes.len() - 1].less
+        more = e.changes[e.changes.len() - 1].more
+    }
+    e.changes.push(Change { at, less: less + removed, more: more + added.len() })
+}
+
+/// Where the byte at `at` is now. What a change at `at` wrote comes after it.
+priv fn moved(e: Edited, at: u64) -> u64 {
+    let low: u64 = 0
+    let high = e.changes.len()
+    while low < high {
+        let mid = low + (high - low) / 2
+        if e.changes[mid].at < at { low = mid + 1 } else { high = mid }
+    }
+    if low == 0 { return at }
+    at + e.changes[low - 1].more - e.changes[low - 1].less
+}
+
+/// A mention of note `number`, whose id is `hd:fnref-` and `id`.
+priv fn mention_link(number: u64, id: str) -> str {
+    "<sup class=\"hd-noteref\"><a href=\"#hd:fn-$number\" id=\"hd:fnref-$id\" role=\"doc-noteref\" aria-label=\"Footnote $number\">$number</a></sup>"
+}
+
+priv fn back_link(number: u64, mention: u64) -> str {
+    let id: str = if mention == 1 { "$number" } else { "$number-$mention" }
+    let label: str = if mention == 1 { "$number" } else { "$number, mention $mention" }
+    let shown: str = if mention == 1 { "" } else { "<sup>$mention</sup>" }
+    " <a class=\"hd-backref\" href=\"#hd:fnref-$id\" role=\"doc-backlink\" aria-label=\"Back to reference $label\">\u{21a9}\u{fe0e}$shown</a>"
+}
+
+/// Give a number to each note that the page mentions, directly or through another note, and return
+/// them in that order.
+priv fn number_notes(mut notes: Notes) -> Vec<u64> {
+    let order: Vec<u64> = []
+    for i in 0..notes.titled.len() { reach(mut notes, mut order, notes.titled[i]) }
+    for i in 0..notes.inserts.len() {
+        if notes.inserts[i].start { continue }
+        let page = match notes.inserts[i].owner { .Some(owner) => !notes.list[owner].movable, .None => true }
+        if page { reach(mut notes, mut order, notes.inserts[i].note) }
+    }
+    let next: u64 = 0
+    while next < order.len() {
+        let note = order[next]
+        for i in notes.list[note].inserts_from..notes.list[note].inserts_to {
+            if !notes.inserts[i].start { reach(mut notes, mut order, notes.inserts[i].note) }
+        }
+        next += 1
+    }
+    order
+}
+
+priv fn reach(mut notes: Notes, mut order: Vec<u64>, note: u64) {
+    if !notes.list[note].movable || notes.list[note].number > 0 { return }
+    order.push(note)
+    notes.list[note].number = order.len()
+}
+
+/// Put what insert `i` stands for in place of its byte, at `at`.
+priv fn put_insert(mut out: Edited, mut text: Edited, notes: Notes, mut mentions: Vec<u64>, i: u64, at: u64, text_at: u64) {
+    let note = notes.inserts[i].note
+    let number = notes.list[note].number
+    let linked = !notes.inserts[i].start && number > 0 && match notes.inserts[i].owner {
+        .Some(owner) => !notes.list[owner].movable || notes.list[owner].number > 0
+        .None => true
+    }
+    if linked {
+        mentions[note] += 1
+        let id: str = if mentions[note] == 1 { "$number" } else { "$number-${mentions[note]}" }
+        change(mut out, at, 1, mention_link(number, id))
+    } else if notes.inserts[i].start && number > 0 {
+        change(mut out, at, 1, "")
+    } else {
+        let html = std.bytes.Bytes.new()
+        hemadoc.content.escape_into(mut html, notes.inserts[i].written)
+        change(mut out, at, 1, text_of(html))
+        change(mut text, text_at, 0, notes.inserts[i].written)
+    }
+}
+
+/// Move the used notes to the end of the page, and write every mention.
+priv fn settle_notes(mut w: Writer) {
+    if w.notes.list.is_empty() { return }
+    let order = number_notes(mut w.notes)
+    let mentions: Vec<u64> = [0 for _note in w.notes.list]
+    let out = edited(std.mem.replace(mut w.out, std.bytes.Bytes.new()))
+    let text = edited(std.mem.replace(mut w.text, std.bytes.Bytes.new()))
+    let i: u64 = 0
+    for note in w.notes.order {
+        while i < w.notes.list[note].inserts_from {
+            put_insert(mut out, mut text, w.notes, mut mentions, i, w.notes.inserts[i].at, w.notes.inserts[i].text_at)
+            i += 1
+        }
+        if w.notes.list[note].number == 0 { continue }
+        change(mut out, w.notes.list[note].from, w.notes.list[note].to - w.notes.list[note].from, "")
+        change(mut text, w.notes.list[note].text_from, w.notes.list[note].text_to - w.notes.list[note].text_from, "")
+        i = w.notes.list[note].inserts_to
+    }
+    while i < w.notes.inserts.len() {
+        put_insert(mut out, mut text, w.notes, mut mentions, i, w.notes.inserts[i].at, w.notes.inserts[i].text_at)
+        i += 1
+    }
+    // Each body is written before any back link: a later note can mention an earlier one.
+    let bodies: Vec<str> = []
+    let words = std.bytes.Bytes.new()
+    for note in order {
+        let from = w.notes.list[note].from
+        let text_from = w.notes.list[note].text_from
+        let body = edited(copy_of(out.from.view_of()[from..w.notes.list[note].to]))
+        let said = edited(copy_of(text.from.view_of()[text_from..w.notes.list[note].text_to]))
+        for k in w.notes.list[note].inserts_from..w.notes.list[note].inserts_to {
+            put_insert(mut body, mut said, w.notes, mut mentions, k, w.notes.inserts[k].at - from, w.notes.inserts[k].text_at - text_from)
+        }
+        finish(mut body)
+        finish(mut said)
+        bodies.push(text_of(body.out))
+        words.push_byte(GAP)
+        words.push_bytes(said.out.view_of())
+    }
+    finish(mut out)
+    finish(mut text)
+    for k in 0..w.cuts.len() {
+        w.cuts[k].at = moved(out, w.cuts[k].at)
+        w.cuts[k].text_at = moved(text, w.cuts[k].text_at)
+        w.cuts[k].inner_from = moved(out, w.cuts[k].inner_from)
+        w.cuts[k].inner_to = moved(out, w.cuts[k].inner_to)
+    }
+    for k in 0..w.unlinked.len() {
+        w.unlinked[k].from = moved(out, w.unlinked[k].from)
+        w.unlinked[k].to = moved(out, w.unlinked[k].to)
+    }
+    w.out = std.mem.replace(mut out.out, std.bytes.Bytes.new())
+    w.text = std.mem.replace(mut text.out, std.bytes.Bytes.new())
+    if order.is_empty() { return }
+    w.text.push_bytes(words.view_of())
+    w.out.push_str("<section class=\"hd-footnotes\" role=\"doc-endnotes\" aria-label=\"Footnotes\"><ol>\n")
+    for n in 0..order.len() {
+        let number = n + 1
+        let links = std.bytes.Bytes.new()
+        for mention in 1..mentions[order[n]] + 1 { links.push_str(back_link(number, mention)) }
+        // The links back belong to the last paragraph, when the note ends with one.
+        let body = bodies[n].clone()
+        let in_paragraph = body.ends_with("</p>")
+        let end = if in_paragraph { body.len() - 4 } else { body.len() }
+        w.out.push_str("<li id=\"hd:fn-$number\">")
+        w.out.push_str(body[0..end])
+        w.out.push_bytes(links.view_of())
+        if in_paragraph { w.out.push_str("</p>") }
+        w.out.push_str("</li>\n")
+    }
+    w.out.push_str("</ol></section>\n")
+}
+
+priv fn copy_of(bytes: [u8]) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(bytes.len)
+    out.push_bytes(bytes)
+    out
+}
+
+priv fn finish(mut e: Edited) { e.out.push_bytes(e.from.view_of()[e.at..e.from.len()]) }

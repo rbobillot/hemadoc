@@ -204,6 +204,8 @@ pub fn add_facts(html: str, facts: Facts) -> str {
         let to = from
         while to < end && bytes[to] != ' ' && bytes[to] != '/' { to += 1 }
         let name: view str = html[from..to]
+        // The footnotes end the page, and are no entries of its lists.
+        if name == "section" && html[open..end].starts_with("<section class=\"hd-footnotes\"") { break }
         if name == "li" {
             if !closing { items.push(Item {}) } else { let _ = items.pop() ?? Item {} }
         } else if name == "tr" && !tables.is_empty() && tables[tables.len() - 1] {

@@ -55,6 +55,7 @@ There are **no unit tests** here. `scripts/test-site.mjs` uses the result in Chr
 
 [Decision 31](../decisions/0031-awesome-lists.md). The list stays the HTML of the page; a filter only sets `hd-awesome-off`.
 
+- A footnote is no entry: the filter leaves `.hd-footnotes` alone.
 - `hideable` is computed once, before the bar is added: in the list area, what is beside the way to an entry or a heading. In an item, only what leads to nested entries or headings, so an entry keeps its own text.
 - The bar stands before the outermost `details`, list, quote or table that holds the start of the area. A `summary` is never hidden itself: it goes with its fold.
 - The id of a heading written as HTML is that of the empty `span` in it.

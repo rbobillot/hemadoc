@@ -68,6 +68,7 @@ Read this page, then the one page your task needs. The code wins over anything w
 | [0031](decisions/0031-awesome-lists.md) | A long list is searched in the page as it is, without data beside it |
 | [0032](decisions/0032-facts-of-a-list.md) | Stars and dates of a list come from a file of the repository, and the build writes them into the page |
 | [0033](decisions/0033-mcp.md) | `hemadoc mcp` has `search` and `read`, for agents without a shell |
+| [0034](decisions/0034-footnotes.md) | Footnotes are written in place, then moved to the end; what cannot move stays as written |
 
 ## What we learned
 

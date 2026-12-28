@@ -16,13 +16,13 @@ checked: 7bd4d5f
 - API outline from `blood map` and other tools, as a new `content.json` section.
 - A wasm island in a preset.
 - Versioned docs.
-- Render footnotes. Today their text stays on the page as written.
 - Keep both ids of `<a name="x" id="y">`, and the query of `page.md?plain=1#L3`.
 - Do not rerun a release run of 0.3.3 or older: it uses its own copy of the workflow and moves the image tag `latest` back. GitHub allows such a rerun until about late January 2027; remove this note then.
 - Publish SVG files with a DOCTYPE by writing a cleaned copy. Today such an image is refused. The copy must also replace `&#` references ([decision 7](decisions/0007-svg-doctype.md)).
 - Link snippets in a checkout where git converted line endings to CRLF. Today the file differs from its commit, so there is no link.
 - Read the few character references that browsers accept without a `;` (`&copy 2024`, `&notit;`) in raw HTML. The page, search and the anchor have `&copy` as written.
 - A Markdown heading with only an image has the anchor `section`, so a later `## Section` becomes `section-1`. GitHub gives the first one an empty id.
+- A footnote that stays as written, because only a note that can't be drawn mentions it, still loses the card of its indented code: `read_blocks` counts that mention before it is known ([decision 34](decisions/0034-footnotes.md)). Rare, and no word is lost.
 - Write an id once when an author puts `<a name="x">` above a heading with the same name.
 - Links inside links: `<a href="x">p [q](y) r</a>` writes one link inside another, as does a raw `<a>` around a heading with the anchor hemadoc adds to it, and an autolink in bold text inside a link drops the bold and the link after it. Rare, and the tags stay balanced.
 - A page that `include` takes from a dot folder is missing on GitHub Pages, whose upload action leaves such names out. Images are published under `dot-` instead (`asset_path`). Pages would need the same for their Markdown copy, whose path is the source path in the contract.

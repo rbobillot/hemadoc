@@ -306,3 +306,7 @@ As fast, as small and as light on a site without the new plugin ([performance.md
 ## [2026-12-28] test | The oldest browsers, run for real
 
 The site test passes in Chrome 123 (1,948 checks, twice). A run at the same time as Firefox failed once: a page did not answer for 60 s. Firefox 127 fails 28 of 1,925, none of them a fault of a page ([gate.md](gate.md#firefox-and-safari)). Issue 125 is closed: 100 macOS gates in a row without a page that did not load.
+
+## [2026-12-28] build | Footnotes
+
+`[^1]` is drawn as on GitHub ([186](https://github.com/rbobillot/hemadoc/issues/186), [decision 34](decisions/0034-footnotes.md)). On the 1,000 pages of the benchmark, which hold footnotes, a build takes about 8% longer (0.46 s to 0.50 s) and writes 2% more; without footnotes time, memory and output are the same.
