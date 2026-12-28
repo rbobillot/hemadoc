@@ -38,7 +38,7 @@ The presets are made for Chrome and Edge 123, Firefox 127, Safari 17.5 and newer
 
 An older browser that lacks the CSS function `light-dark()` gets one plain light page: no palette, no dark mode, and the mode button changes nothing. A phone browser without popover support (before Chrome 114, Firefox 125 or Safari 17) shows the list of pages in the page, with no menu button. Before Firefox 127, "Copy for an agent" shows the text to copy instead of copying it.
 
-These versions come from [caniuse](https://caniuse.com/), not from a run in each old browser. The site test takes `light-dark()` away in a current browser and checks that the page can still be read.
+The whole site test passes in Chrome 123. In Firefox 127, one press of Escape closes a search that has text in it, where a current Firefox clears the text first. The other checks that run in Firefox found no fault of a page. Printing, forced colours, screen readers and a real copy were not tried there. Both were run by hand on 2026-12-28, on Linux. The other versions come from [caniuse](https://caniuse.com/), not from a run. For browsers older than these, the site test takes `light-dark()` away in a current one and checks that the page can still be read.
 
 ## Change the look with CSS
 
