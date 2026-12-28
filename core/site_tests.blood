@@ -966,17 +966,25 @@ test "facts that are wrong give one warning, and a missing file stops the build"
 }
 
 test "Home.md at the root is the first page without a root README or index" {
-    let files: Vec<(str, str)> = [("About.md", "# About\n"), ("Home.md", "# Wiki\n\n[About](About#top) <a href=\"Set-up\">s</a>\n"), ("Set-up.md", "# Set up\n\n[home](Home)\n"), ("docs/Home.md", "# Other\n")]
-    let config = "include = [\"**/*.md\"]\n"
+    let files: Vec<(str, str)> = [("About.md", "# About\n"), ("Home.md", "# Wiki\n\n[About](About#top) <a href=\"Set-up\">s</a>\n"), ("Set-up.md", "# Set up\n\n[home](Home)\n"), ("docs/Home.md", "# Other\n"), ("docs/README.md", "# Docs\n\n[x](/#wiki) [y](..)\n"), ("docs/a.md", "[up](..)\n")]
+    let config = "include = [\"**/*.md\", \"**/*.markdown\"]\n"
     let site = site_of(files, config, [])?
     assert site.home.page == "index" && site.title == "Wiki"
     let .Some(home) = site.page("index") else { fail ConfigError { message: "no home" } }
     assert home.source == "Home.md" && site.page("docs/Home") != .None
     assert home.html.contains("<a href=\"About.html#top\">About</a> <a href=\"Set-up.html\">s</a>")
-    for other in [("README.md", "# R"), ("readme.markdown", "# R"), ("index.md", "# I")] {
+    // The root leads to it, as to a README.
+    let .Some(below) = site.page("docs/a") else { fail ConfigError { message: "no page" } }
+    assert below.html.contains("<a href=\"../index.html\">up</a>")
+    let .Some(docs) = site.page("docs/index") else { fail ConfigError { message: "no docs" } }
+    assert docs.html.contains("<a href=\"../index.html#wiki\">x</a> <a href=\"../index.html\">y</a>")
+    let .Some(set_up) = site_of([("Home.md", "# W\n\n[x](.) [y](/)\n")], config, [])?.page("index") else { fail ConfigError { message: "no home" } }
+    assert set_up.html.contains("<a href=\"index.html\">x</a> <a href=\"index.html\">y</a>")
+    for other in [("README.md", "# R"), ("readme.markdown", "# R"), ("index.md", "# I"), ("index.markdown", "# I"), ("INDEX.markdown", "# I")] {
         let with: Vec<(str, str)> = [(other.0.clone(), other.1.clone())]
         for file in files { with.push((file.0.clone(), file.1.clone())) }
-        assert site_of(with, config, [])?.page("Home") != .None
+        let both = site_of(with, config, [])?
+        assert both.page("Home") != .None && both.pages.len() == files.len() + 1
         // Left out of the site or not, the file is there, so nothing changes.
         assert site_of(with, "$config exclude = [\"${other.0}\"]\n", [])?.page("Home") != .None
     }

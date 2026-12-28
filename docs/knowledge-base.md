@@ -85,7 +85,7 @@ A GitHub wiki also links a page without the `.md`, as in `[the set-up](Set-up)` 
 
 As with double brackets, only exactly one document opens. With none or several, the link is left out and `link-missing` says why. A path that ends in `/`, or that an image uses, is never looked up. The published Markdown keeps the link as written.
 
-A `Home.md` at the root that is a page is the first page of the site, built as `index.html`, when the repository has no README and no `index.md` at the root. When it has both of those, the README wins and the other is reported as `page-skipped`.
+A `Home.md` at the root that is a page is the first page of the site, built as `index.html`, when no tracked file at the root would be `index.html`: a README, `index.md` or `index.markdown`, on the site or not. A symbolic link does not count. When there are both a README and an `index.md`, the README wins and the other is reported as `page-skipped`. Links to `/` open the first page.
 
 ## What does not carry over
 

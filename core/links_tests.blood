@@ -176,11 +176,13 @@ test "a link without an extension opens the one page with that name" {
 test "a link without an extension that names no single page stays missing, with the reason" {
     let links = wiki_links()
     let why = [reason_of(links.resolve("docs/a.md", "docs/a.html", raw, .Link)) for raw in ["same", "gone", "Plan", "./Set-up"]]
-    assert why[0] == "link-missing `docs/same` is not a tracked file, and several pages have this name, such as `a/Same.md` and `b/same.md`"
+    assert why[0] == "link-missing `docs/same` is not a tracked file, and several pages have this name, such as `a/Same.md`"
     assert why[1] == "link-missing `docs/gone` is not a tracked file, and no page has this name"
     assert why[2] == "link-missing `docs/Plan` is not a tracked file, and `private/Plan.md` is not on the site"
     // A path counts from the page, as in any Markdown link.
     assert why[3] == "link-missing `docs/Set-up` is not a tracked file, and no page has this name"
+    // `/` is the root of the repository only, not any folder.
+    assert reason_of(links.resolve("docs/a.md", "docs/a.html", "/Set-up", .Link)) == "link-missing `Set-up` is not a tracked file, and no page has this name"
     // With an extension, or as a folder or an image, nothing is looked up.
     for raw in ["v1.2", "Set-up.html", "Set-up/"] { assert reason_of(links.resolve("docs/a.md", "docs/a.html", raw, .Link)).ends_with("is not a tracked file") }
     assert reason_of(links.resolve("docs/a.md", "docs/a.html", "Set-up", .Image)).ends_with("is not a tracked file")
@@ -191,7 +193,12 @@ test "hostile links without an extension lead nowhere new" {
     for raw in ["../../Set-up", "%2e%2e/%2e%2e/Set-up", "Set-up\u{1}", "javascript:Set-up", "//Set-up", "<script>", "%3Cb%3ESet-up", "Set-up%00"] {
         assert !(links.resolve("docs/a.md", "docs/a.html", raw, .Link) is .Page { .. })
     }
-    // A name that many pages could share keeps the message short.
-    let long = std.text.join(["a" for _i in 0..2_000], "")
-    assert reason_of(links.resolve("docs/a.md", "docs/a.html", long, .Link)).ends_with("no page has this name")
+}
+
+test "the reason a link stays missing is short, whatever the paths of the pages" {
+    let folder = "a-folder-with-a-name-longer-than-most"
+    let files: Vec<str> = ["$folder/Two.md", "b/$folder/Two.md", "$folder/One.md"]
+    let links = Links.new(test_key(), files, [], hemadoc.content.Repository { url: "", revision: "" })
+    assert reason_of(links.resolve("x.md", "x.html", "Two", .Link)) == "link-missing `Two` is not a tracked file, and several pages have this name"
+    assert reason_of(links.resolve("x.md", "x.html", "One", .Link)) == "link-missing `One` is not a tracked file, and its page is not on the site"
 }

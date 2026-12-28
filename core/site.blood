@@ -340,8 +340,9 @@ priv fn choose_pages(files: Vec<str>, config: Config, mut checks: Vec<hemadoc.co
     let outputs: std.OrderedMap<str, ()> = std.OrderedMap.new()
     for path in files { if base_of(path) == OUTPUT_MARKER && !dir_of(path).is_empty() { outputs.insert(dir_of(path), ()) } }
     let told: std.OrderedMap<str, ()> = std.OrderedMap.new()
-    // A GitHub wiki starts at `Home.md`. A README or `index.md` at the root comes first, published or not.
-    let is_wiki = !files.view_of().any({ path => dir_of(path).is_empty() && is_index(path) })
+    // A GitHub wiki starts at `Home.md`. A tracked file at the root that would be `index.html`, such as
+    // a README, comes first, published or not.
+    let is_wiki = !files.view_of().any({ path => dir_of(path).is_empty() && is_markdown(path) && folded(output_path(path)) == "index.html" })
     // READMEs first: when a directory also has an `index.md`, the README is its index.
     for wanted_rank in 0..3 {
         for path in files {
