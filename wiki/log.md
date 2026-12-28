@@ -298,3 +298,7 @@ A table without a head in a cell of a table with one ended the outer row, so tha
 ## [2026-12-27] build | An MCP server with search and read
 
 `hemadoc mcp` answers an agent that has no shell, from the docs of a local repository ([147](https://github.com/rbobillot/hemadoc/issues/147), [decision 33](decisions/0033-mcp.md)). On the 1,000 pages of the benchmark: the first answer after 0.46 s, a call in 2 ms, 107 MiB, and 160 MiB after reloads. With 5,000 source files beside them: 0.61 s, 11 ms a call, 162 MiB. A call costs one `stat` per tracked file.
+
+## [2026-12-28] measure | 0.16.0 against 0.15.0
+
+As fast, as small and as light on a site without the new plugin ([performance.md](performance.md)).

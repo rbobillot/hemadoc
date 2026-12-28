@@ -1,6 +1,6 @@
 # MCP server
 
-`hemadoc mcp` lets an agent in an app without a shell search and read the docs of a repository on your machine. It is an [MCP](https://modelcontextprotocol.io/) server over standard input and output, with two tools. It opens no socket, writes no file and builds no site.
+`hemadoc mcp` lets an agent in an app without a shell search and read the docs of a repository on your machine. It is an [MCP](https://modelcontextprotocol.io/) server over standard input and output, with two tools. It opens no socket, writes no file and builds no site. It needs hemadoc 0.17.0 or newer.
 
 ## When to use it
 
