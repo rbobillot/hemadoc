@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/rbobillot/hemadoc/compare/v0.16.0...v0.17.0) (2026-12-28)
+
+
+### Features
+
+* search and read the docs over MCP ([#179](https://github.com/rbobillot/hemadoc/issues/179)) ([23cd65f](https://github.com/rbobillot/hemadoc/commit/23cd65f299efdecb2320aeae40609821de5c2855))
+
 ## [0.16.0](https://github.com/rbobillot/hemadoc/compare/v0.15.0...v0.16.0) (2026-12-28)
 
 

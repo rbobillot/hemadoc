@@ -35,6 +35,8 @@ Measured 2026-12-26 with `scripts/bench.mjs dist/hemadoc`, release build of comm
 
 0.16.0 (`8f675ca`, before its version was set) against the released 0.15.0, on 2026-12-28 and in the same way, without `plugins.awesome`: 0.46 s and 0.48 s for 1,000 pages, 2.63 s and 2.73 s for 5,000, 0.76 s and 0.80 s with 5,000 source files, memory within 1 MiB, sizes the same. `serve` took 1.00 s and 1.12 s. So nothing got slower. The 4% in its favour prove no gain: the released program was built on GitHub, the other one on this machine. What the plugin itself costs is in [plugins](../docs/plugins.md).
 
+0.17.0 (`ace9587`, before its version was set) against the released 0.16.0, the same day and in the same way: 0.46 s and 0.48 s for 1,000 pages, 2.65 s and 2.75 s for 5,000, 0.77 s and 0.80 s with 5,000 source files, the same memory and sizes. `serve` took 0.93 s and 1.05 s, within its half second of variation. Again no gain is claimed, for the same reason. The program grew from 4.71 to 4.95 MB, now that `hemadoc mcp` is in it. The speed of that command is in the [log](log.md): 0.46 s to the first answer on 1,000 pages, then 2 ms a call.
+
 The gzip sizes were made with Node's zlib. The benchmark runs on Bun since 2026-12-27, whose gzip gives up to 5% more for the same bytes: 5.64 MB, not 5.40, for `content.json` of 1,000 pages. Times, memory and plain sizes agree on both.
 
 5,000 pages is the most hemadoc takes (`MAX_PAGES`). The snippets of the last repository are all linked (12,000); those of the others have no source.

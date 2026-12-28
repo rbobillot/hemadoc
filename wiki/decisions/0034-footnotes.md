@@ -1,6 +1,6 @@
 ---
 kind: decision
-description: How footnotes are drawn as GitHub does, without a second parse and without losing a word.
+description: How footnotes are drawn as GitHub does, without losing a word.
 paths: [core/footnotes.blood, core/article.blood, theme/assets/site.css]
 checked: ace9587
 ---
@@ -11,7 +11,7 @@ checked: ace9587
 
 **Decision.**
 
-- The page is parsed once, so reference links work in notes. A note is written where it stands and moved to the end once the page shows whether something mentions it.
+- The page is written in one pass, so reference links work in notes. Only a definition with an indented block needs a parse before it, to know which lines to move left. A note is written where it stands and moved to the end once the page shows whether something mentions it.
 - A definition is a line that starts with `[^name]:` in a paragraph at the top of the page, with the paragraphs and lists indented by four spaces that follow it.
 - Ids are `hd:fn-N` and `hd:fnref-N-K`, from numbers only. An author cannot write an `hd:` id, and no name reaches an attribute.
 - What cannot move stays as written: a note with a heading, a table, a code block or a block of HTML, or with a tag that would leave the page unbalanced.
