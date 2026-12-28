@@ -22,6 +22,7 @@ checked: 7bd4d5f
 - Link snippets in a checkout where git converted line endings to CRLF. Today the file differs from its commit, so there is no link.
 - Read the few character references that browsers accept without a `;` (`&copy 2024`, `&notit;`) in raw HTML. The page, search and the anchor have `&copy` as written.
 - A Markdown heading with only an image has the anchor `section`, so a later `## Section` becomes `section-1`. GitHub gives the first one an empty id.
+- A footnote that stays as written, because only a note that can't be drawn mentions it, still loses the card of its indented code: `read_blocks` counts that mention before it is known ([decision 34](decisions/0034-footnotes.md)). Rare, and no word is lost.
 - Write an id once when an author puts `<a name="x">` above a heading with the same name.
 - Links inside links: `<a href="x">p [q](y) r</a>` writes one link inside another, as does a raw `<a>` around a heading with the anchor hemadoc adds to it, and an autolink in bold text inside a link drops the bold and the link after it. Rare, and the tags stay balanced.
 - A page that `include` takes from a dot folder is missing on GitHub Pages, whose upload action leaves such names out. Images are published under `dot-` instead (`asset_path`). Pages would need the same for their Markdown copy, whose path is the source path in the contract.
