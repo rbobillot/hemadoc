@@ -949,7 +949,8 @@ priv fn pieces_of(run: str, links: Links, source: str, page: str, escaped: bool)
             continue
         }
         // Obsidian marks a page to show in place with `!`. Here it is a link.
-        let (label, target) = links.named(source, page, written)
+        let (label, found) = links.named(source, page, written)
+        let target = in_its_case(links, found)
         let opens = target is .Page { .. } && !escaped
         if escaped && target is .Page { .. } { target = .Refused { code: "page-unmatched", reason: "a bracket near it is escaped, so it is text" } }
         let from = if opens && start > at && run.byte(start - 1) == '!' { start - 1 } else { start }
@@ -1064,14 +1065,19 @@ priv fn mention(w: Writer, text: str) -> Mention { Mention { text: text.clone(),
 
 /// The URL for a link, or `None` after recording why there is none.
 priv fn link_url(mut w: Writer, links: Links, raw: str, how: Use) -> Option<str> {
-    let target = links.resolve(w.source, w.page, raw, how)
+    let target = in_its_case(links, links.resolve(w.source, w.page, raw, how))
+    used_url(mut w, raw, target)
+}
+
+/// `target` with the id that its page has, when the link differs from it only in case.
+priv fn in_its_case(links: Links, move target: Target) -> Target {
     if target is .Page { path, href, anchor } {
-        if links.anchors.get_cloned_str("$anchor $path") is .Some(id) {
+        if links.anchors.get_cloned_str("$path\n$anchor") is .Some(id) {
             let base: str = href[0..std.text.find(href, "#") ?? href.len()].clone()
-            return used_url(mut w, raw, .Page { path: path.clone(), href: "$base#${hemadoc.content.encode_url_path(id)}", anchor: id })
+            return .Page { path: path.clone(), href: "$base#${hemadoc.content.encode_url_path(id)}", anchor: id }
         }
     }
-    used_url(mut w, raw, target)
+    target
 }
 
 /// Note what the page does with `target`, written as `raw`, and give the URL to write.

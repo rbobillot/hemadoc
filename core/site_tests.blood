@@ -340,6 +340,26 @@ test "an exact id wins over another case, and two ids in other cases match neith
     assert site.pages[0].html.contains("href=\"#One\">1</a>") && site.pages[0].html.contains("href=\"#ONE\">2</a>") && site.pages[0].html.contains("href=\"#one\">3</a>")
 }
 
+test "only the case may differ, and a page's name is no part of the anchor" {
+    let site = site_of([
+        ("README.md", "# T\n\nHi. [1](docs/c.md#masse) [2](docs/c.md#A%20b) [3](b%20docs/c.md#A) [[c 2#Mine]]\n")
+        ("docs/c.md", "# C\n\n## Maße\n\n## A\n"), ("b docs/c.md", "# D\n\n## A\n"), ("c 2.md", "# E\n\n<a name=\"Mine\"></a>\n")
+    ], "include = [\"**/*.md\"]\n", [])?
+    let missing: Vec<str> = [c.message.clone() for c in site.checks if c.code == "anchor-missing"]
+    assert missing.len() == 2 && missing[0].contains("#masse") && missing[1].contains("docs/c.md#A%20b")
+    let html: str = site.pages[0].html.clone()
+    assert html.contains("href=\"docs/c.html#masse\">1</a>") && html.contains("href=\"docs/c.html#A%20b\">2</a>") && html.contains("href=\"b%20docs/c.html#a\">3</a>")
+    // Double brackets give a heading by its text, so in lower case.
+    assert html.contains("href=\"c%202.html#Mine\"")
+}
+
+test "many links to one anchor in another case cost no more than others" {
+    // Sorting so many marks would take minutes.
+    let marks = "${"\u{301}".repeat(250)}${"\u{323}".repeat(250)}"
+    let site = site_of([("README.md", "# T\n\n${"[r] ".repeat(20_000)}\n\n[r]: #X$marks\n")], "", [])?
+    assert site.checks.len() == 1
+}
+
 test "a slot finds a heading in another case, and the report says all else once" {
     let site = site_of([
         ("README.md", "# T\n\nHi. [1](#SET-up) [2](gone.md)\n\n## Set up\n"), ("foot.md", "[a](README.md#Set-Up) [b](none.md)\n")

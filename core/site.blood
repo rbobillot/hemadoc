@@ -588,48 +588,43 @@ priv fn is_lost(jump: Jump, known: std.SecureMap<str, ()>) -> bool {
 /// GitHub finds a heading in any case, a browser does not. Put the real id of each such link in
 /// `links.anchors`, when its page has only one that fits, and give the pages that hold one.
 priv fn find_other_case(mut links: Links, chosen: Vec<Chosen>, articles: Vec<Article>, slot_articles: Vec<Article>, known: std.SecureMap<str, ()>, key: std.crypto.SipKey) -> Vec<u64> {
-    // The ids that fit each lost link, by its page and its text in one case. An empty one: several.
+    // Each lost target once, however often a page links to it, and the same in lower case.
+    let lost: Vec<(str, str)> = []
+    let seen: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+    // The id that fits, by target in lower case. An empty one means that several do.
     let fits: std.SecureMap<str, Option<str>> = std.SecureMap.with_key(key)
     let targets: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
     for list in [articles.view_of(), slot_articles.view_of()] {
         for article in list {
             for jump in article.jumps {
-                if !is_lost(jump, known) || jump.anchor.len() > MAX_NAME { continue }
-                fits.insert("${folded(jump.anchor)} ${jump.page}", .None)
+                if !is_lost(jump, known) { continue }
+                let target = "${jump.page}\n${jump.anchor}"
+                if seen.contains_str(target) { continue }
+                seen.insert(target.clone(), ())
+                let lowered = "${jump.page}\n${std.text.lower(jump.anchor)}"
+                fits.insert(lowered.clone(), .None)
+                lost.push((target, lowered))
                 targets.insert(jump.page.clone(), ())
             }
         }
     }
-    let again: Vec<u64> = []
-    if fits.len() == 0 { return again }
+    if lost.is_empty() { return [] }
     for i in 0..chosen.len() {
         if !targets.contains_str(chosen[i].output) { continue }
         let ids: Vec<str> = [heading.id.clone() for heading in articles[i].headings]
         for id in articles[i].ids { ids.push(id.clone()) }
         for id in ids {
-            if id.len() > MAX_NAME { continue }
-            let name = "${folded(id)} ${chosen[i].output}"
+            let name = "${chosen[i].output}\n${std.text.lower(id)}"
             let .Some(found) = fits.get_cloned_str(name) else { continue }
             if found is .Some(other) { if other == id { continue } }
             fits.insert(name, .Some(if found.is_none() { id.clone() } else { "" }))
         }
     }
-    for i in 0..chosen.len() { if respell(mut links, articles[i], fits, known) { again.push(i) } }
-    for article in slot_articles { respell(mut links, article, fits, known) }
-    again
-}
-
-/// Note the id for each lost link of `article` that has one. Gives whether any has.
-priv fn respell(mut links: Links, article: Article, fits: std.SecureMap<str, Option<str>>, known: std.SecureMap<str, ()>) -> bool {
-    let any = false
-    for jump in article.jumps {
-        if !is_lost(jump, known) || jump.anchor.len() > MAX_NAME { continue }
-        let .Some(.Some(id)) = fits.get_cloned_str("${folded(jump.anchor)} ${jump.page}") else { continue }
-        if id.is_empty() { continue }
-        links.anchors.insert("${jump.anchor} ${jump.page}", id)
-        any = true
+    for pair in lost {
+        if fits.get_cloned_str(pair.1) is .Some(.Some(id)) { if !id.is_empty() { links.anchors.insert(pair.0.clone(), id) } }
     }
-    any
+    if links.anchors.len() == 0 { return [] }
+    [i for i in 0..chosen.len() if articles[i].jumps.view_of().any({ jump => links.anchors.contains_str("${jump.page}\n${jump.anchor}") })]
 }
 
 /// Report links to a heading or id that their page does not have, once per page and target, in the

@@ -8,7 +8,8 @@ namespace hemadoc.core
 pub struct Links {
     /// Markdown source path to output path.
     pub pages: std.SecureMap<str, str>
-    /// `anchor path` of a link that differs from an id of that page only in case, to that id.
+    /// The page and the anchor of a link that differs from an id there only in case, with a line feed
+    /// between them, to that id.
     pub anchors: std.SecureMap<str, str>
     /// For `[[name]]` links: the tracked documents with that file name, or that whole path, by
     /// `name_key`. Two are enough to know that there are several.
