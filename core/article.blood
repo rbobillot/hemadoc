@@ -192,8 +192,9 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
     let front = front_matter(markdown)
     let open = without_comments(markdown[front.body..markdown.len()].clone())
     let (kept, _) = keep_footnotes(std.mem.take(mut open.text))
+    let above = newlines(markdown, 0, front.body)
     // A slot stands on every page, so the ids of its notes would repeat on one.
-    let (body, notes) = if page == SLOT_PAGE { (kept, no_notes(key)) } else { find_notes(kept, mut open.lines, key) }
+    let (body, notes) = if page == SLOT_PAGE { (kept, no_notes(key)) } else { find_notes(kept, mut open.lines, above + 1, key) }
     let w = Writer {
         cuts: [Cut { at: 0, text_at: 0, part: hemadoc.content.Part { kind: "html" } }]
         source: source.clone(), page: page.clone()
@@ -204,7 +205,6 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
         files: [], heading_lines: [], fence_sections: [], plain_heading: 0, plain_fence: 0, heading_line: 0, code_line: 0, slot: page == SLOT_PAGE, line: 0, down: 0, section: ""
         image_depth: 0, image_src: .None, image_title: "", alt: std.bytes.Bytes.new(), link_open: false, link_at: 0, emphases: [], notes, escaped_note: false
     }
-    let above = newlines(markdown, 0, front.body)
     let lines = LineCounter { at: 0, line: 0 }
     md.parse_events(body, .Gfm) { batch, inlines => write_batch(mut w, batch, mut inlines, links, body, mut lines, open.lines, above + 1) }
     close_note(mut w)
@@ -696,7 +696,8 @@ priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, co
         w.text.push_byte(GAP)
         return
     }
-    let written = plain_text(mut inl, links, w.source, w.page, w.notes, content)
+    let mentioned: Vec<u64> = []
+    let written = plain_text(mut inl, links, w.source, w.page, w.notes, mut mentioned, content)
     let id = unique_slug(mut w, written)
     let label = squeeze(written)
     w.headings.push(hemadoc.content.Heading { level, id: id.clone(), text: label.clone() })
@@ -706,6 +707,7 @@ priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, co
     if names_page && in_header(w) {
         if w.title.is_empty() { w.title = label }
         w.titled = true
+        w.notes.titled = move mentioned
         // Themes draw the title, so links to it land here.
         start_part(mut w, hemadoc.content.Part { kind: "title", id: id.clone(), level, text: w.headings[w.headings.len() - 1].text.clone() })
         put_anchor(mut w, id)
@@ -779,7 +781,7 @@ priv fn unique_slug(mut w: Writer, label: str) -> str {
 }
 
 /// The text a reader sees, without markup or image descriptions, and with its spaces as written.
-priv fn plain_text(mut inl: md.Inlines, links: Links, source: str, page: str, notes: Notes, content: [u8]) -> str {
+priv fn plain_text(mut inl: md.Inlines, links: Links, source: str, page: str, notes: Notes, mut mentioned: Vec<u64>, content: [u8]) -> str {
     let out = std.bytes.Bytes.new()
     let run = std.bytes.Bytes.new()
     let images: u64 = 0
@@ -788,7 +790,7 @@ priv fn plain_text(mut inl: md.Inlines, links: Links, source: str, page: str, no
     // Escaped mentions stay, as they do on the page.
     let marked = !notes.list.is_empty() && !escapes_mention(content)
     inl.parse(content) { ev =>
-        if !(ev is .Text { .. }) { put_labels(mut out, mut run, links, source, page, notes, marked && !in_link, in_link || escaped) }
+        if !(ev is .Text { .. }) { put_labels(mut out, mut run, links, source, page, notes, mut mentioned, marked && !in_link, in_link || escaped) }
         match ev {
             .Link { .. } => in_link = true
             .EndLink => in_link = false
@@ -802,14 +804,14 @@ priv fn plain_text(mut inl: md.Inlines, links: Links, source: str, page: str, no
             _ => ()
         }
     }
-    put_labels(mut out, mut run, links, source, page, notes, marked, escaped)
+    put_labels(mut out, mut run, links, source, page, notes, mut mentioned, marked, escaped)
     into_text(move out)
 }
 
-priv fn put_labels(mut out: std.bytes.Bytes, mut run: std.bytes.Bytes, links: Links, source: str, page: str, notes: Notes, marked: bool, literal: bool) {
+priv fn put_labels(mut out: std.bytes.Bytes, mut run: std.bytes.Bytes, links: Links, source: str, page: str, notes: Notes, mut mentioned: Vec<u64>, marked: bool, literal: bool) {
     if run.len() == 0 { return }
     for piece in pieces_of(text_of(run), links, source, page, literal) {
-        if marked && piece.target.is_none() { without_mentions(mut out, piece.text, notes) } else { out.push_str(piece.text) }
+        if marked && !(piece.target is .Some(.Page { .. })) { without_mentions(mut out, piece.text, notes, mut mentioned) } else { out.push_str(piece.text) }
     }
     run.clear()
 }
@@ -912,8 +914,8 @@ priv fn inline_into(mut w: Writer, mut inl: md.Inlines, links: Links, content: [
 /// Whether `content` escapes a bracket. The parser decodes that before it hands the text over, so
 /// which bracket it was is lost: then no name in `content` is a link.
 priv fn escapes_bracket(content: [u8]) -> bool {
-    let forms: Vec<str> = ["\\[", "\\]", "&#91;", "&#x5b;", "&#x5B;", "&#X5b;", "&#X5B;", "&lbrack;", "&lsqb;"]
-    for form in forms {
+    if std.bytes.find(content, 0, content.len, "\\]") < content.len { return true }
+    for form in bracket_escapes() {
         if std.bytes.find(content, 0, content.len, form) < content.len { return true }
     }
     false
@@ -962,7 +964,7 @@ priv fn write_run(mut w: Writer, links: Links) {
                 w.out.push_str("</a>")
             }
             .Some(.Refused { reason, .. }) => {
-                put_text(mut w, piece.text)
+                put_mentions(mut w, piece.text)
                 if is_name(piece.written) { w.unmatched.insert("`${shorten(piece.written, 120)}`: $reason", ()) }
             }
             _ => put_mentions(mut w, piece.text)

@@ -59,8 +59,9 @@ Tests: `core/article_tests.blood` and `scripts/test-fuzz.mjs`.
 - A note is written where it stands, and a mention is one placeholder byte in `out` with an `Insert`. `settle_notes` runs after `close_all`: it numbers the used notes, moves them to the end and moves every offset of `cuts` and `unlinked`. The byte, not the offset alone, tells a mention before a cut from one after it.
 - A note moves only when it takes nothing with it: no part, heading or code block started in it (`marks`), and it closed nothing from before it and left nothing open (`broke`, `depth`). Else it stays as written and its mentions are text. A fuzz run found each of these.
 - A raw `<li>`, `<dt>` or `<dd>` in a note is judged from where the note starts (`start_item`), since the note leaves what is open around it.
-- The document is parsed before writing only when a definition has an indented block, to know which to move left. A definition right after such a block gets a blank line, and `lines` follows, so that the report still names the right lines.
-- A definition counts only when `[^name]` stands somewhere else, so a page with a lone definition keeps its bytes. Tests: `core/article_tests.blood`.
+- `read_notes` parses the body before it is written, when `can_hold_notes`. A name is a note only with a definition at the top and a mention in text. It reads inlines as the writer does (`read_mentions`): change both together.
+- Indented blocks are moved left before writing, unless they hold something else: then the name is left out of the index. A definition right after such a block gets a blank line, and `lines` follows, so that the report still names the right lines.
+- A page with a lone definition keeps its bytes. Tests: `core/article_tests.blood`.
 
 ## Raw HTML
 

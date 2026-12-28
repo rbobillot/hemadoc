@@ -92,7 +92,7 @@ A page name in double brackets, `[[Set up]]`, opens that page too: see [links by
 
 ## Footnotes
 
-A footnote is drawn as on GitHub: `[^1]` becomes a raised number, and the notes stand at the end of the page, numbered by their first mention, each with a link back. A note can hold further paragraphs and lists, indented by four spaces. It needs both sides: a mention without a `[^1]: …` line, or such a line that nothing mentions, stays on the page as written, as does a definition in a quote or a list, and a note that holds a heading, a table, a code block or a block of HTML. A page has 1,000 notes and 10,000 mentions at most.
+A footnote is drawn as on GitHub: `[^1]` becomes a raised number, and the notes stand at the end of the page, numbered by their first mention, each with a link back. A note can hold further paragraphs and lists, indented by four spaces, each after a blank line. It needs both sides: a mention without a `[^1]: …` line, or such a line that nothing mentions, stays on the page as written, as does a definition in a quote or a list, and a note that holds a heading, a table, a code block or a block of HTML, which stays whole. `\[^1]` turns off every mention in its paragraph. A note that only the title mentions is drawn without a link back. A page has 1,000 notes and 10,000 mentions at most.
 
 ## Source links
 
