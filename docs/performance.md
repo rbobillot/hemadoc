@@ -148,7 +148,7 @@ Not compared: how the pages look and read, how good search is, rebuild time whil
 | [Starlight](https://starlight.astro.build/) | 0.43.4, Astro 7.5.3 | 389 MB | on by default | on by default | Titles in front matter; links to `.md` files rewritten; the sample pages and their sidebar removed |
 | [Docusaurus](https://docusaurus.io/) | 3.10.2 | 466 MB | none built in, its docs point to Algolia | turned on by us | Colours for shell code turned on; HTML comments written as MDX comments; the README is the starter's intro page; sample docs and blog removed |
 
-"Installed" is what the tool adds to a plain Debian image, with its runtime (Node or Python). With [diagrams](plugins.md#diagrams) since 0.14.0 and the [MCP server](mcp.md) since 0.17.0, hemadoc is one file of 4.9 MB: the README's table says 5. Builds are as fast as before and the sites have the same size; memory is at most about 1 MiB higher. Node is 26.15.1. The versions of the tools are pinned, and the base images by digest. The packages that npm and pip bring with a tool are not.
+"Installed" is what the tool adds to a plain Debian image, with its runtime (Node or Python). With [diagrams](plugins.md#diagrams) since 0.14.0 and the [MCP server](mcp.md) since 0.17.0, hemadoc is one file of 5.0 MB. Since 0.18.0 it draws footnotes, and every page of these repositories has some: builds take 4 to 9% longer than with 0.17.0, 0.51 s and not 0.46 for 1,000 pages when measured one after the other, the sites are 1 to 2% larger, and memory is 2 to 11 MiB higher. Node is 26.15.1. The versions of the tools are pinned, and the base images by digest. The packages that npm and pip bring with a tool are not.
 
 ## What each tool does
 
