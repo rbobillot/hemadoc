@@ -31,6 +31,7 @@ dist/hemadoc preview --root ../some-repository                # http://127.0.0.1
 - The comment rules against the Obsidian app: they follow its help page.
 - The sidebar groups with a real screen reader.
 - Generated Markdown in a real GitHub workflow with the action, on macOS where `.GIT` and `.git` are one folder, and with a bare repository inside the checkout.
+- `hemadoc mcp` in Claude Desktop and VS Code. Claude Code 2.1.358 got the right answer to one question with it, with no other tool.
 - The first pull request that the [workflow for new Blood releases](../.github/workflows/blood.yml) opens by itself: it has only run when there was nothing new. Look at its branch, its text and its CI.
 - A banner, a line after the article and a footer in Safari, on paper and with a screen reader.
 - The plugins in Safari, on a touch screen and with a screen reader, and words in a closed tab found with Ctrl+F by hand.
