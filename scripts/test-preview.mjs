@@ -245,8 +245,17 @@ setInterval(() => fetch('/').then(r => r.text()).then(text => { document.title =
 </script>`)
   write(join(mine, 'index.html'), '<!doctype html><title>mine</title><h1>SECRET plans</h1>')
   const spy = await launch(), old = await spy.tab(), next = await spy.tab()
+  preview = await start([mine], work, null)
+  const early = preview.port
+  await preview.stop()
   preview = await start([stranger], work, null)
   const theirs = preview.port
+  // Two of 999 ports are the same now and then: another name gets another one. Now, because an open tab
+  // would read the folder at the port of its own, and keep the title that says so.
+  if (early === theirs) {
+    renameSync(mine, `${mine}-2`)
+    mine += '-2'
+  }
   check('a folder has a port of its own', Number(theirs) > 4000 && Number(theirs) <= 4999, theirs)
   await old.open(preview.address)
   check('the spy page can read its address', await old.evaluate("for (let i = 0; i < 100 && document.title === 'stranger'; i++) await new Promise(done => setTimeout(done, 50)); return document.title") === 'read itself')
@@ -256,13 +265,6 @@ setInterval(() => fetch('/').then(r => r.text()).then(text => { document.title =
   check('a request for a service worker is refused', asked.status === 403, asked.status)
   await preview.stop()
   preview = await start([mine], work, null)
-  // Two of 999 ports are the same now and then: another name gets another one.
-  if (preview.port === theirs) {
-    await preview.stop()
-    renameSync(mine, `${mine}-2`)
-    mine += '-2'
-    preview = await start([mine], work, null)
-  }
   check('two folders have two ports', preview.port !== theirs, preview.port)
   const own = preview.port
   await sleep(1500)

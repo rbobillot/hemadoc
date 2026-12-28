@@ -5,7 +5,7 @@ description: Use before asking a maintainer to merge the release pull request th
 
 # Release check
 
-1. `scripts/gate` is green on a clean checkout, and CI is green on the same commit. GitHub does not start CI on this pull request, because a bot opened it: find the waiting run with `gh run list --commit SHA --workflow CI`, then `gh run rerun ID`.
+1. `scripts/gate` is green on a clean checkout, and CI is green on the same commit. GitHub does not start CI on this pull request, because a bot opened it: find the waiting run with `gh run list --commit SHA --workflow CI`, then `gh run rerun ID`. Look at the last runs on `main` too, `gh run list --branch main --workflow CI`: two red ones went unseen before 0.16.0.
 2. The README quick start works when pasted into an empty repository.
 3. Every feature the README marks as done has a test. Everything else is marked as planned.
 4. The README and the docs show this version. Read `git log LAST_TAG..origin/main` beside [what follows what](../../../wiki/changes.md#keep-the-readme-and-the-docs-current): text, pictures and diagrams.
