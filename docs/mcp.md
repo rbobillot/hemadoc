@@ -23,7 +23,7 @@ The small site is where the tools lose to `llms.txt`. On the large one they were
 
 Give `--root` the full path of your repository: the folder an app starts a server in is mostly not documented. If the app does not find `hemadoc`, give the full path of the program too.
 
-Nobody has tried this in any of these apps. hemadoc's own test speaks the protocol to the program.
+Claude Code 2.1.358 connects with this block, given to it with `--mcp-config`. With its shell and file tools off, it answered a question about these docs rightly after two searches and two reads. Nobody has tried the other apps, or the places in the table.
 
 Claude Desktop, VS Code and Claude Code read the same shape:
 
