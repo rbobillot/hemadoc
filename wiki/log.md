@@ -294,3 +294,7 @@ On macOS it still took 242 s, with no part above 14: 275 parts on 3 cores are th
 ## [2026-12-27] fix | Two leftovers of the awesome lists
 
 A table without a head in a cell of a table with one ended the outer row, so that row got no facts. And a list in a fold of an entry that holds a heading but no entry was neither searched nor shown with its entry: `plugin-awesome.js` took what holds a heading for what holds an entry.
+
+## [2026-12-28] measure | 0.16.0 against 0.15.0
+
+As fast, as small and as light on a site without the new plugin ([performance.md](performance.md)).
