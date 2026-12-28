@@ -1135,6 +1135,21 @@ test "footnotes past the limit stay as written, and that is said once" {
     assert [h.code.clone() for h in b.hints if h.code == "page-limit"].len() == 1
 }
 
+test "a note that only the indented block of another mentions is drawn" {
+    for block in ["    See also[^2] here.", "    - one[^2]", "\tSee[^2]"] {
+        let out = html("A[^1].\n\n[^1]: First\n\n$block\n\n[^2]: Second\n")
+        assert std.text.count(out, "<li id=") == 2 && !out.contains("[^2]")
+    }
+    // In code of the block it is no mention.
+    let code = html("A[^1].\n\n[^1]: First\n\n    Write `[^2]`.\n\n[^2]: Second\n")
+    assert std.text.count(code, "<li id=") == 1 && code.contains("<p>[^2]: Second</p>")
+}
+
+test "what follows the list of a note is not drawn into it" {
+    let out = article("A[^1].\n\n[^1]: First\n\n    - a\n    - b\n\n  Next paragraph.\n\n    [foo]: /url\n").html
+    assert out.contains("<p>Next paragraph.</p>") && out.contains("[^1]: First") && !out.contains("<section")
+}
+
 test "the line of a definition past the limit is right inside one paragraph" {
     let text = std.bytes.Bytes.new()
     for n in 0..1_002 { text.push_str("m[^$n]\n\n") }

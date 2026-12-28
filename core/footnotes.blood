@@ -116,16 +116,21 @@ priv struct NoteDef {
     priv before: u64
 }
 
-/// The definitions of a page, and the names that its text mentions.
-priv struct NoteRead { priv defs: Vec<NoteDef>, priv used: std.SecureMap<str, ()> }
+/// The definitions of a page, the names that its text mentions, and its blocks that show something.
+priv struct NoteRead { priv shown: Vec<md.Span>, priv defs: Vec<NoteDef>, priv used: std.SecureMap<str, ()> }
 
 /// The notes of `body`, and the body with their indented blocks moved left. `lines` holds the number
 /// in the file of each line of the body, or is empty when they are the same, and follows the lines
 /// that are added. `first` is the number in the file of the first line of the body.
 priv fn find_notes(move body: str, mut lines: Vec<u64>, first: u64, key: std.crypto.SipKey) -> (str, Notes) {
     let notes = no_notes(key)
-    if !can_hold_notes(body) { return (body, notes) }
+    if !can_hold_notes(body) { return (keep_footnotes(body).0, notes) }
     let read = read_notes(body, key)
+    let (kept, escaped) = escape_definitions(body, read.shown)
+    body = kept
+    // What was a link definition is text now. Most pages have none, and are parsed only once here.
+    if !escaped.is_empty() { read = read_notes(body, key) }
+    read_blocks(mut read, body, key)
     let chosen: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
     let names: Vec<u64> = []
     let indented: Vec<Indented> = []
@@ -166,6 +171,34 @@ priv fn find_notes(move body: str, mut lines: Vec<u64>, first: u64, key: std.cry
     (body, notes)
 }
 
+/// Add the names that the indented blocks of used notes mention. A parser takes such a block for code
+/// until it is moved left, so each is read apart, once.
+priv fn read_blocks(mut read: NoteRead, body: str, key: std.crypto.SipKey) {
+    let bytes: [u8] = body
+    let index: std.SecureMap<str, u64> = std.SecureMap.with_key(key)
+    let todo: Vec<u64> = []
+    for i in 0..read.defs.len() {
+        if index.contains_str(read.defs[i].name) { continue }
+        index.insert(read.defs[i].name.clone(), i)
+        if read.used.contains_str(read.defs[i].name) { todo.push(i) }
+    }
+    let next: u64 = 0
+    while next < todo.len() {
+        let before = read.defs[todo[next]].before
+        next += 1
+        if before == 0 { continue }
+        let .Some((from, to)) = indented_after(bytes, before) else { continue }
+        if std.bytes.find(bytes, from, to, "[^") >= to { continue }
+        let block = std.bytes.Bytes.with_capacity(to - from)
+        push_dedented(mut block, bytes, from, to)
+        for name in read_notes(text_of(block), key).used.keys() {
+            if read.used.contains_str(name) { continue }
+            if index.get_cloned(name) is .Some(def) { todo.push(def) }
+            read.used.insert(name.clone(), ())
+        }
+    }
+}
+
 /// Whether a line defines a name and `[^` also stands elsewhere. Most pages have neither.
 priv fn can_hold_notes(body: str) -> bool {
     let bytes: [u8] = body
@@ -185,10 +218,11 @@ priv fn can_hold_notes(body: str) -> bool {
 
 /// Parse `body` as the writer will, for the definitions at its top and the mentions in its text.
 priv fn read_notes(body: str, key: std.crypto.SipKey) -> NoteRead {
-    let read = NoteRead { defs: [], used: std.SecureMap.with_key(key) }
+    let read = NoteRead { shown: [], defs: [], used: std.SecureMap.with_key(key) }
     let depth: u64 = 0
     md.parse_events(body, .Gfm) { batch, inlines =>
         for i in 0..batch.events.len {
+            if is_shown(batch.events[i]) { read.shown.push(batch.sources[i]) }
             match batch.events[i] {
                 .Quote { count } => depth += count
                 .EndQuote { count } => depth -= count
@@ -345,13 +379,7 @@ priv fn dedent(body: str, ranges: Vec<Indented>) -> Dedented {
     for range in ranges {
         out.push_bytes(bytes[at..range.from])
         let from = out.len()
-        let line = range.from
-        while line < range.to {
-            let next = std.num.min(std.bytes.find_byte(bytes, line, range.to, '\n') + 1, range.to)
-            let skip: u64 = if has_at(bytes, line, "    ") { 4 } else if has_at(bytes, line, "\t") { 1 } else { 0 }
-            out.push_bytes(bytes[line + skip..next])
-            line = next
-        }
+        push_dedented(mut out, bytes, range.from, range.to)
         places.push(Indented { def: range.def, from, to: out.len() })
         at = range.to
         if def_at(bytes, range.to) is .Some {
@@ -363,6 +391,17 @@ priv fn dedent(body: str, ranges: Vec<Indented>) -> Dedented {
     }
     out.push_bytes(bytes[at..bytes.len])
     Dedented { body: into_text(move out), places, added }
+}
+
+/// Write the lines from `from` to `to` with one indentation less.
+priv fn push_dedented(mut out: std.bytes.Bytes, bytes: [u8], from: u64, to: u64) {
+    let line = from
+    while line < to {
+        let next = std.num.min(std.bytes.find_byte(bytes, line, to, '\n') + 1, to)
+        let skip: u64 = if has_at(bytes, line, "    ") { 4 } else if has_at(bytes, line, "\t") { 1 } else { 0 }
+        out.push_bytes(bytes[line + skip..next])
+        line = next
+    }
 }
 
 /// For each of `places`, whether it holds more than paragraphs and lists, or a list that goes on
@@ -391,11 +430,11 @@ priv fn holds_other_blocks(body: str, places: Vec<Indented>) -> Vec<bool> {
             let at = batch.sources[i].start
             while next < places.len() && places[next].to <= at { next += 1 }
             let inside = next < places.len() && places[next].from <= at
+            if list_in is .Some(n) && at >= places[n].to && !(batch.events[i] is .EndItem | .EndList { .. } | .EndQuote { .. }) { refused[n] = true }
             match batch.events[i] {
                 .Quote { count } => { depth += count; if inside { refused[next] = true } }
                 .EndQuote { count } => depth -= count
                 .Item { position, .. } => {
-                    if list_in is .Some(n) && at >= places[n].to { refused[n] = true }
                     if position is .First { .. } {
                         if depth == 0 && inside { list_in = .Some(next) }
                         depth += 1
