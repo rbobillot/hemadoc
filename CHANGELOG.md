@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.19.0](https://github.com/rbobillot/hemadoc/compare/v0.18.0...v0.19.0) (2026-12-28)
+
+
+### Features
+
+* find a heading in any case, and a page whose name has an extension ([#194](https://github.com/rbobillot/hemadoc/issues/194)) ([21b2743](https://github.com/rbobillot/hemadoc/commit/21b2743ff261fc436e5740c60d5fb60938049c34))
+
+
+### Bug Fixes
+
+* lists as high as other controls, and links into a closed fold, in Safari ([#196](https://github.com/rbobillot/hemadoc/issues/196)) ([e6c390c](https://github.com/rbobillot/hemadoc/commit/e6c390c0d46cc222a87d0025ef2ea2684030b6f3))
+
 ## [0.18.0](https://github.com/rbobillot/hemadoc/compare/v0.17.0...v0.18.0) (2026-12-28)
 
 
