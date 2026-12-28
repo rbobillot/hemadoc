@@ -33,7 +33,9 @@ Everything is in one namespace, `hemadoc.core`. So tests can call `priv` functio
 
 - `Links.named` is the second way to a page, for `[[page]]` ([decision 13](../decisions/0013-page-name-links.md)). It looks the name up in `names` and `paths`, which `Links.new` fills with every tracked document, published or not. `pieces_of` in `core/article.blood` finds the brackets in the text that waits in `run`: the parser cuts that text at brackets, so every other event writes it first (`write_run`). `literal` counts the open elements in which a name is no link: walking `open` for each text took quadratic time.
 
-- A link whose path is not tracked and has no extension is looked up like a `[[page]]`, at the end of `resolve` ([decision 35](../decisions/0035-wiki-links.md)). It comes after `page_at` and the folder check, so an existing path wins.
+- A link whose path is not tracked and does not end in `.md` is looked up like a `[[page]]`, at the end of `resolve` ([decision 35](../decisions/0035-wiki-links.md), [37](../decisions/0037-links-as-github-finds-them.md)). It comes after `page_at` and the folder check, so an existing path wins.
+
+- `anchors` holds the links that differ from an id only in case. `find_other_case` in `core/site.blood` fills it once every page is written, and those pages are then rendered again, where `in_its_case` reads it. Case only means lower case: `folded` is for names, and takes long on a run of accents.
 
 - `Links.embedded` finds the picture of `![[name]]` in `images`, and publishes it through `Links.image`, as `![](…)` does. `pieces_of` asks it before `named`; a picture gives a heading no words ([decision 36](../decisions/0036-wiki-pictures.md)).
 

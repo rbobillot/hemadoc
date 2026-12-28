@@ -322,3 +322,7 @@ The site test passes in Chrome 123 (1,948 checks, twice). A run at the same time
 ## [2026-12-28] measure | 0.18.0 beside the other tools
 
 hemadoc was measured again in the containers of the comparison: 1,000 pages in 0.57 s, 76 MiB and 49 MB, where 0.11.0 took 0.54 s, 74 MiB and 48 MB. The difference is the footnotes, which every page there has. The README, the docs and the chart hold the new numbers.
+
+## [2026-12-28] build | Links as GitHub finds them
+
+Eight real wikis were built with 0.18.0. A link now finds its heading in any case, and a page such as `config.rb.md` by `config.rb` ([193](https://github.com/rbobillot/hemadoc/issues/193), [decision 37](decisions/0037-links-as-github-finds-them.md)).

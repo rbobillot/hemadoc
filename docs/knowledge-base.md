@@ -76,14 +76,14 @@ In code, brackets are always left alone. To keep them as text elsewhere, use inl
 
 ## Links as a GitHub wiki writes them
 
-A GitHub wiki also links a page without the `.md`, as in `[the set-up](Set-up)` or `[part](Set-up#two)`. So does `<a href="Set-up">`. When no tracked file or folder has that exact path and its last part has no extension, hemadoc looks for the page by name:
+A GitHub wiki also links a page without the `.md`, as in `[the set-up](Set-up)` or `[part](Set-up#two)`. So does `<a href="Set-up">`. When no tracked file or folder has that exact path, hemadoc looks for the page by name:
 
 | Written | Opens |
 |---|---|
 | `[text](Set-up)` | The page whose name `[[Set-up]]` would open, in any folder |
 | `[text](guides/Set-up)` | The page at that path, counted from the page that links, as any Markdown link |
 
-As with double brackets, only exactly one document opens. With none or several, the link is left out and `link-missing` says why. A path that ends in `/`, or that an image uses, is never looked up. The published Markdown keeps the link as written.
+As with double brackets, only exactly one document opens. With none or several, the link is left out and `link-missing` says why. A name can hold an extension: `[text](config.rb)` opens the page `config.rb.md` when there is no file `config.rb`. A path that ends in `/` or `.md`, or that an image uses, is never looked up. The published Markdown keeps the link as written.
 
 A `Home.md` at the root that is a page is the first page of the site, built as `index.html`, when no tracked file at the root would be `index.html`: a README, `index.md` or `index.markdown`, on the site or not. A link to `/` then opens `Home.md`. A symbolic link does not count. When there are both a README and an `index.md`, the README wins and the other is reported as `page-skipped`.
 

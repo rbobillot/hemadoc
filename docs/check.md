@@ -16,7 +16,7 @@ It reads the repository the way a build does, and reports what the files can pro
 | `link-missing` | warning | A link or image leads to nothing in the repository or the pinned revision, or no GitHub repository is known for it |
 | `link-unsafe` | warning | An address of a kind that is not allowed, such as `javascript:`, an `http:` or `https:` one without `//` after it, or a file that is not a supported image |
 | `image-unsafe` | warning | An SVG that could run script |
-| `anchor-missing` | warning | The page exists, the heading does not |
+| `anchor-missing` | warning | The page exists, the heading does not. A heading that differs only in case is found, unless several do |
 | `page-skipped` | warning | A document can't become a page, or a folder marked as a built site is not read |
 | `generated-missing` | warning | [The folder of generated Markdown](configuration.md#generated-markdown) lacks a page's file, so the page holds the tracked text |
 | `facts-invalid` | warning | A value in the file of [`facts`](plugins.md#stars-dates-and-licences) is wrong and is left out. The message says how many and names the first |

@@ -75,7 +75,23 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
     }
 
     let (slot_files, slot_articles) = render_slots(config, links, key)?
-    check_anchors(chosen, articles, slot_files, slot_articles, key, thorough, mut checks)
+    let known = known_anchors(chosen, articles, key)
+    // A page is written before the headings of the others are known. The few with a link to one in
+    // another case are written again.
+    let again = find_other_case(mut links, chosen, articles, slot_articles, known, key)
+    for i in again {
+        let (from, bytes) = read_page(config.overlay, chosen[i], mut [])?
+        let text = try { std.bytes.to_str(bytes)? } catch {
+            std.Malformed { .. } => fail SourceError { path: from, reason: "not UTF-8 text" }
+        }
+        // The first copy goes before the second is made: a page can take gigabytes.
+        articles[i].html = ""
+        articles[i].parts = []
+        articles[i].text = ""
+        articles[i] = render_article(with_line_feeds(text), chosen[i].source, chosen[i].output, links, config.keep, enabled, key)
+    }
+    if links.anchors.len() > 0 { slot_articles = render_slots(config, links, key)?.1 }
+    check_anchors(chosen, articles, slot_files, slot_articles, known, key, thorough, mut checks)
     let drawings: Vec<Vec<Drawing>> = [if config.mermaid { draw_diagrams(article.fences) } else { [] } for article in articles]
     let (snippets, findings) = link_snippets(config, repository, files, chosen, mut articles, mut drawings, key, mut checks)?
     // What a page holds is moved to it. The files for agents need the rest of each article.
@@ -557,15 +573,67 @@ priv fn placed(theme: hemadoc.content.Theme) -> hemadoc.content.Theme {
     out
 }
 
-/// Report links to a heading or id that their page does not have, once per page and target, in the
-/// pages and in the slots.
-priv fn check_anchors(chosen: Vec<Chosen>, articles: Vec<Article>, slot_files: Vec<Chosen>, slot_articles: Vec<Article>, key: std.crypto.SipKey, thorough: bool, mut checks: Vec<hemadoc.content.Check>) {
-    // A space can't be in an id, so `path id` is a clear key.
+/// Every heading and id of the pages. A space can't be in an id, so `id path` is a clear key.
+priv fn known_anchors(chosen: Vec<Chosen>, articles: Vec<Article>, key: std.crypto.SipKey) -> std.SecureMap<str, ()> {
     let known: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
     for i in 0..chosen.len() {
         for heading in articles[i].headings { known.insert("${heading.id} ${chosen[i].output}", ()) }
         for id in articles[i].ids { known.insert("$id ${chosen[i].output}", ()) }
     }
+    known
+}
+
+/// Whether `jump` leads to a heading that its page does not have.
+priv fn is_lost(jump: Jump, known: std.SecureMap<str, ()>) -> bool {
+    // `#x` in a slot means the page that the slot stands on, whichever that is.
+    !jump.anchor.is_empty() && jump.page != SLOT_PAGE && !known.contains_str("${jump.anchor} ${jump.page}")
+}
+
+/// GitHub finds a heading in any case, a browser does not. Put the real id of each such link in
+/// `links.anchors`, when its page has only one that fits, and give the pages that hold one.
+priv fn find_other_case(mut links: Links, chosen: Vec<Chosen>, articles: Vec<Article>, slot_articles: Vec<Article>, known: std.SecureMap<str, ()>, key: std.crypto.SipKey) -> Vec<u64> {
+    // Each lost target once, however often a page links to it, and the same in lower case.
+    let lost: Vec<(str, str)> = []
+    let seen: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+    // The id that fits, by target in lower case. An empty one means that several do.
+    let fits: std.SecureMap<str, Option<str>> = std.SecureMap.with_key(key)
+    let targets: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
+    for list in [articles.view_of(), slot_articles.view_of()] {
+        for article in list {
+            for jump in article.jumps {
+                if !is_lost(jump, known) { continue }
+                let target = "${jump.page}\n${jump.anchor}"
+                if seen.contains_str(target) { continue }
+                seen.insert(target.clone(), ())
+                let lowered = "${jump.page}\n${std.text.lower(jump.anchor)}"
+                fits.insert(lowered.clone(), .None)
+                lost.push((target, lowered))
+                targets.insert(jump.page.clone(), ())
+            }
+        }
+    }
+    if lost.is_empty() { return [] }
+    for i in 0..chosen.len() {
+        if !targets.contains_str(chosen[i].output) { continue }
+        let ids: Vec<str> = [heading.id.clone() for heading in articles[i].headings]
+        for id in articles[i].ids { ids.push(id.clone()) }
+        for id in ids {
+            let name = "${chosen[i].output}\n${std.text.lower(id)}"
+            let .Some(found) = fits.get_cloned_str(name) else { continue }
+            if found is .Some(other) { if other == id { continue } }
+            fits.insert(name, .Some(if found.is_none() { id.clone() } else { "" }))
+        }
+    }
+    for pair in lost {
+        if fits.get_cloned_str(pair.1) is .Some(.Some(id)) { if !id.is_empty() { links.anchors.insert(pair.0.clone(), id) } }
+    }
+    if links.anchors.len() == 0 { return [] }
+    [i for i in 0..chosen.len() if articles[i].jumps.view_of().any({ jump => links.anchors.contains_str("${jump.page}\n${jump.anchor}") })]
+}
+
+/// Report links to a heading or id that their page does not have, once per page and target, in the
+/// pages and in the slots.
+priv fn check_anchors(chosen: Vec<Chosen>, articles: Vec<Article>, slot_files: Vec<Chosen>, slot_articles: Vec<Article>, known: std.SecureMap<str, ()>, key: std.crypto.SipKey, thorough: bool, mut checks: Vec<hemadoc.content.Check>) {
     for i in 0..chosen.len() { check_jumps(page_id(chosen[i].output), articles[i].jumps, known, key, thorough, mut checks) }
     for i in 0..slot_files.len() {
         if is_first_use(slot_files, i) { check_jumps(slot_files[i].source, slot_articles[i].jumps, known, key, thorough, mut checks) }
@@ -582,8 +650,7 @@ priv fn check_jumps(page: str, jumps: Vec<Jump>, known: std.SecureMap<str, ()>, 
     let told: std.SecureMap<str, ()> = std.SecureMap.with_key(key)
     for jump in jumps {
         let target = "${jump.anchor} ${jump.page}"
-        // `#x` in a slot means the page that the slot stands on, whichever that is.
-        if jump.anchor.is_empty() || jump.page == SLOT_PAGE || known.contains_str(target) || told.contains_str(target) { continue }
+        if !is_lost(jump, known) || told.contains_str(target) { continue }
         if jump.named {
             // Text in double brackets was no link before, so it must not fail a strict build.
             if thorough && !told.contains_str(jump.written) {
