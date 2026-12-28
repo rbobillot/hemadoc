@@ -326,3 +326,7 @@ hemadoc was measured again in the containers of the comparison: 1,000 pages in 0
 ## [2026-12-28] build | Links as GitHub finds them
 
 Eight real wikis were built with 0.18.0. A link now finds its heading in any case, and a page such as `config.rb.md` by `config.rb` ([193](https://github.com/rbobillot/hemadoc/issues/193), [decision 37](decisions/0037-links-as-github-finds-them.md)).
+
+## [2026-12-28] fix | The site test in Safari, with the plugins
+
+Safari 27.3.1 showed two defects ([180](https://github.com/rbobillot/hemadoc/issues/180)): lists to choose from were 23 px high, and a link into a closed fold opened it but did not go there. The other failures were the test's own: it clicked while the page was scrolling or while another app was in front, and used the storage of an empty page ([gate.md](gate.md#firefox-and-safari)).

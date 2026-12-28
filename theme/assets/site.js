@@ -90,6 +90,19 @@ ${text}${text.endsWith('\n') ? '' : '\n'}----- END PAGE ${mark} -----
     }
   })
 
+  // The browser opens a fold that a link leads into. In Safari the text moves as it opens, and that ends
+  // the smooth scrolling before it arrives: go there once more.
+  document.addEventListener('click', event => {
+    // Not when it goes to another tab of the browser, or nowhere.
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    const link = event.target.closest?.('a[href]')
+    if (!link?.hash || link.href.split('#')[0] !== location.href.split('#')[0]) return
+    let target
+    // An address such as `#%` is no text.
+    try { target = document.getElementById(decodeURIComponent(link.hash.slice(1))) } catch {}
+    if (target?.closest('details')) setTimeout(() => target.scrollIntoView())
+  })
+
   // Outline: mark the last heading above the reading line.
   const links = [...document.querySelectorAll('.outline a')]
   if (links.length) {

@@ -18,7 +18,8 @@
 .hd-play-fix, .hd-play-choose select { min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface) }
 .hd-play-fix { color: var(--accent); font-weight: 650 }
 .hd-play-choose { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 24px 0; font-weight: 650 }
-.hd-play-choose select { max-width: 100%; color: var(--ink); font: 16px var(--sans) }
+/* Safari on a Mac ignores `min-height` on a list it draws itself. */
+.hd-play-choose select { height: 2.75em; max-width: 100%; color: var(--ink); font: 16px var(--sans) }
 .article .hd-play-output { max-height: 24em; margin: 12px 0 24px; padding: 14px 18px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--tint); white-space: pre-wrap; overflow-wrap: anywhere }
 /* As for the text of the article, which `site.css` finds right inside it only. */
 .article :is([data-playground], .hd-play-example) > :is(p, ul, ol, blockquote):not([align], .alert) { max-width: 64ch }

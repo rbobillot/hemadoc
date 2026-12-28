@@ -2,7 +2,8 @@
 .hd-awesome { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin: 24px 0 }
 .hd-awesome label { display: grid; flex: 3 1 260px; gap: 4px; color: var(--soft); font: 650 14px/1.4 var(--sans) }
 .hd-awesome :is(input, select) { box-sizing: border-box; min-width: 0; max-width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--soft); border-radius: 9px; background: var(--surface); color: var(--ink); font: 16px/1.4 var(--sans) }
-.hd-awesome select { flex: 1 1 200px }
+/* Safari on a Mac ignores `min-height` on a list it draws itself. */
+.hd-awesome select { flex: 1 1 200px; height: 2.75em }
 .hd-awesome > :is(.hd-awesome-count, .hd-awesome-none) { flex-basis: 100%; margin: 0 }
 .hd-awesome-count { color: var(--soft); font: 14px/1.4 var(--sans) }
 /* The facts that the build wrote after a link. Without the script too. */

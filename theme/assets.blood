@@ -85,7 +85,8 @@ pub const PLUGIN_AWESOME_CSS: str = r##"/* The plugin `awesome`. Only a page tha
 .hd-awesome { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin: 24px 0 }
 .hd-awesome label { display: grid; flex: 3 1 260px; gap: 4px; color: var(--soft); font: 650 14px/1.4 var(--sans) }
 .hd-awesome :is(input, select) { box-sizing: border-box; min-width: 0; max-width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--soft); border-radius: 9px; background: var(--surface); color: var(--ink); font: 16px/1.4 var(--sans) }
-.hd-awesome select { flex: 1 1 200px }
+/* Safari on a Mac ignores `min-height` on a list it draws itself. */
+.hd-awesome select { flex: 1 1 200px; height: 2.75em }
 .hd-awesome > :is(.hd-awesome-count, .hd-awesome-none) { flex-basis: 100%; margin: 0 }
 .hd-awesome-count { color: var(--soft); font: 14px/1.4 var(--sans) }
 /* The facts that the build wrote after a link. Without the script too. */
@@ -484,7 +485,8 @@ pub const PLUGIN_PLAYGROUND_CSS: str = r##"/* The plugin `playground`. Only a pa
 .hd-play-fix, .hd-play-choose select { min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface) }
 .hd-play-fix { color: var(--accent); font-weight: 650 }
 .hd-play-choose { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 24px 0; font-weight: 650 }
-.hd-play-choose select { max-width: 100%; color: var(--ink); font: 16px var(--sans) }
+/* Safari on a Mac ignores `min-height` on a list it draws itself. */
+.hd-play-choose select { height: 2.75em; max-width: 100%; color: var(--ink); font: 16px var(--sans) }
 .article .hd-play-output { max-height: 24em; margin: 12px 0 24px; padding: 14px 18px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--tint); white-space: pre-wrap; overflow-wrap: anywhere }
 /* As for the text of the article, which `site.css` finds right inside it only. */
 .article :is([data-playground], .hd-play-example) > :is(p, ul, ol, blockquote):not([align], .alert) { max-width: 64ch }
@@ -1380,6 +1382,19 @@ ${text}${text.endsWith('\n') ? '' : '\n'}----- END PAGE ${mark} -----
         handOver('The Markdown of this page could not be read here.')
       }
     }
+  })
+
+  // The browser opens a fold that a link leads into. In Safari the text moves as it opens, and that ends
+  // the smooth scrolling before it arrives: go there once more.
+  document.addEventListener('click', event => {
+    // Not when it goes to another tab of the browser, or nowhere.
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    const link = event.target.closest?.('a[href]')
+    if (!link?.hash || link.href.split('#')[0] !== location.href.split('#')[0]) return
+    let target
+    // An address such as `#%` is no text.
+    try { target = document.getElementById(decodeURIComponent(link.hash.slice(1))) } catch {}
+    if (target?.closest('details')) setTimeout(() => target.scrollIntoView())
   })
 
   // Outline: mark the last heading above the reading line.
