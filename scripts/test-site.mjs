@@ -1677,7 +1677,8 @@ for (const look of ['grove-green-list', 'paper-green-list']) part(async () => {
   check(`awesome ${look}: with the headings above the matches only`, await get(shownHeads) === 'contents,audio,tools,license', await get(shownHeads))
   const text = await get(`document.querySelector('.article').innerText`)
   check(`awesome ${look}: the holder of a match shows, other text of the list does not`, text.includes('Plain name') && !text.includes('Words about audio') && !text.includes('Not an entry') && text.includes('Pumps, and') && text.includes('Free.'))
-  check(`awesome ${look}: the address holds the words`, await get('location.search') === '?q=JSON')
+  // "JSO" finds the same two, so a pause before the last key gets this far too.
+  check(`awesome ${look}: the address holds the words`, await wait(tab, `location.search === '?q=JSON'`), await get('location.search'))
   await found('accents do not matter', 'beta unicode', 'B\u00E9ta', '1 of 12 entries')
   await found('the headings above an entry count', 'synths  delta', 'Delta', '1 of 12 entries')
   await found('so does the address of its link', 'beta.example/XYZ', 'B\u00E9ta', '1 of 12 entries')
