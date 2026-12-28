@@ -218,6 +218,19 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 .article [align=center] { text-align: center }
 .article [align=right] { text-align: right }
 
+/* Footnotes. The number is small; what a finger hits around it is not. */
+.article .hd-noteref { margin-left: .1em; font-size: .75em; line-height: 0 }
+.article .hd-noteref a { position: relative; padding: 0 .15em; border-radius: 4px; font-weight: 700; text-decoration: none }
+.article .hd-backref sup { font-size: .75em; line-height: 0 }
+.article .hd-noteref a::after { content: ""; position: absolute; top: 50%; left: 50%; width: max(100%, 24px); height: max(100%, 28px); transform: translate(-50%, -50%) }
+.article .hd-footnotes { max-width: 64ch; margin-top: 48px; border-top: 1px solid var(--border); color: var(--soft); font-size: .875em }
+.article .hd-footnotes li { margin: .7em 0; padding: 0 6px; border-radius: 8px; scroll-margin-top: calc(var(--bar) + 24px) }
+.article .hd-footnotes p { margin: .5em 0 }
+.article .hd-footnotes li > :first-child { margin-top: 0 }
+.article .hd-backref { display: inline-block; min-width: 28px; min-height: 24px; text-align: center; text-decoration: none }
+.article .hd-noteref a:target, .article .hd-footnotes li:target { background: var(--mint); color: var(--ink) }
+@media (pointer: coarse) { .article .hd-backref { min-width: 44px; min-height: 44px; line-height: 44px } }
+
 /* Code */
 .code { margin: 24px 0; min-width: 0; border: 1px solid var(--code-line); border-radius: var(--radius); background: var(--code); color: var(--code-ink); text-align: left }
 .code figcaption { display: flex; align-items: center; gap: 4px; min-height: 46px; padding: 6px 8px 6px 18px; border-bottom: 1px solid var(--code-line); font: 600 12px/1.4 var(--sans) }
@@ -294,4 +307,4 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; bac
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 @media (max-width: 480px) { .pager { grid-template-columns: 1fr } .pager [rel=next] { grid-column: 1 } }
-@media print { .skip, .bar, .sidebar, .outline, .pager, .foot, .code button, .agent, .handover { display: none !important } .layout { display: block } .code pre { white-space: pre-wrap } }
+@media print { .skip, .bar, .sidebar, .outline, .pager, .foot, .code button, .agent, .handover, .article .hd-backref { display: none !important } .layout { display: block } .code pre { white-space: pre-wrap } }

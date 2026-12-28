@@ -16,7 +16,6 @@ checked: 7bd4d5f
 - API outline from `blood map` and other tools, as a new `content.json` section.
 - A wasm island in a preset.
 - Versioned docs.
-- Render footnotes. Today their text stays on the page as written.
 - Keep both ids of `<a name="x" id="y">`, and the query of `page.md?plain=1#L3`.
 - Do not rerun a release run of 0.3.3 or older: it uses its own copy of the workflow and moves the image tag `latest` back. GitHub allows such a rerun until about late January 2027; remove this note then.
 - Publish SVG files with a DOCTYPE by writing a cleaned copy. Today such an image is refused. The copy must also replace `&#` references ([decision 7](decisions/0007-svg-doctype.md)).

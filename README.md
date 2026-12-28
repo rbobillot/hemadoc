@@ -117,6 +117,7 @@ Each site has <code>llms.txt</code>, the Markdown of each page, and a graph of w
 <summary>Everything it does</summary>
 
 - Pages, sidebar and links from plain Markdown, with search, a phone layout and coloured code.
+- [Footnotes](docs/configuration.md#footnotes) as GitHub draws them, without a script.
 - [Live preview](docs/preview.md) of your repository, of your own theme, or of a site that any other tool built.
 - [A source for every snippet](docs/configuration.md#required-sources) of three lines or more, if you ask for it: one that no code backs is then a warning. An example you shortened or adapted can [link to its code](docs/configuration.md#source-links) too.
 - [Links by page name](docs/knowledge-base.md#links-by-page-name), `[[Set up]]`, for a wiki or an Obsidian vault you already have.

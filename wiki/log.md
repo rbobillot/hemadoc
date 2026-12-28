@@ -302,3 +302,7 @@ A table without a head in a cell of a table with one ended the outer row, so tha
 ## [2026-12-28] measure | 0.16.0 against 0.15.0
 
 As fast, as small and as light on a site without the new plugin ([performance.md](performance.md)).
+
+## [2026-12-28] build | Footnotes
+
+`[^1]` is drawn as on GitHub ([186](https://github.com/rbobillot/hemadoc/issues/186), [decision 34](decisions/0034-footnotes.md)). On the 1,000 pages of the benchmark, which hold footnotes, a build takes about 11% longer and writes 2% more; without footnotes time, memory and output are the same.

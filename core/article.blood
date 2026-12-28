@@ -182,13 +182,18 @@ priv struct Writer {
     priv link_at: u64
     /// Where each open emphasis is in `open`.
     priv emphases: Vec<u64>
+    priv notes: Notes
+    /// Whether the text being read escapes the bracket of a mention.
+    priv escaped_note: bool
 }
 
 /// Render `markdown`, the text of the repository file `source`, for the output path `page`.
 pub fn render_article(markdown: str, source: str, page: str, links: Links, keep: Vec<str>, plugins: Vec<str>, key: std.crypto.SipKey) -> Article {
     let front = front_matter(markdown)
     let open = without_comments(markdown[front.body..markdown.len()].clone())
-    let (body, _) = keep_footnotes(std.mem.take(mut open.text))
+    let (kept, _) = keep_footnotes(std.mem.take(mut open.text))
+    // A slot stands on every page, so the ids of its notes would repeat on one.
+    let (body, notes) = if page == SLOT_PAGE { (kept, no_notes(key)) } else { find_notes(kept, mut open.lines, key) }
     let w = Writer {
         cuts: [Cut { at: 0, text_at: 0, part: hemadoc.content.Part { kind: "html" } }]
         source: source.clone(), page: page.clone()
@@ -197,12 +202,14 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
         title: front.title.clone(), title_from: .None, titled: false, sections: false, description: front.description.clone()
         headings: [], fences: [], images: [], problems: [], unmatched: std.OrderedMap.new(), run: std.bytes.Bytes.new(), escaped: false, literal: 0, ids: [], written: std.SecureMap.with_key(key), jumps: [], codes: []
         files: [], heading_lines: [], fence_sections: [], plain_heading: 0, plain_fence: 0, heading_line: 0, code_line: 0, slot: page == SLOT_PAGE, line: 0, down: 0, section: ""
-        image_depth: 0, image_src: .None, image_title: "", alt: std.bytes.Bytes.new(), link_open: false, link_at: 0, emphases: []
+        image_depth: 0, image_src: .None, image_title: "", alt: std.bytes.Bytes.new(), link_open: false, link_at: 0, emphases: [], notes, escaped_note: false
     }
     let above = newlines(markdown, 0, front.body)
     let lines = LineCounter { at: 0, line: 0 }
     md.parse_events(body, .Gfm) { batch, inlines => write_batch(mut w, batch, mut inlines, links, body, mut lines, open.lines, above + 1) }
+    close_note(mut w)
     close_all(mut w)
+    settle_notes(mut w)
     if open.unclosed is .Some(line) { w.problems.push(Problem { code: "comment-unclosed", message: "$source:${above + line + 1}: `%%` is not closed, so the rest of the page is left out" }) }
     let hints: Vec<Problem> = []
     if open.idle is .Some(line) { hints.push(Problem { code: "comment-unmatched", message: "$source:${above + line + 1}: `%%` hides nothing here: what follows it is on the page" }) }
@@ -218,6 +225,7 @@ pub fn render_article(markdown: str, source: str, page: str, links: Links, keep:
     }
     if w.plain_heading > 0 { hints.push(Problem { code: "page-limit", message: "$source:${w.plain_heading}: more than $MAX_MARKED headings, so from here on they have no anchor and no list has them" }) }
     if w.plain_fence > 0 { hints.push(Problem { code: "page-limit", message: "$source:${w.plain_fence}: more than $MAX_MARKED code blocks, so from here on they have no card and no source link" }) }
+    if w.notes.over > 0 { hints.push(Problem { code: "page-limit", message: "$source:${w.notes.over}: more than $MAX_NOTES footnotes or $MAX_MARKED mentions of them, so from here on they stay as written" }) }
     if open.gave_up { hints.push(Problem { code: "comment-unmatched", message: "$source: too many comments hold code, so `%%` in code counts as a comment too" }) }
     let parts = parts_of(w)
     let html = std.bytes.Bytes.with_capacity(w.out.len())
@@ -390,6 +398,7 @@ priv fn push_open(mut w: Writer, move element: Open) {
 
 priv fn close_top(mut w: Writer) {
     let last = w.open.len() - 1
+    if w.notes.open.is_some() && last < w.notes.depth { w.notes.broke = true }
     if w.open[last].heading_from is .Some(from) {
         // Raw headings get GitHub's anchor too. Their text is only known here, at the end.
         let label: str = text_of(w.text.view_of()[from..w.text.len()])
@@ -571,6 +580,7 @@ priv fn write_batch(mut w: Writer, batch: md.Batch, mut inl: md.Inlines, links: 
         let line = line_at(mut lines, body, batch.sources[i].start)
         w.line = first + if line < numbers.len() { numbers[line] } else { line }
         w.down = 0
+        if !(batch.events[i] is .EndQuote { .. } | .EndItem | .EndList { .. }) { leave_note(mut w, batch.sources[i].start) }
         match batch.events[i] {
             .Quote { count } => {
                 let alert = if i + 1 < batch.events.len { alert_of(batch.events[i + 1], batch.text) } else { "" }
@@ -603,16 +613,8 @@ priv fn write_batch(mut w: Writer, batch: md.Batch, mut inl: md.Inlines, links: 
             .Para { text, .. } => {
                 let content = skip_alert_marker(text.slice(batch.text), i > 0 && batch.events[i - 1] is .Quote { .. })
                 if content.len == 0 { continue }
-                let tight = md.is_tight_para(batch.events, i)
-                let intro = is_intro(w)
-                if !tight { open_tag(mut w, "p", "") }
-                let from = w.text.len()
-                inline_into(mut w, mut inl, links, content)
-                if !tight { close_tag(mut w, "p") }
-                if intro {
-                    w.description = shorten(without_announcement(squeeze(w.text.view_of()[from..w.text.len()])), MAX_DESCRIPTION)
-                }
-                w.text.push_byte(GAP)
+                if !w.notes.list.is_empty() && at_top(w) && note_paragraph(mut w, mut inl, links, content) { continue }
+                paragraph(mut w, mut inl, links, content, md.is_tight_para(batch.events, i))
             }
             .Rule => w.out.push_str("<hr>\n")
             .Code { info, text } => fence(mut w, text_of(info.slice(batch.text)), text_of(text.slice(batch.text)))
@@ -620,6 +622,18 @@ priv fn write_batch(mut w: Writer, batch: md.Batch, mut inl: md.Inlines, links: 
             .Table { text, layout } => table(mut w, mut inl, links, text.slice(batch.text), batch.columns[layout.start..layout.end], layout.body)
         }
     }
+}
+
+priv fn paragraph(mut w: Writer, mut inl: md.Inlines, links: Links, content: [u8], tight: bool) {
+    let intro = is_intro(w)
+    if !tight { open_tag(mut w, "p", "") }
+    let from = w.text.len()
+    inline_into(mut w, mut inl, links, content)
+    if !tight { close_tag(mut w, "p") }
+    if intro {
+        w.description = shorten(without_announcement(squeeze(w.text.view_of()[from..w.text.len()])), MAX_DESCRIPTION)
+    }
+    w.text.push_byte(GAP)
 }
 
 /// Whether the writer is in nothing but the `<div align="center">` that READMEs use for their header.
@@ -682,7 +696,7 @@ priv fn heading(mut w: Writer, mut inl: md.Inlines, links: Links, level: u64, co
         w.text.push_byte(GAP)
         return
     }
-    let written = plain_text(mut inl, links, w.source, w.page, content)
+    let written = plain_text(mut inl, links, w.source, w.page, w.notes, content)
     let id = unique_slug(mut w, written)
     let label = squeeze(written)
     w.headings.push(hemadoc.content.Heading { level, id: id.clone(), text: label.clone() })
@@ -765,14 +779,16 @@ priv fn unique_slug(mut w: Writer, label: str) -> str {
 }
 
 /// The text a reader sees, without markup or image descriptions, and with its spaces as written.
-priv fn plain_text(mut inl: md.Inlines, links: Links, source: str, page: str, content: [u8]) -> str {
+priv fn plain_text(mut inl: md.Inlines, links: Links, source: str, page: str, notes: Notes, content: [u8]) -> str {
     let out = std.bytes.Bytes.new()
     let run = std.bytes.Bytes.new()
     let images: u64 = 0
     let in_link = false
     let escaped = escapes_bracket(content)
+    // Escaped mentions stay, as they do on the page.
+    let marked = !notes.list.is_empty() && !escapes_mention(content)
     inl.parse(content) { ev =>
-        if !(ev is .Text { .. }) { put_labels(mut out, mut run, links, source, page, in_link || escaped) }
+        if !(ev is .Text { .. }) { put_labels(mut out, mut run, links, source, page, notes, marked && !in_link, in_link || escaped) }
         match ev {
             .Link { .. } => in_link = true
             .EndLink => in_link = false
@@ -786,13 +802,15 @@ priv fn plain_text(mut inl: md.Inlines, links: Links, source: str, page: str, co
             _ => ()
         }
     }
-    put_labels(mut out, mut run, links, source, page, escaped)
+    put_labels(mut out, mut run, links, source, page, notes, marked, escaped)
     into_text(move out)
 }
 
-priv fn put_labels(mut out: std.bytes.Bytes, mut run: std.bytes.Bytes, links: Links, source: str, page: str, literal: bool) {
+priv fn put_labels(mut out: std.bytes.Bytes, mut run: std.bytes.Bytes, links: Links, source: str, page: str, notes: Notes, marked: bool, literal: bool) {
     if run.len() == 0 { return }
-    for piece in pieces_of(text_of(run), links, source, page, literal) { out.push_str(piece.text) }
+    for piece in pieces_of(text_of(run), links, source, page, literal) {
+        if marked && piece.target.is_none() { without_mentions(mut out, piece.text, notes) } else { out.push_str(piece.text) }
+    }
     run.clear()
 }
 
@@ -875,6 +893,7 @@ priv fn table(mut w: Writer, mut inl: md.Inlines, links: Links, text: [u8], colu
 priv fn cell(mut w: Writer, mut inl: md.Inlines, links: Links, tag: str, align: md.Align, content: [u8]) {
     open_tag(mut w, tag, cell_attributes(align))
     w.escaped = escapes_bracket(content)
+    w.escaped_note = !w.notes.list.is_empty() && escapes_mention(content)
     inl.parse_cell(content) { ev => inline_event(mut w, links, ev) }
     write_run(mut w, links)
     close_tag(mut w, tag)
@@ -885,6 +904,7 @@ priv fn cell(mut w: Writer, mut inl: md.Inlines, links: Links, tag: str, align: 
 
 priv fn inline_into(mut w: Writer, mut inl: md.Inlines, links: Links, content: [u8]) {
     w.escaped = escapes_bracket(content)
+    w.escaped_note = !w.notes.list.is_empty() && escapes_mention(content)
     inl.parse(content) { ev => inline_event(mut w, links, ev) }
     write_run(mut w, links)
 }
@@ -931,7 +951,8 @@ priv fn write_run(mut w: Writer, links: Links) {
     if w.run.len() == 0 { return }
     let run = text_of(w.run)
     w.run.clear()
-    if w.literal > 0 || !run.contains("[[") { put_text(mut w, run); return }
+    if w.literal > 0 { put_text(mut w, run); return }
+    if !run.contains("[[") { put_mentions(mut w, run); return }
     for piece in pieces_of(run, links, w.source, w.page, w.escaped) {
         match piece.target {
             .Some(.Page { path, href, anchor }) => {
@@ -944,7 +965,7 @@ priv fn write_run(mut w: Writer, links: Links) {
                 put_text(mut w, piece.text)
                 if is_name(piece.written) { w.unmatched.insert("`${shorten(piece.written, 120)}`: $reason", ()) }
             }
-            _ => put_text(mut w, piece.text)
+            _ => put_mentions(mut w, piece.text)
         }
     }
 }

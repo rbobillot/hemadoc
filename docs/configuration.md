@@ -90,6 +90,10 @@ A link to a document that is on the site opens its page. So does its full GitHub
 
 A page name in double brackets, `[[Set up]]`, opens that page too: see [links by page name](knowledge-base.md#links-by-page-name).
 
+## Footnotes
+
+A footnote is drawn as on GitHub: `[^1]` becomes a raised number, and the notes stand at the end of the page, numbered by their first mention, each with a link back. A note can hold further paragraphs and lists, indented by four spaces. It needs both sides: a mention without a `[^1]: …` line, or such a line that nothing mentions, stays on the page as written, as does a definition in a quote or a list, and a note that holds a heading, a table, a code block or a block of HTML. A page has 1,000 notes and 10,000 mentions at most.
+
 ## Source links
 
 A snippet of three or more lines links to its source when the same lines are in exactly one place among the tracked files, Markdown aside. For a snippet you shortened, name the full code:
