@@ -84,6 +84,10 @@ pub fn build_docs(config: Config, move repository: hemadoc.content.Repository, g
         let text = try { std.bytes.to_str(bytes)? } catch {
             std.Malformed { .. } => fail SourceError { path: from, reason: "not UTF-8 text" }
         }
+        // The first copy goes before the second is made: a page can take gigabytes.
+        articles[i].html = ""
+        articles[i].parts = []
+        articles[i].text = ""
         articles[i] = render_article(with_line_feeds(text), chosen[i].source, chosen[i].output, links, config.keep, enabled, key)
     }
     if links.anchors.len() > 0 { slot_articles = render_slots(config, links, key)?.1 }

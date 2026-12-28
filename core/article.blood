@@ -1074,7 +1074,7 @@ priv fn in_its_case(links: Links, move target: Target) -> Target {
     if target is .Page { path, href, anchor } {
         if links.anchors.get_cloned_str("$path\n$anchor") is .Some(id) {
             let base: str = href[0..std.text.find(href, "#") ?? href.len()].clone()
-            return .Page { path: path.clone(), href: "$base#${hemadoc.content.encode_url_path(id)}", anchor: id }
+            return .Page { path: path.clone(), href: "$base#${hemadoc.content.encode_anchor(id)}", anchor: id }
         }
     }
     target

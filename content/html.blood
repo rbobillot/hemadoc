@@ -44,13 +44,18 @@ pub fn relative_url(from: str, to: str) -> str {
 const HEX: [u8; 16] = b"0123456789ABCDEF"
 
 /// Percent-encode everything but unreserved characters and `/`.
-pub fn encode_url_path(path: str) -> str {
+pub fn encode_url_path(path: str) -> str { encoded(path, false) }
+
+/// The same for the part after `#`, where a browser takes letters beyond ASCII as they are.
+pub fn encode_anchor(id: str) -> str { encoded(id, true) }
+
+priv fn encoded(path: str, letters: bool) -> str {
     let out = std.bytes.Bytes.with_capacity(path.len())
     let bytes: [u8] = path
     for i in 0..bytes.len {
         let c = bytes[i]
         let plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
-            || c == '-' || c == '_' || c == '.' || c == '~' || c == '/'
+            || c == '-' || c == '_' || c == '.' || c == '~' || c == '/' || (letters && c >= 0x80)
         if plain { out.push_byte(c) } else {
             out.push_byte('%')
             out.push_byte(HEX[(c >> 4).to_u64()])

@@ -328,7 +328,7 @@ test "a link finds its heading in another case, as on GitHub" {
     ], "", [])?
     assert !site.checks.any({ c => c.code == "anchor-missing" })
     let html: str = site.pages[0].html.clone()
-    assert html.contains("href=\"#html-elements\"") && html.contains("href=\"docs/a.html#caf%C3%A9\"") && html.contains("href=\"docs/a.html#Mine\"")
+    assert html.contains("href=\"#html-elements\"") && html.contains("href=\"docs/a.html#café\"") && html.contains("href=\"docs/a.html#Mine\"")
     assert html.contains("href=\"docs/a.html#set-up\">4</a>") && html.contains("href=\"docs/a.html#set-up\">5</a>")
     assert site.pages[0].parts.any({ part => part.html.contains("href=\"#html-elements\"") }) && !html.contains("HTML-Elements")
 }
@@ -353,6 +353,7 @@ test "only the case may differ, and a page's name is no part of the anchor" {
     assert html.contains("href=\"c%202.html#Mine\"")
 }
 
+@timeout(ms: 5000)
 test "many links to one anchor in another case cost no more than others" {
     // Sorting so many marks would take minutes.
     let marks = "${"\u{301}".repeat(250)}${"\u{323}".repeat(250)}"
