@@ -1,3 +1,5 @@
+[![BloodPkg](https://bloodpkg.org/badge/rbobillot/hemadoc.svg)](https://bloodpkg.org/pkg/rbobillot/hemadoc/)
+
 <p align="center">
   <img src="docs/assets/banner.svg" alt="hemadoc: docs sites from your READMEs and code" width="100%">
 </p>
